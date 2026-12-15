@@ -210,6 +210,36 @@
 						rows={doc.spells.map((s) => ({ id: s.id, name: s.name, detail: s.category }))}
 					/>
 				{/if}
+				{#if doc.adept && doc.magician}
+					<div class="flex items-center gap-2 text-sm" data-testid="power-points">
+						<span class="flex-1">
+							<span class="font-medium">Power points bought:</span>
+							{doc.magSplitAdept}
+						</span>
+						<Button
+							size="sm"
+							variant="outline"
+							type="button"
+							aria-label="Fewer power points"
+							disabled={doc.magSplitAdept <= 0 || editor.busy}
+							onclick={() =>
+								void editor.send([{ type: 'setPowerPoints', value: doc.magSplitAdept - 1 }])}
+						>
+							−
+						</Button>
+						<Button
+							size="sm"
+							variant="outline"
+							type="button"
+							aria-label="More power points"
+							disabled={editor.busy}
+							onclick={() =>
+								void editor.send([{ type: 'setPowerPoints', value: doc.magSplitAdept + 1 }])}
+						>
+							+
+						</Button>
+					</div>
+				{/if}
 				{#if doc.adept}
 					<ItemListSection
 						{editor}

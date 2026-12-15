@@ -414,6 +414,23 @@
 						</ul>
 					</section>
 				{/if}
+				{#if doc.adept && doc.magician}
+					<section class="flex items-center justify-between gap-2" data-testid="power-points">
+						<span class="text-sm">
+							<span class="font-semibold">Power points bought:</span>
+							{doc.magSplitAdept}
+						</span>
+						<Button
+							size="sm"
+							variant="outline"
+							type="button"
+							disabled={costs.powerPoint > (career?.balances.karma ?? 0) || editor.busy}
+							onclick={() => void editor.send([{ type: 'buyPowerPoint' }])}
+						>
+							+1 for {costs.powerPoint}
+						</Button>
+					</section>
+				{/if}
 				<InitiationSection {editor} manageGrades={false} />
 				{#if doc.magician || doc.technomancer}<SpiritsSection {editor} />{/if}
 				{#if doc.magEnabled}<FociSection {editor} />{/if}
