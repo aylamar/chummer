@@ -130,6 +130,8 @@ for (const { method, label } of METHODS) {
 		await page.getByLabel('Contact role').fill('Fixer');
 		await page.getByRole('button', { name: 'Add contact' }).click();
 		await expect(page.getByTestId('contact-editor')).toContainText('Mister Johnson');
+		await page.getByLabel('Mister Johnson Family').check();
+		await expect(page.getByLabel('Mister Johnson Family')).toBeChecked();
 
 		await finish(page);
 		await expect(page.getByTestId('character-name')).toHaveText(`Razor ${method}`);

@@ -39,7 +39,16 @@
 					<span class="min-w-0">
 						<span class="block font-medium">{c.name || 'Unnamed'}</span>
 						<span class="block text-xs text-muted-foreground">
-							{[c.role, c.location, c.type !== 'Contact' ? c.type : ''].filter(Boolean).join(' · ')}
+							{[
+								c.role,
+								c.location,
+								c.type !== 'Contact' ? c.type : '',
+								c.group ? 'Group' : '',
+								c.family ? 'Family' : '',
+								c.blackmail ? 'Blackmail' : ''
+							]
+								.filter(Boolean)
+								.join(' · ')}
 						</span>
 					</span>
 					<span class="shrink-0 text-muted-foreground tabular-nums">

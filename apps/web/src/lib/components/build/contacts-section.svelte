@@ -6,6 +6,13 @@
 	let { editor }: { editor: Editor } = $props();
 	let name = $state('');
 	let role = $state('');
+	// Port of Chummer's ContactControl checkboxes: Enemy, Group, Family and Blackmail.
+	const flags = [
+		{ key: 'enemy', label: 'Enemy' },
+		{ key: 'group', label: 'Group' },
+		{ key: 'family', label: 'Family' },
+		{ key: 'blackmail', label: 'Blackmail' }
+	] as const;
 </script>
 
 <div class="space-y-3">
@@ -53,6 +60,22 @@
 						onchange={(v: number) =>
 							void editor.send([{ type: 'updateContact', id: c.id, loyalty: v }])}
 					/>
+				</span>
+				<span class="flex basis-full flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+					{#each flags as f (f.key)}
+						<label class="flex items-center gap-1">
+							<input
+								type="checkbox"
+								aria-label="{c.name || 'Unnamed'} {f.label}"
+								checked={f.key === 'enemy' ? c.type === 'Enemy' : c[f.key]}
+								onchange={(e) =>
+									void editor.send([
+										{ type: 'updateContact', id: c.id, [f.key]: e.currentTarget.checked }
+									])}
+							/>
+							{f.label}
+						</label>
+					{/each}
 				</span>
 				<Button
 					size="sm"
