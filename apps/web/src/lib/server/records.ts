@@ -3,6 +3,7 @@
 import { ITEM_SOURCES, textOf, type ItemKind, type RulesIndex } from '@chummer/data';
 import {
 	accessoryFits,
+	allowedSides,
 	itemPrompt,
 	lifeModuleChoices,
 	lifeModuleNode,
@@ -130,7 +131,13 @@ export function listRecords(
 				prompts: kind === 'mentorSpirit' ? mentorPrompts(r.node, opts.doc ?? {}) : undefined,
 				prompt:
 					doc && kind !== 'mentorSpirit'
-						? itemPrompt(r.node, doc, rules, { parentSide })
+						? itemPrompt(r.node, doc, rules, {
+								parentSide,
+								sides:
+									view && textOf(r.node, 'selectside') !== undefined
+										? allowedSides(r.node, view, parent)
+										: undefined
+							})
 						: undefined,
 				unmet: view && !CHECKLESS.has(kind) ? unmetReasons(r.node, view, parent) : undefined
 			});

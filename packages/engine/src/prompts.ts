@@ -87,7 +87,7 @@ export function itemPrompt(
 	node: XmlNodeJson | undefined,
 	doc: Character,
 	rules: RulesIndex,
-	opts: { parentSide?: string } = {}
+	opts: { parentSide?: string; sides?: readonly string[] } = {}
 ): ItemPrompt | undefined {
 	for (const block of ['bonus', 'firstlevelbonus']) {
 		for (const c of childNode(node, block)?.c ?? []) {
@@ -124,10 +124,11 @@ export function itemPrompt(
 		}
 	}
 	// Limbs and paired ware go on one side; parts inherit their parent's side.
-	// Port of Cyberware.cs: Create (selectside) with SelectSide.cs. CHUMMER: Chummer also forces the
-	// side when only one side meets the requirements or has a free modular mount.
+	// Port of Cyberware.cs: Create (selectside) with SelectSide.cs. `sides` are those whose
+	// requirements are met (allowedSides); one left is taken without asking. CHUMMER: Chummer also
+	// forces the side that has a free modular mount; mount blocking is not ported.
 	if (childNode(node, 'selectside') && !opts.parentSide)
-		return { kind: 'choice', label: 'Side', options: ['Left', 'Right'] };
+		return { kind: 'choice', label: 'Side', options: [...(opts.sides ?? ['Left', 'Right'])] };
 	return undefined;
 }
 

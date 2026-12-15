@@ -2,11 +2,16 @@
 // What the requirement checks read from a character document, and the check an item gets when the
 // player picks it. Chummer reads these straight from its Character object; see
 // Chummer/Backend/Static/SelectionShared.cs: RequirementsMetCoreAsync.
-import { textOf, type RulesIndex } from '@chummer/data';
+import { textOf, type RulesIndex, type XmlNodeJson } from '@chummer/data';
 import type { Character, Cyberware, Gear, Weapon } from './character.ts';
 import { collectImprovements } from './collect.ts';
 import { valueOf, type Improvement } from './improvement.ts';
-import { type RequirementParent, type RequirementView, type WareItem } from './requirements.ts';
+import {
+	requirementsMet,
+	type RequirementParent,
+	type RequirementView,
+	type WareItem
+} from './requirements.ts';
 import { buildSheet, type Sheet } from './sheet.ts';
 import { balances } from './career.ts';
 
@@ -207,4 +212,15 @@ export function requirementParent(
 		default:
 			return undefined;
 	}
+}
+
+/** The sides a limb or paired ware can go on: those where its requirements and limit are met. */
+export function allowedSides(
+	node: XmlNodeJson,
+	view: RequirementView,
+	parent?: RequirementParent
+): string[] {
+	return ['Left', 'Right'].filter(
+		(location) => requirementsMet(node, view, { parent, location }).met
+	);
 }

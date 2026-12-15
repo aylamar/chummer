@@ -24,7 +24,7 @@ import type { Improvement } from './improvement.ts';
 import { lifeModuleChoices, lifeModuleNode, lifeModulePrompts } from './lifemodules.ts';
 import { resolveMentorChoices } from './mentors.ts';
 import { answerPrompt, itemPrompt } from './prompts.ts';
-import { requirementParent, requirementView } from './requirement-view.ts';
+import { allowedSides, requirementParent, requirementView } from './requirement-view.ts';
 import { requirementsMet } from './requirements.ts';
 import { processFilterOperation } from './filter.ts';
 import { allGear } from './foci.ts';
@@ -690,8 +690,13 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 	// and so is the side of a limb.
 	let side: string | undefined;
 	let grantedChoice: string | undefined;
+	const view = requirementView(doc, ctx.rules);
+	const parent = requirementParent(doc, ctx.rules, cmd.kind, cmd.parentId);
 	if (cmd.kind !== 'mentorSpirit') {
-		const prompt = itemPrompt(node, doc, ctx.rules, { parentSide: wareParent?.location });
+		const prompt = itemPrompt(node, doc, ctx.rules, {
+			parentSide: wareParent?.location,
+			sides: textOf(node, 'selectside') !== undefined ? allowedSides(node, view, parent) : undefined
+		});
 		const answer = answerPrompt(prompt, rec.name, base.extra);
 		if (typeof answer === 'string') throw new CommandError(answer);
 		base.extra = answer.extra;
@@ -705,10 +710,7 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 	}
 	const location = cmd.location ? String(cmd.location).slice(0, 100) : undefined;
 	// Port of SelectionShared.cs: RequirementsMetCoreAsync, as the selection forms call it.
-	const req = requirementsMet(node, requirementView(doc, ctx.rules), {
-		parent: requirementParent(doc, ctx.rules, cmd.kind, cmd.parentId),
-		location: side
-	});
+	const req = requirementsMet(node, view, { parent, location: side });
 	if (!req.met) throw new CommandError(`${rec.name}: ${req.reasons.join('; ')}.`);
 	if (cmd.kind !== 'mentorSpirit') grantQualities(doc, node, base.id, grantedChoice, ctx);
 	switch (cmd.kind) {

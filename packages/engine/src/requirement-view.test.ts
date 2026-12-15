@@ -71,9 +71,13 @@ describe.skipIf(!haveCharacters)('requirements when adding items', () => {
 		expect(() => apply(doc, [add()])).toThrow(/Choose a side/);
 		const one = apply(doc, [add('Left')]);
 		expect(one.cyberware[0]).toMatchObject({ location: 'Left', extra: undefined });
-		expect(() => apply(one, [add('Left')])).toThrow(/Limit reached/);
-		const two = apply(one, [add('Right')]);
-		expect(() => apply(two, [add('Right')])).toThrow(/Limit reached/);
+		// Only the right side is left: it is taken without asking, and Left is refused.
+		expect(() => apply(one, [add('Left')])).toThrow('Choose a side for Obvious Full Arm.');
+		const two = apply(one, [add()]);
+		expect(two.cyberware[1]).toMatchObject({ location: 'Right' });
+		expect(() => apply(two, [add('Right')])).toThrow(
+			'Obvious Full Arm has no side to choose here.'
+		);
 	});
 
 	it('gives parts that go on a side the side of their limb', () => {
