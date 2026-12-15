@@ -374,7 +374,8 @@ function gear(n: Node, ctx: MapContext): GearInput {
 		equipped: bool(n, 'equipped', true),
 		wirelessOn: bool(n, 'wirelesson'),
 		location: opt(n, 'location'),
-		includedInParent: bool(n, 'includedinparent'),
+		// Gear.IncludedInParent: gear that came with its parent saves the parent's id.
+		includedInParent: bool(n, 'includedinparent') || !!opt(n, 'parentid'),
 		bonded: bool(n, 'bonded'),
 		children: list(n, 'children', 'gear').map((g) => gear(g, ctx))
 	};
