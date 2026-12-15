@@ -6,6 +6,7 @@ import {
 	allowedTechniques,
 	collectImprovements,
 	metamagicAllowed,
+	spellAllowed,
 	lifestyleQualityAllowed,
 	requirementNode,
 	allowedSides,
@@ -124,7 +125,9 @@ export function listRecords(
 			? doc.initiationGrades.find((g) => g.id === opts.parentId)?.grade
 			: undefined;
 	const metaImprovements =
-		metaGrade !== undefined && doc ? collectImprovements(doc, rules).improvements : [];
+		doc && (metaGrade !== undefined || kind === 'spell')
+			? collectImprovements(doc, rules).improvements
+			: [];
 	const parentSide =
 		doc && opts.parentId && (kind === 'cyberware' || kind === 'bioware')
 			? findWare(doc.cyberware, opts.parentId)?.location
@@ -144,6 +147,8 @@ export function listRecords(
 			if (textOf(r.node, 'hide') !== undefined) continue;
 			if (weapon && !accessoryFits(weapon, r.node, rules)) continue;
 			if (techniques && !techniques.includes(r.name)) continue;
+			// Spells a tradition or talent keeps out are not offered, as in Chummer's spell list.
+			if (doc && kind === 'spell' && !spellAllowed(r.node, metaImprovements)) continue;
 			if (
 				doc &&
 				kind === 'metamagic' &&
