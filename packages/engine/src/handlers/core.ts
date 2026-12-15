@@ -174,15 +174,25 @@ registerHandler('unlockskills', (node, ctx) => {
 	ctx.add('SpecialSkills', pick, { target: node.a?.name ?? '' });
 });
 
-/** Skill category and group bonuses. Port of AddImprovementCollection.skillcategory and skillgroup. */
+/**
+ * Skill category, group and attribute bonuses. Port of AddImprovementCollection.skillcategory,
+ * skillgroup, skillattribute and skilllinkedattribute; the last two honour a precedence.
+ */
 for (const [name, type] of [
 	['skillcategory', 'SkillCategory'],
-	['skillgroup', 'SkillGroup']
+	['skillgroup', 'SkillGroup'],
+	['skillattribute', 'SkillAttribute'],
+	['skilllinkedattribute', 'SkillLinkedAttribute']
 ] as const)
 	registerHandler(name, (node, ctx) => {
 		const target = textIn(node, 'name');
 		if (!target) return;
+		const precedence =
+			type === 'SkillAttribute' || type === 'SkillLinkedAttribute'
+				? (node.a?.precedence ?? childOf(node, 'name')?.a?.precedence)
+				: undefined;
 		ctx.add(type, target, {
+			...(precedence !== undefined ? { uniqueName: `precedence${precedence}` } : {}),
 			value: ctx.dec(textIn(node, 'bonus')),
 			exclude: textIn(node, 'exclude') ?? '',
 			addToRating: isTrue(textIn(node, 'applytorating')),
@@ -367,6 +377,36 @@ for (const name of ['spellcategory', 'spellcategorydicepool'])
 			value: ctx.dec(textIn(node, 'val')),
 			condition: textIn(node, 'condition') ?? ''
 		})
+	);
+
+/** Port of AddImprovementCollection.spelldicepool: a bonus for one spell, by id or name. */
+registerHandler('spelldicepool', (node, ctx) =>
+	ctx.add('SpellDicePool', textIn(node, 'id') ?? textIn(node, 'name') ?? '', {
+		value: ctx.dec(textIn(node, 'val'))
+	})
+);
+
+/** Port of AddImprovementCollection.spellcategorydrain. */
+registerHandler('spellcategorydrain', (node, ctx) => {
+	const category = textIn(node, 'category') ?? ctx.selectedValue;
+	if (!category.trim()) {
+		ctx.warn('spellcategorydrain needs a category.');
+		return;
+	}
+	ctx.add('SpellCategoryDrain', category, { value: ctx.dec(textIn(node, 'val')) });
+});
+
+/**
+ * Port of AddImprovementCollection.spellcategorydamage, spelldescriptordamage and
+ * spelldescriptordrain.
+ */
+for (const [name, type, key] of [
+	['spellcategorydamage', 'SpellCategoryDamage', 'category'],
+	['spelldescriptordamage', 'SpellDescriptorDamage', 'descriptor'],
+	['spelldescriptordrain', 'SpellDescriptorDrain', 'descriptor']
+] as const)
+	registerHandler(name, (node, ctx) =>
+		ctx.add(type, textIn(node, key) ?? '', { value: ctx.dec(textIn(node, 'val')) })
 	);
 
 /** Port of AddImprovementCollection.CreateWeaponCategoryImprovement. */

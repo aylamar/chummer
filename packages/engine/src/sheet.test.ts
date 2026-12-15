@@ -5,7 +5,13 @@ import { newCharacter, type CharacterInput } from './character.ts';
 import { collectImprovements } from './collect.ts';
 import { improvement, type Improvement } from './improvement.ts';
 import type { ImprovementType } from './improvement-types.ts';
-import { buildSheet, fillAttributes, weaponSkillName } from './sheet.ts';
+import {
+	buildSheet,
+	fillAttributes,
+	spellDv,
+	spellImprovements,
+	weaponSkillName
+} from './sheet.ts';
 import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
 
 const imp = (type: ImprovementType, value: number, f: Partial<Improvement> = {}): Improvement =>
@@ -163,6 +169,69 @@ describe.skipIf(!haveCharacters)('buildSheet with the Chummer data', () => {
 			attribute: 'LOG',
 			pool: 8
 		});
+	});
+
+	it('applies spell dice pool, damage and drain improvements (Spell.RelevantImprovements)', () => {
+		const doc = newCharacter({
+			buildMethod: 'Priority',
+			metatype: human,
+			priorities: { special: 'C', talent: 'Magician' },
+			magEnabled: true,
+			magician: true,
+			skills: [{ sourceId: '', name: 'Spellcasting', base: 4 }],
+			tradition: { name: 'Hermetic' },
+			qualities: [
+				{ id: 'q1', sourceId: '', name: 'Quick Healer', type: 'Positive' },
+				{ id: 'q2', sourceId: '', name: 'Death Dealer', type: 'Positive' },
+				{ id: 'q3', sourceId: '', name: 'Witness My Hate', type: 'Positive' }
+			],
+			spells: [
+				{ id: 's1', sourceId: '', name: 'Manabolt' },
+				{ id: 's2', sourceId: '', name: 'Heal', limited: true },
+				{ id: 's3', sourceId: '', name: 'Powerbolt', extended: true }
+			]
+		} as Parameters<typeof newCharacter>[0]);
+		const { improvements } = collectImprovements(doc, rules);
+		const s = buildSheet(doc, { rules, improvements });
+		const plain = buildSheet(doc, { rules, improvements: [] });
+		const [mana, heal, power] = s.magic!.spells;
+		const [mana0, heal0] = plain.magic!.spells;
+		expect(heal!.pool).toBe(heal0!.pool + 2);
+		expect(heal0!.dv).toBe('F-6');
+		// Death Dealer (+1 combat damage) and Witness My Hate (+2 to direct, non-area damage).
+		expect(mana!.damage).toBe('3P');
+		expect(mana0!.damage).toBe('P');
+		expect(mana!.dv).not.toBe(mana0!.dv);
+		expect(power!.dv).not.toBe(mana!.dv);
+	});
+
+	it('works out spell drain values', () => {
+		expect(spellDv('F-3', 0, false, false, false)).toBe('F-3');
+		expect(spellDv('F-3', 3, true, false, false)).toBe('F');
+		expect(spellDv('F-3', 4, true, false, false)).toBe('F+1');
+		expect(spellDv('F', 0, false, true, false)).toBe('F-2');
+		expect(spellDv('3', 0, false, false, false)).toBe('3');
+		expect(spellDv('3', -2, true, false, false)).toBe('2');
+		expect(spellDv('3', 0, false, false, true)).toBe('5');
+		expect(spellDv('(F/2)-1', 1, true, false, false)).toBe('(F/2)-1+1');
+		expect(spellDv('(F/2)-1', 0, false, false, false)).toBe('(F/2)-1');
+		const imp = (type: ImprovementType, improvedName: string) =>
+			improvement({ type, improvedName, source: 'Quality', sourceName: 'q', value: 1 });
+		const list = [
+			imp('SpellDescriptorDrain', 'Direct,NOT(Area)'),
+			imp('SpellDescriptorDrain', 'Mana'),
+			imp('DrainValue', 'Other'),
+			imp('SpellDicePool', 'id-1'),
+			imp('Attribute', 'BOD')
+		];
+		const names = (d: string) =>
+			spellImprovements(list, { name: 'X', sourceId: 'id-1' }, 'Combat', d).map(
+				(i) => i.improvedName
+			);
+		expect(names('Direct')).toEqual(['Direct,NOT(Area)', 'id-1']);
+		expect(names('Direct, Area')).toEqual(['id-1']);
+		expect(names('Mana')).toEqual(['Mana', 'id-1']);
+		expect(names('')).toEqual(['id-1']);
 	});
 
 	it('builds an adept and a technomancer', () => {

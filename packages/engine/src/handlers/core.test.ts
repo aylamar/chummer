@@ -162,6 +162,22 @@ describe('skill handlers', () => {
 			{ type: 'SkillCategory', name: 'Social Active', value: 1, exclude: 'Intimidation' }
 		]);
 		expect(imps(el('skillgroup', [el('bonus', '1')]))).toEqual([]);
+		expect(
+			imps(el('skillattribute', [el('name', 'AGI', { precedence: '0' }), el('bonus', '-2')]))
+		).toEqual([{ type: 'SkillAttribute', name: 'AGI', uniqueName: 'precedence0', value: -2 }]);
+		expect(imps(el('skilllinkedattribute', [el('name', 'REA'), el('bonus', '1')]))).toEqual([
+			{ type: 'SkillLinkedAttribute', name: 'REA', value: 1 }
+		]);
+		expect(imps(el('spelldicepool', [el('name', 'Heal'), el('val', '2')]))).toEqual([
+			{ type: 'SpellDicePool', name: 'Heal', value: 2 }
+		]);
+		expect(imps(el('spellcategorydrain', [el('category', 'Combat'), el('val', '-1')]))).toEqual([
+			{ type: 'SpellCategoryDrain', name: 'Combat', value: -1 }
+		]);
+		expect(run(el('spellcategorydrain', [el('val', '-1')])).warnings).toHaveLength(1);
+		expect(imps(el('spelldescriptordamage', [el('descriptor', 'Direct'), el('val', '2')]))).toEqual(
+			[{ type: 'SpellDescriptorDamage', name: 'Direct', value: 2 }]
+		);
 		expect(imps(el('unlockskills', 'Magician', { name: 'x' }))).toEqual([
 			{ type: 'SpecialSkills', name: 'Magician', target: 'x' }
 		]);

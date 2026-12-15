@@ -847,17 +847,35 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			const node = record('spell', s);
 			const category = s.category ?? textOf(node, 'category') ?? '';
 			const skill = spellSkill(category, s.alchemical);
+			const descriptors = textOf(node, 'descriptor') ?? '';
+			const relevant = spellImprovements(list, s, category, descriptors);
+			const sum = (...types: string[]) =>
+				relevant.filter((i) => types.includes(i.type)).reduce((n, i) => n + i.value, 0);
 			const pool =
 				poolFor(skill, category) +
-				valueOf(list, 'SpellCategory', { ...o, improvedName: category }).value;
+				valueOf(list, 'SpellCategory', { ...o, improvedName: category }).value +
+				Math.round(sum('SpellDicePool'));
+			const damage = textOf(node, 'damage') ?? '';
+			// Port of Spell.DisplayDamage. CHUMMER: Chummer always shows the bonus ("0P"); the sheet
+			// shows it only when there is one.
+			const damageBonus = Math.round(sum('SpellCategoryDamage', 'SpellDescriptorDamage'));
 			return {
 				...base({ ...s, category }),
 				type: textOf(node, 'type') ?? '',
 				range: textOf(node, 'range') ?? '',
-				damage: textOf(node, 'damage') ?? '',
+				damage:
+					damageBonus && (damage === 'P' || damage === 'S') ? `${damageBonus}${damage}` : damage,
 				duration: textOf(node, 'duration') ?? '',
-				dv: textOf(node, 'dv') ?? '',
-				descriptors: textOf(node, 'descriptor') ?? '',
+				dv: spellDv(
+					textOf(node, 'dv') ?? '',
+					sum('DrainValue', 'SpellCategoryDrain', 'SpellDescriptorDrain'),
+					relevant.some((i) =>
+						['DrainValue', 'SpellCategoryDrain', 'SpellDescriptorDrain'].includes(i.type)
+					),
+					s.limited,
+					s.extended && !/(^|,)\s*Extended Area\s*(,|$)/i.test(descriptors)
+				),
+				descriptors,
 				pool
 			};
 		});
@@ -976,4 +994,81 @@ function itemName(doc: Character, id: string): string | undefined {
 		return undefined;
 	};
 	return walk(doc);
+}
+
+/**
+ * The improvements that touch one spell's pool, damage or drain.
+ * Port of Chummer/Backend/Uniques/Spell.cs: RelevantImprovements (SpellCategory is handled by
+ * the caller, with focus stacking).
+ */
+export function spellImprovements(
+	list: readonly Improvement[],
+	spell: { name: string; sourceId?: string },
+	category: string,
+	descriptors: string
+): Improvement[] {
+	const has = new Set(
+		descriptors
+			.split(',')
+			.map((d) => d.trim())
+			.filter(Boolean)
+	);
+	return list.filter((i) => {
+		if (i.enabled === false) return false;
+		switch (i.type) {
+			case 'SpellDicePool':
+				return (
+					i.improvedName === spell.name || (!!spell.sourceId && i.improvedName === spell.sourceId)
+				);
+			case 'SpellCategoryDamage':
+			case 'SpellCategoryDrain':
+				return i.improvedName === category;
+			case 'SpellDescriptorDamage':
+			case 'SpellDescriptorDrain': {
+				if (!has.size) return false;
+				// CHUMMER: the last plain descriptor decides; any NOT(x) the spell has refuses.
+				let allow = false;
+				for (const d of i.improvedName.split(',').filter(Boolean)) {
+					if (d.startsWith('NOT')) {
+						if (has.has(d.replace(/^NOT\(/, '').replace(/\)$/, ''))) return false;
+					} else allow = has.has(d);
+				}
+				return allow;
+			}
+			case 'DrainValue':
+				return !i.improvedName || i.improvedName === spell.name;
+			default:
+				return false;
+		}
+	});
+}
+
+/**
+ * A spell's drain value after its improvements: F-based values stay a formula ("F-1"), plain
+ * ones are at least 2. Limited spells drain 2 less and extended ones (not Extended Area) 2 more.
+ * Port of Spell.cs: CalculatedDv. CHUMMER: barehanded adepts are not handled.
+ */
+export function spellDv(
+	dv: string,
+	bonus: number,
+	hasBonus: boolean,
+	limited: boolean,
+	extended: boolean
+): string {
+	const plain = /^[+-]?\d+(\.\d+)?$/.test(dv.trim());
+	if (!limited && !extended && !hasBonus && plain) return dv;
+	const force = dv.startsWith('F');
+	const rest = (force ? dv.slice(1) : dv).trim().replace(/^\+/, '') || '0';
+	if (!/^[+-]?\d+(\.\d+)?$/.test(rest)) {
+		// A formula such as "(F/2)-1"; append the change.
+		const delta = bonus - (limited ? 2 : 0) + (extended ? 2 : 0);
+		if (!delta) return dv;
+		return `${dv}${delta > 0 ? '+' : ''}${delta}`;
+	}
+	let n = Number(rest) + bonus;
+	if (limited) n -= 2;
+	if (extended) n += 2;
+	n = roundAwayFromZero(n, 0);
+	if (force) return n > 0 ? `F+${n}` : n < 0 ? `F${n}` : 'F';
+	return String(Math.max(n, 2));
 }
