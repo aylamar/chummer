@@ -535,7 +535,19 @@ function life(ch: Node, ctx: MapContext) {
 		roommates: int(l, 'roommates'),
 		percentage: num(l, 'percentage', 100),
 		primaryTenant: bool(l, 'primarytenant', true),
-		qualities: list(l, 'lifestylequalities', 'lifestylequality').map((q) => item(q, ctx))
+		// Port of Lifestyle.Load: older files have only primarytenant, or neither.
+		splitCost:
+			text(l, 'splitcostwithroommates') !== undefined
+				? bool(l, 'splitcostwithroommates')
+				: text(l, 'primarytenant') !== undefined
+					? !bool(l, 'primarytenant')
+					: int(l, 'roommates') > 0,
+		trustFund: bool(l, 'trustfund'),
+		qualities: list(l, 'lifestylequalities', 'lifestylequality').map((q) => ({
+			...item(q, ctx),
+			builtIn: text(q, 'lifestylequalitysource') === 'BuiltIn',
+			free: bool(q, 'free')
+		}))
 	}));
 	const expenses = list(ch, 'expenses', 'expense').map((e) => {
 		const undo = child(e, 'undo');
