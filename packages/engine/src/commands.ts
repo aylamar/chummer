@@ -121,6 +121,8 @@ export type Command =
 			location?: string;
 			months?: number;
 			notes?: string;
+			/** Cyberware and bioware bought with prototype transhuman essence. */
+			prototypeTranshuman?: boolean;
 	  }
 	| { type: 'removeItem'; kind: ListKind; id: string }
 	| { type: 'setTradition'; name: string }
@@ -374,6 +376,13 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 				it.months = int(cmd.months, 'Months', 1, 1200);
 			if (cmd.location !== undefined) it.location = String(cmd.location).slice(0, 100) || undefined;
 			if (cmd.notes !== undefined) it.notes = String(cmd.notes).slice(0, 20_000);
+			if (cmd.prototypeTranshuman !== undefined && 'prototypeTranshuman' in it) {
+				// Port of Cyberware.cs: PrototypeTranshuman: only top-level ware, and only at creation.
+				if (doc.created) throw new CommandError('Prototype transhuman is set during creation.');
+				if (found.parent !== doc.cyberware)
+					throw new CommandError('Only whole pieces of ware can be prototype transhuman.');
+				it.prototypeTranshuman = !!cmd.prototypeTranshuman;
+			}
 			break;
 		}
 		case 'addLifeModule':
@@ -388,8 +397,8 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 				const left = new Set(allGear(doc).map((g) => g.id));
 				doc.foci = doc.foci.filter((f) => left.has(f.gearId));
 			}
-			// Qualities a life module added go with it.
-			if (cmd.kind === 'quality') doc.qualities = doc.qualities.filter((q) => q.addedBy !== cmd.id);
+			// Qualities an item or life module added go with it.
+			doc.qualities = doc.qualities.filter((q) => q.addedBy !== cmd.id);
 			if (cmd.kind === 'quality') {
 				syncQualityFlags(doc);
 				// The mentor spirit or paragon goes with the quality that chose it.
@@ -598,6 +607,51 @@ function addLifeModule(
 	syncQualityFlags(doc);
 }
 
+/**
+ * Qualities an item's bonus adds: each <addqualities><addquality> and the quality picked for
+ * <selectquality>. They go with the item. Port of AddImprovementCollection.cs: addqualities,
+ * selectquality and AddQuality: free and outside the quality limit unless contributetobp="True".
+ */
+function grantQualities(
+	doc: Character,
+	node: XmlNodeJson,
+	addedBy: string,
+	chosen: string | undefined,
+	ctx: CommandContext
+) {
+	const bonus = childNode(node, 'bonus');
+	const entries = childNodes(childNode(bonus, 'addqualities'), 'addquality');
+	const select = childNode(bonus, 'selectquality');
+	if (select && chosen) {
+		const picked = childNodes(select, 'quality').find((q) => q.t?.trim() === chosen);
+		if (picked) entries.push(picked);
+	}
+	for (const add of entries) {
+		const name = add.t?.trim() ?? '';
+		const rec = ctx.rules.find('quality', name, name);
+		if (!rec) continue;
+		const counts = add.a?.contributetobp?.toLowerCase() === 'true';
+		const count = Math.max(1, Number(add.a?.rating ?? 1) || 1);
+		for (let i = 0; i < count; i++)
+			doc.qualities.push({
+				id: ctx.newId(),
+				sourceId: rec.id.toLowerCase(),
+				name: rec.name,
+				category: rec.category || undefined,
+				extra: add.a?.select || undefined,
+				source: rec.source || undefined,
+				page: rec.page || undefined,
+				type: textOf(rec.node, 'category') === 'Negative' ? 'Negative' : 'Positive',
+				origin: 'Improvement',
+				contributesToLimit: counts,
+				contributesToBP: counts,
+				free: !counts,
+				addedBy
+			});
+	}
+	if (entries.length) syncQualityFlags(doc);
+}
+
 function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx: CommandContext) {
 	const kind = RECORD_KIND[cmd.kind];
 	if (!kind) throw new CommandError('Unknown kind of item.');
@@ -635,6 +689,7 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 	// The bonus's selection (selectskill, selectattribute, selecttext) is answered by the extra,
 	// and so is the side of a limb.
 	let side: string | undefined;
+	let grantedChoice: string | undefined;
 	if (cmd.kind !== 'mentorSpirit') {
 		const prompt = itemPrompt(node, doc, ctx.rules, { parentSide: wareParent?.location });
 		const answer = answerPrompt(prompt, rec.name, base.extra);
@@ -642,6 +697,9 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 		base.extra = answer.extra;
 		if (prompt?.label === 'Side') {
 			side = answer.extra;
+			base.extra = undefined;
+		} else if (prompt?.label === 'Quality') {
+			grantedChoice = answer.extra;
 			base.extra = undefined;
 		} else if (textOf(node, 'selectside') !== undefined) side = wareParent?.location;
 	}
@@ -652,6 +710,7 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 		location: side
 	});
 	if (!req.met) throw new CommandError(`${rec.name}: ${req.reasons.join('; ')}.`);
+	if (cmd.kind !== 'mentorSpirit') grantQualities(doc, node, base.id, grantedChoice, ctx);
 	switch (cmd.kind) {
 		case 'quality': {
 			const type = textOf(node, 'category') === 'Negative' ? 'Negative' : 'Positive';

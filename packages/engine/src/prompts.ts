@@ -104,6 +104,12 @@ export function itemPrompt(
 						return { kind: 'choice', label: 'Attribute', options: attributeOptions(each[0]!, doc) };
 					break;
 				}
+				case 'selectquality': {
+					// CHUMMER: the list is not filtered by each quality's requirements, and
+					// <discountqualities> is not offered.
+					const options = childNodes(c, 'quality').flatMap((q) => (q.t ? [q.t.trim()] : []));
+					return { kind: 'choice', label: 'Quality', options };
+				}
 				case 'selectskill': {
 					const knowledge = c.a?.knowledgeskills === 'True' || c.a?.knowledgeskill === 'True';
 					if (knowledge)
