@@ -12,5 +12,10 @@
 		"check": "tsc -p tsconfig.json",
 		"lint": "eslint . && prettier --check src",
 		"test": "vitest run --coverage"
+	},
+	"dependencies": {
+		"@chummer/xml": "workspace:*",
+		"@chummer/expr": "workspace:*",
+		"@chummer/data": "workspace:*"
 	}
 }

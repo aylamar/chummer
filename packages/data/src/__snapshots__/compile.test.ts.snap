@@ -1,0 +1,193 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Chummer data files > compiles without errors and keeps every record 1`] = `
+{
+  "actions.xml": {
+    "actions": 282,
+    "version": 0,
+  },
+  "armor.xml": {
+    "armors": 202,
+    "categories": 5,
+    "modcategories": 12,
+    "mods": 70,
+  },
+  "bioware.xml": {
+    "biowares": 213,
+    "categories": 16,
+    "grades": 9,
+  },
+  "books.xml": {
+    "books": 63,
+  },
+  "complexforms.xml": {
+    "complexforms": 38,
+  },
+  "contacts.xml": {
+    "ages": 4,
+    "contacts": 75,
+    "genders": 3,
+    "hobbiesvices": 33,
+    "personallives": 7,
+    "preferredpayments": 10,
+    "types": 6,
+  },
+  "critterpowers.xml": {
+    "categories": 10,
+    "powers": 306,
+  },
+  "critters.xml": {
+    "categories": 18,
+    "metatypes": 347,
+  },
+  "cyberware.xml": {
+    "categories": 16,
+    "cyberwares": 362,
+    "grades": 19,
+  },
+  "drugcomponents.xml": {
+    "categories": 3,
+    "drugcomponents": 22,
+  },
+  "drugs.xml": {
+    "drugs": 82,
+    "grades": 4,
+  },
+  "echoes.xml": {
+    "echoes": 29,
+  },
+  "gear.xml": {
+    "categories": 76,
+    "gears": 1601,
+  },
+  "improvements.xml": {
+    "drugpositiveattributecategories": 4,
+    "improvements": 89,
+    "movementcategories": 3,
+  },
+  "licenses.xml": {
+    "licenses": 38,
+  },
+  "lifemodules.xml": {
+    "modules": 165,
+    "stages": 5,
+    "storybuilder": 1,
+  },
+  "lifestyles.xml": {
+    "categories": 6,
+    "cities": 18,
+    "comforts": 9,
+    "lifestyles": 12,
+    "neighborhoods": 9,
+    "qualities": 112,
+    "securities": 9,
+  },
+  "martialarts.xml": {
+    "martialarts": 53,
+    "techniques": 79,
+  },
+  "mentors.xml": {
+    "mentors": 81,
+  },
+  "metamagic.xml": {
+    "arts": 18,
+    "metamagics": 64,
+  },
+  "metatypes.xml": {
+    "categories": 4,
+    "metatypes": 21,
+  },
+  "options.xml": {
+    "availmap": 5,
+    "blackmarketpipelinecategories": 11,
+    "limbcounts": 4,
+    "pdfarguments": 6,
+  },
+  "packs.xml": {
+    "categories": 12,
+    "packs": 80,
+  },
+  "paragons.xml": {
+    "categories": 1,
+    "mentors": 9,
+  },
+  "powers.xml": {
+    "enhancements": 11,
+    "powers": 109,
+  },
+  "priorities.xml": {
+    "categories": 5,
+    "priorities": 35,
+    "prioritytables": 3,
+    "priortysumtotenvalues": 5,
+  },
+  "programs.xml": {
+    "categories": 5,
+    "programs": 71,
+  },
+  "qualities.xml": {
+    "categories": 2,
+    "qualities": 803,
+    "xpathqueries": 7,
+  },
+  "qualitylevels.xml": {
+    "qualitygroups": 1,
+  },
+  "ranges.xml": {
+    "modifiers": 4,
+    "ranges": 33,
+  },
+  "references.xml": {
+    "rules": 921,
+  },
+  "settings.xml": {
+    "settings": 34,
+  },
+  "skills.xml": {
+    "categories": 13,
+    "knowledgeskills": 195,
+    "skillgroups": 15,
+    "skills": 76,
+  },
+  "spells.xml": {
+    "categories": 7,
+    "spells": 363,
+  },
+  "spiritpowers.xml": {
+    "powers": 94,
+  },
+  "streams.xml": {
+    "spirits": 7,
+    "traditions": 1,
+  },
+  "strings.xml": {
+    "elements": 7,
+    "immunities": 2,
+    "matrixattributes": 4,
+    "spiritcategories": 5,
+  },
+  "traditions.xml": {
+    "drainattributes": 5,
+    "spirits": 57,
+    "traditions": 74,
+  },
+  "vehicles.xml": {
+    "categories": 19,
+    "modcategories": 7,
+    "mods": 197,
+    "vehicles": 380,
+    "weaponmountcategories": 1,
+    "weaponmountmods": 5,
+    "weaponmounts": 29,
+  },
+  "vessels.xml": {
+    "categories": 1,
+    "metatypes": 9,
+  },
+  "weapons.xml": {
+    "accessories": 152,
+    "categories": 31,
+    "weapons": 635,
+  },
+}
+`;

@@ -154,11 +154,38 @@ importers:
         specifier: ^5.1.0
         version: 5.1.2(@types/node@22.20.8)(@vitest/coverage-v8@5.1.2)(vite@8.4.3(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
 
-  packages/chum5: {}
+  packages/chum5:
+    dependencies:
+      '@chummer/data':
+        specifier: workspace:*
+        version: link:../data
+      '@chummer/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@chummer/xml':
+        specifier: workspace:*
+        version: link:../xml
 
-  packages/data: {}
+  packages/data:
+    dependencies:
+      '@chummer/expr':
+        specifier: workspace:*
+        version: link:../expr
+      '@chummer/xml':
+        specifier: workspace:*
+        version: link:../xml
 
-  packages/engine: {}
+  packages/engine:
+    dependencies:
+      '@chummer/data':
+        specifier: workspace:*
+        version: link:../data
+      '@chummer/expr':
+        specifier: workspace:*
+        version: link:../expr
+      '@chummer/xml':
+        specifier: workspace:*
+        version: link:../xml
 
   packages/expr: {}
 
