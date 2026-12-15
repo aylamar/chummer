@@ -50,14 +50,14 @@ Saved by Chummer 5.202.24. 107 items read; 166 linked by id, 13 by name, 0 kept 
 
 ## Davis Jones.chum5
 
-Saved by Chummer 5.183.0. 37 items read; 77 linked by id, 28 by name, 0 kept as snapshots. Engine improvements: 3 of 5 match.
+Saved by Chummer 5.183.0. 37 items read; 77 linked by id, 29 by name, 0 kept as snapshots. Engine improvements: 3 of 5 match.
 
 - upgraded: Quality Magician now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
 
 ## Draught.chum5
 
-Saved by Chummer 5.202.0. 82 items read; 146 linked by id, 15 by name, 1 kept as snapshots. Engine improvements: 22 of 24 match.
+Saved by Chummer 5.202.0. 82 items read; 146 linked by id, 16 by name, 1 kept as snapshots. Engine improvements: 22 of 24 match.
 
 - not in the ruleset: accessory "Silencer"
 - upgraded: Quality Enchanter now comes from the priority (Heritage)
@@ -73,7 +73,7 @@ Saved by Chummer 5.202.37. 112 items read; 181 linked by id, 23 by name, 0 kept 
 
 ## Gangerbean.chum5
 
-Saved by Chummer 5.202.24. 117 items read; 182 linked by id, 14 by name, 0 kept as snapshots. Engine improvements: 42 of 43 match.
+Saved by Chummer 5.202.24. 117 items read; 182 linked by id, 15 by name, 0 kept as snapshots. Engine improvements: 42 of 43 match.
 
 - custom data: Adapsin Applied as Multiplier, Not Grade
 - custom data: Rainforest Carbine Missions Errata
@@ -89,7 +89,7 @@ Saved by Chummer 5.202.53. 80 items read; 143 linked by id, 11 by name, 0 kept a
 
 ## Ghile Mear.chum5
 
-Saved by Chummer 5.202.10. 59 items read; 132 linked by id, 3 by name, 0 kept as snapshots. Engine improvements: 33 of 35 match.
+Saved by Chummer 5.202.10. 59 items read; 132 linked by id, 4 by name, 0 kept as snapshots. Engine improvements: 33 of 35 match.
 
 - custom data: SR Missions Animal Prices
 - upgraded: Quality Adept now comes from the priority (Heritage)
@@ -97,14 +97,14 @@ Saved by Chummer 5.202.10. 59 items read; 132 linked by id, 3 by name, 0 kept as
 
 ## Glessner.chum5
 
-Saved by Chummer 5.202.0. 107 items read; 142 linked by id, 11 by name, 0 kept as snapshots. Engine improvements: 22 of 24 match.
+Saved by Chummer 5.202.0. 107 items read; 142 linked by id, 12 by name, 0 kept as snapshots. Engine improvements: 22 of 24 match.
 
 - upgraded: Quality Magician now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
 
 ## Harmony.chum5
 
-Saved by Chummer 5.202.0. 60 items read; 121 linked by id, 16 by name, 0 kept as snapshots. Engine improvements: 27 of 27 match.
+Saved by Chummer 5.202.0. 60 items read; 121 linked by id, 17 by name, 0 kept as snapshots. Engine improvements: 27 of 27 match.
 
 - upgraded: Quality Mystic Adept now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
@@ -161,7 +161,7 @@ Saved by Chummer 5.202.29. 51 items read; 122 linked by id, 4 by name, 0 kept as
 
 ## Pañcama.chum5
 
-Saved by Chummer 5.202.0. 87 items read; 140 linked by id, 6 by name, 1 kept as snapshots. Engine improvements: 22 of 22 match.
+Saved by Chummer 5.202.0. 87 items read; 140 linked by id, 7 by name, 1 kept as snapshots. Engine improvements: 22 of 22 match.
 
 - not in the ruleset: accessory "Silencer"
 - upgraded: Quality Adept now comes from the priority (Heritage)
@@ -169,7 +169,7 @@ Saved by Chummer 5.202.0. 87 items read; 140 linked by id, 6 by name, 1 kept as 
 
 ## Popstar.chum5
 
-Saved by Chummer 5.202.0. 103 items read; 167 linked by id, 23 by name, 0 kept as snapshots. Engine improvements: 33 of 34 match.
+Saved by Chummer 5.202.0. 103 items read; 167 linked by id, 24 by name, 0 kept as snapshots. Engine improvements: 33 of 34 match.
 
 - upgraded: Quality Adept now comes from the priority (Heritage)
 - upgraded: Language Russian marked as a native language
@@ -195,7 +195,7 @@ Saved by Chummer 5.202.0. 115 items read; 187 linked by id, 20 by name, 0 kept a
 
 ## Serpent.chum5
 
-Saved by Chummer 5.202.21. 202 items read; 260 linked by id, 43 by name, 3 kept as snapshots. Engine improvements: 40 of 42 match.
+Saved by Chummer 5.202.21. 202 items read; 260 linked by id, 44 by name, 3 kept as snapshots. Engine improvements: 40 of 42 match.
 
 - not in the ruleset: armorMod "Personal Drone Rack"
 - not in the ruleset: armorMod "Personal Drone Rack"
@@ -207,7 +207,7 @@ Saved by Chummer 5.202.21. 202 items read; 260 linked by id, 43 by name, 3 kept 
 
 ## Skink.chum5
 
-Saved by Chummer 5.202.24. 49 items read; 117 linked by id, 2 by name, 0 kept as snapshots. Engine improvements: 21 of 22 match.
+Saved by Chummer 5.202.24. 49 items read; 117 linked by id, 3 by name, 0 kept as snapshots. Engine improvements: 21 of 22 match.
 
 - custom data: Adapsin Applied as Multiplier, Not Grade
 - custom data: Rainforest Carbine Missions Errata
@@ -217,14 +217,14 @@ Saved by Chummer 5.202.24. 49 items read; 117 linked by id, 2 by name, 0 kept as
 
 ## Soma (Career).chum5
 
-Saved by Chummer 5.202.0. 77 items read; 128 linked by id, 16 by name, 0 kept as snapshots. Engine improvements: 29 of 29 match.
+Saved by Chummer 5.202.0. 77 items read; 128 linked by id, 17 by name, 0 kept as snapshots. Engine improvements: 29 of 29 match.
 
 - upgraded: Quality Mystic Adept now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
 
 ## Soma.chum5
 
-Saved by Chummer 5.202.0. 50 items read; 117 linked by id, 11 by name, 0 kept as snapshots. Engine improvements: 25 of 25 match.
+Saved by Chummer 5.202.0. 50 items read; 117 linked by id, 12 by name, 0 kept as snapshots. Engine improvements: 25 of 25 match.
 
 - upgraded: Quality Mystic Adept now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language

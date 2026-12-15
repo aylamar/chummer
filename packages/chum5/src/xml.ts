@@ -43,7 +43,7 @@ export const int = (n: Node | undefined, name: string, fallback = 0): number =>
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isGuid = (s: string | undefined): s is string => !!s && GUID.test(s.trim());
-const EMPTY_GUID = '00000000-0000-0000-0000-000000000000';
+export const EMPTY_GUID = '00000000-0000-0000-0000-000000000000';
 
 /** The data record id an item points at: <sourceid>, else <id> when it holds a GUID. */
 export function sourceIdOf(n: Node): string {

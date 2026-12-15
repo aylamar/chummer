@@ -83,4 +83,20 @@ describe.skipIf(!have)('sample characters import', () => {
 				'Magician: +2 dice for Spells, Preparations, and Spell Rituals in the Manipulation category.'
 		});
 	});
+
+	it('gives spirits saved with the empty guid ids of their own', () => {
+		const base: Record<string, string> = {};
+		for (const f of readdirSync(DATA))
+			if (f.endsWith('.xml')) base[f] = readFileSync(join(DATA, f), 'utf8');
+		const rules = new RulesIndex(compileRuleset({ base }).bundle);
+		let n = 0;
+		const { character } = importChum5(
+			new Uint8Array(readFileSync(join(CHARACTERS, 'Glessner.chum5'))),
+			{ rules, fileName: 'Glessner.chum5', newId: () => `new-${++n}` }
+		);
+		const ids = character.spirits.map((s) => s.id);
+		expect(ids.length).toBe(5);
+		expect(new Set(ids).size).toBe(5);
+		expect(ids).not.toContain('00000000-0000-0000-0000-000000000000');
+	});
 });

@@ -10,7 +10,19 @@ import {
 	type Gear,
 	type Weapon
 } from '@chummer/engine';
-import { bool, child, int, isGuid, list, num, opt, sourceIdOf, text, type Node } from './xml.ts';
+import {
+	bool,
+	child,
+	EMPTY_GUID,
+	int,
+	isGuid,
+	list,
+	num,
+	opt,
+	sourceIdOf,
+	text,
+	type Node
+} from './xml.ts';
 
 export interface MapContext {
 	/** Name of a data record by id, for skills that are saved by id alone. */
@@ -35,9 +47,24 @@ type Item = {
 	notes?: string;
 };
 
+const usedIds = new WeakMap<MapContext, Set<string>>();
+
+/**
+ * An item's instance id: its saved guid, unless that is missing, the empty guid (some files save
+ * every spirit with it) or already taken; then a new one.
+ */
+function instanceId(guid: string | undefined, ctx: MapContext): string {
+	let used = usedIds.get(ctx);
+	if (!used) usedIds.set(ctx, (used = new Set()));
+	const id = isGuid(guid) && guid !== EMPTY_GUID ? guid.toLowerCase() : '';
+	const out = id && !used.has(id) ? id : ctx.newId();
+	used.add(out);
+	return out;
+}
+
 function item(n: Node, ctx: MapContext): Item {
 	const guid = text(n, 'guid')?.trim();
-	const id = isGuid(guid) ? guid.toLowerCase() : ctx.newId();
+	const id = instanceId(guid, ctx);
 	ctx.nodes?.set(id, n);
 	return {
 		id,
@@ -155,7 +182,7 @@ function skills(ch: Node, ctx: MapContext) {
 		if (bool(s, 'isknowledge') || knowledgeNodes.has(s)) {
 			const guid = text(s, 'guid');
 			knowledge.push({
-				id: isGuid(guid) ? guid.toLowerCase() : ctx.newId(),
+				id: instanceId(guid, ctx),
 				sourceId: suid,
 				name: text(s, 'name') ?? (suid ? (ctx.recordName?.('skills.xml', suid) ?? '') : ''),
 				type: text(s, 'type') ?? 'Academic',
@@ -255,7 +282,7 @@ function magic(ch: Node, ctx: MapContext) {
 	const initiationGrades = list(ch, 'initiationgrades', 'initiationgrade').map((g) => {
 		const guid = text(g, 'guid');
 		return {
-			id: isGuid(guid) ? guid.toLowerCase() : ctx.newId(),
+			id: instanceId(guid, ctx),
 			grade: int(g, 'grade'),
 			technomancer: bool(g, 'res'),
 			group: bool(g, 'group'),
@@ -266,7 +293,7 @@ function magic(ch: Node, ctx: MapContext) {
 	const spirits = list(ch, 'spirits', 'spirit').map((s) => {
 		const guid = text(s, 'guid');
 		return {
-			id: isGuid(guid) ? guid.toLowerCase() : ctx.newId(),
+			id: instanceId(guid, ctx),
 			name: text(s, 'name') ?? '',
 			crittername: opt(s, 'crittername'),
 			kind: text(s, 'type') === 'Sprite' ? ('Sprite' as const) : ('Spirit' as const),
@@ -284,7 +311,7 @@ function magic(ch: Node, ctx: MapContext) {
 	const stackedFoci = list(ch, 'stackedfoci', 'stackedfocus').map((f) => {
 		const guid = text(f, 'guid');
 		return {
-			id: isGuid(guid) ? guid.toLowerCase() : ctx.newId(),
+			id: instanceId(guid, ctx),
 			gearId: (text(f, 'gearid') ?? '').toLowerCase(),
 			bonded: bool(f, 'bonded'),
 			gearIds: list(f, 'gears', 'gear').map((g) => (text(g, 'guid') ?? '').toLowerCase())
@@ -306,7 +333,7 @@ function magic(ch: Node, ctx: MapContext) {
 					},
 					stream: text(t, 'traditiontype') === 'RES'
 				}
-			: undefined;
+			: legacyTradition(ch);
 	const mentorSpirits = list(ch, 'mentorspirits', 'mentorspirit').map((m) => {
 		const choices: Record<string, string> = {};
 		const c1 = opt(m, 'extrachoice1');
@@ -485,7 +512,7 @@ function life(ch: Node, ctx: MapContext) {
 		const guid = text(c, 'guid');
 		const type = (text(c, 'type') ?? 'Contact') as 'Contact' | 'Enemy' | 'Pet';
 		return {
-			id: isGuid(guid) ? guid.toLowerCase() : ctx.newId(),
+			id: instanceId(guid, ctx),
 			name: text(c, 'name') ?? '',
 			role: text(c, 'role') ?? '',
 			location: text(c, 'location') ?? '',
@@ -533,7 +560,7 @@ function life(ch: Node, ctx: MapContext) {
 	const calendar = list(ch, 'calendar', 'week').map((w) => {
 		const guid = text(w, 'guid');
 		return {
-			id: isGuid(guid) ? guid.toLowerCase() : ctx.newId(),
+			id: instanceId(guid, ctx),
 			year: int(w, 'year'),
 			month: int(w, 'month'),
 			week: int(w, 'week'),
@@ -603,4 +630,47 @@ export function mapCharacter(ch: Node, ctx: MapContext): Input {
 		burntStreetCred: int(ch, 'burntstreetcred'),
 		sources: [...sources, ...customData.map((d) => `custom:${d}`)]
 	};
+}
+
+/**
+ * Port of Chummer/Backend/Uniques/Tradition.cs: LegacyLoad, for files saved before traditions had
+ * their own node: <tradition> holds just the name ("Custom" takes <traditionname> and the
+ * character's spirit nodes), <stream> the technomancer's stream, and attribute names in the drain
+ * are wrapped in braces.
+ */
+function legacyTradition(ch: Node) {
+	const t = child(ch, 'tradition');
+	const sweep = (d: string | undefined) =>
+		d
+			?.replace(/\b(BOD|AGI|REA|STR|CHA|INT|LOG|WIL|EDG|MAG|RES|DEP|ESS)\b/g, '{$1}')
+			.replace('{MAG}Adept', '{MAGAdept}');
+	const own = t && !t.c?.length ? (t.t ?? '').trim() : '';
+	if (own) {
+		const custom = own === 'Custom';
+		return {
+			sourceId: '',
+			name: custom ? (text(ch, 'traditionname') ?? own) : own,
+			drain: sweep(opt(ch, 'traditiondrain')),
+			spirits: custom
+				? {
+						combat: opt(ch, 'spiritcombat'),
+						detection: opt(ch, 'spiritdetection'),
+						health: opt(ch, 'spirithealth'),
+						illusion: opt(ch, 'spiritillusion'),
+						manipulation: opt(ch, 'spiritmanipulation')
+					}
+				: {},
+			stream: false
+		};
+	}
+	const stream = opt(ch, 'stream');
+	if (stream && (!t || !t.c?.length))
+		return {
+			sourceId: '',
+			name: stream,
+			drain: sweep(opt(ch, 'streamfading')),
+			spirits: {},
+			stream: true
+		};
+	return undefined;
 }
