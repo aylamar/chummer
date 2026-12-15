@@ -372,38 +372,46 @@ export function applyCareerCommand(
 			if (!entry?.undo) throw new CommandError('That entry cannot be undone.');
 			const { kind, objectId } = entry.undo;
 			doc.expenses.splice(career.index, 1);
-			const lower = (n: number) => Math.max(0, n - 1);
+			// The target must still be there with something to take back; otherwise the entry came
+			// from Chummer (whose undo ids point at its own objects) or was already undone by hand.
+			const cannot = () =>
+				new CommandError('That entry cannot be undone here; change the character by hand.');
 			switch (kind) {
 				case 'ManualAdd':
 				case 'ManualSubtract':
 					break;
 				case 'ImproveAttribute': {
 					const a = doc.attributes[objectId as AttributeName];
-					if (a) a.karma = lower(a.karma);
+					if (!a?.karma) throw cannot();
+					a.karma -= 1;
 					break;
 				}
 				case 'ImproveSkill': {
 					const s =
 						doc.skills.find((x) => x.name === objectId) ??
 						doc.knowledgeSkills.find((x) => x.id === objectId);
-					if (s) s.karma = lower(s.karma);
+					if (!s?.karma) throw cannot();
+					s.karma -= 1;
 					break;
 				}
 				case 'ImproveSkillGroup': {
 					const g = doc.skillGroups.find((x) => x.name === objectId);
-					if (g) g.karma = lower(g.karma);
+					if (!g?.karma) throw cannot();
+					g.karma -= 1;
 					break;
 				}
-				case 'ImproveInitiateGrade':
+				case 'ImproveInitiateGrade': {
+					if (!doc.initiationGrades.some((g) => g.id === objectId)) throw cannot();
 					doc.initiationGrades = doc.initiationGrades.filter((g) => g.id !== objectId);
 					break;
+				}
 				default: {
 					const list = UNDO_KIND[kind];
-					if (!list) throw new CommandError(`Undo of ${kind} is not supported yet.`);
+					if (!list) throw cannot();
 					try {
 						doc = applyCommand(doc, { type: 'removeItem', kind: list, id: objectId }, ctx);
 					} catch {
-						/* the item was already removed: undo only the expense */
+						throw cannot();
 					}
 				}
 			}

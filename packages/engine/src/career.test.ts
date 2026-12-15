@@ -196,6 +196,34 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 			{ type: 'undoExpense', index: 99 }
 		];
 		for (const cmd of bad) expect(() => applyCareerCommand(doc, cmd, ctx)).toThrow(CommandError);
+
+		// Entries Chummer wrote point at its own object ids: undoing them would refund without
+		// taking anything back, so it is refused.
+		const undo = (kind: string, objectId: string) => ({
+			...doc,
+			expenses: [
+				...doc.expenses,
+				{
+					date: '',
+					amount: -10,
+					reason: 'x',
+					type: 'Karma' as const,
+					refund: false,
+					undo: { kind, objectId }
+				}
+			]
+		});
+		for (const [kind, id] of [
+			['ImproveAttribute', '0b4a8a1e-0000-4000-8000-000000000000'],
+			['ImproveSkill', 'Pistols'],
+			['ImproveSkillGroup', 'Firearms'],
+			['ImproveInitiateGrade', 'missing'],
+			['AddGear', 'missing'],
+			['AddQuality', 'missing']
+		])
+			expect(() =>
+				applyCareerCommand(undo(kind!, id!), { type: 'undoExpense', index: 2 }, ctx)
+			).toThrow(/cannot be undone here/);
 		const building = { ...doc, created: false };
 		expect(() =>
 			applyCareerCommand(building, { type: 'setIdentity', field: 'alias', value: 'x' }, ctx)
