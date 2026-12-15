@@ -8,6 +8,7 @@ import { parseXml, rootOf } from '@chummer/xml';
 import { createImprovements } from '../bonus.ts';
 import { improvement, type Improvement } from '../improvement.ts';
 import type { ImprovementSource, ImprovementType } from '../improvement-types.ts';
+import type { LimbWare } from '../limbs.ts';
 import '../handlers/index.ts';
 
 export const CHARACTERS_DIR = resolve(import.meta.dirname, '../../../../.fixtures/characters');
@@ -187,3 +188,36 @@ export function engineImprovements(ch: XmlNodeJson): {
 	}
 	return { improvements, warnings };
 }
+
+/** Saved attribute rows: choices, metatype limits and Chummer's total. */
+export function savedAttributes(ch: XmlNodeJson) {
+	const attrs =
+		ch.c?.find((c) => c.n === 'attributes')?.c?.filter((c) => c.n === 'attribute') ?? [];
+	return attrs.map((a) => ({
+		abbrev: text(a, 'name') ?? '',
+		category: text(a, 'metatypecategory') ?? '',
+		metatypeMin: num(a, 'metatypemin'),
+		metatypeMax: num(a, 'metatypemax'),
+		metatypeAugMax: num(a, 'metatypeaugmax'),
+		base: num(a, 'base'),
+		karma: num(a, 'karma'),
+		totalValue: num(a, 'totalvalue')
+	}));
+}
+
+/** The character's cyberware as the limb code needs it. */
+export function limbWare(ch: XmlNodeJson): LimbWare[] {
+	const toWare = (n: XmlNodeJson): LimbWare => ({
+		name: text(n, 'name') ?? '',
+		category: text(n, 'category') ?? '',
+		limbSlot: text(n, 'limbslot') ?? '',
+		limbSlotCount: num(n, 'limbslotcount', 1),
+		inheritAttributes: isTrue(text(n, 'inheritattributes')),
+		plugsIntoModularMount: text(n, 'plugsintomodularmount') ?? '',
+		rating: num(n, 'rating'),
+		children: (n.c?.find((c) => c.n === 'children')?.c ?? []).map(toWare)
+	});
+	return (ch.c?.find((c) => c.n === 'cyberwares')?.c ?? []).map(toWare);
+}
+
+export const characterText = text;
