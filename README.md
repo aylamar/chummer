@@ -4,23 +4,20 @@ A self-hosted, mobile-friendly, multi-user Shadowrun 5e character manager. It re
 [Chummer5a](https://github.com/chummer5a/chummer5a)'s XML rules data, including custom data
 folders and `amend_` files, and imports existing `.chum5` characters.
 
-> Status: early development. See the milestones in the project plan.
+Build characters on your phone with Priority, Sum to Ten, Karma or Life Module builds, play them
+in career mode with a karma and nuyen log, and share read-only sheets. One account per player, with
+admins who can see every character.
 
 ## Self-hosting
 
 ```sh
-cp .env.example .env    # set ORIGIN, BETTER_AUTH_SECRET and POSTGRES_PASSWORD
-docker compose up -d    # app on http://localhost:3000, Postgres 17 alongside
+cp .env.example .env    # set ORIGIN, BETTER_AUTH_SECRET, POSTGRES_PASSWORD and ADMIN_PASSWORD
+docker compose up -d    # app on http://localhost:3000, Postgres 17 and daily backups alongside
 ```
 
-The app runs database migrations on start. The first admin comes from `ADMIN_USERNAME` and
-`ADMIN_PASSWORD`, or from the one-time `/setup` page if those are not set. `REGISTRATION` controls
-sign-up: `invite` (default, admins create one-time links on the Users page), `open` or `closed`.
-
-Rules data is not bundled. After first login an admin opens Admin, Rules data, uploads a zip of
-Chummer's `data/` folder (and any `customdata/` folders), then creates a ruleset from them. Uploaded
-packs are stored under `DATA_DIR` (`/data` in the image, kept in the `datapacks` volume).
-`BODY_SIZE_LIMIT` caps request bodies; the image sets it to `100M` so uploads fit.
+Rules data is not bundled: an admin uploads a zip of Chummer's `data` folder after the first login.
+The [self-hosting guide](docs/self-hosting.md) covers setup, configuration, backups, restores and
+upgrades, and [importing characters](docs/importing.md) explains what an import keeps.
 
 ## Development
 
