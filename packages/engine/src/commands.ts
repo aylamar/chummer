@@ -26,6 +26,7 @@ import { resolveMentorChoices } from './mentors.ts';
 import { answerPrompt, itemPrompt } from './prompts.ts';
 import { requirementParent, requirementView } from './requirement-view.ts';
 import { requirementsMet } from './requirements.ts';
+import { processFilterOperation } from './filter.ts';
 import { allGear } from './foci.ts';
 import { buildSheet, type Sheet } from './sheet.ts';
 
@@ -796,6 +797,8 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 		case 'accessory': {
 			const w = findNested(doc.weapons, cmd.parentId ?? '', (x) => x.underbarrel)?.item;
 			if (!w) throw new CommandError('Pick the weapon to fit it to.');
+			if (!accessoryFits(w, node, ctx.rules))
+				throw new CommandError(`${rec.name} does not fit ${w.name}.`);
 			const options = accessoryMountOptions(w, node, ctx.rules);
 			const mount = cmd.mount ?? options[0];
 			if (!mount || !options.includes(mount))
@@ -918,32 +921,88 @@ export function spiritOptions(
 }
 
 /**
+ * The weapon's free accessory mounts. Port of Weapon.cs: GetAccessoryMounts: its accessory mounts,
+ * plus those its equipped accessories add, less those they use, then Internal and None. A weapon
+ * with no mounts at all has only None.
+ * CHUMMER: Chummer also takes the mounts of underbarrel weapons; this port does not store those.
+ */
+export function weaponAccessoryMounts(weapon: Weapon, rules: RulesIndex): Set<string> {
+	const wnode = rules.find('weapon', weapon.sourceId, weapon.name)?.node;
+	const slots = childNodes(childNode(wnode, 'accessorymounts'), 'mount').flatMap((m) =>
+		m.t ? [m.t] : []
+	);
+	const accessories = weapon.accessories.filter((a) => a.equipped);
+	const adds = accessories.map(
+		(a) => textOf(rules.find('accessory', a.sourceId, a.name)?.node, 'addmount') ?? ''
+	);
+	if (!slots.length && adds.every((m) => !m)) return new Set(['None']);
+	const count = new Map<string, number>();
+	const bump = (m: string, d: number) => count.set(m, (count.get(m) ?? 0) + d);
+	for (const m of slots) bump(m, 1);
+	accessories.forEach((a, i) => {
+		for (const m of adds[i]!.split('/').filter(Boolean)) bump(m, 1);
+		if (a.mount && count.has(a.mount)) bump(a.mount, -1);
+		if (a.extraMount && count.has(a.extraMount)) bump(a.extraMount, -1);
+	});
+	const free = new Set([...count].filter(([, n]) => n > 0).map(([m]) => m));
+	free.add('Internal');
+	free.add('None');
+	return free;
+}
+
+/**
  * The mounts an accessory can go on: its own mounts (split on "/") that the weapon has free, then
- * "None". Port of SelectWeaponAccessory.UpdateGearInfo with Weapon.GetAccessoryMountsAsync: the
- * weapon's accessory mounts, plus those its accessories add, less those its equipped accessories
- * use, plus Internal and None.
- * CHUMMER: CheckAccessoryRequirements (required and forbidden weapon details) is not applied yet.
+ * "None". Port of SelectWeaponAccessory.UpdateGearInfo.
  */
 export function accessoryMountOptions(
 	weapon: Weapon,
 	accessory: XmlNodeJson | undefined,
 	rules: RulesIndex
 ): string[] {
-	const wnode = rules.find('weapon', weapon.sourceId, weapon.name)?.node;
-	const count = new Map<string, number>();
-	const bump = (m: string, d: number) => count.set(m, (count.get(m) ?? 0) + d);
-	for (const m of childNodes(childNode(wnode, 'accessorymounts'), 'mount')) if (m.t) bump(m.t, 1);
-	for (const a of weapon.accessories) {
-		if (!a.equipped) continue;
-		const anode = rules.find('accessory', a.sourceId, a.name)?.node;
-		for (const m of (textOf(anode, 'addmount') ?? '').split('/').filter(Boolean)) bump(m, 1);
-		if (a.mount && count.has(a.mount)) bump(a.mount, -1);
-		if (a.extraMount && count.has(a.extraMount)) bump(a.extraMount, -1);
-	}
-	const free = new Set([...count].filter(([, n]) => n > 0).map(([m]) => m));
-	free.add('Internal');
-	free.add('None');
+	const free = weaponAccessoryMounts(weapon, rules);
 	const own = (textOf(accessory, 'mount') ?? '').split('/').filter(Boolean);
 	if (!own.includes('None')) own.push('None');
 	return own.filter((m) => free.has(m));
+}
+
+/**
+ * Whether an accessory fits a weapon: a free mount for it (and for its extra mount), and the
+ * weapon details it requires or forbids. Port of Weapon.cs: CheckAccessoryRequirements; its
+ * RequirementsMet call is made by addItem for every item.
+ */
+export function accessoryFits(
+	weapon: Weapon,
+	accessory: XmlNodeJson | undefined,
+	rules: RulesIndex
+): boolean {
+	if (!accessory) return false;
+	const mounts = [...weaponAccessoryMounts(weapon, rules)];
+	const split = (s: string | undefined) => new Set((s ?? '').split('/').filter(Boolean));
+	const possible = split(textOf(accessory, 'mount'));
+	const extra = split(textOf(accessory, 'extramount'));
+	let mountFound = possible.size === 0;
+	let extraFound = extra.size === 0;
+	if (!mountFound && !extraFound) {
+		const same = possible.size === extra.size && [...possible].every((m) => extra.has(m));
+		if (!same)
+			for (const m of mounts) {
+				if (possible.has(m)) {
+					if (!extra.has(m)) mountFound = true;
+				} else if (extra.has(m)) extraFound = true;
+				if (mountFound && extraFound) break;
+			}
+		if (!mountFound || !extraFound)
+			for (const m of mounts) {
+				if (!mountFound && possible.has(m)) mountFound = true;
+				else if (!extraFound && extra.has(m)) extraFound = true;
+				if (mountFound && extraFound) break;
+			}
+	} else if (!mountFound) mountFound = mounts.some((m) => possible.has(m));
+	else if (!extraFound) extraFound = mounts.some((m) => extra.has(m));
+	if (!mountFound || !extraFound) return false;
+	const wnode = rules.find('weapon', weapon.sourceId, weapon.name)?.node;
+	const forbidden = childNode(childNode(accessory, 'forbidden'), 'weapondetails');
+	if (forbidden && processFilterOperation(wnode, forbidden, false)) return false;
+	const required = childNode(childNode(accessory, 'required'), 'weapondetails');
+	return !required || processFilterOperation(wnode, required, false);
 }
