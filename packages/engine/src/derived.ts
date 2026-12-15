@@ -504,7 +504,8 @@ export function computeDerived(input: DerivedInput): DerivedValues {
 		liftAndCarry,
 		liftLimit,
 		carryLimit,
-		dodge: int('Dodge'),
+		// Port of Character.Dodge.
+		dodge: attr('REA') + attr('INT') + int('Dodge') + woundModifier + sustaining,
 		armor: computeArmor(input).value,
 		movement: {
 			ground: computeMovement(input, 'Ground'),

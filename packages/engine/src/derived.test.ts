@@ -90,7 +90,7 @@ describe('computeDerived', () => {
 			carryLimit: 30,
 			encumbrance: 0,
 			armor: 0,
-			dodge: 0
+			dodge: 8
 		});
 		expect(d.movement.ground).toEqual({ walk: 10, run: 20, sprint: 2 });
 		expect(d.movement.swim).toEqual({ walk: 4, run: 0, sprint: 1 });
@@ -145,7 +145,7 @@ describe('computeDerived', () => {
 			judgeIntentionsResist: 10,
 			memory: 9,
 			liftAndCarry: 8,
-			dodge: 1
+			dodge: 9
 		});
 	});
 

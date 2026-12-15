@@ -220,6 +220,8 @@ export interface Sheet {
 	identity: Character['identity'];
 }
 
+const DRAIN_ATTRIBUTE = /\{?\b(BOD|AGI|REA|STR|CHA|INT|LOG|WIL|EDG|MAGAdept|MAG|RES|DEP)\b\}?/g;
+
 const KNOWLEDGE_ATTRIBUTE: Record<string, string> = {
 	Academic: 'LOG',
 	Professional: 'LOG',
@@ -757,8 +759,9 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 						: 'Aspected';
 		const tNode = doc.tradition ? record('tradition', doc.tradition) : undefined;
 		const drainAttributes = doc.tradition?.drain ?? textOf(tNode, 'drain');
+		// Saved characters may write "WIL + CHA" where the data has "{WIL} + {CHA}".
 		const drainPool = drainAttributes
-			? numeric(drainAttributes.replace(/\{(\w+)\}/g, (_, a: string) => String(attrTotal(a)))) +
+			? numeric(drainAttributes.replace(DRAIN_ATTRIBUTE, (_, a: string) => String(attrTotal(a)))) +
 				valueOf(list, doc.resEnabled ? 'FadingResistance' : 'DrainResistance', o).value
 			: undefined;
 		const spellSkill = (category: string, alchemical: boolean) =>

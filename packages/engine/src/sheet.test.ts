@@ -183,7 +183,7 @@ describe.skipIf(!haveCharacters)('buildSheet with the Chummer data', () => {
 			technomancer: true,
 			attributes: attrs({ RES: 5, LOG: 4 }),
 			skills: [{ sourceId: '', name: 'Software', base: 4 }],
-			tradition: { name: 'Default', drain: '{WIL} + {RES}' },
+			tradition: { name: 'Default', drain: 'WIL + RES' },
 			complexForms: [{ id: 'cf1', sourceId: '', name: 'Puppeteer' }]
 		});
 		expect(techno.magic!.kind).toBe('Technomancer');
