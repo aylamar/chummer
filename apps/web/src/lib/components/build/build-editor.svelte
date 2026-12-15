@@ -343,10 +343,15 @@
 					title="Lifestyles"
 					kind="lifestyle"
 					addLabel="Add lifestyle"
+					child={{ kind: 'lifestyleQuality', label: 'Quality' }}
 					rows={sheet.lifestyles.map((l) => ({
 						id: l.id,
 						name: l.name,
-						detail: `${l.cost.toLocaleString('en-US')}¥ a month`
+						detail: `${l.cost.toLocaleString('en-US', { maximumFractionDigits: 2 })}¥ a month`,
+						children: (doc.lifestyles.find((d) => d.id === l.id)?.qualities ?? []).map((q) => ({
+							id: q.id,
+							name: q.extra ? `${q.name} (${q.extra})` : q.name
+						}))
 					}))}
 				/>
 				<p class="text-sm text-muted-foreground">Essence {Number(sheet.essence.toFixed(2))}</p>

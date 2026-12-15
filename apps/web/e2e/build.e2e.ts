@@ -303,6 +303,11 @@ test('limbs go on a side and items the character may not take are marked', async
 	await page.getByTestId('items-cyberware').getByLabel('Prototype').check();
 	await settled(page);
 	await expect(page.getByTestId('items-cyberware')).toContainText(/Left · Standard · 0 essence/);
+	// Lifestyle qualities change the monthly cost.
+	await pick(page, 'Add lifestyle', 'Low');
+	await pick(page, 'Add quality to Low', 'Cramped');
+	await expect(page.getByRole('list', { name: 'Qualities on Low' })).toContainText('Cramped');
+	await expect(page.getByTestId('items-lifestyle')).toContainText('1,800¥ a month');
 });
 
 test('bind a spirit and bond a focus', async ({ page }) => {

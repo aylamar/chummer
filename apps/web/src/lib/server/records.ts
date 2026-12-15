@@ -3,6 +3,8 @@
 import { ITEM_SOURCES, textOf, type ItemKind, type RulesIndex } from '@chummer/data';
 import {
 	accessoryFits,
+	lifestyleQualityAllowed,
+	requirementNode,
 	allowedSides,
 	itemPrompt,
 	lifeModuleChoices,
@@ -51,6 +53,7 @@ export const PICKER_KINDS = [
 	'armorMod',
 	'vehicleMod',
 	'lifestyle',
+	'lifestyleQuality',
 	'martialArt',
 	'mentorSpirit',
 	'skill',
@@ -118,6 +121,8 @@ export function listRecords(
 			if (books.size && r.source && !books.has(r.source)) continue;
 			if (textOf(r.node, 'hide') !== undefined) continue;
 			if (weapon && !accessoryFits(weapon, r.node, rules)) continue;
+			// Standard lifestyles list core qualities and contracts, as Chummer's picker does.
+			if (kind === 'lifestyleQuality' && !lifestyleQualityAllowed(r.node)) continue;
 			out.push({
 				id: r.id,
 				name: r.name,
@@ -139,7 +144,10 @@ export function listRecords(
 										: undefined
 							})
 						: undefined,
-				unmet: view && !CHECKLESS.has(kind) ? unmetReasons(r.node, view, parent) : undefined
+				unmet:
+					view && !CHECKLESS.has(kind)
+						? unmetReasons(requirementNode(kind, r.node), view, parent)
+						: undefined
 			});
 		}
 		// A metatype in metatypes.xml hides critters with the same name.

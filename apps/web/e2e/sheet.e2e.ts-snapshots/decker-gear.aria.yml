@@ -132,5 +132,5 @@
   - paragraph: Handling 3 · Speed 3 · Accel 1 · Body 4 · Armor 4 · Pilot 3 · Sensor 8
   - heading "Lifestyles(2)" [level=3]
   - list:
-    - listitem: /Redmond \(Medium\) 1 mo · \d+,\d+¥\/mo/
+    - listitem: /Redmond \(Medium\) 1 mo · \d+,\d+(\.\d+)?¥\/mo/
     - listitem: /Grannies House 'Hollywood' \(Bolt Hole\) 1 mo · \d+,\d+¥\/mo/

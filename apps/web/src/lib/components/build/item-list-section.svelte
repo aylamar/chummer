@@ -141,8 +141,8 @@
 				{#if child && r.children?.length}
 					<ul
 						class="w-full space-y-1 border-l-2 pl-3"
-						aria-label="{child.label === 'Accessory'
-							? 'Accessories'
+						aria-label="{child.label.endsWith('y')
+							? `${child.label.slice(0, -1)}ies`
 							: `${child.label}s`} on {r.name}"
 					>
 						{#each r.children as c (c.id)}
