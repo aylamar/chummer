@@ -482,7 +482,7 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 		'Foci',
 		doc.foci.reduce((n, f) => {
 			const g = gearById.get(f.gearId);
-			return n + (g ? focusBindingKarma(g, k.foci) : 0);
+			return n + (g ? focusBindingKarma(g, k.foci, ctx.improvements) : 0);
 		}, 0)
 	);
 	const spiritCost = spiritKarma(doc, k);

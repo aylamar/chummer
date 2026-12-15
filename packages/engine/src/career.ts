@@ -386,7 +386,11 @@ export function applyCareerCommand(
 			const gear = allGear(next).find((g) => g.id === career.gearId)!;
 			spend(next, ctx, {
 				type: 'Karma',
-				cost: focusBindingKarma(gear, buildSettings(doc, rules).karma.foci),
+				cost: focusBindingKarma(
+					gear,
+					buildSettings(doc, rules).karma.foci,
+					collectImprovements(next, rules).improvements
+				),
 				reason: `Bond ${gear.name}`,
 				undo: { kind: 'BindFocus', objectId: gear.id }
 			});

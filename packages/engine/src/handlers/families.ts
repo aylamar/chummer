@@ -74,3 +74,16 @@ for (const [name, [type, improved]] of Object.entries(NAMED_HANDLERS))
 	registerHandler(name, (node, ctx) =>
 		ctx.add(type, improved, { value: ctx.dec(innerText(node)) })
 	);
+
+// Port of AddImprovementCollection.cs: focusbindingkarmacost and focusbindingkarmamultiplier: the
+// focus name, the value, and <extracontains> as the target.
+for (const [name, type] of [
+	['focusbindingkarmacost', 'FocusBindingKarmaCost'],
+	['focusbindingkarmamultiplier', 'FocusBindingKarmaMultiplier']
+] as const)
+	registerHandler(name, (node, ctx) =>
+		ctx.add(type, textIn(node, 'name') ?? '', {
+			value: ctx.dec(textIn(node, 'val')),
+			target: textIn(node, 'extracontains') ?? ''
+		})
+	);

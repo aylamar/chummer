@@ -6,6 +6,7 @@ import { newCharacter, type Character, type Gear } from './character.ts';
 import { collectImprovements } from './collect.ts';
 import { applyCommands, CommandError, spiritOptions, type Command } from './commands.ts';
 import { focusBindingKarma, spiritKarma } from './foci.ts';
+import type { Improvement } from './improvement.ts';
 import { buildSheet } from './sheet.ts';
 import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
 
@@ -19,6 +20,24 @@ describe('focus and spirit karma', () => {
 		expect(focusBindingKarma(gear('Weapon Focus, Individualized, Complete', 2), mult)).toBe(4);
 		expect(focusBindingKarma(gear('Weapon Focus, Individualized, Partial', 2), mult)).toBe(5);
 		expect(focusBindingKarma(gear('Mystery Focus', 4), mult)).toBe(4);
+	});
+	it('applies focus binding improvements, matching a target against the extra', () => {
+		const imp = (type: string, value: number, target = '', enabled = true) =>
+			({ type, improvedName: 'Power Focus', value, target, enabled }) as Improvement;
+		const focus = { ...gear('Power Focus', 2), extra: 'Agility' } as Gear;
+		expect(focusBindingKarma(focus, mult, [imp('FocusBindingKarmaCost', -2)])).toBe(10);
+		expect(focusBindingKarma(focus, mult, [imp('FocusBindingKarmaMultiplier', -1)])).toBe(10);
+		expect(
+			focusBindingKarma(focus, mult, [imp('FocusBindingKarmaCost', -2, 'Agility, Body')])
+		).toBe(10);
+		expect(focusBindingKarma(focus, mult, [imp('FocusBindingKarmaCost', -2, 'Logic')])).toBe(12);
+		expect(focusBindingKarma(focus, mult, [imp('FocusBindingKarmaCost', -2, '', false)])).toBe(12);
+		expect(
+			focusBindingKarma(gear('Power Focus', 2), mult, [imp('FocusBindingKarmaCost', -2, 'Agility')])
+		).toBe(12);
+		expect(
+			focusBindingKarma(gear('Weapon Focus', 2), mult, [imp('FocusBindingKarmaCost', -2)])
+		).toBe(6);
 	});
 	it('charges services, and Force for fettered spirits', () => {
 		const doc = {

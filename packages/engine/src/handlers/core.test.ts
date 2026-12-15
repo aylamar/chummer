@@ -191,6 +191,26 @@ describe('combat and other handlers', () => {
 		]);
 	});
 
+	it('focus binding karma cost and multiplier', () => {
+		const node = (n: string, extra?: string) =>
+			el(n, [
+				el('name', 'Qi Focus'),
+				el('val', '-2'),
+				...(extra ? [el('extracontains', extra)] : [])
+			]);
+		expect(imps(node('focusbindingkarmacost', 'Improved Ability (skill) (Pistols)'))).toEqual([
+			{
+				type: 'FocusBindingKarmaCost',
+				name: 'Qi Focus',
+				value: -2,
+				target: 'Improved Ability (skill) (Pistols)'
+			}
+		]);
+		expect(imps(node('focusbindingkarmamultiplier'))).toEqual([
+			{ type: 'FocusBindingKarmaMultiplier', name: 'Qi Focus', value: -2 }
+		]);
+	});
+
 	it('initiative dice use the element name as unique name', () => {
 		expect(imps(el('initiativepass', '2'))).toEqual([
 			{ type: 'InitiativeDice', name: '', uniqueName: 'initiativepass', value: 2 }

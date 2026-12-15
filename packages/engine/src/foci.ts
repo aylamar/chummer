@@ -2,6 +2,7 @@
 // Bonding foci and binding spirits at creation: their karma.
 import { standardRound } from '@chummer/expr';
 import type { Character, Gear } from './character.ts';
+import type { Improvement } from './improvement.ts';
 
 /** Settings key of each focus type's karma multiplier (CharacterSettings.Karma...Focus). */
 export const FOCUS_KARMA_KEYS: Record<string, string> = {
@@ -41,9 +42,14 @@ export function allGear(doc: Character): Gear[] {
 /**
  * Karma to bond a focus. Port of Chummer/Backend/Uniques/Focus.cs: BindingKarmaCost: the focus's
  * rating times its type's multiplier; individualized foci cost 1 or 2 less.
- * CHUMMER: FocusBindingKarmaCost and FocusBindingKarmaMultiplier improvements are not applied yet.
+ * FocusBindingKarmaCost and FocusBindingKarmaMultiplier improvements for the focus name change it;
+ * one with a target applies only to a focus whose extra the target contains.
  */
-export function focusBindingKarma(gear: Gear, multipliers: Record<string, number>): number {
+export function focusBindingKarma(
+	gear: Gear,
+	multipliers: Record<string, number>,
+	improvements: readonly Improvement[] = []
+): number {
 	let name = gear.name;
 	let extra = 0;
 	if (name.endsWith(', Individualized, Complete')) {
@@ -57,7 +63,14 @@ export function focusBindingKarma(gear: Gear, multipliers: Record<string, number
 	if (paren > -1) name = name.slice(0, paren - 1);
 	const comma = name.indexOf(',');
 	if (comma > -1) name = name.slice(0, comma);
-	const multiplier = multipliers[name] ?? 1;
+	let multiplier = multipliers[name] ?? 1;
+	const focusExtra = gear.extra?.trim() ?? '';
+	for (const i of improvements) {
+		if (i.improvedName !== name || !i.enabled) continue;
+		if (i.target && (!focusExtra || !i.target.includes(focusExtra))) continue;
+		if (i.type === 'FocusBindingKarmaCost') extra += i.value;
+		else if (i.type === 'FocusBindingKarmaMultiplier') multiplier += i.value;
+	}
 	return standardRound(gear.rating * multiplier + extra);
 }
 
