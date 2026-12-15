@@ -2,6 +2,7 @@
 // Rules records for the pickers: a short summary of each record of one kind, searchable.
 import { ITEM_SOURCES, textOf, type ItemKind, type RulesIndex } from '@chummer/data';
 import {
+	accessoryFits,
 	itemPrompt,
 	lifeModuleChoices,
 	lifeModuleNode,
@@ -93,6 +94,11 @@ export function listRecords(
 	const doc = opts.doc;
 	const view = doc && (opts.view ?? requirementView(doc, rules));
 	const parent = doc && requirementParent(doc, rules, kind, opts.parentId);
+	// Accessories that do not fit the weapon are left out, as Chummer's accessory list does.
+	const weapon =
+		doc && opts.parentId && kind === 'accessory'
+			? findWeapon(doc.weapons, opts.parentId)
+			: undefined;
 	const parentSide =
 		doc && opts.parentId && (kind === 'cyberware' || kind === 'bioware')
 			? findWare(doc.cyberware, opts.parentId)?.location
@@ -110,6 +116,7 @@ export function listRecords(
 			if (opts.category && kind !== 'mentorSpirit' && r.category !== opts.category) continue;
 			if (books.size && r.source && !books.has(r.source)) continue;
 			if (textOf(r.node, 'hide') !== undefined) continue;
+			if (weapon && !accessoryFits(weapon, r.node, rules)) continue;
 			out.push({
 				id: r.id,
 				name: r.name,
@@ -156,6 +163,18 @@ function findWare(
 	for (const w of list) {
 		if (w.id === id) return w;
 		const hit = findWare(w.children, id);
+		if (hit) return hit;
+	}
+	return undefined;
+}
+
+function findWeapon(
+	list: Character['weapons'],
+	id: string
+): Character['weapons'][number] | undefined {
+	for (const w of list) {
+		if (w.id === id) return w;
+		const hit = findWeapon(w.underbarrel, id);
 		if (hit) return hit;
 	}
 	return undefined;
