@@ -129,6 +129,13 @@ docker compose up -d --build
 
 Migrations run on start. Take a backup first.
 
+## Capacity
+
+A load test of the production build (one Node.js process), with 50 connections requesting as fast as they
+could for 15 seconds, served about 75 full character sheets a second (median 650 ms under that
+load) and about 100 picker searches a second. A group of 50 players browsing normally stays well
+under that.
+
 ## Health checks
 
 `GET /healthz` answers `{"ok":true}` when the app and its database are up. Docker uses it for the
