@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Collect the improvements of a character document: run the bonus of every item that applies.
+// Port of the way Chummer recreates improvements when it loads a character
+// (Chummer/Backend/Characters/Character.cs: the Create calls of each item, and
+// ImprovementManager.CreateImprovements).
+import { childNode, type ItemKind, type RulesIndex, type XmlNodeJson } from '@chummer/data';
+import { createImprovements, type BonusInput } from './bonus.ts';
+import type { Character, Cyberware, Gear } from './character.ts';
+import type { Improvement } from './improvement.ts';
+import type { ImprovementSource } from './improvement-types.ts';
+import './handlers/index.ts';
+
+export interface CollectResult {
+	improvements: Improvement[];
+	warnings: string[];
+}
+
+interface Item {
+	id: string;
+	sourceId?: string;
+	name: string;
+	extra?: string;
+	snapshot?: unknown;
+}
+
+/**
+ * Every improvement the character's items grant. Items that are not equipped (gear, armor) and
+ * powers with no levels grant nothing. Interactive choices are answered by each item's extra.
+ */
+export function collectImprovements(doc: Character, rules: RulesIndex): CollectResult {
+	const improvements: Improvement[] = [];
+	const warnings: string[] = [];
+	const lookup = (file: string, nameOrId: string) => rules.record(file, nameOrId)?.node;
+	const flags: BonusInput['flags'] = {
+		adept: doc.adept,
+		magician: doc.magician,
+		technomancer: doc.technomancer,
+		mag: doc.magEnabled,
+		res: doc.resEnabled
+	};
+	const recordOf = (kind: ItemKind, it: Item) =>
+		(rules.find(kind, it.sourceId ?? '', it.name)?.node ??
+			(it.snapshot as XmlNodeJson | undefined)) as XmlNodeJson | undefined;
+	const run = (
+		kind: ItemKind,
+		source: ImprovementSource,
+		it: Item,
+		rating = 1,
+		wireless = false,
+		blocks: string[] = ['bonus']
+	) => {
+		const node = recordOf(kind, it);
+		if (!node) return;
+		for (const b of wireless ? [...blocks, 'wirelessbonus'] : blocks) {
+			const bonus = childNode(node, b);
+			if (!bonus) continue;
+			const r = createImprovements(bonus, {
+				source,
+				sourceName: it.id,
+				rating,
+				friendlyName: it.name,
+				forcedValue: it.extra ?? '',
+				lookup,
+				flags
+			});
+			improvements.push(...r.improvements);
+			warnings.push(...r.warnings);
+		}
+	};
+
+	// Port of Quality.Create: the first instance of a quality also gets its <firstlevelbonus>.
+	const seen = new Set<string>();
+	for (const q of doc.qualities) {
+		const first = !seen.has(q.name);
+		seen.add(q.name);
+		run('quality', 'Quality', q, 1, false, first ? ['firstlevelbonus', 'bonus'] : ['bonus']);
+	}
+	for (const p of doc.powers) if (p.rating > 0) run('power', 'Power', p, p.rating);
+	for (const c of doc.critterPowers) run('critterPower', 'CritterPower', c, c.rating || 1);
+	for (const m of doc.martialArts) {
+		run('martialArt', 'MartialArt', m);
+		for (const t of m.techniques) run('technique', 'MartialArtTechnique', t);
+	}
+	for (const m of doc.metamagics)
+		run(m.kind === 'Echo' ? 'echo' : 'metamagic', m.kind === 'Echo' ? 'Echo' : 'Metamagic', m);
+	for (const a of doc.arts) run('art', 'Art', a);
+	for (const e of doc.enhancements) run('enhancement', 'Enhancement', e);
+	for (const m of doc.mentorSpirits) run('mentorSpirit', 'MentorSpirit', m);
+	for (const s of doc.spells) run('spell', 'Spell', s);
+	for (const c of doc.complexForms) run('complexForm', 'ComplexForm', c);
+	for (const p of doc.aiPrograms) run('aiProgram', 'AIProgram', p);
+
+	const gear = (g: Gear) => {
+		if (!g.equipped) return;
+		run('gear', 'Gear', g, g.rating || 1, g.wirelessOn);
+		for (const c of g.children) gear(c);
+	};
+	const ware = (w: Cyberware) => {
+		run(w.kind === 'Bioware' ? 'bioware' : 'cyberware', w.kind, w, w.rating || 1, w.wirelessOn);
+		for (const c of w.children) ware(c);
+		for (const g of w.gear) gear(g);
+	};
+	for (const w of doc.cyberware) ware(w);
+	for (const a of doc.armor) {
+		if (!a.equipped) continue;
+		run('armor', 'Armor', a, a.rating || 1, a.wirelessOn);
+		for (const m of a.mods)
+			if (m.equipped) run('armorMod', 'ArmorMod', m, m.rating || 1, m.wirelessOn);
+		for (const g of a.gear) gear(g);
+	}
+	for (const w of doc.weapons)
+		for (const a of w.accessories)
+			if (a.equipped) run('accessory', 'WeaponAccessory', a, a.rating || 1, a.wirelessOn);
+	for (const g of doc.gear) gear(g);
+	return { improvements, warnings };
+}

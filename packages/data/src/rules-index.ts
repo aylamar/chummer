@@ -84,6 +84,20 @@ export class RulesIndex {
 		}
 		return undefined;
 	}
+	/** A record of a file by id, or else by name, in any section. */
+	record(file: string, nameOrId: string): DataRecord | undefined {
+		const sections = this.bundle.files[file];
+		if (!sections) return undefined;
+		for (const section of Object.keys(sections)) {
+			const r = this.byId.get(`${file}|${section}|${nameOrId.toLowerCase()}`);
+			if (r) return r;
+		}
+		for (const section of Object.keys(sections)) {
+			const r = this.byName.get(`${file}|${section}|${nameOrId}`);
+			if (r) return r;
+		}
+		return undefined;
+	}
 	/** Name of a record by id in any section of a file. */
 	nameById(file: string, id: string): string | undefined {
 		const sections = this.bundle.files[file];

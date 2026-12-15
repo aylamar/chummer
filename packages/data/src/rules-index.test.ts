@@ -34,6 +34,12 @@ describe('RulesIndex', () => {
 		expect(ix.find('metatype', '', 'Spirit of Air')?.id).toBe('ccc-3');
 		expect(ix.find('weapon', '', 'Nothing')).toBeUndefined();
 	});
+	it('finds a record of a file by id or name', () => {
+		expect(ix.record('weapons.xml', 'BBB-2')?.name).toBe('Smartgun System, Internal');
+		expect(ix.record('weapons.xml', 'Ares Predator V')?.id).toBe('AAA-1');
+		expect(ix.record('weapons.xml', 'nothing')).toBeUndefined();
+		expect(ix.record('gear.xml', 'x')).toBeUndefined();
+	});
 	it('names a record by id in any section of a file', () => {
 		expect(ix.nameById('weapons.xml', 'BBB-2')).toBe('Smartgun System, Internal');
 		expect(ix.nameById('weapons.xml', 'zzz')).toBeUndefined();
