@@ -19,6 +19,7 @@ import { lifeModuleNode } from './lifemodules.ts';
 import { overCapacity } from './capacity.ts';
 import { allGear, FOCUS_KARMA_KEYS, focusBindingKarma, spiritKarma } from './foci.ts';
 import type { Sheet } from './sheet.ts';
+import { roundAwayFromZero } from './essence.ts';
 
 export interface KarmaCosts {
 	attribute: number;
@@ -488,6 +489,21 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 		const over = overCapacity(doc, rules);
 		if (over.length) problems.push(`Over capacity: ${over.join(', ')}.`);
 	}
+	// Port of CharacterCreate.cs: ValidateCharacter (essence, tradition, languages, specializations).
+	const minEssence = 0.01;
+	if (sheet.essence < minEssence)
+		problems.push(
+			`Essence ${sheet.essence} is too low: free up ${roundAwayFromZero(minEssence - sheet.essence, 2)} essence.`
+		);
+	// CHUMMER: a technomancer with no stream uses the Default stream, so only magic needs a pick.
+	if (doc.magEnabled && !doc.tradition) problems.push('Pick a tradition.');
+	const natives = doc.knowledgeSkills.filter((s) => s.native).length;
+	const nativeLimit = 1 + Math.round(valueOf(ctx.improvements, 'NativeLanguageLimit').value);
+	if (natives > nativeLimit)
+		problems.push(`${natives} native languages, more than ${nativeLimit}.`);
+	const multiSpec = doc.skills.filter((s) => s.specializations.length > 1).map((s) => s.name);
+	if (multiSpec.length)
+		problems.push(`Only one specialization per skill at creation: ${multiSpec.join(', ')}.`);
 	const pp = sheet.magic?.powerPoints;
 	if (pp && pp.used > pp.available)
 		problems.push(`Adept powers use ${pp.used} power points, more than ${pp.available}.`);

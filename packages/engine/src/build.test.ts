@@ -118,4 +118,34 @@ describe.skipIf(!haveCharacters)('checkBuild', () => {
 		expect(t).toContain('power points');
 		expect(t).toContain('Pistols is above rating 6');
 	});
+
+	it('checks tradition, essence, native languages and specializations', () => {
+		const d = newCharacter({ buildMethod: 'Priority', metatype: human });
+		const t = text(d, [
+			{ type: 'setPriority', category: 'special', value: 'C' },
+			{ type: 'setTalent', talent: 'Adept' },
+			{ type: 'addKnowledgeSkill', name: 'English', kind: 'Language', native: true },
+			{ type: 'addKnowledgeSkill', name: 'Japanese', kind: 'Language', native: true },
+			{ type: 'setSkill', name: 'Pistols', base: 3 },
+			{ type: 'addSpecialization', skill: 'Pistols', name: 'Revolvers' },
+			{ type: 'addSpecialization', skill: 'Pistols', name: 'Semi-Automatics' },
+			{ type: 'addItem', kind: 'cyberware', name: 'Obvious Full Arm', extra: 'Left' },
+			{ type: 'addItem', kind: 'cyberware', name: 'Obvious Full Arm', extra: 'Right' },
+			{ type: 'addItem', kind: 'cyberware', name: 'Obvious Full Leg', extra: 'Left' },
+			{ type: 'addItem', kind: 'cyberware', name: 'Obvious Full Leg', extra: 'Right' },
+			{ type: 'addItem', kind: 'cyberware', name: 'Obvious Torso' },
+			{ type: 'addItem', kind: 'cyberware', name: 'Bone Lacing (Titanium)' }
+		]);
+		expect(t).toContain('Pick a tradition.');
+		expect(t).toContain('2 native languages, more than 1.');
+		expect(t).toContain('Only one specialization per skill at creation: Pistols.');
+		expect(t).toMatch(/Essence -?[\d.]+ is too low/);
+		const fine = text(d, [
+			{ type: 'setPriority', category: 'special', value: 'C' },
+			{ type: 'setTalent', talent: 'Adept' },
+			{ type: 'setTradition', name: 'Hermetic' },
+			{ type: 'addKnowledgeSkill', name: 'English', kind: 'Language', native: true }
+		]);
+		expect(fine).not.toMatch(/tradition|native|specialization|Essence/);
+	});
 });
