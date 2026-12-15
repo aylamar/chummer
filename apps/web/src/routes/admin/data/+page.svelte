@@ -1,0 +1,289 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import { Alert, Button, Card, Field, Sheet } from '#lib/components/ui/index.ts';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+	let uploading = $state(false);
+
+	type RS = (typeof data.rulesets)[number];
+	let editing = $state<RS | 'new' | null>(null);
+	const editingRs = $derived(editing && editing !== 'new' ? editing : null);
+	let selectedCustom = $state<string[]>([]);
+	let reportFor = $state<RS | null>(null);
+
+	const basePacks = $derived(data.packs.filter((p) => p.kind === 'base'));
+	const customPacks = $derived(data.packs.filter((p) => p.kind === 'custom'));
+	const packName = (id: string) => data.packs.find((p) => p.id === id)?.name ?? 'missing pack';
+
+	function openEditor(rs: RS | 'new') {
+		editing = rs;
+		selectedCustom = rs === 'new' ? [] : [...rs.customPackIds];
+	}
+	function move(id: string, by: number) {
+		const i = selectedCustom.indexOf(id);
+		const j = i + by;
+		if (i < 0 || j < 0 || j >= selectedCustom.length) return;
+		const next = [...selectedCustom];
+		[next[i], next[j]] = [next[j], next[i]];
+		selectedCustom = next;
+	}
+	function toggle(id: string, on: boolean) {
+		selectedCustom = on ? [...selectedCustom, id] : selectedCustom.filter((x) => x !== id);
+	}
+</script>
+
+<svelte:head><title>Rules data · Admin · Chummer Web</title></svelte:head>
+
+<section class="space-y-6">
+	{#if form?.message}
+		<Alert variant={form.ok ? 'success' : 'error'}>{form.message}</Alert>
+	{/if}
+
+	<div class="space-y-3">
+		<h1 class="text-2xl font-semibold">Rules data</h1>
+		<p class="text-sm text-muted-foreground">
+			Upload a zip of Chummer's <code>data</code> folder (the base data), and optionally custom data
+			folders from Chummer's <code>customdata</code> folder. Then build a ruleset from them.
+		</p>
+		<Card>
+			<form
+				method="POST"
+				action="?/upload"
+				enctype="multipart/form-data"
+				class="flex flex-col gap-3 sm:flex-row sm:items-end"
+				use:enhance={() => {
+					uploading = true;
+					return async ({ update }) => {
+						await update();
+						uploading = false;
+					};
+				}}
+			>
+				<label class="flex-1 space-y-1.5 text-sm font-medium">
+					<span>Zip file</span>
+					<input
+						type="file"
+						name="file"
+						accept=".zip,application/zip"
+						required
+						class="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-2 file:text-foreground"
+					/>
+				</label>
+				<Button type="submit" disabled={uploading}>{uploading ? 'Uploading…' : 'Upload'}</Button>
+			</form>
+		</Card>
+	</div>
+
+	<div class="space-y-2">
+		<h2 class="text-lg font-semibold">Data packs</h2>
+		<ul class="divide-y rounded-xl border bg-card" data-testid="pack-list">
+			{#each data.packs as p (p.id)}
+				<li class="flex items-start gap-3 p-3">
+					<div class="min-w-0 flex-1">
+						<p class="font-medium">
+							{p.name}
+							<span class="ml-1 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+								{p.kind === 'base' ? 'base data' : 'custom'}
+							</span>
+						</p>
+						{#if p.description}<p class="text-sm text-muted-foreground">{p.description}</p>{/if}
+						<p class="text-xs text-muted-foreground">
+							{p.fileCount} files{p.version ? ` · version ${p.version}` : ''} · uploaded {p.uploadedAt.toLocaleDateString()}
+						</p>
+					</div>
+					<form method="POST" action="?/deletePack" use:enhance>
+						<input type="hidden" name="id" value={p.id} />
+						<Button size="sm" variant="ghost" type="submit">Delete</Button>
+					</form>
+				</li>
+			{:else}
+				<li class="p-3 text-sm text-muted-foreground">No data uploaded yet.</li>
+			{/each}
+		</ul>
+	</div>
+
+	<div class="space-y-2">
+		<div class="flex items-center justify-between">
+			<h2 class="text-lg font-semibold">Rulesets</h2>
+			<Button size="sm" onclick={() => openEditor('new')} disabled={!basePacks.length}>
+				New ruleset
+			</Button>
+		</div>
+		<ul class="divide-y rounded-xl border bg-card" data-testid="ruleset-list">
+			{#each data.rulesets as r (r.id)}
+				<li class="space-y-2 p-3">
+					<div class="flex flex-wrap items-center gap-2">
+						<p class="flex-1 font-medium">
+							{r.name}
+							{#if r.isDefault}<span
+									class="ml-1 rounded bg-accent px-1.5 py-0.5 text-xs text-accent-foreground"
+								>
+									default
+								</span>{/if}
+						</p>
+						<Button size="sm" variant="outline" onclick={() => openEditor(r)}>Edit</Button>
+						{#if r.report}
+							<Button size="sm" variant="outline" onclick={() => (reportFor = r)}>Report</Button>
+						{/if}
+						<form method="POST" action="?/compile" use:enhance>
+							<input type="hidden" name="id" value={r.id} />
+							<Button size="sm" variant="outline" type="submit">Compile</Button>
+						</form>
+						<form method="POST" action="?/deleteRuleset" use:enhance>
+							<input type="hidden" name="id" value={r.id} />
+							<Button size="sm" variant="ghost" type="submit">Delete</Button>
+						</form>
+					</div>
+					<p class="text-xs text-muted-foreground">
+						{packName(r.basePackId)}{#each r.customPackIds as c (c)}
+							+ {packName(c)}{/each}
+						· {r.enabledBooks.length ? `${r.enabledBooks.length} books` : 'all books'}
+						· {r.defaultBuildMethod}
+						· {r.report ? `${r.report.records.toLocaleString()} records` : 'not compiled'}
+					</p>
+				</li>
+			{:else}
+				<li class="p-3 text-sm text-muted-foreground">
+					{basePacks.length ? 'No rulesets yet.' : 'Upload base data first.'}
+				</li>
+			{/each}
+		</ul>
+	</div>
+</section>
+
+<Sheet
+	open={editing !== null}
+	title={editingRs ? `Edit ${editingRs.name}` : 'New ruleset'}
+	onOpenChange={(o: boolean) => {
+		if (!o) editing = null;
+	}}
+>
+	{#if editing}
+		<form
+			method="POST"
+			action="?/saveRuleset"
+			class="space-y-4"
+			use:enhance={() =>
+				async ({ result, update }) => {
+					await update();
+					if (result.type === 'success') editing = null;
+				}}
+		>
+			{#if editingRs}<input type="hidden" name="id" value={editingRs.id} />{/if}
+			<Field label="Name" name="name" required value={editingRs?.name ?? 'Shadowrun 5'} />
+			<label class="block space-y-1.5 text-sm font-medium">
+				<span>Base data</span>
+				<select
+					name="basePackId"
+					class="w-full rounded-md border-input bg-background text-sm"
+					required
+				>
+					{#each basePacks as p (p.id)}
+						<option value={p.id} selected={editingRs?.basePackId === p.id}>{p.name}</option>
+					{/each}
+				</select>
+			</label>
+			<label class="block space-y-1.5 text-sm font-medium">
+				<span>Default build method</span>
+				<select
+					name="defaultBuildMethod"
+					class="w-full rounded-md border-input bg-background text-sm"
+				>
+					{#each data.buildMethods as m (m)}
+						<option value={m} selected={(editingRs?.defaultBuildMethod ?? 'Priority') === m}>
+							{m}
+						</option>
+					{/each}
+				</select>
+			</label>
+			<label class="flex items-center gap-2 text-sm">
+				<input
+					type="checkbox"
+					name="isDefault"
+					class="rounded"
+					checked={editingRs?.isDefault ?? false}
+				/>
+				Default ruleset for new characters
+			</label>
+
+			<fieldset class="space-y-2">
+				<legend class="text-sm font-medium">Custom data, applied in this order</legend>
+				{#each selectedCustom as id, i (id)}
+					<div class="flex items-center gap-2 text-sm">
+						<input type="hidden" name="customPackIds" value={id} />
+						<span class="flex-1">{i + 1}. {packName(id)}</span>
+						<Button size="sm" variant="ghost" onclick={() => move(id, -1)} aria-label="Move up">
+							↑
+						</Button>
+						<Button size="sm" variant="ghost" onclick={() => move(id, 1)} aria-label="Move down">
+							↓
+						</Button>
+					</div>
+				{/each}
+				{#each customPacks as p (p.id)}
+					<label class="flex items-center gap-2 text-sm">
+						<input
+							type="checkbox"
+							class="rounded"
+							checked={selectedCustom.includes(p.id)}
+							onchange={(e) => toggle(p.id, e.currentTarget.checked)}
+						/>
+						{p.name}
+					</label>
+				{:else}
+					<p class="text-sm text-muted-foreground">No custom packs uploaded.</p>
+				{/each}
+			</fieldset>
+
+			<fieldset class="space-y-2">
+				<legend class="text-sm font-medium">Books (none ticked means all)</legend>
+				<div class="grid max-h-64 grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2">
+					{#each data.books as b (b.code)}
+						<label class="flex items-center gap-2 text-sm">
+							<input
+								type="checkbox"
+								name="books"
+								value={b.code}
+								class="rounded"
+								checked={editingRs?.enabledBooks.includes(b.code) ?? false}
+							/>
+							<span class="truncate">
+								{b.name} <span class="text-muted-foreground">({b.code})</span>
+							</span>
+						</label>
+					{/each}
+				</div>
+			</fieldset>
+
+			<Button type="submit" class="w-full">Save and compile</Button>
+		</form>
+	{/if}
+</Sheet>
+
+<Sheet
+	open={reportFor !== null}
+	title={`Compile report: ${reportFor?.name ?? ''}`}
+	onOpenChange={(o: boolean) => {
+		if (!o) reportFor = null;
+	}}
+>
+	{#if reportFor?.report}
+		{@const rep = reportFor.report}
+		<div class="space-y-4 text-sm">
+			<p>{rep.records.toLocaleString()} records compiled.</p>
+			{#each [['Parse errors', rep.parseErrors], ['Custom files that could not be read', rep.customParseErrors], ['Custom files with no matching data file', rep.orphans], ['Custom data operations that matched nothing', rep.unmatched]] as [title, items] (title)}
+				<div>
+					<h3 class="font-medium">{title} ({(items as string[]).length})</h3>
+					{#if (items as string[]).length}
+						<ul
+							class="mt-1 max-h-60 space-y-1 overflow-y-auto font-mono text-xs break-all text-muted-foreground"
+						>
+							{#each items as string[] as item, i (i)}<li>{item}</li>{/each}
+						</ul>
+					{/if}
+				</div>
+			{/each}
+		</div>
+	{/if}
+</Sheet>

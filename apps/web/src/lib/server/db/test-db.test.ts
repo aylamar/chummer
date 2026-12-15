@@ -29,7 +29,7 @@ describe('createTestDb', () => {
 		expect(res).toHaveLength(1);
 		const fks = await t.db.execute<{ schema: string }>(
 			sql`select ccu.table_schema as schema from information_schema.constraint_column_usage ccu
-				join information_schema.table_constraints tc on tc.constraint_name = ccu.constraint_name
+				join information_schema.table_constraints tc on tc.constraint_name = ccu.constraint_name and tc.constraint_schema = ccu.constraint_schema
 				where tc.constraint_type = 'FOREIGN KEY' and tc.table_schema = current_schema()`
 		);
 		expect(fks.length).toBeGreaterThan(0);

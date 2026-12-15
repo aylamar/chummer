@@ -17,7 +17,10 @@ The app runs database migrations on start. The first admin comes from `ADMIN_USE
 `ADMIN_PASSWORD`, or from the one-time `/setup` page if those are not set. `REGISTRATION` controls
 sign-up: `invite` (default, admins create one-time links on the Users page), `open` or `closed`.
 
-Rules data is not bundled: an admin uploads Chummer's `data/` folder after first login.
+Rules data is not bundled. After first login an admin opens Admin, Rules data, uploads a zip of
+Chummer's `data/` folder (and any `customdata/` folders), then creates a ruleset from them. Uploaded
+packs are stored under `DATA_DIR` (`/data` in the image, kept in the `datapacks` volume).
+`BODY_SIZE_LIMIT` caps request bodies; the image sets it to `100M` so uploads fit.
 
 ## Development
 

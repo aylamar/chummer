@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 const port = 4173;
@@ -17,7 +19,14 @@ export default defineConfig({
 	use: { baseURL: `http://localhost:${port}`, trace: 'off' },
 	projects: [
 		{
+			// Uploads the fixture rules data once, before the browser projects run.
+			name: 'setup',
+			testMatch: '**/*.setup.ts',
+			use: { ...devices['Desktop Chrome'] }
+		},
+		{
 			name: 'phone',
+			dependencies: ['setup'],
 			use: {
 				...devices['Desktop Chrome'],
 				viewport: { width: 390, height: 844 },
@@ -28,6 +37,7 @@ export default defineConfig({
 		},
 		{
 			name: 'desktop',
+			dependencies: ['setup'],
 			use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } }
 		}
 	],
@@ -44,7 +54,9 @@ export default defineConfig({
 			BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? 'e2e-secret-e2e-secret-e2e-secret-e2e',
 			ADMIN_USERNAME: E2E_ADMIN.username,
 			ADMIN_PASSWORD: E2E_ADMIN.password,
-			REGISTRATION: 'invite'
+			REGISTRATION: 'invite',
+			DATA_DIR: join(tmpdir(), `chummer-e2e-data-${process.pid}`),
+			BODY_SIZE_LIMIT: '100M'
 		}
 	}
 });

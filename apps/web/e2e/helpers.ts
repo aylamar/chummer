@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { resolve } from 'node:path';
 import { expect, type Page } from '@playwright/test';
+
+/** Chummer's data folder from pnpm fixtures. */
+export const DATA_DIR = resolve(import.meta.dirname, '../../../.fixtures/data');
 
 export const ADMIN = { username: 'admin', password: 'e2e-admin-password' };
 

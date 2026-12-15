@@ -18,6 +18,11 @@ export const variables = defineEnvVars({
 		description: 'Password for ADMIN_USERNAME (8+ characters).',
 		schema: optional
 	},
+	DATA_DIR: {
+		description:
+			'Folder for uploaded data packs. Default `./data` (the Docker image uses `/data`).',
+		schema: (value: string | undefined) => value || './data'
+	},
 	REGISTRATION: {
 		description:
 			'Who can sign up: `open`, `invite` (admin-issued links) or `closed`. Default `invite`.',
