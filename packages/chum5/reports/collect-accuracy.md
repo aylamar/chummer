@@ -11,6 +11,7 @@ come from the current data, so items whose data changed since the file was saved
 
 23 of 23 matched.
 
+- extra: LimitSpellCategory "Rituals" from Quality
 - extra: Skill "Perception" from Bioware value=2
 - extra: Skill "Perception" from Bioware value=3
 
@@ -19,6 +20,15 @@ come from the current data, so items whose data changed since the file was saved
 37 of 38 matched.
 
 - missing: Smartlink from Cyberware
+- extra: DisableQuality "Celerity" from Cyberware
+- extra: DisableQuality "Celerity" from Cyberware
+- extra: DisableQuality "8ec5c9bb-aeb9-42f2-a436-a60f764adfe4" from Cyberware
+- extra: DisableQuality "fd346177-3791-44c0-af8c-7cf176fc9aa3" from Cyberware
+- extra: DisableQuality "02e76a38-304e-4a0e-93a3-ad2938306afc" from Cyberware
+- extra: DisableQuality "7a468691-1362-439a-a096-76da6933b24c" from Cyberware
+- extra: DisableQuality "2f080d13-92d7-4b16-9ee6-93b5a89206e4" from Cyberware
+- extra: DisableQuality "210401d7-57fa-4260-9517-2725689a509e" from Cyberware
+- extra: DisableQuality "4390735f-54fa-44a5-bce7-d23a67427f25" from Cyberware
 - extra: Skill "Perception" from Cyberware value=4
 - extra: Smartlink from Cyberware value=2
 - extra: LimitModifier from ArmorMod value=-2
@@ -38,7 +48,11 @@ come from the current data, so items whose data changed since the file was saved
 - extra: RestrictedGear from Quality value=24
 - extra: WeaponSkillAccuracy "Longarms" from Cyberware value=1
 - extra: WeaponSkillAccuracy "Longarms" from Cyberware value=1
+- extra: DisableQuality "Celerity" from Cyberware
 - extra: WeaponSkillAccuracy "Longarms" from Cyberware value=1
+- extra: DisableQuality "Celerity" from Cyberware
+- extra: DisableQuality "Celerity" from Cyberware
+- extra: DisableQuality "Celerity" from Cyberware
 - extra: WeaponSkillAccuracy "Longarms" from Cyberware value=1
 - extra: Smartlink from Cyberware value=2
 - extra: Skill "Perception" from Bioware value=3
@@ -51,7 +65,7 @@ come from the current data, so items whose data changed since the file was saved
 25 of 33 matched.
 
 - missing: RestrictedGear from Quality
-- missing: CyberwareTotalEssMultiplier from Bioware value=90 (item ran no bonus)
+- missing: CyberwareTotalEssMultiplier from Bioware value=90
 - missing: Smartlink from Cyberware
 - missing: Text "Longarms" from Cyberware
 - missing: Text "Longarms" from Cyberware
@@ -61,10 +75,13 @@ come from the current data, so items whose data changed since the file was saved
 - extra: RestrictedGear from Quality value=24
 - extra: Skill "Computer" from Quality value=2
 - extra: Text "Firewall" from ComplexForm
+- extra: Adapsin from Bioware
 - extra: Smartlink from Cyberware value=2
+- extra: DisableQuality "Celerity" from Cyberware
 - extra: WeaponSkillAccuracy "longarms" from Cyberware value=1
 - extra: WeaponSkillAccuracy "Longarms" from Cyberware value=1
 - extra: WeaponSkillAccuracy "Longarms" from Cyberware value=1
+- extra: DisableQuality "Celerity" from Cyberware
 - extra: WeaponSkillAccuracy "longarms" from Cyberware value=1
 
 ## Blindfire.chum5
@@ -80,7 +97,9 @@ come from the current data, so items whose data changed since the file was saved
 - extra: Surprise from Quality value=-3
 - extra: WeaponSkillAccuracy "Blades" from Cyberware value=1
 - extra: WeaponSkillAccuracy "Blades" from Cyberware value=1
+- extra: DisableQuality "Celerity" from Cyberware
 - extra: WeaponSkillAccuracy "Blades" from Cyberware value=1
+- extra: DisableQuality "Celerity" from Cyberware
 - extra: WeaponSkillAccuracy "Blades" from Cyberware value=1
 - extra: SkillGroup "Acting" from Bioware value=3
 - extra: SkillGroup "Influence" from Bioware value=3
@@ -115,6 +134,13 @@ come from the current data, so items whose data changed since the file was saved
 - missing: AdeptPowerPoints from MentorSpirit value=1
 - missing: DrainValue from MentorSpirit value=-1
 - extra: SkillCategory "Social Active" from Quality value=-2
+- extra: DisableQuality "8ec5c9bb-aeb9-42f2-a436-a60f764adfe4" from Cyberware
+- extra: DisableQuality "fd346177-3791-44c0-af8c-7cf176fc9aa3" from Cyberware
+- extra: DisableQuality "02e76a38-304e-4a0e-93a3-ad2938306afc" from Cyberware
+- extra: DisableQuality "7a468691-1362-439a-a096-76da6933b24c" from Cyberware
+- extra: DisableQuality "2f080d13-92d7-4b16-9ee6-93b5a89206e4" from Cyberware
+- extra: DisableQuality "210401d7-57fa-4260-9517-2725689a509e" from Cyberware
+- extra: DisableQuality "4390735f-54fa-44a5-bce7-d23a67427f25" from Cyberware
 - extra: Smartlink from Cyberware value=2
 - extra: Text "Armorer" from Gear
 
@@ -131,8 +157,17 @@ come from the current data, so items whose data changed since the file was saved
 - extra: SkillCategoryKarmaCost "Academic" from Quality value=-1
 - extra: SkillCategoryKarmaCostMultiplier "Academic" from Quality value=50
 - extra: SkillCategorySpecializationKarmaCostMultiplier "Academic" from Quality value=50
+- extra: DisableQuality "3564b678-7721-4a8d-ac79-1600cf92dc14" from Cyberware
 - extra: Skill "Perception" from Bioware value=3
+- extra: DisableQuality "Celerity" from Bioware
 - extra: Attribute "AGI" from Bioware aug=2
+- extra: DisableQuality "8ec5c9bb-aeb9-42f2-a436-a60f764adfe4" from Cyberware
+- extra: DisableQuality "fd346177-3791-44c0-af8c-7cf176fc9aa3" from Cyberware
+- extra: DisableQuality "02e76a38-304e-4a0e-93a3-ad2938306afc" from Cyberware
+- extra: DisableQuality "7a468691-1362-439a-a096-76da6933b24c" from Cyberware
+- extra: DisableQuality "2f080d13-92d7-4b16-9ee6-93b5a89206e4" from Cyberware
+- extra: DisableQuality "210401d7-57fa-4260-9517-2725689a509e" from Cyberware
+- extra: DisableQuality "4390735f-54fa-44a5-bce7-d23a67427f25" from Cyberware
 - extra: Smartlink from Cyberware value=2
 - extra: Text "Vashon Island: Sleeping Tiger" from ArmorMod
 
@@ -144,6 +179,7 @@ come from the current data, so items whose data changed since the file was saved
 - missing: Skill "Impersonation" from Power value=1 (item ran no bonus)
 - missing: SocialLimit "Social" from Power value=1 (item ran no bonus)
 - missing: AdeptPowerFreePoints "Astral Perception" from Gear
+- extra: LimitSpellCategory "Rituals" from Quality
 - extra: Skill "Con" from Quality value=2
 - extra: Smartlink from Cyberware value=2
 - extra: AdeptPowerFreePoints "Astral Perception" from Gear
@@ -158,7 +194,9 @@ come from the current data, so items whose data changed since the file was saved
 - missing: SoftWeave from ArmorMod (item ran no bonus)
 - missing: SkillSpecializationOption "Unarmed Combat" from MartialArt (item ran no bonus)
 - extra: Smartlink from Cyberware value=2
+- extra: DisableQuality "Celerity" from Bioware
 - extra: Attribute "AGI" from Bioware aug=2
+- extra: DisableQuality "Celerity" from Bioware
 - extra: Attribute "STR" from Bioware aug=1
 
 ## Ghile Mear.chum5
@@ -169,7 +207,13 @@ come from the current data, so items whose data changed since the file was saved
 - missing: DrainValue from MentorSpirit value=-1
 - missing: UnarmedReach from MartialArtTechnique value=1
 - missing: Dodge from Power value=1 (item ran no bonus)
+- extra: LimitSpellCategory "Rituals" from Quality
+- extra: DisableQuality "3564b678-7721-4a8d-ac79-1600cf92dc14" from Power
 - extra: UnarmedReach from MartialArtTechnique value=1
+- extra: DisableQuality "Celerity" from Cyberware
+- extra: DisableQuality "Celerity" from Cyberware
+- extra: DisableQuality "Celerity" from Cyberware
+- extra: DisableQuality "Celerity" from Cyberware
 - extra: LimitModifier from ArmorMod value=-2
 
 ## Glessner.chum5
@@ -178,6 +222,13 @@ come from the current data, so items whose data changed since the file was saved
 
 - missing: Text "Los Angeles" from Quality (item ran no bonus)
 - extra: SkillCategory "Social Active" from Quality value=-4
+
+## Harmony.chum5
+
+27 of 27 matched.
+
+- extra: SpellCategory "Health" from Tradition value=2
+- extra: SpellCategory "Combat" from Tradition value=-2
 
 ## Miko.chum5
 
@@ -198,6 +249,9 @@ come from the current data, so items whose data changed since the file was saved
 - missing: LimitModifier "5f4ade05-4c3d-4a37-902d-93bb1c7ec14a" from Armor value=-1 (item ran no bonus)
 - missing: FireArmor from ArmorMod value=6 (item ran no bonus)
 - extra: Skill "Perception" from Quality value=2
+- extra: BlockSkillCategoryDefault "Professional" from Quality
+- extra: BlockSkillCategoryDefault "Academic" from Quality
+- extra: BlockSkillCategoryDefault "Technical Active" from Quality
 - extra: SkillCategoryKarmaCost "Street" from Quality value=-1
 - extra: SkillCategory "Vehicle Active" from Quality value=-2
 - extra: SkillCategory "Vehicle Active" from Cyberware value=1
@@ -256,6 +310,7 @@ come from the current data, so items whose data changed since the file was saved
 - missing: AdeptPowerPoints from MentorSpirit value=1
 - missing: DrainValue from MentorSpirit value=-1
 - missing: NativeLanguageLimit from Power value=1 (item ran no bonus)
+- extra: LimitSpellCategory "Rituals" from Quality
 
 ## Pañcama.chum5
 
@@ -263,8 +318,10 @@ come from the current data, so items whose data changed since the file was saved
 
 - missing: CMThresholdOffset from Power value=2 (item ran no bonus)
 - missing: Text "Puget Sound ORCA" from Quality (item ran no bonus)
+- extra: LimitSpellCategory "Rituals" from Quality
 - extra: SkillCategory "Social Active" from Quality value=-2
 - extra: SpecialSkills "Name" from Power
+- extra: DisableQuality "3564b678-7721-4a8d-ac79-1600cf92dc14" from Power
 
 ## Popstar.chum5
 
@@ -274,6 +331,7 @@ come from the current data, so items whose data changed since the file was saved
 - missing: AdeptPowerFreeLevels "Enhanced Accuracy (skill)" from MentorSpirit
 - missing: SoftWeave from ArmorMod (item ran no bonus)
 - missing: Smartlink from Gear
+- extra: LimitSpellCategory "Rituals" from Quality
 - extra: SpecialSkills "Name" from Power
 - extra: AdeptPowerFreeLevels "Enhanced Accuracy (skill)" from MentorSpirit
 - extra: Text from ArmorMod
@@ -297,7 +355,15 @@ come from the current data, so items whose data changed since the file was saved
 - missing: RestrictedGear from Quality
 - extra: Skill "Computer" from Quality value=2
 - extra: RestrictedGear from Quality value=24
+- extra: DisableQuality "8ec5c9bb-aeb9-42f2-a436-a60f764adfe4" from Cyberware
+- extra: DisableQuality "fd346177-3791-44c0-af8c-7cf176fc9aa3" from Cyberware
+- extra: DisableQuality "02e76a38-304e-4a0e-93a3-ad2938306afc" from Cyberware
+- extra: DisableQuality "7a468691-1362-439a-a096-76da6933b24c" from Cyberware
+- extra: DisableQuality "2f080d13-92d7-4b16-9ee6-93b5a89206e4" from Cyberware
+- extra: DisableQuality "210401d7-57fa-4260-9517-2725689a509e" from Cyberware
+- extra: DisableQuality "4390735f-54fa-44a5-bce7-d23a67427f25" from Cyberware
 - extra: Smartlink from Cyberware value=2
+- extra: DisableQuality "3564b678-7721-4a8d-ac79-1600cf92dc14" from Cyberware
 - extra: Hardwire "Electronic Warfare" from Cyberware value=6
 - extra: Hardwire "Cybercombat" from Cyberware value=6
 - extra: Hardwire "Hacking" from Cyberware value=6
@@ -341,6 +407,8 @@ come from the current data, so items whose data changed since the file was saved
 - missing: UnarmedDVPhysical from Power (item ran no bonus)
 - extra: SkillCategory "Social Active" from Quality value=-2
 - extra: Skill "Perception" from Quality value=-2
+- extra: LimitSpellCategory "Rituals" from Quality
+- extra: DisableQuality "3564b678-7721-4a8d-ac79-1600cf92dc14" from Power
 
 ## Soma (Career).chum5
 
@@ -367,6 +435,7 @@ come from the current data, so items whose data changed since the file was saved
 - extra: SkillCategoryKarmaCostMultiplier "Academic" from Quality value=50
 - extra: SkillCategorySpecializationKarmaCostMultiplier "Academic" from Quality value=50
 - extra: SkillCategoryKarmaCost "Street" from Quality value=-1
+- extra: DisableQuality "3564b678-7721-4a8d-ac79-1600cf92dc14" from Power
 
 ## Soma.chum5
 
@@ -390,12 +459,14 @@ come from the current data, so items whose data changed since the file was saved
 - extra: SkillCategoryKarmaCostMultiplier "Academic" from Quality value=50
 - extra: SkillCategorySpecializationKarmaCostMultiplier "Academic" from Quality value=50
 - extra: SkillCategoryKarmaCost "Street" from Quality value=-1
+- extra: DisableQuality "3564b678-7721-4a8d-ac79-1600cf92dc14" from Power
 
 ## Spirit_Warden.chum5
 
 12 of 13 matched.
 
 - missing: Text "Subway" from Quality (item ran no bonus)
+- extra: SkillDisable "Spellcasting" from Quality
 
 ## Tenshi.chum5
 
@@ -405,6 +476,8 @@ come from the current data, so items whose data changed since the file was saved
 - missing: AdeptPowerPoints from MentorSpirit value=1
 - missing: DrainValue from MentorSpirit value=-1
 - extra: Skill "Con" from Quality value=2
+- extra: SpellCategory "Health" from Tradition value=2
+- extra: SpellCategory "Combat" from Tradition value=-2
 
 ## Ushi Resub.chum5
 
@@ -416,6 +489,7 @@ come from the current data, so items whose data changed since the file was saved
 - missing: ContactForceGroup "2221a6f9-5601-44d7-b1be-c0f11b65ece5" from Quality
 - missing: ThrowRange from Power value=6
 - extra: Skill "Animal Handling" from Quality value=-2
+- extra: LimitSpellCategory "Rituals" from Quality
 - extra: ThrowRangeSTR from Power value=6
 - extra: Text "Disguise" from Gear
 
@@ -424,6 +498,7 @@ come from the current data, so items whose data changed since the file was saved
 16 of 17 matched.
 
 - missing: Smartlink from Gear
+- extra: LimitSpellCategory "Rituals" from Quality
 - extra: Smartlink from Gear value=1
 
 ## Yeti-#ffffff2.chum5
@@ -446,9 +521,18 @@ come from the current data, so items whose data changed since the file was saved
 - missing: Text "Spurs" from Gear (item ran no bonus)
 - missing: SoftWeave from ArmorMod (item ran no bonus)
 - extra: SkillCategory "Social Active" from Quality value=-2
+- extra: LimitSpellCategory "Rituals" from Quality
 - extra: Surprise from Power value=1
+- extra: DisableQuality "3564b678-7721-4a8d-ac79-1600cf92dc14" from Power
 - extra: Skill "Free-Fall" from Bioware value=3
 - extra: SkillGroup "Stealth" from Bioware value=2
+- extra: DisableQuality "8ec5c9bb-aeb9-42f2-a436-a60f764adfe4" from Cyberware
+- extra: DisableQuality "fd346177-3791-44c0-af8c-7cf176fc9aa3" from Cyberware
+- extra: DisableQuality "02e76a38-304e-4a0e-93a3-ad2938306afc" from Cyberware
+- extra: DisableQuality "7a468691-1362-439a-a096-76da6933b24c" from Cyberware
+- extra: DisableQuality "2f080d13-92d7-4b16-9ee6-93b5a89206e4" from Cyberware
+- extra: DisableQuality "210401d7-57fa-4260-9517-2725689a509e" from Cyberware
+- extra: DisableQuality "4390735f-54fa-44a5-bce7-d23a67427f25" from Cyberware
 - extra: Text "Locksmith" from Gear
 
 ## resub.chum5
