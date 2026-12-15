@@ -462,4 +462,63 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 			applyCareerCommand(gone, { type: 'undoExpense', index: gone.expenses.length - 1 }, ctx)
 		).toThrow(CommandError);
 	});
+
+	it('pays lifestyle months and refuses edits that would cost nuyen', () => {
+		let doc = applyCareerCommand(
+			mage(),
+			{ type: 'addExpense', kind: 'Nuyen', amount: 10000, reason: 'Run' },
+			ctx
+		);
+		doc = applyCareerCommand(
+			doc,
+			{ type: 'buy', item: { type: 'addItem', kind: 'lifestyle', name: 'Low' } },
+			ctx
+		);
+		const low = doc.lifestyles.at(-1)!;
+		const start = balances(doc).nuyen;
+		doc = applyCareerCommand(doc, { type: 'payLifestyle', id: low.id }, ctx);
+		expect(balances(doc).nuyen).toBe(start - 2000);
+		expect(doc.lifestyles.at(-1)!.months).toBe(2);
+		expect(doc.expenses.at(-1)).toMatchObject({
+			reason: 'Lifestyle Low',
+			undo: { kind: 'IncreaseLifestyle', objectId: low.id }
+		});
+		expect(() =>
+			applyCareerCommand(doc, { type: 'updateItem', kind: 'lifestyle', id: low.id, months: 5 }, ctx)
+		).toThrow('Pay for another month from the lifestyle instead.');
+		// Fewer months or a note cost nothing.
+		expect(
+			applyCareerCommand(
+				doc,
+				{ type: 'updateItem', kind: 'lifestyle', id: low.id, months: 1 },
+				ctx
+			).lifestyles.at(-1)!.months
+		).toBe(1);
+		doc = applyCareerCommand(
+			doc,
+			{ type: 'buy', item: { type: 'addItem', kind: 'gear', name: 'Medkit', rating: 1 } },
+			ctx
+		);
+		const kit = doc.gear.at(-1)!;
+		expect(() =>
+			applyCareerCommand(doc, { type: 'updateItem', kind: 'gear', id: kit.id, rating: 6 }, ctx)
+		).toThrow('That would cost nuyen; buy it instead.');
+		expect(() => applyCareerCommand(doc, { type: 'payLifestyle', id: 'nope' }, ctx)).toThrow(
+			CommandError
+		);
+		const pay = doc.expenses.findIndex((e) => e.undo?.kind === 'IncreaseLifestyle');
+		doc = applyCareerCommand(doc, { type: 'undoExpense', index: pay }, ctx);
+		expect(doc.lifestyles.at(-1)!.months).toBe(1);
+		// Months cannot go below one.
+		const again = {
+			...doc,
+			expenses: [
+				...doc.expenses,
+				{ ...doc.expenses[pay]!, undo: { kind: 'IncreaseLifestyle', objectId: low.id } }
+			]
+		};
+		expect(() =>
+			applyCareerCommand(again, { type: 'undoExpense', index: again.expenses.length - 1 }, ctx)
+		).toThrow(CommandError);
+	});
 });

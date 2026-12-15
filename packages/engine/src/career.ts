@@ -10,6 +10,7 @@ import { buildSettings, nuyenOfItems, type BuildCheck, type BuildSettings } from
 import type { AttributeName, Character } from './character.ts';
 import { collectImprovements } from './collect.ts';
 import { valueOf } from './improvement.ts';
+import { lifestyleMonthlyCost } from './lifestyles.ts';
 import { applyCommand, CommandError, type Command, type CommandContext } from './commands.ts';
 import { buildSheet, type Sheet } from './sheet.ts';
 
@@ -34,6 +35,8 @@ export type CareerCommand =
 	| { type: 'takeQuality'; name: string; sourceId?: string; extra?: string }
 	/** Remove a quality: buying off a negative one costs karma. */
 	| { type: 'removeQuality'; id: string }
+	/** Pay another month of a lifestyle. */
+	| { type: 'payLifestyle'; id: string }
 	| { type: 'initiate'; group?: boolean; ordeal?: boolean; schooling?: boolean }
 	| { type: 'bondFocus'; gearId: string }
 	| { type: 'undoExpense'; index: number };
@@ -249,6 +252,22 @@ export function applyCareerCommand(
 	// Removing a quality in play may cost or refund karma.
 	if (cmd.type === 'removeItem' && cmd.kind === 'quality')
 		return applyCareerCommand(input, { type: 'removeQuality', id: cmd.id }, ctx);
+	// An edit that would make the character's things cost more (more months, a higher rating or
+	// quantity) is a purchase, not a free edit.
+	if (cmd.type === 'updateItem') {
+		const worth = (d: Character) =>
+			nuyenOfItems(d, ctx.rules, {
+				improvements: collectImprovements(d, ctx.rules).improvements
+			});
+		const next = applyCommand(input, cmd, ctx);
+		if (worth(next) > worth(input) + 0.005)
+			throw new CommandError(
+				cmd.months !== undefined
+					? 'Pay for another month from the lifestyle instead.'
+					: 'That would cost nuyen; buy it instead.'
+			);
+		return next;
+	}
 	if ((FREE_CAREER_COMMANDS as readonly string[]).includes(cmd.type))
 		return applyCommand(input, cmd as Command, ctx);
 	const { rules } = ctx;
@@ -477,6 +496,23 @@ export function applyCareerCommand(
 			}
 			return next;
 		}
+		case 'payLifestyle': {
+			// Port of Equipment/Lifestyle.cs: BuyExtraMonth.
+			const l = doc.lifestyles.find((x) => x.id === career.id);
+			if (!l) throw new CommandError('That lifestyle is not on the character.');
+			const cost =
+				Math.round(
+					lifestyleMonthlyCost(doc, l, rules, collectImprovements(doc, rules).improvements) * 100
+				) / 100;
+			spend(doc, ctx, {
+				type: 'Nuyen',
+				cost,
+				reason: `Lifestyle ${l.name}`,
+				undo: { kind: 'IncreaseLifestyle', objectId: l.id }
+			});
+			l.months += 1;
+			return doc;
+		}
 		case 'buy': {
 			const kind = career.item.kind;
 			const undoKind = NUYEN_UNDO[kind];
@@ -577,6 +613,12 @@ export function applyCareerCommand(
 				case 'BindFocus': {
 					if (!doc.foci.some((f) => f.gearId === objectId)) throw cannot();
 					doc = applyCommand(doc, { type: 'unbondFocus', gearId: objectId }, ctx);
+					break;
+				}
+				case 'IncreaseLifestyle': {
+					const l = doc.lifestyles.find((x) => x.id === objectId);
+					if (!l || l.months <= 1) throw cannot();
+					l.months -= 1;
 					break;
 				}
 				case 'RemoveQuality': {
