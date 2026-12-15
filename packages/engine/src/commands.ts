@@ -20,6 +20,7 @@ import {
 } from './character.ts';
 import type { Improvement } from './improvement.ts';
 import { lifeModuleChoices, lifeModuleNode, lifeModulePrompts } from './lifemodules.ts';
+import { resolveMentorChoices } from './mentors.ts';
 import { buildSheet, type Sheet } from './sheet.ts';
 
 export class CommandError extends Error {
@@ -93,6 +94,8 @@ export type Command =
 			/** Add inside this item (gear in gear, accessories on weapons, ware in ware). */
 			parentId?: string;
 			location?: string;
+			/** Mentor spirits: the bonus choices, in the order mentorPrompts asks for them. */
+			choices?: string[];
 	  }
 	| {
 			type: 'updateItem';
@@ -359,7 +362,15 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			found.parent.splice(found.parent.indexOf(found.item), 1);
 			// Qualities a life module added go with it.
 			if (cmd.kind === 'quality') doc.qualities = doc.qualities.filter((q) => q.addedBy !== cmd.id);
-			if (cmd.kind === 'quality') syncQualityFlags(doc);
+			if (cmd.kind === 'quality') {
+				syncQualityFlags(doc);
+				// The mentor spirit or paragon goes with the quality that chose it.
+				if (
+					!mentorQuality(doc, rules, 'selectmentorspirit') &&
+					!mentorQuality(doc, rules, 'selectparagon')
+				)
+					doc.mentorSpirits = [];
+			}
 			break;
 		}
 		case 'setTradition': {
@@ -579,9 +590,29 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 		case 'metamagic':
 			doc.metamagics.push({ ...base, kind: 'Metamagic', grade: 0, paidWithKarma: true });
 			return;
-		case 'mentorSpirit':
-			doc.mentorSpirits = [base];
+		case 'mentorSpirit': {
+			// Port of AddImprovementCollection.selectmentorspirit and selectparagon: the Mentor Spirit
+			// (or Paragon) quality picks the mentor, and the quality's extra names it.
+			const paragon = !!ctx.rules.record('paragons.xml', rec.id || rec.name);
+			const quality = mentorQuality(
+				doc,
+				ctx.rules,
+				paragon ? 'selectparagon' : 'selectmentorspirit'
+			);
+			if (!quality)
+				throw new CommandError(
+					paragon ? 'Take the Paragon quality first.' : 'Take the Mentor Spirit quality first.'
+				);
+			const choices = resolveMentorChoices(
+				node,
+				{ adept: doc.adept, magician: doc.magician },
+				(cmd.choices ?? []).map(String)
+			);
+			if (typeof choices === 'string') throw new CommandError(choices);
+			quality.extra = rec.name;
+			doc.mentorSpirits = [{ ...base, choices: Object.keys(choices).length ? choices : undefined }];
 			return;
+		}
 		case 'gear': {
 			const g: Gear = {
 				...base,
@@ -705,4 +736,15 @@ export function hardProblems(
 		if (learned > max + 1) out.push(`${s.name} is above rating ${max}.`);
 	}
 	return out;
+}
+
+/** The quality whose bonus selects a mentor spirit (selectmentorspirit) or paragon (selectparagon). */
+function mentorQuality(doc: Character, rules: RulesIndex, handler: string) {
+	return doc.qualities.find(
+		(q) =>
+			!!childNode(
+				childNode(rules.find('quality', q.sourceId ?? '', q.name)?.node, 'bonus'),
+				handler
+			)
+	);
 }

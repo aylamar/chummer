@@ -9,6 +9,7 @@
 	import { Editor, type EditorState, type PickedRecord } from './editor.svelte.ts';
 	import ItemListSection from './item-list-section.svelte';
 	import LifeModulesSection from './life-modules-section.svelte';
+	import MentorSection from './mentor-section.svelte';
 	import PointsBar from './points-bar.svelte';
 	import RecordPicker from './record-picker.svelte';
 	import SkillsSection from './skills-section.svelte';
@@ -155,6 +156,7 @@
 						onpick={(r: PickedRecord) => void editor.send([{ type: 'setTradition', name: r.name }])}
 					/>
 				{/if}
+				<MentorSection {editor} paragon={doc.resEnabled && !doc.magEnabled} />
 				{#if doc.resEnabled}
 					<ItemListSection
 						{editor}

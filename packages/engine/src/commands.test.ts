@@ -170,6 +170,7 @@ describe.skipIf(!haveCharacters)('every command', () => {
 				{ type: 'addItem', kind: 'power', name: 'Improved Reflexes', rating: 2 },
 				{ type: 'addItem', kind: 'gear', name: 'Meta Link' },
 				{ type: 'addItem', kind: 'bioware', name: 'Muscle Toner', rating: 2, grade: 'Used' },
+				{ type: 'addItem', kind: 'quality', name: 'Mentor Spirit' },
 				{ type: 'addItem', kind: 'mentorSpirit', name: 'Dragonslayer' },
 				{ type: 'addItem', kind: 'martialArt', name: 'Krav Maga' },
 				{ type: 'addContact', name: 'Fence' },

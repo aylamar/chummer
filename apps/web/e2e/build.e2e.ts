@@ -227,3 +227,21 @@ test('a life module that asks for choices', async ({ page }) => {
 	await tab(page, 'Attributes');
 	await expect(page.getByTestId('attribute-editor')).toContainText(/LOG\s*2 of/);
 });
+
+test('a mentor spirit with a bonus choice', async ({ page }) => {
+	await start(page, 'Bearclaw', 'Point buy (karma)');
+	await tab(page, 'Qualities');
+	await pick(page, 'Add quality', 'Mystic Adept');
+	await pick(page, 'Add quality', 'Mentor Spirit');
+	await tab(page, 'Magic');
+	await page.getByRole('button', { name: 'Choose mentor spirit' }).click();
+	const picker = page.getByRole('dialog');
+	await picker.getByRole('textbox').fill('Bear');
+	await picker.getByRole('button', { name: /^Bear/ }).first().click();
+	const choices = page.getByRole('dialog', { name: 'Choices for Bear' });
+	await choices.getByLabel('Choice 1').selectOption('Adept: 1 free level of Rapid Healing');
+	await choices.getByRole('button', { name: 'Choose Bear' }).click();
+	await settled(page);
+	await expect(page.getByTestId('mentor')).toContainText('Bear');
+	await expect(page.getByTestId('mentor')).toContainText('Rapid Healing');
+});

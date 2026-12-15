@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rules records for the pickers: a short summary of each record of one kind, searchable.
 import { ITEM_SOURCES, textOf, type ItemKind, type RulesIndex } from '@chummer/data';
-import { lifeModuleChoices, lifeModuleNode, lifeModulePrompts } from '@chummer/engine';
+import {
+	lifeModuleChoices,
+	lifeModuleNode,
+	lifeModulePrompts,
+	mentorPrompts
+} from '@chummer/engine';
 
 export interface RecordSummary {
 	id: string;
@@ -14,7 +19,7 @@ export interface RecordSummary {
 	karma?: string;
 	avail?: string;
 	rating?: string;
-	/** Life modules: what the player chooses when adding it. */
+	/** Life modules and mentor spirits: what the player chooses when adding it. */
 	prompts?: { label: string; options: string[] }[];
 }
 
@@ -43,7 +48,13 @@ export type PickerKind = (typeof PICKER_KINDS)[number];
 export function listRecords(
 	rules: RulesIndex,
 	kind: PickerKind,
-	opts: { q?: string; category?: string; limit?: number } = {}
+	opts: {
+		q?: string;
+		category?: string;
+		limit?: number;
+		/** The character's talents, for the mentor choices it can take. */
+		flags?: { adept?: boolean; magician?: boolean };
+	} = {}
 ): RecordSummary[] {
 	const q = opts.q?.trim().toLowerCase() ?? '';
 	const books = new Set(rules.bundle.enabledBooks);
@@ -61,10 +72,17 @@ export function listRecords(
 			}))
 			.slice(0, opts.limit ?? 200);
 	const out: RecordSummary[] = [];
-	for (const [file, section] of ITEM_SOURCES[kind]) {
+	// Mentor spirits: category "Paragon" lists the paragons of technomancers, anything else mentors.
+	const sources =
+		kind === 'mentorSpirit'
+			? ITEM_SOURCES.mentorSpirit.filter(([file]) =>
+					opts.category === 'Paragon' ? file === 'paragons.xml' : file === 'mentors.xml'
+				)
+			: ITEM_SOURCES[kind];
+	for (const [file, section] of sources) {
 		for (const r of rules.bundle.files[file]?.[section] ?? []) {
 			if (q && !r.name.toLowerCase().includes(q)) continue;
-			if (opts.category && r.category !== opts.category) continue;
+			if (opts.category && kind !== 'mentorSpirit' && r.category !== opts.category) continue;
 			if (books.size && r.source && !books.has(r.source)) continue;
 			if (textOf(r.node, 'hide') !== undefined) continue;
 			out.push({
@@ -76,7 +94,8 @@ export function listRecords(
 				cost: textOf(r.node, 'cost') ?? textOf(r.node, 'points'),
 				karma: textOf(r.node, 'karma'),
 				avail: textOf(r.node, 'avail'),
-				rating: textOf(r.node, 'rating')
+				rating: textOf(r.node, 'rating'),
+				prompts: kind === 'mentorSpirit' ? mentorPrompts(r.node, opts.flags ?? {}) : undefined
 			});
 		}
 		// A metatype in metatypes.xml hides critters with the same name.

@@ -19,7 +19,8 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 		listRecords(rules, kind, {
 			q: url.searchParams.get('q') ?? '',
 			category: url.searchParams.get('category') ?? undefined,
-			limit: 300
+			limit: 300,
+			flags: row.doc as { adept?: boolean; magician?: boolean }
 		})
 	);
 };
