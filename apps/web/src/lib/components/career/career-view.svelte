@@ -62,6 +62,9 @@
 					name: r.name,
 					sourceId: r.id,
 					...(extra ? { extra } : {}),
+					...(buyKind === 'cyberware' || buyKind === 'bioware'
+						? { grade: wareGrade(buyKind) }
+						: {}),
 					...(buyParent ? { parentId: buyParent.id } : {})
 				}
 			}
@@ -83,6 +86,12 @@
 		}))
 	]);
 	let buyOpen = $state(false);
+	// The grade of bought cyberware and bioware, from the grades the character may pick.
+	let grade = $state('Standard');
+	const wareGrade = (kind: 'cyberware' | 'bioware') => {
+		const list = editor.wareGrades[kind];
+		return list.includes(grade) ? grade : (list[0] ?? 'Standard');
+	};
 	let sellPercent = $state<number | string>(50);
 	const sellable = $derived([
 		...doc.weapons.map((x) => ({ kind: 'weapon' as const, id: x.id, name: x.name })),
@@ -436,6 +445,18 @@
 				{#if doc.magEnabled}<FociSection {editor} />{/if}
 			</div>
 		{:else if tab === 'Buy'}
+			<div class="mb-3 flex items-center justify-end gap-2 text-sm">
+				<label for="career-grade">Grade for bought ware</label>
+				<select
+					id="career-grade"
+					bind:value={grade}
+					class="h-9 rounded-md border bg-background px-2"
+				>
+					{#each editor.wareGrades.cyberware.length ? editor.wareGrades.cyberware : ['Standard'] as g (g)}
+						<option value={g}>{g}</option>
+					{/each}
+				</select>
+			</div>
 			<div class="grid grid-cols-2 gap-2">
 				{#each BUY as b (b.kind)}
 					<Button
