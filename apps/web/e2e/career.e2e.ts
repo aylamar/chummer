@@ -107,6 +107,21 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 		.click();
 	await expect(nuyen).toHaveText('8,105¥');
 
+	// Another month of a lifestyle is paid from the Buy tab.
+	const lifestyles = page.getByTestId('career-lifestyles');
+	const first = lifestyles.getByRole('button', { name: /^Pay a month of / }).first();
+	const row = lifestyles.locator('li').first();
+	const was = Number((await row.innerText()).match(/(\d+)\s+months?/)![1]);
+	await first.click();
+	await expect(row).toContainText(`${was + 1} months`);
+	await page.getByRole('tab', { name: 'Log' }).click();
+	await page
+		.getByRole('button', { name: /^Undo Lifestyle / })
+		.first()
+		.click();
+	await expect(nuyen).toHaveText('8,105¥');
+	await page.getByRole('tab', { name: 'Buy' }).click();
+
 	// Gear whose bonus needs a text asks for it before buying.
 	await page.getByRole('button', { name: 'Buy gear' }).click();
 	await dialog.getByRole('textbox').fill('Fake SIN');

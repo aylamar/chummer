@@ -369,6 +369,34 @@
 					</Button>
 				{/each}
 			</div>
+			{#if sheet.lifestyles.length}
+				<section class="mt-6 space-y-2">
+					<h3 class="font-semibold">Lifestyles</h3>
+					<ul class="divide-y text-sm" data-testid="career-lifestyles">
+						{#each sheet.lifestyles as l (l.id)}
+							<li class="flex items-center justify-between gap-2 py-1.5">
+								<span class="min-w-0 flex-1">
+									{l.name}
+									<span class="text-xs text-muted-foreground">
+										{l.months}
+										{l.months === 1 ? 'month' : 'months'}, {nuyen(l.cost)} a month
+									</span>
+								</span>
+								<Button
+									size="sm"
+									variant="outline"
+									type="button"
+									aria-label="Pay a month of {l.name}"
+									disabled={l.cost > (career?.balances.nuyen ?? 0) || editor.busy}
+									onclick={() => void editor.send([{ type: 'payLifestyle', id: l.id }])}
+								>
+									+1 month
+								</Button>
+							</li>
+						{/each}
+					</ul>
+				</section>
+			{/if}
 			{#if fittable.length}
 				<section class="mt-6 space-y-2">
 					<h3 class="font-semibold">Accessories and mods</h3>
