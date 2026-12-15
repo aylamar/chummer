@@ -39,24 +39,29 @@
 	let open = $state(false);
 	const testid = $derived(`items-${kind}`);
 	// A picked record whose bonus asks for a choice (a skill, an attribute or a text), and the answer.
-	let asking = $state<PickedRecord | null>(null);
+	// `into` is set for an item fitted inside a row (an accessory, a mod, gear in gear).
+	interface Target {
+		kind: ListKind;
+		parentId?: string;
+	}
+	let asking = $state<(PickedRecord & { into: Target }) | null>(null);
 	let answer = $state('');
-	function add(r: PickedRecord, choice?: string) {
+	function add(r: PickedRecord, into: Target, choice?: string) {
 		void editor.send([
 			{
 				type: 'addItem',
-				kind,
+				kind: into.kind,
 				name: r.name,
 				sourceId: r.id,
 				...(choice ? { extra: choice } : {}),
-				...(extra?.() ?? {})
+				...(into.parentId ? { parentId: into.parentId } : (extra?.() ?? {}))
 			}
 		]);
 	}
-	function picked(r: PickedRecord) {
+	function picked(r: PickedRecord, into: Target = { kind }) {
 		const p = r.prompt;
-		if (!p || (p.kind === 'choice' && p.options.length === 1)) return add(r);
-		asking = r;
+		if (!p || (p.kind === 'choice' && p.options.length === 1)) return add(r, into);
+		asking = { ...r, into };
 		answer = p.kind === 'choice' ? (p.options[0] ?? '') : '';
 	}
 </script>
@@ -141,7 +146,13 @@
 	</ul>
 </section>
 
-<RecordPicker bind:open {title} characterId={editor.id} {kind} onpick={picked} />
+<RecordPicker
+	bind:open
+	{title}
+	characterId={editor.id}
+	{kind}
+	onpick={(r: PickedRecord) => picked(r)}
+/>
 
 {#if child}
 	<RecordPicker
@@ -151,10 +162,7 @@
 		kind={child.kind}
 		onpick={(r: PickedRecord) => {
 			const p = parent;
-			if (p)
-				void editor.send([
-					{ type: 'addItem', kind: child.kind, name: r.name, sourceId: r.id, parentId: p.id }
-				]);
+			if (p) picked(r, { kind: child.kind, parentId: p.id });
 		}}
 	/>
 {/if}
@@ -171,7 +179,7 @@
 			onsubmit={(e) => {
 				e.preventDefault();
 				if (!answer.trim()) return;
-				add(asking!, answer.trim());
+				add(asking!, asking!.into, answer.trim());
 				asking = null;
 			}}
 		>

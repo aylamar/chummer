@@ -251,6 +251,7 @@
 					kind="cyberware"
 					addLabel="Add cyberware"
 					extra={() => ({ grade })}
+					child={{ kind: 'cyberware', label: 'Part' }}
 					rows={doc.cyberware
 						.filter((w) => w.kind === 'Cyberware')
 						.map((w) => ({
@@ -258,7 +259,14 @@
 							name: w.name,
 							detail: `${w.grade} · ${essence(w.id) ?? 0} essence`,
 							rating: w.rating || undefined,
-							maxRating: w.rating ? 6 : undefined
+							maxRating: w.rating ? 6 : undefined,
+							children: w.children
+								.filter((c) => !c.includedInParent)
+								.map((c) => ({
+									id: c.id,
+									name: c.name,
+									detail: c.rating ? `Rating ${c.rating}` : undefined
+								}))
 						}))}
 				/>
 				<ItemListSection
@@ -282,11 +290,19 @@
 					title="Gear"
 					kind="gear"
 					addLabel="Add gear"
+					child={{ kind: 'gear', label: 'Item' }}
 					rows={doc.gear.map((g) => ({
 						id: g.id,
-						name: g.name,
+						name: g.extra ? `${g.name} (${g.extra})` : g.name,
 						rating: g.rating || undefined,
-						maxRating: g.rating ? 12 : undefined
+						maxRating: g.rating ? 12 : undefined,
+						children: g.children
+							.filter((c) => !c.includedInParent)
+							.map((c) => ({
+								id: c.id,
+								name: c.name,
+								detail: c.rating ? `Rating ${c.rating}` : undefined
+							}))
 					}))}
 				/>
 				<ItemListSection

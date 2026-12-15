@@ -308,3 +308,17 @@ test('fit an accessory, an armor mod and a vehicle mod', async ({ page }) => {
 	await settled(page);
 	await expect(page.getByRole('list', { name: 'Accessories on Ares Predator V' })).toHaveCount(0);
 });
+
+test('put a program on a commlink and an enhancement in cybereyes', async ({ page }) => {
+	await start(page, 'Decker', 'Point buy (karma)');
+	await raise(page, 'Karma for nuyen', 10);
+	await tab(page, 'Gear');
+	await pick(page, 'Add gear', 'Meta Link');
+	await pick(page, 'Add item to Meta Link', 'Browse');
+	await expect(page.getByRole('list', { name: 'Items on Meta Link' })).toContainText('Browse');
+	await pick(page, 'Add cyberware', 'Cybereyes Basic System');
+	await pick(page, 'Add part to Cybereyes Basic System', 'Flare Compensation');
+	await expect(page.getByRole('list', { name: 'Parts on Cybereyes Basic System' })).toContainText(
+		'Flare Compensation'
+	);
+});
