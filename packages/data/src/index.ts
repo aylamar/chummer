@@ -4,3 +4,4 @@
 export * from './node.ts';
 export * from './compile.ts';
 export * from './packs.ts';
+export * from './rules-index.ts';

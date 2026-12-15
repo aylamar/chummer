@@ -3,7 +3,7 @@
 // Chummer saved. Each item in a .chum5 keeps a copy of its bonus XML, its rating and its choice.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { compileRuleset, toNodeJson, type DataRecord, type XmlNodeJson } from '@chummer/data';
+import { compileRuleset, toNodeJson, type DataRecord, type RulesBundle, type XmlNodeJson } from '@chummer/data';
 import { parseXml, rootOf } from '@chummer/xml';
 import { createImprovements } from '../bonus.ts';
 import { improvement, type Improvement } from '../improvement.ts';
@@ -19,13 +19,19 @@ export const haveCharacters = existsSync(CHARACTERS_DIR);
 export const DATA_DIR = resolve(import.meta.dirname, '../../../../.fixtures/data');
 
 let index: { byId: Map<string, DataRecord>; byName: Map<string, DataRecord> } | null = null;
-/** Every record of Chummer's base data, by id and by file + name. */
-export function dataIndex() {
-	if (index) return index;
+let bundleCache: RulesBundle | null = null;
+/** Chummer's base data compiled into a rules bundle. */
+export function dataBundle(): RulesBundle {
+	if (bundleCache) return bundleCache;
 	const base: Record<string, string> = {};
 	for (const f of readdirSync(DATA_DIR))
 		if (f.endsWith('.xml')) base[f] = readFileSync(join(DATA_DIR, f), 'utf8');
-	const { bundle } = compileRuleset({ base });
+	return (bundleCache = compileRuleset({ base }).bundle);
+}
+/** Every record of Chummer's base data, by id and by file + name. */
+export function dataIndex() {
+	if (index) return index;
+	const bundle = dataBundle();
 	const byId = new Map<string, DataRecord>();
 	const byName = new Map<string, DataRecord>();
 	for (const [file, sections] of Object.entries(bundle.files))
