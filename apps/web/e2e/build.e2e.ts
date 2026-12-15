@@ -286,6 +286,23 @@ test('limbs go on a side and items the character may not take are marked', async
 	await ask.getByRole('button', { name: 'Add Obvious Full Arm' }).click();
 	await settled(page);
 	await expect(page.getByTestId('items-cyberware')).toContainText(/Obvious Full Arm\s*Left/);
+	// Prototype transhuman: the quality asks for its negative quality, then ware can use it.
+	await tab(page, 'Qualities');
+	await page.getByRole('button', { name: 'Add quality' }).click();
+	await picker.getByRole('textbox').fill('Prototype Transhuman');
+	await picker
+		.getByRole('button', { name: /^Prototype Transhuman/ })
+		.first()
+		.click();
+	const proto = page.getByRole('dialog', { name: 'Choose for Prototype Transhuman' });
+	await proto.getByLabel('Quality').selectOption('Wanted');
+	await proto.getByRole('button', { name: 'Add Prototype Transhuman' }).click();
+	await settled(page);
+	await expect(page.getByTestId('items-quality')).toContainText('Wanted');
+	await tab(page, 'Gear');
+	await page.getByTestId('items-cyberware').getByLabel('Prototype').check();
+	await settled(page);
+	await expect(page.getByTestId('items-cyberware')).toContainText(/Left · Standard · 0 essence/);
 });
 
 test('bind a spirit and bond a focus', async ({ page }) => {

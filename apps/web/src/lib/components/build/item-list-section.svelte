@@ -14,6 +14,14 @@
 		maxRating?: number;
 		/** Items fitted to this one (accessories, mods). */
 		children?: { id: string; name: string; detail?: string }[];
+		/** Added by another item: it goes with that item and cannot be removed alone. */
+		fixed?: boolean;
+		/** A yes/no setting of the item, e.g. prototype transhuman ware. */
+		toggle?: {
+			label: string;
+			on: boolean;
+			set: (on: boolean) => Partial<Extract<Command, { type: 'updateItem' }>>;
+		};
 	}
 	let {
 		editor,
@@ -90,6 +98,25 @@
 							void editor.send([{ type: 'updateItem', kind, id: r.id, rating: v }])}
 					/>
 				{/if}
+				{#if r.toggle}
+					{@const toggle = r.toggle}
+					<label class="flex items-center gap-1 text-sm">
+						<input
+							type="checkbox"
+							checked={toggle.on}
+							onchange={(e: Event) =>
+								void editor.send([
+									{
+										type: 'updateItem',
+										kind,
+										id: r.id,
+										...toggle.set((e.currentTarget as HTMLInputElement).checked)
+									}
+								])}
+						/>
+						{toggle.label}
+					</label>
+				{/if}
 				{#if child}
 					<Button
 						size="sm"
@@ -101,15 +128,17 @@
 						+ {child.label}
 					</Button>
 				{/if}
-				<Button
-					size="sm"
-					variant="ghost"
-					type="button"
-					aria-label="Remove {r.name}"
-					onclick={() => void editor.send([{ type: 'removeItem', kind, id: r.id }])}
-				>
-					Remove
-				</Button>
+				{#if !r.fixed}
+					<Button
+						size="sm"
+						variant="ghost"
+						type="button"
+						aria-label="Remove {r.name}"
+						onclick={() => void editor.send([{ type: 'removeItem', kind, id: r.id }])}
+					>
+						Remove
+					</Button>
+				{/if}
 				{#if child && r.children?.length}
 					<ul
 						class="w-full space-y-1 border-l-2 pl-3"

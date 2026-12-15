@@ -21,6 +21,20 @@
 	const editor = new Editor(initial);
 	const doc = $derived(editor.doc);
 	const sheet = $derived(editor.sheet);
+	// The item or life module that added a quality.
+	const addedByName = (id: string) =>
+		[...doc.qualities, ...flatWare(doc.cyberware)].find((x) => x.id === id)?.name ?? 'an item';
+	const flatWare = (list: typeof doc.cyberware): typeof doc.cyberware =>
+		list.flatMap((w) => [w, ...flatWare(w.children)]);
+	// Prototype transhuman ware costs no essence, up to the quality's limit.
+	const prototypeToggle = (w: { prototypeTranshuman: boolean }) =>
+		sheet.prototypeTranshuman
+			? {
+					label: 'Prototype',
+					on: w.prototypeTranshuman,
+					set: (on: boolean) => ({ prototypeTranshuman: on })
+				}
+			: undefined;
 	const magic = $derived(doc.magEnabled || doc.resEnabled);
 	const tabs = $derived([
 		'Basics',
@@ -131,11 +145,12 @@
 				kind="quality"
 				addLabel="Add quality"
 				rows={doc.qualities
-					.filter((q) => q.type !== 'LifeModule' && !q.addedBy)
+					.filter((q) => q.type !== 'LifeModule')
 					.map((q) => ({
 						id: q.id,
 						name: q.extra ? `${q.name} (${q.extra})` : q.name,
-						detail: q.type
+						detail: q.addedBy ? `${q.type} · from ${addedByName(q.addedBy)}` : q.type,
+						fixed: !!q.addedBy
 					}))}
 			/>
 		{:else if tab === 'Magic' || tab === 'Resonance'}
@@ -262,6 +277,7 @@
 								.join(' · '),
 							rating: w.rating || undefined,
 							maxRating: w.rating ? 6 : undefined,
+							toggle: prototypeToggle(w),
 							children: w.children
 								.filter((c) => !c.includedInParent)
 								.map((c) => ({
@@ -284,7 +300,8 @@
 							name: w.name,
 							detail: `${w.grade} · ${essence(w.id) ?? 0} essence`,
 							rating: w.rating || undefined,
-							maxRating: w.rating ? 6 : undefined
+							maxRating: w.rating ? 6 : undefined,
+							toggle: prototypeToggle(w)
 						}))}
 				/>
 				<ItemListSection
