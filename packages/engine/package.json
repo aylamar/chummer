@@ -14,8 +14,9 @@
 		"test": "vitest run --coverage"
 	},
 	"dependencies": {
-		"@chummer/xml": "workspace:*",
+		"@chummer/data": "workspace:*",
 		"@chummer/expr": "workspace:*",
-		"@chummer/data": "workspace:*"
+		"@chummer/xml": "workspace:*",
+		"zod": "^4.6.7"
 	}
 }
