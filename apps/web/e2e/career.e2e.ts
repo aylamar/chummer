@@ -43,6 +43,31 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	await page.getByRole('button', { name: 'Undo Improve WIL' }).click();
 	await expect(karma).toHaveText('51');
 
+	// Martial arts cost their style's karma; the first technique comes with it.
+	await page.getByRole('tab', { name: 'Advance' }).click();
+	await page.getByRole('button', { name: 'Learn martial art' }).click();
+	const picker = page.getByRole('dialog');
+	await picker.getByRole('textbox').fill('Aikido');
+	await picker
+		.getByRole('button', { name: /^Aikido/ })
+		.first()
+		.click();
+	await expect(karma).toHaveText('44');
+	await page.getByRole('button', { name: 'Learn technique for Aikido' }).click();
+	await picker.getByRole('textbox').fill('Counterstrike');
+	await picker
+		.getByRole('button', { name: /^Counterstrike/ })
+		.first()
+		.click();
+	await expect(page.getByRole('list', { name: 'Techniques of Aikido' })).toContainText(
+		'Counterstrike'
+	);
+	await expect(karma).toHaveText('44');
+	await page.getByRole('tab', { name: 'Log' }).click();
+	await page.getByRole('button', { name: 'Undo Learn Counterstrike' }).click();
+	await page.getByRole('button', { name: 'Undo Learn Aikido' }).click();
+	await expect(karma).toHaveText('51');
+
 	await page.getByRole('tab', { name: 'Buy' }).click();
 	await page.getByRole('button', { name: 'Buy armor' }).click();
 	const dialog = page.getByRole('dialog');

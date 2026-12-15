@@ -23,6 +23,10 @@
 
 	let pickSkill = $state(false);
 	let pickSpell = $state(false);
+	let pickArt = $state(false);
+	// The martial art a picked technique is learned for.
+	let techniqueFor = $state<{ id: string; name: string } | null>(null);
+	let pickTechnique = $state(false);
 	let buyKind = $state<ListKind | null>(null);
 	// The weapon, armor or vehicle a bought accessory or mod is fitted to.
 	let buyParent = $state<{ id: string; name: string } | null>(null);
@@ -208,6 +212,43 @@
 						{/each}
 					</ul>
 				</section>
+				<section class="space-y-2">
+					<div class="flex items-center justify-between">
+						<h3 class="font-semibold">Martial arts</h3>
+						<Button size="sm" variant="outline" type="button" onclick={() => (pickArt = true)}>
+							Learn martial art
+						</Button>
+					</div>
+					<ul class="divide-y text-sm" data-testid="martial-arts">
+						{#each doc.martialArts as m (m.id)}
+							<li class="py-1.5">
+								<div class="flex items-center justify-between gap-2">
+									<span class="min-w-0 flex-1 font-medium">{m.name}</span>
+									<Button
+										size="sm"
+										variant="outline"
+										type="button"
+										aria-label="Learn technique for {m.name}"
+										disabled={editor.busy}
+										onclick={() => {
+											techniqueFor = { id: m.id, name: m.name };
+											pickTechnique = true;
+										}}
+									>
+										+ technique{m.techniques.length ? ` (${costs.technique})` : ''}
+									</Button>
+								</div>
+								{#if m.techniques.length}
+									<ul class="mt-1 pl-4 text-muted-foreground" aria-label="Techniques of {m.name}">
+										{#each m.techniques as t (t.id)}<li>{t.name}</li>{/each}
+									</ul>
+								{/if}
+							</li>
+						{:else}
+							<li class="py-1.5 text-muted-foreground">None yet.</li>
+						{/each}
+					</ul>
+				</section>
 			</div>
 		{:else if tab === 'Magic' && costs}
 			<div class="space-y-6">
@@ -383,6 +424,27 @@
 			{ type: doc.magician ? 'learnSpell' : 'learnComplexForm', name: r.name, sourceId: r.id }
 		])}
 />
+<RecordPicker
+	bind:open={pickArt}
+	title="Martial art"
+	characterId={editor.id}
+	kind="martialArt"
+	onpick={(r: PickedRecord) =>
+		void editor.send([{ type: 'learnMartialArt', name: r.name, sourceId: r.id }])}
+/>
+{#if techniqueFor}
+	<RecordPicker
+		bind:open={pickTechnique}
+		title="Technique for {techniqueFor.name}"
+		characterId={editor.id}
+		kind="technique"
+		parentId={techniqueFor.id}
+		onpick={(r: PickedRecord) =>
+			void editor.send([
+				{ type: 'learnMartialArt', name: r.name, sourceId: r.id, parentId: techniqueFor!.id }
+			])}
+	/>
+{/if}
 {#if buyKind}
 	<RecordPicker
 		bind:open={buyOpen}
