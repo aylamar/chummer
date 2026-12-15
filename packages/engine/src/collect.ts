@@ -90,6 +90,13 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 	for (const m of doc.metamagics)
 		run(m.kind === 'Echo' ? 'echo' : 'metamagic', m.kind === 'Echo' ? 'Echo' : 'Metamagic', m);
 	for (const a of doc.arts) run('art', 'Art', a);
+	// Port of Uniques/Tradition.cs: Create: the tradition's (or stream's) bonus.
+	if (doc.tradition)
+		run('tradition', 'Tradition', {
+			id: 'tradition',
+			name: doc.tradition.name,
+			sourceId: doc.tradition.sourceId
+		});
 	for (const e of doc.enhancements) run('enhancement', 'Enhancement', e);
 	// Port of MentorSpirit.Create: the mentor's bonus, then the bonus of each choice taken.
 	for (const m of doc.mentorSpirits) {

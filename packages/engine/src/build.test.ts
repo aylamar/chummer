@@ -438,4 +438,33 @@ describe.skipIf(!haveCharacters)('checkBuild', () => {
 		);
 		expect(negative(mage)).toBe(-5);
 	});
+
+	it('limits metamagics to those a tradition allows at each grade', () => {
+		const alchemist = applyCommands(
+			newCharacter({ buildMethod: 'Priority', metatype: human }),
+			[
+				{ type: 'setPriority', category: 'special', value: 'A' },
+				{ type: 'setTalent', talent: 'Magician' },
+				{ type: 'setTradition', name: "Islam [Licit Qur'anic]" },
+				{ type: 'addInitiationGrade' }
+			],
+			ctx
+		);
+		const grade = alchemist.initiationGrades[0]!;
+		const meta = (name: string): Command => ({
+			type: 'addItem',
+			kind: 'metamagic',
+			name,
+			parentId: grade.id
+		});
+		expect(() => applyCommands(alchemist, [meta('Improved Astral Form')], ctx)).toThrow(
+			'Your tradition does not allow Improved Astral Form at grade 1.'
+		);
+		const withArt = applyCommands(
+			alchemist,
+			[{ type: 'addItem', kind: 'art', name: 'Centering', parentId: grade.id }, meta('Centering')],
+			ctx
+		);
+		expect(withArt.metamagics.map((m) => m.name)).toEqual(['Centering']);
+	});
 });

@@ -21,6 +21,7 @@ import {
 	type Weapon
 } from './character.ts';
 import type { Improvement } from './improvement.ts';
+import { collectImprovements } from './collect.ts';
 import { lifeModuleChoices, lifeModuleNode, lifeModulePrompts } from './lifemodules.ts';
 import { resolveMentorChoices } from './mentors.ts';
 import { answerPrompt, itemPrompt } from './prompts.ts';
@@ -202,11 +203,22 @@ const RECORD_KIND: Record<ListKind, ItemKind> = {
 
 /**
  * Whether a metamagic suits the character: magicians who are not adepts see only those for
- * magicians, and adepts who are not magicians only those for adepts. Port of
+ * magicians, adepts who are not magicians only those for adepts, and a MetamagicLimit (from a
+ * tradition) for the grade allows only the metamagics it names. Port of
  * SelectMetamagic.BuildMetamagicList.
- * CHUMMER: MetamagicLimit improvements, which narrow a grade's list, are not applied yet.
  */
-export function metamagicAllowed(doc: Character, node: XmlNodeJson | undefined): boolean {
+export function metamagicAllowed(
+	doc: Character,
+	node: XmlNodeJson | undefined,
+	grade?: number,
+	improvements: readonly Improvement[] = []
+): boolean {
+	if (grade !== undefined) {
+		const limits = improvements
+			.filter((i) => i.type === 'MetamagicLimit' && i.rating === grade && i.improvedName)
+			.map((i) => i.improvedName);
+		if (limits.length && !limits.includes(textOf(node, 'name') ?? '')) return false;
+	}
 	if (!doc.magEnabled || doc.magician === doc.adept) return true;
 	return textOf(node, doc.magician ? 'magician' : 'adept') === 'True';
 }
@@ -899,6 +911,13 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 				);
 			if (!echo && !metamagicAllowed(doc, node))
 				throw new CommandError(`${rec.name} is not for ${doc.adept ? 'adepts' : 'magicians'}.`);
+			if (
+				!echo &&
+				!metamagicAllowed(doc, node, grade.grade, collectImprovements(doc, ctx.rules).improvements)
+			)
+				throw new CommandError(
+					`Your tradition does not allow ${rec.name} at grade ${grade.grade}.`
+				);
 			const paidWithKarma =
 				doc.metamagics.some((m) => m.grade === grade.grade) ||
 				doc.spells.some((x) => x.grade === grade.grade && grade.grade > 0);

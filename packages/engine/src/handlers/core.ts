@@ -580,3 +580,14 @@ registerHandler('skillgrouplevel', (node, ctx) => {
 // choice for the next prompt; stored choices answer prompts here, so they do nothing.
 registerHandler('pushtext', () => undefined);
 registerHandler('pushtextforqualitygroup', () => undefined);
+
+/** Port of AddImprovementCollection.metamagiclimit: the metamagic each grade may take. */
+registerHandler('metamagiclimit', (node, ctx) => {
+	for (const child of childrenOf(node, 'metamagic')) {
+		const grade = child.a?.grade;
+		ctx.add('MetamagicLimit', innerText(child), {
+			value: 0,
+			rating: grade ? ctx.int(grade) : -1
+		});
+	}
+});
