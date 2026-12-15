@@ -540,8 +540,8 @@ come from the current data, so items whose data changed since the file was saved
 
 40 of 43 matched.
 
-- missing: Text "Spurs" from Gear (item ran no bonus)
-- missing: Text "Spurs" from Gear (item ran no bonus)
+- missing: Text "Spurs" from Gear
+- missing: Text "Spurs" from Gear
 - missing: SoftWeave from ArmorMod (item ran no bonus)
 - extra: SkillCategory "Social Active" from Quality value=-2
 - extra: BlockSpellDescriptor "Spell" from Quality
@@ -558,6 +558,7 @@ come from the current data, so items whose data changed since the file was saved
 - extra: DisableQuality "210401d7-57fa-4260-9517-2725689a509e" from Cyberware
 - extra: DisableQuality "4390735f-54fa-44a5-bce7-d23a67427f25" from Cyberware
 - extra: Text "Locksmith" from Gear
+- extra: WeaponSpecificDice "Spurs" from Gear value=1
 
 ## resub.chum5
 
