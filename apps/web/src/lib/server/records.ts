@@ -7,8 +7,12 @@ import {
 	lifeModuleNode,
 	lifeModulePrompts,
 	mentorPrompts,
+	requirementParent,
+	requirementsMet,
+	requirementView,
 	type Character,
-	type ItemPrompt
+	type ItemPrompt,
+	type RequirementView
 } from '@chummer/engine';
 
 export interface RecordSummary {
@@ -26,6 +30,8 @@ export interface RecordSummary {
 	prompts?: { label: string; options: string[] }[];
 	/** What the item's bonus asks for when it is added (needs the character). */
 	prompt?: ItemPrompt;
+	/** Why the character may not take it (unmet requirements), when it is checked. */
+	unmet?: string[];
 }
 
 export const PICKER_KINDS = [
@@ -62,6 +68,10 @@ export function listRecords(
 		limit?: number;
 		/** The character, for the choices it can take (mentor bonuses, attributes, skills). */
 		doc?: Character;
+		/** The item a child item goes into: its requirements and side depend on it. */
+		parentId?: string;
+		/** The character's requirement view, when the caller has its improvements. */
+		view?: RequirementView;
 	} = {}
 ): RecordSummary[] {
 	const q = opts.q?.trim().toLowerCase() ?? '';
@@ -80,6 +90,13 @@ export function listRecords(
 			}))
 			.slice(0, opts.limit ?? 200);
 	const out: RecordSummary[] = [];
+	const doc = opts.doc;
+	const view = doc && (opts.view ?? requirementView(doc, rules));
+	const parent = doc && requirementParent(doc, rules, kind, opts.parentId);
+	const parentSide =
+		doc && opts.parentId && (kind === 'cyberware' || kind === 'bioware')
+			? findWare(doc.cyberware, opts.parentId)?.location
+			: undefined;
 	// Mentor spirits: category "Paragon" lists the paragons of technomancers, anything else mentors.
 	const sources =
 		kind === 'mentorSpirit'
@@ -105,12 +122,41 @@ export function listRecords(
 				rating: textOf(r.node, 'rating'),
 				prompts: kind === 'mentorSpirit' ? mentorPrompts(r.node, opts.doc ?? {}) : undefined,
 				prompt:
-					opts.doc && kind !== 'mentorSpirit' ? itemPrompt(r.node, opts.doc, rules) : undefined
+					doc && kind !== 'mentorSpirit'
+						? itemPrompt(r.node, doc, rules, { parentSide })
+						: undefined,
+				unmet: view && !CHECKLESS.has(kind) ? unmetReasons(r.node, view, parent) : undefined
 			});
 		}
 		// A metatype in metatypes.xml hides critters with the same name.
 		if (kind === 'metatype') break;
 	}
-	out.sort((a, b) => a.name.localeCompare(b.name));
+	// Items the character can take first, like Chummer's "show only available" lists.
+	out.sort((a, b) => Number(!!a.unmet) - Number(!!b.unmet) || a.name.localeCompare(b.name));
 	return out.slice(0, opts.limit ?? 200);
+}
+
+/** Kinds not added with addItem: their own commands check them. */
+const CHECKLESS = new Set<PickerKind>(['skill', 'metatype', 'tradition']);
+
+function unmetReasons(
+	node: Parameters<typeof requirementsMet>[0],
+	view: RequirementView,
+	parent: ReturnType<typeof requirementParent>
+): string[] | undefined {
+	// The side is chosen after picking; Chummer checks each side then.
+	const r = requirementsMet(node, view, { parent });
+	return r.met ? undefined : r.reasons;
+}
+
+function findWare(
+	list: Character['cyberware'],
+	id: string
+): Character['cyberware'][number] | undefined {
+	for (const w of list) {
+		if (w.id === id) return w;
+		const hit = findWare(w.children, id);
+		if (hit) return hit;
+	}
+	return undefined;
 }

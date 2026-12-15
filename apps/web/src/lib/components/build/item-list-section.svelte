@@ -160,6 +160,7 @@
 		title="{child.label} for {parent?.name ?? ''}"
 		characterId={editor.id}
 		kind={child.kind}
+		parentId={parent?.id}
 		onpick={(r: PickedRecord) => {
 			const p = parent;
 			if (p) picked(r, { kind: child.kind, parentId: p.id });

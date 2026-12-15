@@ -263,6 +263,31 @@ test('a quality that asks for a skill', async ({ page }) => {
 	await expect(page.getByTestId('items-quality')).toContainText('Aptitude (Pistols)');
 });
 
+test('limbs go on a side and items the character may not take are marked', async ({ page }) => {
+	await start(page, 'Lefty', 'Point buy (karma)');
+	await raise(page, 'Karma for nuyen', 10);
+	await tab(page, 'Qualities');
+	await page.getByRole('button', { name: 'Add quality' }).click();
+	const picker = page.getByRole('dialog');
+	await picker.getByRole('textbox').fill('Mentor Spirit');
+	const mentor = picker.getByRole('button', { name: /^Mentor Spirit/ }).first();
+	await expect(mentor).toBeDisabled();
+	await expect(mentor).toContainText('Not available: One of: Quality: Adept');
+	await page.keyboard.press('Escape');
+	await tab(page, 'Gear');
+	await page.getByRole('button', { name: 'Add cyberware' }).click();
+	await picker.getByRole('textbox').fill('Obvious Full Arm');
+	await picker
+		.getByRole('button', { name: /^Obvious Full Arm/ })
+		.first()
+		.click();
+	const ask = page.getByRole('dialog', { name: 'Choose for Obvious Full Arm' });
+	await ask.getByLabel('Side').selectOption('Left');
+	await ask.getByRole('button', { name: 'Add Obvious Full Arm' }).click();
+	await settled(page);
+	await expect(page.getByTestId('items-cyberware')).toContainText(/Obvious Full Arm\s*Left/);
+});
+
 test('bind a spirit and bond a focus', async ({ page }) => {
 	await start(page, 'Summoner', 'Point buy (karma)');
 	await tab(page, 'Qualities');

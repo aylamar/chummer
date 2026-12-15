@@ -12,6 +12,7 @@
 		characterId,
 		kind,
 		category = undefined,
+		parentId = undefined,
 		onpick
 	}: {
 		open?: boolean;
@@ -19,6 +20,8 @@
 		characterId: string;
 		kind: string;
 		category?: string;
+		/** The item a child item goes into. */
+		parentId?: string;
 		onpick: (r: PickedRecord) => void;
 	} = $props();
 
@@ -29,7 +32,7 @@
 
 	async function search() {
 		loading = true;
-		const query = Object.entries({ kind, q, category: category ?? '' })
+		const query = Object.entries({ kind, q, category: category ?? '', parentId: parentId ?? '' })
 			.filter(([, v]) => v)
 			.map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
 			.join('&');
@@ -64,7 +67,8 @@
 				<li>
 					<button
 						type="button"
-						class="w-full py-2 text-left hover:bg-accent"
+						class="w-full py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent"
+						disabled={!!r.unmet}
 						onclick={() => {
 							onpick(r);
 							open = false;
@@ -72,6 +76,11 @@
 					>
 						<span class="block font-medium">{r.name}</span>
 						<span class="block text-xs text-muted-foreground">{detail(r)}</span>
+						{#if r.unmet}
+							<span class="block text-xs text-destructive">
+								Not available: {r.unmet.join('; ')}
+							</span>
+						{/if}
 					</button>
 				</li>
 			{:else}

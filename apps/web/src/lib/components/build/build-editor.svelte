@@ -257,7 +257,9 @@
 						.map((w) => ({
 							id: w.id,
 							name: w.name,
-							detail: `${w.grade} · ${essence(w.id) ?? 0} essence`,
+							detail: [w.location, w.grade, `${essence(w.id) ?? 0} essence`]
+								.filter(Boolean)
+								.join(' · '),
 							rating: w.rating || undefined,
 							maxRating: w.rating ? 6 : undefined,
 							children: w.children

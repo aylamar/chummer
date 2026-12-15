@@ -24,6 +24,8 @@ export interface PickedRecord {
 	prompts?: { label: string; options: string[] }[];
 	/** What the item's bonus asks for when it is added. */
 	prompt?: ItemPrompt;
+	/** Unmet requirements: the character may not take it. */
+	unmet?: string[];
 }
 
 export interface EditorState {

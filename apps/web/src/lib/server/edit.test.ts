@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
-import type { Character, Command, Improvement } from '@chummer/engine';
+import { parseCharacter, type Character, type Command, type Improvement } from '@chummer/engine';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as schema from './db/schema.ts';
 import { createTestDb, type TestDb } from './db/test-db.ts';
@@ -23,7 +23,7 @@ const tinyBase = {
 	'data/books.xml':
 		'<chummer><books><book><id>b1</id><name>Core</name><code>SR5</code></book></books></chummer>',
 	'data/qualities.xml':
-		'<chummer><qualities><quality><id>11111111-1111-1111-1111-111111111111</id><name>Lucky</name><karma>12</karma><category>Positive</category><source>SR5</source></quality><quality><id>11111111-1111-1111-1111-111111111112</id><name>Hidden</name><hide /></quality></qualities></chummer>',
+		'<chummer><qualities><quality><id>11111111-1111-1111-1111-111111111111</id><name>Lucky</name><karma>12</karma><category>Positive</category><source>SR5</source></quality><quality><id>11111111-1111-1111-1111-111111111112</id><name>Hidden</name><hide /></quality><quality><id>11111111-1111-1111-1111-111111111113</id><name>Fortunate</name><karma>5</karma><category>Positive</category><source>SR5</source><required><oneof><quality>Lucky</quality></oneof></required></quality></qualities></chummer>',
 	'data/skills.xml':
 		'<chummer><skills><skill><id>33333333-3333-3333-3333-333333333333</id><name>Pistols</name><attribute>AGI</attribute><category>Combat Active</category><default>True</default></skill></skills></chummer>',
 	'data/lifestyles.xml':
@@ -231,7 +231,21 @@ describe('creating and editing characters', () => {
 	it('lists records for pickers, hiding hidden ones', async () => {
 		const id = await createCharacter(t.db, alice, { name: 'P', rulesetId, buildMethod: 'Karma' });
 		const rules = await rulesFor(t.db, storage, (await getCharacter(t.db, alice, id))!);
-		expect(listRecords(rules, 'quality').map((r) => r.name)).toEqual(['Lucky']);
+		expect(listRecords(rules, 'quality').map((r) => r.name)).toEqual(['Fortunate', 'Lucky']);
+		// With the character, items it may not take come last with the reason.
+		const doc = parseCharacter((await getCharacter(t.db, alice, id))!.doc);
+		expect(listRecords(rules, 'quality', { doc })).toMatchObject([
+			{ name: 'Lucky', unmet: undefined },
+			{ name: 'Fortunate', unmet: ['One of: Quality: Lucky'] }
+		]);
+		const refused = await fails(
+			editCharacter(t.db, storage, alice, id, {
+				version: 1,
+				commands: [{ type: 'addItem', kind: 'quality', name: 'Fortunate' }]
+			}),
+			400
+		);
+		expect(refused.message).toBe('Fortunate: One of: Quality: Lucky.');
 		expect(listRecords(rules, 'quality', { q: 'luc' })[0]).toMatchObject({ karma: '12' });
 		expect(listRecords(rules, 'quality', { q: 'zzz' })).toEqual([]);
 		expect(listRecords(rules, 'quality', { category: 'Negative' })).toEqual([]);
