@@ -5,7 +5,7 @@ its improvements collected from the document and the ruleset, then compared with
 improvements Chummer saved for the same items. Unlike the engine accuracy report, the bonuses
 come from the current data, so items whose data changed since the file was saved differ too.
 
-**852 of 996 improvements match (85.5%).**
+**869 of 996 improvements match (87.2%).**
 
 ## Apex Predator.chum5
 
@@ -109,13 +109,11 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Draught.chum5
 
-20 of 25 matched.
+22 of 25 matched.
 
 - missing: Smartlink from Cyberware
-- missing: Skill "Alchemy" from MentorSpirit value=2 (item ran no bonus)
-- missing: SpellCategory "Manipulation" from MentorSpirit value=2 (item ran no bonus)
-- missing: AdeptPowerPoints from MentorSpirit value=1 (item ran no bonus)
-- missing: DrainValue from MentorSpirit value=-1 (item ran no bonus)
+- missing: AdeptPowerPoints from MentorSpirit value=1
+- missing: DrainValue from MentorSpirit value=-1
 - extra: SkillCategory "Social Active" from Quality value=-2
 - extra: Smartlink from Cyberware value=2
 - extra: Text "Armorer" from Gear
@@ -140,11 +138,9 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Gangerbean.chum5
 
-37 of 43 matched.
+39 of 43 matched.
 
 - missing: Smartlink from Cyberware
-- missing: AdeptPowerFreeLevels "Traceless Walk" from MentorSpirit
-- missing: AdeptPowerFreeLevels "Voice Control" from MentorSpirit
 - missing: Skill "Impersonation" from Power value=1 (item ran no bonus)
 - missing: SocialLimit "Social" from Power value=1 (item ran no bonus)
 - missing: AdeptPowerFreePoints "Astral Perception" from Gear
@@ -167,9 +163,8 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Ghile Mear.chum5
 
-31 of 36 matched.
+32 of 36 matched.
 
-- missing: AdeptPowerFreeLevels "Combat Sense" from MentorSpirit
 - missing: AdeptPowerPoints from MentorSpirit value=1
 - missing: DrainValue from MentorSpirit value=-1
 - missing: UnarmedReach from MartialArtTechnique value=1
@@ -179,20 +174,17 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Glessner.chum5
 
-24 of 26 matched.
+25 of 26 matched.
 
 - missing: Text "Los Angeles" from Quality (item ran no bonus)
-- missing: SpellCategory "Detection" from MentorSpirit value=2
 - extra: SkillCategory "Social Active" from Quality value=-4
 
 ## Miko.chum5
 
-15 of 19 matched.
+17 of 19 matched.
 
-- missing: Skill "Artisan" from MentorSpirit value=2 (item ran no bonus)
-- missing: SpellCategory "Health" from MentorSpirit value=2 (item ran no bonus)
-- missing: AdeptPowerPoints from MentorSpirit value=1 (item ran no bonus)
-- missing: DrainValue from MentorSpirit value=-1 (item ran no bonus)
+- missing: AdeptPowerPoints from MentorSpirit value=1
+- missing: DrainValue from MentorSpirit value=-1
 - extra: Skill "Perception" from Quality value=2
 
 ## Mittens Chargen.chum5
@@ -228,9 +220,8 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Munin.chum5
 
-27 of 31 matched.
+28 of 31 matched.
 
-- missing: Skill "Summoning" from MentorSpirit value=2
 - missing: SkillCategoryKarmaCost "Academic" from Quality value=-1
 - missing: SkillCategoryKarmaCostMultiplier "Academic" from Quality value=50
 - missing: SkillCategorySpecializationKarmaCostMultiplier "Academic" from Quality value=50
@@ -244,9 +235,8 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Munin_Career.chum5
 
-30 of 35 matched.
+31 of 35 matched.
 
-- missing: Skill "Summoning" from MentorSpirit value=2
 - missing: SkillCategoryKarmaCost "Academic" from Quality value=-1
 - missing: SkillCategoryKarmaCostMultiplier "Academic" from Quality value=50
 - missing: SkillCategorySpecializationKarmaCostMultiplier "Academic" from Quality value=50
@@ -261,19 +251,16 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Ocelot2.0.chum5
 
-19 of 24 matched.
+21 of 24 matched.
 
-- missing: Skill "Gymnastics" from MentorSpirit value=2 (item ran no bonus)
-- missing: AdeptPowerFreeLevels "Light Body" from MentorSpirit (item ran no bonus)
-- missing: AdeptPowerPoints from MentorSpirit value=1 (item ran no bonus)
-- missing: DrainValue from MentorSpirit value=-1 (item ran no bonus)
+- missing: AdeptPowerPoints from MentorSpirit value=1
+- missing: DrainValue from MentorSpirit value=-1
 - missing: NativeLanguageLimit from Power value=1 (item ran no bonus)
 
 ## Pañcama.chum5
 
-20 of 23 matched.
+21 of 23 matched.
 
-- missing: AdeptPowerFreeLevels "Pain Resistance" from MentorSpirit
 - missing: CMThresholdOffset from Power value=2 (item ran no bonus)
 - missing: Text "Puget Sound ORCA" from Quality (item ran no bonus)
 - extra: SkillCategory "Social Active" from Quality value=-2
@@ -281,14 +268,14 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Popstar.chum5
 
-29 of 34 matched.
+30 of 34 matched.
 
 - missing: WeaponSkillAccuracy "Automatics" from Power value=1 (item ran no bonus)
 - missing: AdeptPowerFreeLevels "Enhanced Accuracy (skill)" from MentorSpirit
-- missing: AdeptPowerFreeLevels "Danger Sense" from MentorSpirit
 - missing: SoftWeave from ArmorMod (item ran no bonus)
 - missing: Smartlink from Gear
 - extra: SpecialSkills "Name" from Power
+- extra: AdeptPowerFreeLevels "Enhanced Accuracy (skill)" from MentorSpirit
 - extra: Text from ArmorMod
 - extra: Smartlink from Gear value=1
 
@@ -349,10 +336,9 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Skink.chum5
 
-20 of 22 matched.
+21 of 22 matched.
 
 - missing: UnarmedDVPhysical from Power (item ran no bonus)
-- missing: AdeptPowerFreeLevels "Killing Hands" from MentorSpirit
 - extra: SkillCategory "Social Active" from Quality value=-2
 - extra: Skill "Perception" from Quality value=-2
 
@@ -422,9 +408,8 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Ushi Resub.chum5
 
-25 of 31 matched.
+26 of 31 matched.
 
-- missing: AdeptPowerFreeLevels "Spirit Claw" from MentorSpirit
 - missing: AdeptPowerPoints from MentorSpirit value=1
 - missing: DrainValue from MentorSpirit value=-1
 - missing: ContactMakeFree "2221a6f9-5601-44d7-b1be-c0f11b65ece5" from Quality
@@ -455,9 +440,8 @@ come from the current data, so items whose data changed since the file was saved
 
 ## prime.chum5
 
-39 of 43 matched.
+40 of 43 matched.
 
-- missing: AdeptPowerFreeLevels "Spirit Claw" from MentorSpirit
 - missing: Text "Spurs" from Gear (item ran no bonus)
 - missing: Text "Spurs" from Gear (item ran no bonus)
 - missing: SoftWeave from ArmorMod (item ran no bonus)

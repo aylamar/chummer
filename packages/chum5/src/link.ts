@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Link imported items to the ruleset: by sourceid, then by name. Items with no record are kept
 // with a snapshot of their saved XML and listed in the import report; nothing is dropped.
-import { RulesIndex, type ItemKind, type XmlNodeJson } from '@chummer/data';
+import { RulesIndex, textOf, type ItemKind, type XmlNodeJson } from '@chummer/data';
 export { ITEM_SOURCES, RulesIndex, type ItemKind } from '@chummer/data';
 import type { CharacterInput, Cyberware, Gear, Weapon } from '@chummer/engine';
 
@@ -95,6 +95,7 @@ export function linkCharacter(
 	for (const m of doc.metamagics ?? []) link(m.kind === 'Echo' ? 'echo' : 'metamagic', m);
 	each('art', doc.arts);
 	each('mentorSpirit', doc.mentorSpirits);
+	for (const m of doc.mentorSpirits ?? []) linkMentorChoices(m, rules, origin);
 	if (doc.tradition) link('tradition', doc.tradition);
 
 	type GearIn = Gear;
@@ -166,4 +167,44 @@ export function linkCharacter(
 		each('drugComponent', d.components);
 	}
 	return result;
+}
+
+/** Leaf elements with their text, in document order: two bonuses are the same if these match. */
+function signature(node: XmlNodeJson | undefined): string {
+	const out: string[] = [];
+	const walk = (n: XmlNodeJson) => {
+		if (n.c?.length) n.c.forEach(walk);
+		else out.push(`${n.n}=${(n.t ?? '').trim()}`);
+	};
+	node?.c?.forEach(walk);
+	return out.join(';');
+}
+
+/**
+ * Name the mentor spirit choices a saved character made. Chummer saves the chosen choice's bonus
+ * (<choice1>, <choice2>; MentorSpirit.Save) and, in newer files, the value it selected
+ * (<extrachoice1>); the choice is the one in the data whose bonus matches, or whose name is the
+ * saved value.
+ */
+function linkMentorChoices(
+	m: { id?: string; sourceId?: string; name: string; choices?: Record<string, string> },
+	rules: RulesIndex,
+	origin: (id: string) => XmlNodeJson | undefined
+) {
+	const record = rules.find('mentorSpirit', m.sourceId ?? '', m.name)?.node;
+	const options =
+		record?.c?.find((c) => c.n === 'choices')?.c?.filter((c) => c.n === 'choice') ?? [];
+	const saved = m.id ? origin(m.id) : undefined;
+	const choices = { ...m.choices };
+	for (const k of ['1', '2']) {
+		const bonus = saved?.c?.find((c) => c.n === `choice${k}`);
+		const sig = signature(bonus);
+		const extra = choices[`extra${k}`];
+		const match =
+			(sig && options.find((o) => signature(o.c?.find((c) => c.n === 'bonus')) === sig)) ||
+			(extra && options.find((o) => textOf(o, 'name') === extra));
+		const name = match ? textOf(match, 'name') : undefined;
+		if (name) choices[`choice${k}`] = name;
+	}
+	m.choices = Object.keys(choices).length ? choices : undefined;
 }

@@ -3,7 +3,7 @@
 // Port of the way Chummer recreates improvements when it loads a character
 // (Chummer/Backend/Characters/Character.cs: the Create calls of each item, and
 // ImprovementManager.CreateImprovements).
-import { childNode, type ItemKind, type RulesIndex, type XmlNodeJson } from '@chummer/data';
+import { childNode, textOf, type ItemKind, type RulesIndex, type XmlNodeJson } from '@chummer/data';
 import { createImprovements, type BonusInput } from './bonus.ts';
 import type { Character, Cyberware, Gear } from './character.ts';
 import { improvement, type Improvement } from './improvement.ts';
@@ -91,7 +91,16 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 		run(m.kind === 'Echo' ? 'echo' : 'metamagic', m.kind === 'Echo' ? 'Echo' : 'Metamagic', m);
 	for (const a of doc.arts) run('art', 'Art', a);
 	for (const e of doc.enhancements) run('enhancement', 'Enhancement', e);
-	for (const m of doc.mentorSpirits) run('mentorSpirit', 'MentorSpirit', m);
+	// Port of MentorSpirit.Create: the mentor's bonus, then the bonus of each choice taken.
+	for (const m of doc.mentorSpirits) {
+		run('mentorSpirit', 'MentorSpirit', m);
+		const options = childNode(recordOf('mentorSpirit', m), 'choices')?.c ?? [];
+		for (const k of ['choice1', 'choice2']) {
+			const name = m.choices?.[k];
+			const choice = name ? options.find((o) => textOf(o, 'name') === name) : undefined;
+			if (choice) run('mentorSpirit', 'MentorSpirit', m, 1, false, ['bonus'], choice);
+		}
+	}
 	for (const s of doc.spells) run('spell', 'Spell', s);
 	for (const c of doc.complexForms) run('complexForm', 'ComplexForm', c);
 	for (const p of doc.aiPrograms) run('aiProgram', 'AIProgram', p);

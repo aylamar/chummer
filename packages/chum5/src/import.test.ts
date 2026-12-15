@@ -256,7 +256,7 @@ describe('importChum5', () => {
 			spirits: { combat: 'Fire' },
 			stream: false
 		});
-		expect(c.mentorSpirits[0]!.choices).toEqual({ choice1: 'A' });
+		expect(c.mentorSpirits[0]!.choices).toEqual({ extra1: 'A' });
 		expect(c.spirits[0]).toMatchObject({ name: 'Spirit of Fire', force: 4, services: 2 });
 		expect(c.foci[0]).toEqual({
 			gearId: 'd0000000-0000-0000-0000-000000000003',

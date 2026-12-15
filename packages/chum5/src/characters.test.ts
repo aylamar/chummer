@@ -66,4 +66,21 @@ describe.skipIf(!have)('sample characters import', () => {
 		await expect(text).toMatchFileSnapshot('../reports/import-report.md');
 		expect(files.length).toBeGreaterThanOrEqual(30);
 	});
+
+	it('names the mentor spirit choices from the saved bonus', () => {
+		const base: Record<string, string> = {};
+		for (const f of readdirSync(DATA))
+			if (f.endsWith('.xml')) base[f] = readFileSync(join(DATA, f), 'utf8');
+		const rules = new RulesIndex(compileRuleset({ base }).bundle);
+		const { character } = importChum5(
+			new Uint8Array(readFileSync(join(CHARACTERS, 'Draught.chum5'))),
+			{ rules, fileName: 'Draught.chum5', newId: () => 'x' }
+		);
+		// Fire-Bringer: <choice1> is +2 Alchemy, <choice2> +2 Manipulation spells.
+		expect(character.mentorSpirits[0]!.choices).toEqual({
+			choice1: '+2 dice on Alchemy Tests',
+			choice2:
+				'Magician: +2 dice for Spells, Preparations, and Spell Rituals in the Manipulation category.'
+		});
+	});
 });

@@ -311,8 +311,9 @@ function magic(ch: Node, ctx: MapContext) {
 		const choices: Record<string, string> = {};
 		const c1 = opt(m, 'extrachoice1');
 		const c2 = opt(m, 'extrachoice2');
-		if (c1) choices.choice1 = c1;
-		if (c2) choices.choice2 = c2;
+		// The selected values; linking works out which choice of the mentor each one was.
+		if (c1) choices.extra1 = c1;
+		if (c2) choices.extra2 = c2;
 		return { ...item(m, ctx), choices: Object.keys(choices).length ? choices : undefined };
 	});
 	return {
