@@ -231,7 +231,9 @@ export function computeSkill(skill: SkillInput, ctx: SkillContext): SkillValues 
 	const attr = ctx.attributeTotal(skill.attribute);
 	const penalties = (ctx.woundModifier ?? 0) + (ctx.sustainingPenalty ?? 0);
 	if (skill.nativeLanguage) pool = Infinity;
-	else if (skill.enabled === false || attr <= 0) pool = 0;
+	// Port of Skill.Enabled: a SkillDisable improvement (e.g. a tradition's) disables the skill.
+	else if (skill.enabled === false || relevant.some((i) => i.type === 'SkillDisable') || attr <= 0)
+		pool = 0;
 	else if (rating > 0) pool = Math.max(0, rating + attr + poolModifiers + penalties);
 	else pool = canDefault ? Math.max(0, attr + poolModifiers + defaultModifier + penalties) : 0;
 

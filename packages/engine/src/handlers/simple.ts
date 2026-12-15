@@ -136,3 +136,44 @@ for (const [name, type] of Object.entries(VALUE_HANDLERS))
 	registerHandler(name, (node, ctx) => ctx.add(type, '', { value: ctx.dec(innerText(node)) }));
 for (const [name, type] of Object.entries(FLAG_HANDLERS))
 	registerHandler(name, (_node, ctx) => ctx.add(type));
+
+/**
+ * Element name to improvement type, with the element's text as the improved name. Ports of the
+ * AddImprovementCollection handlers whose body is CreateImprovement(InnerText, ..., Type, unique).
+ */
+export const NAME_HANDLERS: Record<string, ImprovementType> = {
+	skilldisable: 'SkillDisable',
+	skillgroupdisable: 'SkillGroupDisable',
+	skillgroupcategorydisable: 'SkillGroupCategoryDisable',
+	blockskillcategorydefaulting: 'BlockSkillCategoryDefault',
+	allowskilldefaulting: 'AllowSkillDefault',
+	disablequality: 'DisableQuality',
+	freequality: 'FreeQuality',
+	allowspellrange: 'AllowSpellRange'
+};
+for (const [name, type] of Object.entries(NAME_HANDLERS))
+	registerHandler(name, (node, ctx) => ctx.add(type, innerText(node)));
+
+/** Port of AddImprovementCollection.disablecyberwaregrade and disablebiowaregrade. */
+for (const [name, type] of [
+	['disablecyberwaregrade', 'DisableCyberwareGrade'],
+	['disablebiowaregrade', 'DisableBiowareGrade']
+] as const)
+	registerHandler(name, (node, ctx) => ctx.add(type, innerText(node), { uniqueName: name }));
+
+/** Port of AddImprovementCollection.adapsin. */
+registerHandler('adapsin', (_node, ctx) => ctx.add('Adapsin', '', { uniqueName: 'adapsin' }));
+
+/**
+ * Port of AddImprovementCollection.limitspellcategory and allowspellcategory, for a named
+ * category. CHUMMER: with no text Chummer asks for a category; that prompt is not ported.
+ */
+for (const [name, type] of [
+	['limitspellcategory', 'LimitSpellCategory'],
+	['allowspellcategory', 'AllowSpellCategory']
+] as const)
+	registerHandler(name, (node, ctx) => {
+		const text = innerText(node);
+		if (text) ctx.add(type, text);
+		else ctx.warn(`${name} with no category is not supported.`);
+	});

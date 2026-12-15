@@ -524,18 +524,30 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	const metagenicLimit = Math.round(valueOf(ctx.improvements, 'MetageneticLimit').value);
 	let metagenicPositive = 0;
 	let metagenicNegative = 0;
+	// Port of Quality.cs: ContributeToBP. A FreeQuality improvement (by id or name) makes a quality
+	// free, and so does the Mentor Spirit for those on the Beast's Way or the Spiritual Way.
+	const freeQualities = new Set(
+		list.filter((i) => i.type === 'FreeQuality').map((i) => i.improvedName.toLowerCase())
+	);
+	const mentorFree = doc.qualities.some(
+		(q) => q.name === "The Beast's Way" || q.name === 'The Spiritual Way'
+	);
 	for (const q of doc.qualities) {
 		if (q.free || !q.contributesToBP || q.type === 'LifeModule') continue;
 		if (!['Selected', 'LifeModule', 'Improvement'].includes(q.origin)) continue;
+		if (freeQualities.has(q.sourceId.toLowerCase()) || freeQualities.has(q.name.toLowerCase()))
+			continue;
+		if (q.name === 'Mentor Spirit' && mentorFree) continue;
 		const node = record('quality', q);
 		const karma = qualityBP(node, view) * k.quality;
-		if (karma >= 0) positive += karma;
-		else negative -= karma;
+		// Changelings pay for metagenic qualities through their own limit, not with karma.
 		if (metagenicLimit > 0 && textOf(node, 'metagenic') === 'True') {
 			if (karma >= 0) metagenicPositive += karma;
 			else metagenicNegative -= karma;
 			continue;
 		}
+		if (karma >= 0) positive += karma;
+		else negative -= karma;
 		if (!q.contributesToLimit) continue;
 		if (karma >= 0) positiveLimit += karma;
 		else negativeLimit -= karma;
@@ -556,6 +568,9 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 		problems.push(
 			`Negative qualities give ${negativeLimit} karma, more than ${settings.qualityKarmaLimit}.`
 		);
+	// Port of CharacterCreate.CalculateBP: one point more positive than negative metagenic karma
+	// is paid with a karma.
+	spend('Metagenic balance', metagenicPositive - metagenicNegative === 1 ? 1 : 0);
 	spend('Positive qualities', positive);
 	spend('Negative qualities', -negative);
 

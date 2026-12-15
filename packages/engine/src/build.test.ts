@@ -4,7 +4,7 @@ import { RulesIndex } from '@chummer/data';
 import { buildSettings, checkBuild, priorityRow } from './build.ts';
 import { newCharacter, type Character } from './character.ts';
 import { collectImprovements } from './collect.ts';
-import { applyCommands, type Command } from './commands.ts';
+import { applyCommands, wareGrades, type Command } from './commands.ts';
 import { buildSheet } from './sheet.ts';
 import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
 
@@ -466,5 +466,89 @@ describe.skipIf(!haveCharacters)('checkBuild', () => {
 			ctx
 		);
 		expect(withArt.metamagics.map((m) => m.name)).toEqual(['Centering']);
+	});
+
+	it('does not charge free, mentor and metagenic qualities', () => {
+		const d = newCharacter({ buildMethod: 'Karma', metatype: human });
+		const quality = (name: string): Command => ({ type: 'addItem', kind: 'quality', name });
+		const positive = (doc: Character) =>
+			check(doc).karmaSpent.find((i) => i.label === 'Positive qualities')?.karma ?? 0;
+		// The Beast's Way gives an adept the Mentor Spirit for free.
+		const adept = applyCommands(
+			newCharacter({ buildMethod: 'Priority', metatype: human }),
+			[
+				{ type: 'setPriority', category: 'special', value: 'C' },
+				{ type: 'setTalent', talent: 'Adept' }
+			],
+			ctx
+		);
+		const beast = applyCommands(adept, [quality("The Beast's Way")], ctx);
+		expect(positive(beast)).toBe(positive(adept) + 20);
+		const both = applyCommands(beast, [quality('Mentor Spirit')], ctx);
+		expect(both.qualities.some((q) => q.name === 'Mentor Spirit')).toBe(true);
+		expect(positive(both)).toBe(positive(beast));
+		expect(positive(applyCommands(adept, [quality('Mentor Spirit')], ctx))).toBe(
+			positive(adept) + 5
+		);
+		// A changeling's metagenic qualities come out of the metagenic limit, not karma; one point
+		// more positive than negative costs a karma.
+		const surge = applyCommands(d, [quality('Changeling (Class I SURGE)')], ctx);
+		const base = positive(surge);
+		const celerity = applyCommands(surge, [quality('Celerity')], ctx);
+		expect(positive(celerity)).toBe(base);
+		const spent = check(celerity).karmaSpent;
+		expect(spent.find((i) => i.label === 'Metagenic balance')?.karma ?? 0).toBe(0);
+	});
+
+	it('applies tradition skill disables and ware grade limits', () => {
+		const mage = applyCommands(
+			newCharacter({ buildMethod: 'Priority', metatype: human }),
+			[
+				{ type: 'setPriority', category: 'special', value: 'A' },
+				{ type: 'setTalent', talent: 'Magician' },
+				{ type: 'setSkill', name: 'Spellcasting', base: 4 }
+			],
+			ctx
+		);
+		const pool = (doc: Character) => {
+			const { improvements } = collectImprovements(doc, rules);
+			return buildSheet(doc, { rules, improvements }).skills.find((s) => s.name === 'Spellcasting')!
+				.pool;
+		};
+		expect(pool(mage)).toBeGreaterThan(0);
+		const alchemist = applyCommands(
+			mage,
+			[{ type: 'setTradition', name: 'Islam [Islamic Alchemist]' }],
+			ctx
+		);
+		expect(pool(alchemist)).toBe(0);
+
+		// Grades: None is never offered, betaware and better are banned at creation, and an
+		// improvement can disable grades (Regeneration takes away every bioware grade).
+		const d = newCharacter({ buildMethod: 'Priority', metatype: human });
+		const grades = (doc: Character, kind: 'cyberware' | 'bioware') =>
+			wareGrades(doc, kind, rules, collectImprovements(doc, rules).improvements, {
+				banned: buildSettings(doc, rules).bannedGrades
+			});
+		const cyber = grades(d, 'cyberware');
+		expect(cyber).toContain('Standard');
+		expect(cyber).toContain('Alphaware');
+		expect(cyber).not.toContain('None');
+		expect(cyber).not.toContain('Standard (Adapsin)');
+		expect(cyber).not.toContain("Standard (Burnout's Way)");
+		expect(cyber).not.toContain('Deltaware');
+		expect(grades({ ...d, created: true }, 'cyberware')).toContain('Deltaware');
+		const regen = {
+			...d,
+			critterPowers: [{ id: 'r', sourceId: '', name: 'Regeneration', rating: 0 }]
+		} as Character;
+		expect(grades(regen, 'bioware')).toEqual([]);
+		expect(() =>
+			applyCommands(
+				regen,
+				[{ type: 'addItem', kind: 'bioware', name: 'Muscle Toner', rating: 1 }],
+				ctx
+			)
+		).toThrow('Standard is not available to this character.');
 	});
 });

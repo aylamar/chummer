@@ -223,6 +223,45 @@ export function metamagicAllowed(
 	return textOf(node, doc.magician ? 'magician' : 'adept') === 'True';
 }
 
+/**
+ * The grades a character may pick for new cyberware or bioware. Leaves out None, grades that a
+ * DisableCyberwareGrade or DisableBiowareGrade improvement names, Adapsin and Burnout's Way
+ * grades unless the character has them (and then their plain twins), and at creation the grades
+ * the gameplay settings ban. Port of SelectCyberware.PopulateGrades.
+ */
+export function wareGrades(
+	doc: Character,
+	kind: 'cyberware' | 'bioware',
+	rules: RulesIndex,
+	improvements: readonly Improvement[],
+	opts: { banned?: readonly string[] } = {}
+): string[] {
+	const all = (
+		rules.bundle.files[kind === 'bioware' ? 'bioware.xml' : 'cyberware.xml']?.grades ?? []
+	).map((g) => g.name);
+	const disabled = improvements
+		.filter(
+			(i) => i.type === (kind === 'bioware' ? 'DisableBiowareGrade' : 'DisableCyberwareGrade')
+		)
+		.map((i) => i.improvedName)
+		.filter(Boolean);
+	const has = (type: string) => improvements.some((i) => i.type === type);
+	const variant = (name: string, mark: string, enabled: boolean) => {
+		const is = name.includes(mark);
+		if (!enabled) return !is;
+		return is || !all.some((n) => n.includes(mark) && n !== name && n.includes(name));
+	};
+	const banned = doc.created ? [] : (opts.banned ?? []);
+	return all.filter(
+		(name) =>
+			name !== 'None' &&
+			!disabled.some((d) => name.includes(d)) &&
+			variant(name, '(Adapsin)', kind === 'cyberware' && has('Adapsin')) &&
+			variant(name, "Burnout's Way", has('BurnoutsWay')) &&
+			!banned.some((b) => name === b || name.includes(b))
+	);
+}
+
 /** Talent picks and the switches they turn on. */
 const TALENT_FLAGS: Record<string, Partial<Character>> = {
 	Magician: { magEnabled: true, magician: true },
@@ -999,6 +1038,17 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 				ctx.rules.bundle.files[cmd.kind === 'bioware' ? 'bioware.xml' : 'cyberware.xml']?.grades;
 			const grade = cmd.grade ?? 'Standard';
 			if (!grades?.some((g) => g.name === grade)) throw new CommandError(`Unknown grade ${grade}.`);
+			// Port of SelectCyberware: a grade an improvement disables cannot be picked.
+			const improvements = collectImprovements(doc, ctx.rules).improvements;
+			if (
+				improvements.some(
+					(i) =>
+						i.type === (cmd.kind === 'bioware' ? 'DisableBiowareGrade' : 'DisableCyberwareGrade') &&
+						i.improvedName &&
+						grade.includes(i.improvedName)
+				)
+			)
+				throw new CommandError(`${grade} is not available to this character.`);
 			const w: Cyberware = {
 				...base,
 				kind: cmd.kind === 'bioware' ? 'Bioware' : 'Cyberware',
