@@ -162,6 +162,10 @@ describe('skill handlers', () => {
 			{ type: 'SkillCategory', name: 'Social Active', value: 1, exclude: 'Intimidation' }
 		]);
 		expect(imps(el('skillgroup', [el('bonus', '1')]))).toEqual([]);
+		expect(imps(el('addmetamagic', 'Exorcism', { forced: 'True' }))).toEqual([
+			{ type: 'Metamagic', name: 'Exorcism' }
+		]);
+		expect(imps(el('addmetamagic', ' '))).toEqual([]);
 		expect(
 			imps(el('weaponspecificdice', 'Rating', { type: 'Melee' }), {
 				forcedValue: 'Katana',

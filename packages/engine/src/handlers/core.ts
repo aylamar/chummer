@@ -221,6 +221,16 @@ registerHandler('weaponaccuracy', (node, ctx) =>
 	ctx.add('WeaponAccuracy', textIn(node, 'name') ?? '', { value: ctx.dec(textIn(node, 'value')) })
 );
 
+/**
+ * Port of AddImprovementCollection.addmetamagic: a metamagic the item gives. CHUMMER: Chummer
+ * adds a Metamagic item and keys the improvement by its id; here the improvement carries the
+ * metamagic's name and the sheet lists it. Requirements are not checked (all data uses forced).
+ */
+registerHandler('addmetamagic', (node, ctx) => {
+	const name = innerText(node).trim();
+	if (name) ctx.add('Metamagic', name, {});
+});
+
 /** Port of AddImprovementCollection.replaceattributes: new metatype limits for attributes. */
 registerHandler('replaceattributes', (node, ctx) => {
 	for (const r of childrenOf(node, 'replaceattribute')) {

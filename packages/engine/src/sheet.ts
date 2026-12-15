@@ -223,7 +223,8 @@ export interface Sheet {
 			services: number;
 			bound: boolean;
 		}[];
-		metamagics: SheetItem[];
+		/** Metamagics; `free` ones come from a quality or tradition (addmetamagic). */
+		metamagics: (SheetItem & { free?: boolean })[];
 	};
 	weapons: SheetWeapon[];
 	armor: SheetArmor[];
@@ -972,7 +973,26 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 				services: s.services,
 				bound: s.bound
 			})),
-			metamagics: doc.metamagics.map(base)
+			metamagics: [
+				...doc.metamagics.map(base),
+				// Port of AddImprovementCollection.addmetamagic: granted metamagics, at grade -1.
+				...list
+					.filter((i) => i.type === 'Metamagic' && i.enabled !== false && i.improvedName)
+					.filter((i) => !doc.metamagics.some((m) => m.name === i.improvedName))
+					.map((i) => {
+						const r = rules.find('metamagic', '', i.improvedName);
+						return {
+							...base({
+								id: `granted-${i.improvedName}`,
+								name: r?.name ?? i.improvedName,
+								source: textOf(r?.node, 'source'),
+								page: textOf(r?.node, 'page')
+							}),
+							free: true
+						};
+					})
+					.filter((m, idx, all) => all.findIndex((x) => x.id === m.id) === idx)
+			]
 		};
 	}
 

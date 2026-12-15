@@ -283,6 +283,28 @@ describe.skipIf(!haveCharacters)('buildSheet with the Chummer data', () => {
 		expect(weaponAccuracy('Physical', 'Katana', 'Blades', list)).toBe('Physical');
 	});
 
+	it('lists metamagics a tradition or quality grants (addmetamagic)', () => {
+		const doc = newCharacter({
+			buildMethod: 'Priority',
+			metatype: human,
+			priorities: { special: 'C', talent: 'Magician' },
+			magEnabled: true,
+			magician: true,
+			tradition: { name: 'Christian Theurgy [Traditional]' },
+			qualities: [{ id: 'q1', sourceId: '', name: 'Seer', type: 'Positive' }]
+		} as Parameters<typeof newCharacter>[0]);
+		const { improvements } = collectImprovements(doc, rules);
+		const s = buildSheet(doc, { rules, improvements });
+		expect(s.magic!.metamagics.map((m) => [m.name, m.free])).toEqual(
+			expect.arrayContaining([
+				['Exorcism', true],
+				['Psychometry', true],
+				['Sensing', true]
+			])
+		);
+		expect(s.magic!.metamagics.find((m) => m.name === 'Exorcism')!.source).toBeTruthy();
+	});
+
 	it('works out spell drain values', () => {
 		expect(spellDv('F-3', 0, false, false, false)).toBe('F-3');
 		expect(spellDv('F-3', 3, true, false, false)).toBe('F');
