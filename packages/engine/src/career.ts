@@ -10,6 +10,7 @@ import {
 	buildSettings,
 	initiationCost,
 	nuyenOfItems,
+	specializationKarma,
 	type BuildCheck,
 	type BuildSettings
 } from './build.ts';
@@ -27,6 +28,8 @@ export type CareerCommand =
 	| { type: 'improveSkill'; name: string }
 	| { type: 'improveKnowledgeSkill'; id: string }
 	| { type: 'improveSkillGroup'; name: string }
+	/** Add a specialization to an active skill (by name) or knowledge skill (by id). */
+	| { type: 'learnSpecialization'; skill: string; name: string }
 	| { type: 'learnSpell'; name: string; sourceId?: string }
 	| { type: 'learnComplexForm'; name: string; sourceId?: string }
 	/** Learn a martial art, or a technique of one (parentId), with karma. */
@@ -100,6 +103,8 @@ export interface UpgradeCosts {
 	technique: number;
 	/** KarmaMetamagic: a metamagic or echo after a grade's first. */
 	metamagic: number;
+	/** Karma for a new specialization: active skills by name, knowledge skills by id. */
+	specializations: Record<string, number>;
 	/** Karma to buy off each negative quality, by id. */
 	buyOff: Record<string, number>;
 	initiation: number;
@@ -107,6 +112,7 @@ export interface UpgradeCosts {
 
 export function upgradeCosts(doc: Character, sheet: Sheet, rules: RulesIndex): UpgradeCosts {
 	const k = buildSettings(doc, rules).karma;
+	const improvements = collectImprovements(doc, rules).improvements;
 	const attributes: Record<string, number> = {};
 	// Port of CharacterAttrib.UpgradeKarmaCost (without karma cost improvements).
 	for (const a of [...sheet.attributes, ...sheet.specialAttributes])
@@ -152,6 +158,10 @@ export function upgradeCosts(doc: Character, sheet: Sheet, rules: RulesIndex): U
 		complexForm: k.newComplexForm,
 		technique: k.technique,
 		metamagic: k.metamagic,
+		specializations: Object.fromEntries([
+			...sheet.skills.map((s) => [s.name, specializationKarma(s, false, k, improvements)]),
+			...sheet.knowledgeSkills.map((s) => [s.id, specializationKarma(s, true, k, improvements)])
+		]),
 		buyOff: Object.fromEntries(
 			doc.qualities
 				.filter((q) => q.type === 'Negative')
@@ -366,6 +376,32 @@ export function applyCareerCommand(
 				{ type: 'setSkillGroup', name: career.name, karma: (cur?.karma ?? 0) + 1 },
 				ctx
 			);
+		}
+		case 'learnSpecialization': {
+			const sheet = sheetOf(doc, rules);
+			const active = sheet.skills.find((x) => x.name === career.skill);
+			const knowledge = sheet.knowledgeSkills.find((x) => x.id === career.skill);
+			const skill = active ?? knowledge;
+			if (!skill || skill.totalBaseRating === 0)
+				throw new CommandError(
+					`Raise ${skill?.name ?? doc.knowledgeSkills.find((x) => x.id === career.skill)?.name ?? career.skill} before specializing.`
+				);
+			const name = String(career.name).trim().slice(0, 100);
+			if (skill.specializations.some((x) => x.name === name))
+				throw new CommandError(`${skill.name} already has ${name}.`);
+			const next = applyCommand(doc, { type: 'addSpecialization', skill: career.skill, name }, ctx);
+			spend(next, ctx, {
+				type: 'Karma',
+				cost: specializationKarma(
+					skill,
+					!active,
+					buildSettings(doc, rules).karma,
+					collectImprovements(doc, rules).improvements
+				),
+				reason: `Learn specialization ${skill.name} (${name})`,
+				undo: { kind: 'AddSpecialization', objectId: career.skill, extra: name }
+			});
+			return next;
 		}
 		case 'learnSpell':
 		case 'learnComplexForm': {
@@ -641,6 +677,15 @@ export function applyCareerCommand(
 				case 'BindFocus': {
 					if (!doc.foci.some((f) => f.gearId === objectId)) throw cannot();
 					doc = applyCommand(doc, { type: 'unbondFocus', gearId: objectId }, ctx);
+					break;
+				}
+				case 'AddSpecialization': {
+					const s =
+						doc.skills.find((x) => x.name === objectId) ??
+						doc.knowledgeSkills.find((x) => x.id === objectId);
+					if (!s?.specializations.some((x) => x.name === entry.undo!.extra && !x.free))
+						throw cannot();
+					s.specializations = s.specializations.filter((x) => x.name !== entry.undo!.extra);
 					break;
 				}
 				case 'IncreaseLifestyle': {

@@ -15,7 +15,7 @@ import {
 	type AnyCommand
 } from './career.ts';
 import { collectImprovements } from './collect.ts';
-import { applyCommands, CommandError, type Command } from './commands.ts';
+import { applyCommand, applyCommands, CommandError, type Command } from './commands.ts';
 import { buildSheet } from './sheet.ts';
 import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
 
@@ -551,5 +551,64 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 		expect(() => applyCareerCommand(doc, { type: 'initiate' }, ctx)).toThrow(
 			`Grade ${magic + 1} would be higher than MAG ${magic}.`
 		);
+	});
+
+	it('learns specializations for karma, doubled by Uneducated for academic skills', () => {
+		let doc = applyCareerCommand(
+			mage(),
+			{ type: 'addExpense', kind: 'Karma', amount: 60, reason: 'Run' },
+			ctx
+		);
+		const theory = doc.knowledgeSkills.find((s) => s.name === 'Magic Theory')!;
+		expect(() =>
+			applyCareerCommand(
+				doc,
+				{ type: 'learnSpecialization', skill: theory.id, name: 'Hermetic' },
+				ctx
+			)
+		).toThrow('Raise Magic Theory before specializing.');
+		doc = applyCareerCommand(doc, { type: 'improveKnowledgeSkill', id: theory.id }, ctx);
+		const start = balances(doc).karma;
+		doc = applyCareerCommand(
+			doc,
+			{ type: 'learnSpecialization', skill: 'Spellcasting', name: 'Combat' },
+			ctx
+		);
+		expect(balances(doc).karma).toBe(start - 7);
+		expect(doc.expenses.at(-1)).toMatchObject({
+			reason: 'Learn specialization Spellcasting (Combat)',
+			undo: { kind: 'AddSpecialization', objectId: 'Spellcasting', extra: 'Combat' }
+		});
+		expect(() =>
+			applyCareerCommand(
+				doc,
+				{ type: 'learnSpecialization', skill: 'Spellcasting', name: 'Combat' },
+				ctx
+			)
+		).toThrow('Spellcasting already has Combat.');
+		// Uneducated doubles academic specializations.
+		const uneducated = applyCommand(
+			doc,
+			{ type: 'addItem', kind: 'quality', name: 'Uneducated' },
+			ctx
+		);
+		expect(upgradeCosts(uneducated, sheetOf(uneducated), rules).specializations).toMatchObject({
+			Spellcasting: 7,
+			[theory.id]: 14
+		});
+		const after = applyCareerCommand(
+			uneducated,
+			{ type: 'learnSpecialization', skill: theory.id, name: 'Hermetic' },
+			ctx
+		);
+		expect(balances(after).karma).toBe(start - 7 - 14);
+		// Undo takes the specialization back.
+		doc = applyCareerCommand(doc, { type: 'undoExpense', index: doc.expenses.length - 1 }, ctx);
+		expect(doc.skills.find((s) => s.name === 'Spellcasting')!.specializations).toEqual([]);
+		expect(balances(doc).karma).toBe(start);
+		const again = { ...doc, expenses: [...doc.expenses, after.expenses.at(-1)!] };
+		expect(() =>
+			applyCareerCommand(again, { type: 'undoExpense', index: again.expenses.length - 1 }, ctx)
+		).toThrow(CommandError);
 	});
 });

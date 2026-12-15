@@ -175,6 +175,41 @@ export function initiationCost(
 	return Math.round(cost * multiplier);
 }
 
+export interface SpecializedSkill {
+	category?: string;
+	totalBaseRating: number;
+}
+
+/**
+ * Karma for a specialization: KarmaSpecialization (or KarmaKnoSpecialization), changed by the
+ * skill category's SkillCategorySpecializationKarmaCost and ...Multiplier improvements whose
+ * minimum the skill's base rating reaches. Port of Skills/Skill.cs: AddSpecialization.
+ */
+export function specializationKarma(
+	skill: SpecializedSkill,
+	knowledge: boolean,
+	k: KarmaCosts,
+	improvements: readonly Improvement[]
+): number {
+	const price = knowledge ? k.knowledgeSpecialization : k.specialization;
+	const applies = (
+		type: 'SkillCategorySpecializationKarmaCost' | 'SkillCategorySpecializationKarmaCostMultiplier'
+	) =>
+		skill.category
+			? valueOf(improvements, type, { improvedName: skill.category }).used.filter(
+					(i) => i.min <= skill.totalBaseRating
+				)
+			: [];
+	const extra = applies('SkillCategorySpecializationKarmaCost').reduce((n, i) => n + i.value, 0);
+	const multiplier = applies('SkillCategorySpecializationKarmaCostMultiplier').reduce(
+		(n, i) => n * (i.value / 100),
+		1
+	);
+	return multiplier !== 1
+		? roundAwayFromZero(price * multiplier + extra, 0)
+		: price + roundAwayFromZero(extra, 0);
+}
+
 /** Priority letters to sum-to-ten values. */
 export const PRIORITY_VALUE: Record<string, number> = { A: 4, B: 3, C: 2, D: 1, E: 0 };
 export const PRIORITY_CATEGORIES = [
@@ -374,6 +409,8 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	// Port of Skill.CurrentKarmaCost: karma levels start above the free levels (SkillLevel).
 	const freeLevels = (name: string) =>
 		Math.round(valueOf(list, 'SkillLevel', { ...o, improvedName: name }).value);
+	const specKarmaOf = (skill: SpecializedSkill | undefined, knowledge: boolean) =>
+		specializationKarma(skill ?? { totalBaseRating: 0 }, knowledge, k, list);
 	for (const s of doc.skills) {
 		const free = talentSkills.has(s.name) ? talentSkillValue : 0;
 		skillPoints += Math.max(0, s.base - free);
@@ -387,7 +424,11 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 		for (const sp of s.specializations)
 			if (!sp.free) {
 				if (priority && s.base > 0) skillPoints += 1;
-				else specKarma += k.specialization;
+				else
+					specKarma += specKarmaOf(
+						sheet.skills.find((x) => x.name === s.name),
+						false
+					);
 			}
 	}
 	let groupPoints = 0;
@@ -431,7 +472,11 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 		for (const sp of s.specializations)
 			if (!sp.free) {
 				if (s.base > 0) knowledgePoints += 1;
-				else specKarma += k.knowledgeSpecialization;
+				else
+					specKarma += specKarmaOf(
+						sheet.knowledgeSkills.find((x) => x.id === s.id),
+						true
+					);
 			}
 	}
 	const knowledgeFree =
