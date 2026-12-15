@@ -261,6 +261,12 @@ test('a quality that asks for a skill', async ({ page }) => {
 	await ask.getByRole('button', { name: 'Add Aptitude' }).click();
 	await settled(page);
 	await expect(page.getByTestId('items-quality')).toContainText('Aptitude (Pistols)');
+	// Martial arts and their techniques.
+	await pick(page, 'Add martial art', 'Aikido');
+	await pick(page, 'Add technique to Aikido', 'Counterstrike');
+	await expect(page.getByRole('list', { name: 'Techniques on Aikido' })).toContainText(
+		'Counterstrike'
+	);
 });
 
 test('limbs go on a side and items the character may not take are marked', async ({ page }) => {

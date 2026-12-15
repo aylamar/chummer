@@ -3,6 +3,7 @@
 import { ITEM_SOURCES, textOf, type ItemKind, type RulesIndex } from '@chummer/data';
 import {
 	accessoryFits,
+	allowedTechniques,
 	lifestyleQualityAllowed,
 	requirementNode,
 	allowedSides,
@@ -55,6 +56,7 @@ export const PICKER_KINDS = [
 	'lifestyle',
 	'lifestyleQuality',
 	'martialArt',
+	'technique',
 	'mentorSpirit',
 	'skill',
 	'metatype',
@@ -103,6 +105,14 @@ export function listRecords(
 		doc && opts.parentId && kind === 'accessory'
 			? findWeapon(doc.weapons, opts.parentId)
 			: undefined;
+	// Techniques the martial art teaches and does not know yet.
+	const art =
+		doc && opts.parentId && kind === 'technique'
+			? doc.martialArts.find((m) => m.id === opts.parentId)
+			: undefined;
+	const techniques = art
+		? allowedTechniques(rules.find('martialArt', art.sourceId, art.name)?.node, art, rules)
+		: undefined;
 	const parentSide =
 		doc && opts.parentId && (kind === 'cyberware' || kind === 'bioware')
 			? findWare(doc.cyberware, opts.parentId)?.location
@@ -121,6 +131,7 @@ export function listRecords(
 			if (books.size && r.source && !books.has(r.source)) continue;
 			if (textOf(r.node, 'hide') !== undefined) continue;
 			if (weapon && !accessoryFits(weapon, r.node, rules)) continue;
+			if (techniques && !techniques.includes(r.name)) continue;
 			// Standard lifestyles list core qualities and contracts, as Chummer's picker does.
 			if (kind === 'lifestyleQuality' && !lifestyleQualityAllowed(r.node)) continue;
 			out.push({

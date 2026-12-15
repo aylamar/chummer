@@ -139,20 +139,34 @@
 		{:else if tab === 'Skills'}
 			<SkillsSection {editor} />
 		{:else if tab === 'Qualities'}
-			<ItemListSection
-				{editor}
-				title="Qualities"
-				kind="quality"
-				addLabel="Add quality"
-				rows={doc.qualities
-					.filter((q) => q.type !== 'LifeModule')
-					.map((q) => ({
-						id: q.id,
-						name: q.extra ? `${q.name} (${q.extra})` : q.name,
-						detail: q.addedBy ? `${q.type} · from ${addedByName(q.addedBy)}` : q.type,
-						fixed: !!q.addedBy
+			<div class="space-y-6">
+				<ItemListSection
+					{editor}
+					title="Qualities"
+					kind="quality"
+					addLabel="Add quality"
+					rows={doc.qualities
+						.filter((q) => q.type !== 'LifeModule')
+						.map((q) => ({
+							id: q.id,
+							name: q.extra ? `${q.name} (${q.extra})` : q.name,
+							detail: q.addedBy ? `${q.type} · from ${addedByName(q.addedBy)}` : q.type,
+							fixed: !!q.addedBy
+						}))}
+				/>
+				<ItemListSection
+					{editor}
+					title="Martial arts"
+					kind="martialArt"
+					addLabel="Add martial art"
+					child={{ kind: 'technique', label: 'Technique' }}
+					rows={doc.martialArts.map((m) => ({
+						id: m.id,
+						name: m.name,
+						children: m.techniques.map((t) => ({ id: t.id, name: t.name }))
 					}))}
-			/>
+				/>
+			</div>
 		{:else if tab === 'Magic' || tab === 'Resonance'}
 			<div class="space-y-6">
 				{#if doc.magEnabled}
