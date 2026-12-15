@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { RulesIndex } from '@chummer/data';
 import { newCharacter, type CharacterInput } from './character.ts';
+import { collectImprovements } from './collect.ts';
 import { improvement, type Improvement } from './improvement.ts';
 import type { ImprovementType } from './improvement-types.ts';
 import { buildSheet, fillAttributes, weaponSkillName } from './sheet.ts';
@@ -189,6 +190,32 @@ describe.skipIf(!haveCharacters)('buildSheet with the Chummer data', () => {
 		expect(techno.magic!.kind).toBe('Technomancer');
 		expect(techno.magic!.complexForms[0]).toMatchObject({ pool: 9 });
 		expect(techno.magic!.drainPool).toBe(7);
+	});
+
+	it('marks a quality that cyberware suppresses (Quality.Suppressed)', () => {
+		const doc = newCharacter({
+			buildMethod: 'Priority',
+			metatype: human,
+			qualities: [
+				{
+					id: 'q1',
+					sourceId: '8ec5c9bb-aeb9-42f2-a436-a60f764adfe4',
+					name: 'Low-Light Vision',
+					type: 'Positive'
+				}
+			],
+			cyberware: [
+				{ id: 'c1', sourceId: '', name: 'Cybereyes Basic System', rating: 1, grade: 'Standard' }
+			]
+		} as Parameters<typeof newCharacter>[0]);
+		const { improvements } = collectImprovements(doc, rules);
+		const s = buildSheet(doc, { rules, improvements });
+		expect(s.qualities[0]).toMatchObject({
+			name: 'Low-Light Vision',
+			suppressedBy: 'Cybereyes Basic System'
+		});
+		const plain = buildSheet({ ...doc, cyberware: [] }, { rules, improvements: [] });
+		expect(plain.qualities[0]!.suppressedBy).toBeUndefined();
 	});
 
 	it('keeps items that are not in the ruleset, using their snapshot', () => {

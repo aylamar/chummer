@@ -87,6 +87,8 @@ export interface SheetQuality extends SheetItem {
 	type: string;
 	karma: number;
 	rating: number;
+	/** Set when a DisableQuality improvement suppresses it: the name of what does. */
+	suppressedBy?: string;
 }
 
 export interface SheetSpell extends SheetItem {
@@ -686,13 +688,23 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	};
 
 	// Qualities.
+	// Port of Quality.cs: Suppressed, by a DisableQuality improvement that names the quality or its
+	// id. CHUMMER: Chummer then disables improvements whose source name is the quality's id string
+	// (its data id, which no improvement carries), so its bonuses stay in force here too.
+	const disabling = list.filter((i) => i.type === 'DisableQuality' && i.enabled !== false);
 	const qualities: SheetQuality[] = doc.qualities.map((q) => {
 		const node = record('quality', q);
+		const by = disabling.find(
+			(i) =>
+				i.improvedName === q.name ||
+				(!!q.sourceId && i.improvedName.toLowerCase() === q.sourceId.toLowerCase())
+		);
 		return {
 			...base({ ...q, category: q.category ?? textOf(node, 'category') }),
 			type: q.type,
 			karma: numeric(textOf(node, 'karma')),
-			rating: 1
+			rating: 1,
+			...(by ? { suppressedBy: itemName(doc, by.sourceName) ?? by.source } : {})
 		};
 	});
 
@@ -943,4 +955,25 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		},
 		identity: doc.identity
 	};
+}
+
+/** The name of the item with this instance id, anywhere in the document. */
+function itemName(doc: Character, id: string): string | undefined {
+	const walk = (v: unknown): string | undefined => {
+		if (Array.isArray(v)) {
+			for (const x of v) {
+				const hit = walk(x);
+				if (hit) return hit;
+			}
+		} else if (v && typeof v === 'object') {
+			const o = v as Record<string, unknown>;
+			if (o.id === id && typeof o.name === 'string') return o.name;
+			for (const x of Object.values(o)) {
+				const hit = walk(x);
+				if (hit) return hit;
+			}
+		}
+		return undefined;
+	};
+	return walk(doc);
 }
