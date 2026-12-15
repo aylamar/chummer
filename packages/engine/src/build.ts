@@ -16,6 +16,7 @@ import {
 import type { Character, Cyberware, Gear, Weapon } from './character.ts';
 import { valueOf, type Improvement } from './improvement.ts';
 import { lifeModuleNode } from './lifemodules.ts';
+import { allGear, FOCUS_KARMA_KEYS, focusBindingKarma, spiritKarma } from './foci.ts';
 import type { Sheet } from './sheet.ts';
 
 export interface KarmaCosts {
@@ -37,6 +38,12 @@ export interface KarmaCosts {
 	initiationFlat: number;
 	/** Most karma left over at creation that carries into career mode. */
 	carryover: number;
+	/** Per service owed by a bound spirit or registered sprite. */
+	spirit: number;
+	/** Per point of Force of a fettered spirit. */
+	spiritFettering: number;
+	/** Per point of Force to bond a focus, by focus type. */
+	foci: Record<string, number>;
 }
 
 export interface BuildSettings {
@@ -73,7 +80,10 @@ const DEFAULT_KARMA: KarmaCosts = {
 	nuyenPerKarma: 2000,
 	initiation: 3,
 	initiationFlat: 10,
-	carryover: 7
+	carryover: 7,
+	spirit: 1,
+	spiritFettering: 3,
+	foci: {}
 };
 
 const SETTINGS_FOR_METHOD: Record<Character['buildMethod'], string> = {
@@ -127,7 +137,12 @@ export function buildSettings(doc: Character, rules: RulesIndex): BuildSettings 
 			nuyenPerKarma: numberOf(n, 'nuyenperbpwftm', DEFAULT_KARMA.nuyenPerKarma),
 			initiation: kc('karmainitiation', DEFAULT_KARMA.initiation),
 			initiationFlat: kc('karmainitiationflat', DEFAULT_KARMA.initiationFlat),
-			carryover: kc('karmacarryover', DEFAULT_KARMA.carryover)
+			carryover: kc('karmacarryover', DEFAULT_KARMA.carryover),
+			spirit: kc('karmaspirit', DEFAULT_KARMA.spirit),
+			spiritFettering: kc('karmaspiritfettering', DEFAULT_KARMA.spiritFettering),
+			foci: Object.fromEntries(
+				Object.entries(FOCUS_KARMA_KEYS).map(([name, key]) => [name, kc(key, 1)])
+			)
 		}
 	};
 }
@@ -437,6 +452,34 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	spend('Spells', Math.max(0, paidSpells - freeSpells) * k.spell);
 	const freeForms = priority ? numberOf(talent, 'cfp') : 0;
 	spend('Complex forms', Math.max(0, doc.complexForms.length - freeForms) * k.newComplexForm);
+	// Foci and spirits. Port of CharacterCreate.CalculateBP.
+	const gearById = new Map(allGear(doc).map((g) => [g.id, g]));
+	spend(
+		'Foci',
+		doc.foci.reduce((n, f) => {
+			const g = gearById.get(f.gearId);
+			return n + (g ? focusBindingKarma(g, k.foci) : 0);
+		}, 0)
+	);
+	const spiritCost = spiritKarma(doc, k);
+	spend('Spirits', spiritCost.spirits);
+	spend('Sprites', spiritCost.sprites);
+	const attr = (abbrev: string) =>
+		[...sheet.attributes, ...sheet.specialAttributes].find((a) => a.abbrev === abbrev);
+	// Port of Character.BoundSpiritLimit and RegisteredSpriteLimit ({CHA} by default) and
+	// MaxSpiritForce (MAG at creation).
+	const cha = attr('CHA')?.totalValue ?? 0;
+	for (const [kind, what] of [
+		['Spirit', 'bound spirits'],
+		['Sprite', 'registered sprites']
+	] as const) {
+		const count = doc.spirits.filter((s) => s.kind === kind).length;
+		if (count > cha) problems.push(`${count} ${what}, more than CHA ${cha} allows.`);
+	}
+	const mag = doc.magEnabled ? (attr('MAG')?.value ?? 0) : 0;
+	for (const s of doc.spirits)
+		if (s.kind === 'Spirit' && s.force > mag)
+			problems.push(`${s.name} has Force ${s.force}, more than MAG ${mag}.`);
 	const pp = sheet.magic?.powerPoints;
 	if (pp && pp.used > pp.available)
 		problems.push(`Adept powers use ${pp.used} power points, more than ${pp.available}.`);

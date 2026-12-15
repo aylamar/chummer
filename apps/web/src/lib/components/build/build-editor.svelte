@@ -10,6 +10,8 @@
 	import ItemListSection from './item-list-section.svelte';
 	import LifeModulesSection from './life-modules-section.svelte';
 	import MentorSection from './mentor-section.svelte';
+	import FociSection from './foci-section.svelte';
+	import SpiritsSection from './spirits-section.svelte';
 	import PointsBar from './points-bar.svelte';
 	import RecordPicker from './record-picker.svelte';
 	import SkillsSection from './skills-section.svelte';
@@ -157,6 +159,8 @@
 					/>
 				{/if}
 				<MentorSection {editor} paragon={doc.resEnabled && !doc.magEnabled} />
+				{#if doc.magician || (doc.resEnabled && !doc.magEnabled)}<SpiritsSection {editor} />{/if}
+				{#if doc.magEnabled}<FociSection {editor} />{/if}
 				{#if doc.resEnabled}
 					<ItemListSection
 						{editor}

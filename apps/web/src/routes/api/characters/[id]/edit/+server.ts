@@ -27,7 +27,8 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 			sheet: r.sheet,
 			build: r.build,
 			career: r.career,
-			startingNuyen: r.startingNuyen
+			startingNuyen: r.startingNuyen,
+			spiritOptions: r.spiritOptions
 		});
 	} catch (e) {
 		if (e instanceof EditError)

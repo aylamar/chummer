@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Bonding foci and binding spirits at creation: their karma.
+import { standardRound } from '@chummer/expr';
+import type { Character, Gear } from './character.ts';
+
+/** Settings key of each focus type's karma multiplier (CharacterSettings.Karma...Focus). */
+export const FOCUS_KARMA_KEYS: Record<string, string> = {
+	'Qi Focus': 'karmaqifocus',
+	'Sustaining Focus': 'karmasustainingfocus',
+	'Counterspelling Focus': 'karmacounterspellingfocus',
+	'Banishing Focus': 'karmabanishingfocus',
+	'Binding Focus': 'karmabindingfocus',
+	'Weapon Focus': 'karmaweaponfocus',
+	'Spellcasting Focus': 'karmaspellcastingfocus',
+	'Ritual Spellcasting Focus': 'karmaritualspellcastingfocus',
+	'Spell Shaping Focus': 'karmaspellshapingfocus',
+	'Summoning Focus': 'karmasummoningfocus',
+	'Alchemical Focus': 'karmaalchemicalfocus',
+	'Centering Focus': 'karmacenteringfocus',
+	'Masking Focus': 'karmamaskingfocus',
+	'Disenchanting Focus': 'karmadisenchantingfocus',
+	'Power Focus': 'karmapowerfocus',
+	'Flexible Signature Focus': 'karmaflexiblesignaturefocus'
+};
+
+/** Every gear item of the character, nested ones included. */
+export function allGear(doc: Character): Gear[] {
+	const out: Gear[] = [];
+	const walk = (list: readonly Gear[]) => {
+		for (const g of list) {
+			out.push(g);
+			walk(g.children);
+		}
+	};
+	walk(doc.gear);
+	for (const a of doc.armor) walk(a.gear);
+	for (const w of doc.cyberware) walk(w.gear);
+	return out;
+}
+
+/**
+ * Karma to bond a focus. Port of Chummer/Backend/Uniques/Focus.cs: BindingKarmaCost: the focus's
+ * rating times its type's multiplier; individualized foci cost 1 or 2 less.
+ * CHUMMER: FocusBindingKarmaCost and FocusBindingKarmaMultiplier improvements are not applied yet.
+ */
+export function focusBindingKarma(gear: Gear, multipliers: Record<string, number>): number {
+	let name = gear.name;
+	let extra = 0;
+	if (name.endsWith(', Individualized, Complete')) {
+		extra = -2;
+		name = name.replace(', Individualized, Complete', '');
+	} else if (name.endsWith(', Individualized, Partial')) {
+		extra = -1;
+		name = name.replace(', Individualized, Partial', '');
+	}
+	const paren = name.indexOf('(');
+	if (paren > -1) name = name.slice(0, paren - 1);
+	const comma = name.indexOf(',');
+	if (comma > -1) name = name.slice(0, comma);
+	const multiplier = multipliers[name] ?? 1;
+	return standardRound(gear.rating * multiplier + extra);
+}
+
+/**
+ * Karma for bound spirits and registered sprites. Port of CharacterCreate.CalculateBP: services
+ * owed times KarmaSpirit, and a fettered spirit also its Force times KarmaSpiritFettering.
+ */
+export function spiritKarma(
+	doc: Character,
+	k: { spirit: number; spiritFettering: number }
+): { spirits: number; sprites: number } {
+	let spirits = 0;
+	let sprites = 0;
+	for (const s of doc.spirits) {
+		const services = s.services * k.spirit;
+		if (s.kind === 'Sprite') sprites += services;
+		else spirits += services + (s.fettered ? s.force * k.spiritFettering : 0);
+	}
+	return { spirits, sprites };
+}

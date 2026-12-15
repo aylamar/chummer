@@ -262,3 +262,24 @@ test('a quality that asks for a skill', async ({ page }) => {
 	await settled(page);
 	await expect(page.getByTestId('items-quality')).toContainText('Aptitude (Pistols)');
 });
+
+test('bind a spirit and bond a focus', async ({ page }) => {
+	await start(page, 'Summoner', 'Point buy (karma)');
+	await tab(page, 'Qualities');
+	await pick(page, 'Add quality', 'Magician');
+	await tab(page, 'Magic');
+	await pick(page, 'Choose tradition', 'Hermetic');
+	await page.getByLabel('Spirit type').selectOption('Spirit of Air');
+	await page.getByRole('button', { name: 'Bind', exact: true }).click();
+	await settled(page);
+	await expect(page.getByTestId('spirits')).toContainText('Spirit of Air');
+	await raise(page, 'Spirit of Air services', 2);
+	await expect(page.getByTestId('points-bar')).toBeVisible();
+
+	await tab(page, 'Gear');
+	await pick(page, 'Add gear', 'Power Focus');
+	await tab(page, 'Magic');
+	await page.getByRole('button', { name: 'Bond Power Focus' }).click();
+	await settled(page);
+	await expect(page.getByTestId('foci')).toContainText('bonded');
+});

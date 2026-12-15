@@ -22,6 +22,7 @@ import type { Improvement } from './improvement.ts';
 import { lifeModuleChoices, lifeModuleNode, lifeModulePrompts } from './lifemodules.ts';
 import { resolveMentorChoices } from './mentors.ts';
 import { answerPrompt, itemPrompt } from './prompts.ts';
+import { allGear } from './foci.ts';
 import { buildSheet, type Sheet } from './sheet.ts';
 
 export class CommandError extends Error {
@@ -125,6 +126,13 @@ export type Command =
 			loyalty?: number;
 	  }
 	| { type: 'removeContact'; id: string }
+	/** Bind a spirit (magicians) or register a sprite (technomancers). */
+	| { type: 'addSpirit'; name: string; force: number; services: number; fettered?: boolean }
+	| { type: 'updateSpirit'; id: string; force?: number; services?: number; fettered?: boolean }
+	| { type: 'removeSpirit'; id: string }
+	/** Bond a focus: a gear item of the Foci category. */
+	| { type: 'bondFocus'; gearId: string; target?: string }
+	| { type: 'unbondFocus'; gearId: string }
 	| { type: 'setNuyenKarma'; karma: number };
 
 export interface CommandContext {
@@ -361,6 +369,11 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			const found = findItem(doc, cmd.kind, cmd.id);
 			if (!found) throw new CommandError('Unknown item.');
 			found.parent.splice(found.parent.indexOf(found.item), 1);
+			// A bonded focus goes with its gear.
+			if (doc.foci.length) {
+				const left = new Set(allGear(doc).map((g) => g.id));
+				doc.foci = doc.foci.filter((f) => left.has(f.gearId));
+			}
 			// Qualities a life module added go with it.
 			if (cmd.kind === 'quality') doc.qualities = doc.qualities.filter((q) => q.addedBy !== cmd.id);
 			if (cmd.kind === 'quality') {
@@ -383,6 +396,50 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 				spirits: {},
 				stream: false
 			};
+			break;
+		}
+		case 'addSpirit': {
+			const options = spiritOptions(doc, rules);
+			if (!options.names.includes(cmd.name))
+				throw new CommandError(
+					options.names.length
+						? `Choose one of: ${options.names.join(', ')}.`
+						: 'Pick a tradition or stream first.'
+				);
+			doc.spirits.push({
+				id: ctx.newId(),
+				name: cmd.name,
+				kind: options.kind,
+				force: int(cmd.force, 'Force', 1, 20),
+				services: int(cmd.services, 'Services', 1, 50),
+				bound: true,
+				fettered: options.kind === 'Spirit' && !!cmd.fettered
+			});
+			break;
+		}
+		case 'updateSpirit': {
+			const s = doc.spirits.find((x) => x.id === cmd.id);
+			if (!s) throw new CommandError('Unknown spirit.');
+			if (cmd.force !== undefined) s.force = int(cmd.force, 'Force', 1, 20);
+			if (cmd.services !== undefined) s.services = int(cmd.services, 'Services', 1, 50);
+			if (cmd.fettered !== undefined) s.fettered = s.kind === 'Spirit' && !!cmd.fettered;
+			break;
+		}
+		case 'removeSpirit':
+			doc.spirits = doc.spirits.filter((x) => x.id !== cmd.id);
+			break;
+		case 'bondFocus': {
+			const g = allGear(doc).find((x) => x.id === cmd.gearId);
+			if (!g || g.category !== 'Foci') throw new CommandError('Only a focus can be bonded.');
+			if (doc.foci.some((f) => f.gearId === g.id)) throw new CommandError(`${g.name} is bonded.`);
+			doc.foci.push({ gearId: g.id, target: String(cmd.target ?? '').slice(0, 200) });
+			g.bonded = true;
+			break;
+		}
+		case 'unbondFocus': {
+			doc.foci = doc.foci.filter((f) => f.gearId !== cmd.gearId);
+			const g = allGear(doc).find((x) => x.id === cmd.gearId);
+			if (g) g.bonded = false;
 			break;
 		}
 		case 'addContact':
@@ -754,4 +811,25 @@ function mentorQuality(doc: Character, rules: RulesIndex, handler: string) {
 				handler
 			)
 	);
+}
+
+/**
+ * The spirits a magician can bind (the tradition's spirits) or the sprites a technomancer can
+ * register (the stream's), as Chummer's spirit list offers them.
+ */
+export function spiritOptions(
+	doc: Character,
+	rules: RulesIndex
+): { kind: 'Spirit' | 'Sprite'; names: string[] } {
+	const sprite = doc.resEnabled && !doc.magEnabled;
+	const file = sprite ? 'streams.xml' : 'traditions.xml';
+	const records = rules.bundle.files[file]?.traditions ?? [];
+	const t = doc.tradition;
+	const rec =
+		(t && records.find((r) => r.id.toLowerCase() === t.sourceId || r.name === t.name)) ??
+		(sprite ? (records.find((r) => r.name === 'Default') ?? records[0]) : undefined);
+	const names = new Set<string>();
+	for (const c of childNode(rec?.node, 'spirits')?.c ?? []) if (c.t) names.add(c.t.trim());
+	for (const v of Object.values(t?.spirits ?? {})) if (v) names.add(v);
+	return { kind: sprite ? 'Sprite' : 'Spirit', names: [...names] };
 }

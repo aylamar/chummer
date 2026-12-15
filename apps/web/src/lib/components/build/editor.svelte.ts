@@ -37,6 +37,8 @@ export interface EditorState {
 		costs: UpgradeCosts;
 	} | null;
 	startingNuyen: StartingNuyenOption[] | null;
+	/** Spirit or sprite types the character can bind or register. */
+	spiritOptions: { kind: 'Spirit' | 'Sprite'; names: string[] } | null;
 }
 
 /** A lifestyle the starting nuyen roll can use: roll `dice`D6, times `multiplier` nuyen. */
@@ -61,6 +63,7 @@ export class Editor {
 	build = $state<BuildCheck | null>(null);
 	career = $state<EditorState['career']>(null);
 	startingNuyen = $state<StartingNuyenOption[] | null>(null);
+	spiritOptions = $state<EditorState['spiritOptions']>(null);
 	busy = $state(false);
 	error = $state('');
 	problems = $state<string[]>([]);
@@ -75,6 +78,7 @@ export class Editor {
 		this.build = initial.build;
 		this.career = initial.career;
 		this.startingNuyen = initial.startingNuyen;
+		this.spiritOptions = initial.spiritOptions;
 	}
 
 	/** Send commands; resolves true when saved. Calls are queued so versions stay in order. */
@@ -105,6 +109,7 @@ export class Editor {
 				this.build = body.build ?? null;
 				this.career = body.career ?? null;
 				this.startingNuyen = body.startingNuyen ?? null;
+				this.spiritOptions = body.spiritOptions ?? null;
 				return true;
 			} catch {
 				this.error = 'The server could not be reached. Check your connection and try again.';

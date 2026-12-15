@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { RulesIndex } from '@chummer/data';
+import { describe, expect, it } from 'vitest';
+import { checkBuild } from './build.ts';
+import { newCharacter, type Character, type Gear } from './character.ts';
+import { collectImprovements } from './collect.ts';
+import { applyCommands, CommandError, spiritOptions, type Command } from './commands.ts';
+import { focusBindingKarma, spiritKarma } from './foci.ts';
+import { buildSheet } from './sheet.ts';
+import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
+
+const gear = (name: string, rating: number) => ({ name, rating }) as Gear;
+
+describe('focus and spirit karma', () => {
+	const mult = { 'Power Focus': 6, 'Weapon Focus': 3, 'Spellcasting Focus': 2 };
+	it('multiplies the rating by the focus type, less for individualized foci', () => {
+		expect(focusBindingKarma(gear('Power Focus', 2), mult)).toBe(12);
+		expect(focusBindingKarma(gear('Spellcasting Focus (Combat)', 3), mult)).toBe(6);
+		expect(focusBindingKarma(gear('Weapon Focus, Individualized, Complete', 2), mult)).toBe(4);
+		expect(focusBindingKarma(gear('Weapon Focus, Individualized, Partial', 2), mult)).toBe(5);
+		expect(focusBindingKarma(gear('Mystery Focus', 4), mult)).toBe(4);
+	});
+	it('charges services, and Force for fettered spirits', () => {
+		const doc = {
+			spirits: [
+				{ kind: 'Spirit', services: 3, force: 4, fettered: true },
+				{ kind: 'Spirit', services: 2, force: 4, fettered: false },
+				{ kind: 'Sprite', services: 2, force: 3, fettered: true }
+			]
+		} as unknown as Character;
+		expect(spiritKarma(doc, { spirit: 1, spiritFettering: 3 })).toEqual({
+			spirits: 17,
+			sprites: 2
+		});
+	});
+});
+
+describe.skipIf(!haveCharacters)('spirits and foci in the builder', () => {
+	const rules = new RulesIndex(dataBundle());
+	let n = 0;
+	const ctx = { rules, newId: () => `f-${++n}` };
+	const human = { name: 'Human', category: 'Metahuman' };
+	const check = (doc: Character) => {
+		const improvements = collectImprovements(doc, rules).improvements;
+		return checkBuild(doc, {
+			rules,
+			improvements,
+			sheet: buildSheet(doc, { rules, improvements })
+		});
+	};
+	const mage = (more: Command[] = []) =>
+		applyCommands(
+			newCharacter({ buildMethod: 'Karma', metatype: human }),
+			[
+				{ type: 'addItem', kind: 'quality', name: 'Magician' },
+				{ type: 'setTradition', name: 'Hermetic' },
+				...more
+			],
+			ctx
+		);
+
+	it('binds the tradition spirits, with karma and limits', () => {
+		expect(spiritOptions(mage(), rules)).toEqual({
+			kind: 'Spirit',
+			names: [
+				'Spirit of Fire',
+				'Spirit of Air',
+				'Spirit of Man',
+				'Spirit of Water',
+				'Spirit of Earth'
+			]
+		});
+		expect(() =>
+			mage([{ type: 'addSpirit', name: 'Spirit of Beasts', force: 1, services: 1 }])
+		).toThrow(CommandError);
+		let doc = mage([
+			{ type: 'addSpirit', name: 'Spirit of Fire', force: 3, services: 2, fettered: true }
+		]);
+		const id = doc.spirits[0]!.id;
+		let build = check(doc);
+		expect(build.karmaSpent).toContainEqual({ label: 'Spirits', karma: 2 + 3 * 3 });
+		// MAG 1 at the start: Force 3 is too much.
+		expect(build.problems.join()).toContain('Spirit of Fire has Force 3, more than MAG 1.');
+		doc = applyCommands(
+			doc,
+			[{ type: 'updateSpirit', id, force: 1, fettered: false, services: 4 }],
+			ctx
+		);
+		build = check(doc);
+		expect(build.karmaSpent).toContainEqual({ label: 'Spirits', karma: 4 });
+		expect(build.problems.join()).not.toContain('Force');
+		expect(() => applyCommands(doc, [{ type: 'updateSpirit', id: 'nope' }], ctx)).toThrow(
+			CommandError
+		);
+		doc = applyCommands(doc, [{ type: 'removeSpirit', id }], ctx);
+		expect(doc.spirits).toEqual([]);
+	});
+
+	it('lists sprites for technomancers and counts them against CHA', () => {
+		const techno = applyCommands(
+			newCharacter({ buildMethod: 'Karma', metatype: human }),
+			[{ type: 'addItem', kind: 'quality', name: 'Technomancer' }],
+			ctx
+		);
+		const options = spiritOptions(techno, rules);
+		expect(options.kind).toBe('Sprite');
+		expect(options.names).toContain('Crack Sprite');
+		const add: Command = { type: 'addSpirit', name: 'Crack Sprite', force: 1, services: 1 };
+		const doc = applyCommands(techno, [add, add], ctx);
+		const build = check(doc);
+		expect(build.karmaSpent).toContainEqual({ label: 'Sprites', karma: 2 });
+		expect(build.problems.join()).toContain('2 registered sprites, more than CHA 1 allows.');
+	});
+
+	it('bonds foci, charges karma and unbonds when the gear goes', () => {
+		let doc = mage([{ type: 'addItem', kind: 'gear', name: 'Power Focus', rating: 2 }]);
+		const focus = doc.gear[0]!;
+		expect(() => applyCommands(doc, [{ type: 'bondFocus', gearId: 'nope' }], ctx)).toThrow(
+			'Only a focus can be bonded.'
+		);
+		doc = applyCommands(doc, [{ type: 'bondFocus', gearId: focus.id }], ctx);
+		expect(doc.gear[0]!.bonded).toBe(true);
+		expect(() => applyCommands(doc, [{ type: 'bondFocus', gearId: focus.id }], ctx)).toThrow(
+			'Power Focus is bonded.'
+		);
+		expect(check(doc).karmaSpent).toContainEqual({ label: 'Foci', karma: 12 });
+		const unbonded = applyCommands(doc, [{ type: 'unbondFocus', gearId: focus.id }], ctx);
+		expect(unbonded.foci).toEqual([]);
+		expect(unbonded.gear[0]!.bonded).toBe(false);
+		doc = applyCommands(doc, [{ type: 'removeItem', kind: 'gear', id: focus.id }], ctx);
+		expect(doc.foci).toEqual([]);
+	});
+});

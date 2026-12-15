@@ -11,6 +11,7 @@ import {
 	balances,
 	startCareer,
 	startingNuyenOptions,
+	spiritOptions,
 	upgradeCosts,
 	type AnyCommand,
 	type UpgradeCosts,
@@ -58,6 +59,8 @@ export interface EditResult {
 	career: CareerState | null;
 	/** Lifestyles the starting nuyen roll can use, while the character is in creation. */
 	startingNuyen: ReturnType<typeof startingNuyenOptions> | null;
+	/** Spirit or sprite types the character can bind or register, while in creation. */
+	spiritOptions: ReturnType<typeof spiritOptions> | null;
 }
 
 /** What finishing creation needs: the starting nuyen dice result and the lifestyle rolled for. */
@@ -131,7 +134,8 @@ export async function loadForEdit(
 		sheet,
 		build: doc.created ? null : checkBuild(doc, { rules, improvements, sheet }),
 		career: careerState(doc, sheet, rules),
-		startingNuyen: nuyenState(doc, rules)
+		startingNuyen: nuyenState(doc, rules),
+		spiritOptions: doc.created ? null : spiritOptions(doc, rules)
 	};
 }
 
@@ -213,6 +217,7 @@ export async function editCharacter(
 		sheet,
 		build,
 		career: careerState(doc, sheet, rules),
-		startingNuyen: nuyenState(doc, rules)
+		startingNuyen: nuyenState(doc, rules),
+		spiritOptions: doc.created ? null : spiritOptions(doc, rules)
 	};
 }
