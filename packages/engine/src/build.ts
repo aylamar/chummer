@@ -45,6 +45,8 @@ export interface KarmaCosts {
 	spirit: number;
 	/** Per point of Force of a fettered spirit. */
 	spiritFettering: number;
+	/** Each martial art technique after the first. */
+	technique: number;
 	/** Per point of Force to bond a focus, by focus type. */
 	foci: Record<string, number>;
 }
@@ -88,6 +90,7 @@ const DEFAULT_KARMA: KarmaCosts = {
 	carryover: 7,
 	spirit: 1,
 	spiritFettering: 3,
+	technique: 5,
 	foci: {}
 };
 
@@ -146,6 +149,7 @@ export function buildSettings(doc: Character, rules: RulesIndex): BuildSettings 
 			carryover: kc('karmacarryover', DEFAULT_KARMA.carryover),
 			spirit: kc('karmaspirit', DEFAULT_KARMA.spirit),
 			spiritFettering: kc('karmaspiritfettering', DEFAULT_KARMA.spiritFettering),
+			technique: kc('karmatechnique', DEFAULT_KARMA.technique),
 			foci: Object.fromEntries(
 				Object.entries(FOCUS_KARMA_KEYS).map(([name, key]) => [name, kc(key, 1)])
 			)
@@ -477,6 +481,19 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	spend('Spells', Math.max(0, paidSpells - freeSpells) * k.spell);
 	const freeForms = priority ? numberOf(talent, 'cfp') : 0;
 	spend('Complex forms', Math.max(0, doc.complexForms.length - freeForms) * k.newComplexForm);
+	// Martial arts: the style's cost (7 by default), which includes its first technique, then
+	// KarmaTechnique for each further one. Port of CharacterCreate.CalculateBP.
+	spend(
+		'Martial arts',
+		doc.martialArts
+			.filter((m) => !m.free)
+			.reduce((n, m) => {
+				const node = record('martialArt', m);
+				if (textOf(node, 'isquality') === 'True') return n;
+				const cost = textOf(node, 'cost');
+				return n + (cost ? num(cost) : 7) + Math.max(m.techniques.length - 1, 0) * k.technique;
+			}, 0)
+	);
 	// Foci and spirits. Port of CharacterCreate.CalculateBP.
 	const gearById = new Map(allGear(doc).map((g) => [g.id, g]));
 	spend(

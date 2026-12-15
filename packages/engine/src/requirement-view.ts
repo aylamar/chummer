@@ -201,6 +201,10 @@ export function requirementParent(
 			const a = doc.armor.find((x) => x.id === parentId);
 			return a && { kind: 'armor', mods: a.mods.map(named) };
 		}
+		case 'technique': {
+			const m = doc.martialArts.find((x) => x.id === parentId);
+			return m && { kind: 'martialart', techniques: m.techniques.map(named) };
+		}
 		case 'lifestyleQuality': {
 			const l = doc.lifestyles.find((x) => x.id === parentId);
 			return (

@@ -207,4 +207,66 @@ describe.skipIf(!haveCharacters)('checkBuild', () => {
 		const none = buildSheet(start, { rules, improvements: [] });
 		expect(none.prototypeTranshuman).toBeUndefined();
 	});
+
+	it('charges martial arts and techniques after the first', () => {
+		const d = newCharacter({ buildMethod: 'Karma', metatype: human });
+		const withArt = applyCommands(
+			d,
+			[{ type: 'addItem', kind: 'martialArt', name: 'Aikido' }],
+			ctx
+		);
+		const art = withArt.martialArts[0]!;
+		const technique = (name: string, parentId = art.id): Command => ({
+			type: 'addItem',
+			kind: 'technique',
+			name,
+			parentId
+		});
+		const two = applyCommands(
+			withArt,
+			[technique('Counterstrike'), technique('Throw Person')],
+			ctx
+		);
+		const spent = (doc: Character) =>
+			check(doc).karmaSpent.find((i) => i.label === 'Martial arts')?.karma ?? 0;
+		expect(spent(withArt)).toBe(7);
+		expect(spent(two)).toBe(12);
+		expect(() => applyCommands(two, [technique('Ballestra')], ctx)).toThrow(
+			'Aikido does not teach Ballestra.'
+		);
+		expect(() => applyCommands(two, [technique('Counterstrike')], ctx)).toThrow(
+			'Counterstrike: Limit reached.'
+		);
+		expect(() => applyCommands(two, [technique('Called Shot (Disarm)', 'nope')], ctx)).toThrow(
+			'Pick the martial art to add it to.'
+		);
+		const hapsum = applyCommands(
+			newCharacter({ buildMethod: 'Priority', metatype: human }),
+			[
+				{ type: 'setPriority', category: 'special', value: 'C' },
+				{ type: 'setTalent', talent: 'Adept' },
+				{ type: 'addItem', kind: 'martialArt', name: 'Way of Unified Mana (Hapsum-Do)' }
+			],
+			ctx
+		);
+		expect(spent(hapsum)).toBe(15);
+		// One Trick Pony comes with its quality and takes any one technique.
+		const pony = applyCommands(
+			d,
+			[{ type: 'addItem', kind: 'martialArt', name: 'One Trick Pony' }],
+			ctx
+		);
+		expect(spent(pony)).toBe(0);
+		const ponyId = pony.martialArts[0]!.id;
+		const trick = applyCommands(pony, [technique('Ballestra', ponyId)], ctx);
+		expect(() => applyCommands(trick, [technique('Counterstrike', ponyId)], ctx)).toThrow(
+			'One Trick Pony does not teach Counterstrike.'
+		);
+		const removed = applyCommands(
+			two,
+			[{ type: 'removeItem', kind: 'technique', id: two.martialArts[0]!.techniques[1]!.id }],
+			ctx
+		);
+		expect(spent(removed)).toBe(7);
+	});
 });

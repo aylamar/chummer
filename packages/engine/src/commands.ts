@@ -27,6 +27,7 @@ import { answerPrompt, itemPrompt } from './prompts.ts';
 import { allowedSides, requirementParent, requirementView } from './requirement-view.ts';
 import { requirementsMet } from './requirements.ts';
 import { processFilterOperation } from './filter.ts';
+import { innerText } from './bonus.ts';
 import { allGear } from './foci.ts';
 import { buildSheet, type Sheet } from './sheet.ts';
 
@@ -71,6 +72,7 @@ export const ITEM_LISTS = {
 	vehicleMod: 'vehicles',
 	lifestyle: 'lifestyles',
 	lifestyleQuality: 'lifestyles',
+	technique: 'martialArts',
 	martialArt: 'martialArts',
 	metamagic: 'metamagics',
 	mentorSpirit: 'mentorSpirits'
@@ -176,6 +178,7 @@ const RECORD_KIND: Record<ListKind, ItemKind> = {
 	vehicleMod: 'vehicleMod',
 	lifestyle: 'lifestyle',
 	lifestyleQuality: 'lifestyleQuality',
+	technique: 'technique',
 	martialArt: 'martialArt',
 	metamagic: 'metamagic',
 	mentorSpirit: 'mentorSpirit'
@@ -522,7 +525,15 @@ function findItem(
 		for (const it of list) {
 			if (it.id === id) return { parent: list, item: it };
 			const o = it as Record<string, unknown>;
-			for (const key of ['children', 'accessories', 'mods', 'gear', 'underbarrel', 'qualities'])
+			for (const key of [
+				'children',
+				'accessories',
+				'mods',
+				'gear',
+				'underbarrel',
+				'qualities',
+				'techniques'
+			])
 				if (Array.isArray(o[key])) {
 					const hit = search(o[key] as { id: string }[]);
 					if (hit) return hit;
@@ -617,6 +628,26 @@ function addLifeModule(
  */
 export function requirementNode(kind: string, node: XmlNodeJson): XmlNodeJson {
 	return kind === 'lifestyleQuality' ? { ...node, n: 'lifestylequality' } : node;
+}
+
+/**
+ * The techniques a martial art can still learn: those it lists, or any technique for a style with
+ * <alltechniques> and none yet. Port of SelectMartialArtTechnique's constructor.
+ */
+export function allowedTechniques(
+	artNode: XmlNodeJson | undefined,
+	art: { techniques: readonly { name: string }[] },
+	rules: RulesIndex
+): string[] {
+	const taken = new Set(art.techniques.map((t) => t.name));
+	if (!childNode(artNode, 'alltechniques'))
+		return childNodes(childNode(artNode, 'techniques'), 'technique')
+			.map((t) => innerText(t).trim())
+			.filter((name) => name && !taken.has(name));
+	if (art.techniques.length) return [];
+	return (rules.bundle.files['martialarts.xml']?.techniques ?? [])
+		.map((r) => r.name)
+		.filter((name) => !taken.has(name));
 }
 
 /**
@@ -771,6 +802,15 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 		case 'martialArt':
 			doc.martialArts.push({ ...base, free: false, techniques: [] });
 			return;
+		case 'technique': {
+			const art = doc.martialArts.find((m) => m.id === cmd.parentId);
+			if (!art) throw new CommandError('Pick the martial art to add it to.');
+			const artNode = ctx.rules.find('martialArt', art.sourceId, art.name)?.node;
+			if (!allowedTechniques(artNode, art, ctx.rules).includes(rec.name))
+				throw new CommandError(`${art.name} does not teach ${rec.name}.`);
+			art.techniques.push({ ...base });
+			return;
+		}
 		case 'metamagic':
 			doc.metamagics.push({ ...base, kind: 'Metamagic', grade: 0, paidWithKarma: true });
 			return;
