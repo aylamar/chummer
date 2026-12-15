@@ -3,6 +3,8 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
 	test: {
 		include: ['src/**/*.test.ts'],
+		// Tests that compile all of Chummer's data take several seconds on a busy CI runner.
+		testTimeout: 60_000,
 		coverage: {
 			provider: 'v8',
 			include: ['src/**/*.ts'],
