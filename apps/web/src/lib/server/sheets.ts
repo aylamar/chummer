@@ -3,7 +3,14 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { and, desc, eq } from 'drizzle-orm';
 import { BUNDLE_FORMAT, RulesIndex, type RulesBundle } from '@chummer/data';
-import { buildSheet, parseCharacter, type Improvement, type Sheet } from '@chummer/engine';
+import {
+	buildSheet,
+	collectImprovements,
+	parseCharacter,
+	type Character,
+	type Improvement,
+	type Sheet
+} from '@chummer/engine';
 import { getCharacter, type CharacterRow, type Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import { compileRulesetById, loadBundle } from './rules/rulesets.ts';
@@ -13,7 +20,11 @@ import type { AppDb } from './users.ts';
 const EMPTY_BUNDLE: RulesBundle = { format: BUNDLE_FORMAT, books: [], enabledBooks: [], files: {} };
 
 /** The character's ruleset, compiled; an empty one when the ruleset was deleted. */
-async function rulesFor(db: AppDb, storage: PackStorage, row: CharacterRow): Promise<RulesIndex> {
+export async function rulesFor(
+	db: AppDb,
+	storage: PackStorage,
+	row: CharacterRow
+): Promise<RulesIndex> {
 	if (!row.rulesetId) return new RulesIndex(EMPTY_BUNDLE);
 	try {
 		const compiled = await compileRulesetById(db, storage, row.rulesetId);
@@ -25,25 +36,30 @@ async function rulesFor(db: AppDb, storage: PackStorage, row: CharacterRow): Pro
 
 /**
  * Improvements for the sheet. Imported characters use the ones Chummer saved, the record of
- * truth until the engine collects every bonus itself.
+ * truth until the engine collects every bonus itself; characters made here collect them.
  */
-async function improvementsFor(db: AppDb, characterId: string): Promise<Improvement[]> {
+export async function improvementsFor(
+	db: AppDb,
+	characterId: string,
+	doc: Character,
+	rules: RulesIndex
+): Promise<Improvement[]> {
 	const [row] = await db
 		.select({ saved: schema.characterImports.savedImprovements })
 		.from(schema.characterImports)
 		.where(eq(schema.characterImports.characterId, characterId))
 		.orderBy(desc(schema.characterImports.importedAt))
 		.limit(1);
-	return (row?.saved as Improvement[] | undefined) ?? [];
+	if (row) return row.saved as Improvement[];
+	return collectImprovements(doc, rules).improvements;
 }
 
 /** Build the sheet of a character row. The caller checks access. */
 export async function sheetFor(db: AppDb, storage: PackStorage, row: CharacterRow): Promise<Sheet> {
-	const [rules, improvements] = await Promise.all([
-		rulesFor(db, storage, row),
-		improvementsFor(db, row.id)
-	]);
-	return buildSheet(parseCharacter(row.doc), { rules, improvements });
+	const rules = await rulesFor(db, storage, row);
+	const doc = parseCharacter(row.doc);
+	const improvements = await improvementsFor(db, row.id, doc, rules);
+	return buildSheet(doc, { rules, improvements });
 }
 
 export type DamageTrack = 'physical' | 'stun';

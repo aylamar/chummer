@@ -1,0 +1,268 @@
+<!-- The character builder: sections as tabs, the points bar, and the finish step. -->
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { Alert, Button } from '#lib/components/ui/index.ts';
+	import { cn } from '#lib/utils.ts';
+	import AttributesSection from './attributes-section.svelte';
+	import BasicsSection from './basics-section.svelte';
+	import ContactsSection from './contacts-section.svelte';
+	import { Editor, type EditorState, type PickedRecord } from './editor.svelte.ts';
+	import ItemListSection from './item-list-section.svelte';
+	import PointsBar from './points-bar.svelte';
+	import RecordPicker from './record-picker.svelte';
+	import SkillsSection from './skills-section.svelte';
+
+	let { initial }: { initial: EditorState } = $props();
+	// svelte-ignore state_referenced_locally
+	const editor = new Editor(initial);
+	const doc = $derived(editor.doc);
+	const sheet = $derived(editor.sheet);
+	const magic = $derived(doc.magEnabled || doc.resEnabled);
+	const tabs = $derived([
+		'Basics',
+		'Attributes',
+		'Skills',
+		'Qualities',
+		...(magic ? [doc.resEnabled ? 'Resonance' : 'Magic'] : []),
+		'Gear',
+		'Contacts',
+		'Finish'
+	]);
+	let tab = $state('Basics');
+	let grade = $state('Standard');
+	let pickTradition = $state(false);
+	const GRADES = ['Standard', 'Alphaware', 'Used'];
+
+	const essence = (id: string) => {
+		const find = (list: typeof sheet.cyberware): number | undefined => {
+			for (const w of list) {
+				if (w.id === id) return w.essence;
+				const c = find(w.children);
+				if (c !== undefined) return c;
+			}
+		};
+		return find(sheet.cyberware);
+	};
+	async function finish() {
+		if (await editor.send([], true)) await goto(`/characters/${editor.id}`);
+	}
+</script>
+
+<div class="space-y-4" aria-busy={editor.busy}>
+	{#if editor.build}<PointsBar build={editor.build} />{/if}
+
+	<div role="tablist" aria-label="Build steps" class="-mx-4 flex gap-1 overflow-x-auto px-4">
+		{#each tabs as t (t)}
+			<button
+				role="tab"
+				type="button"
+				aria-selected={tab === t}
+				class={cn(
+					'h-9 shrink-0 rounded-md px-3 text-sm font-medium',
+					tab === t ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'
+				)}
+				onclick={() => (tab = t)}
+			>
+				{t}
+			</button>
+		{/each}
+	</div>
+
+	{#if editor.error}
+		<Alert>
+			<p>{editor.error}</p>
+			{#if editor.problems.length}
+				<ul class="mt-1 list-disc pl-5">
+					{#each editor.problems as p, i (i)}<li>{p}</li>{/each}
+				</ul>
+			{/if}
+			{#if editor.conflict}
+				<Button size="sm" variant="outline" class="mt-2" onclick={() => location.reload()}>
+					Reload
+				</Button>
+			{/if}
+		</Alert>
+	{/if}
+
+	<div role="tabpanel" aria-label={tab}>
+		{#if tab === 'Basics'}
+			<BasicsSection {editor} />
+		{:else if tab === 'Attributes'}
+			<AttributesSection {editor} />
+		{:else if tab === 'Skills'}
+			<SkillsSection {editor} />
+		{:else if tab === 'Qualities'}
+			<ItemListSection
+				{editor}
+				title="Qualities"
+				kind="quality"
+				addLabel="Add quality"
+				rows={doc.qualities.map((q) => ({
+					id: q.id,
+					name: q.extra ? `${q.name} (${q.extra})` : q.name,
+					detail: q.type
+				}))}
+			/>
+		{:else if tab === 'Magic' || tab === 'Resonance'}
+			<div class="space-y-6">
+				{#if doc.magEnabled}
+					<div class="flex items-center gap-2">
+						<span class="flex-1 text-sm">
+							<span class="font-medium">Tradition:</span>
+							<span data-testid="tradition">{doc.tradition?.name ?? 'None'}</span>
+						</span>
+						<Button variant="outline" type="button" onclick={() => (pickTradition = true)}>
+							Choose tradition
+						</Button>
+					</div>
+					<RecordPicker
+						bind:open={pickTradition}
+						title="Tradition"
+						characterId={editor.id}
+						kind="tradition"
+						onpick={(r: PickedRecord) => void editor.send([{ type: 'setTradition', name: r.name }])}
+					/>
+				{/if}
+				{#if doc.resEnabled}
+					<ItemListSection
+						{editor}
+						title="Complex forms"
+						kind="complexForm"
+						addLabel="Add complex form"
+						rows={doc.complexForms.map((c) => ({ id: c.id, name: c.name }))}
+					/>
+				{/if}
+				{#if doc.magician}
+					<ItemListSection
+						{editor}
+						title="Spells"
+						kind="spell"
+						addLabel="Add spell"
+						rows={doc.spells.map((s) => ({ id: s.id, name: s.name, detail: s.category }))}
+					/>
+				{/if}
+				{#if doc.adept}
+					<ItemListSection
+						{editor}
+						title="Adept powers"
+						kind="power"
+						addLabel="Add power"
+						rows={doc.powers.map((p) => ({
+							id: p.id,
+							name: p.name,
+							detail: `${sheet.magic?.powers.find((x) => x.id === p.id)?.points ?? 0} PP`
+						}))}
+					/>
+				{/if}
+				{#if sheet.magic}
+					<p class="text-sm text-muted-foreground">
+						Drain or fading resistance: {sheet.magic.drainPool ?? '—'}
+					</p>
+				{/if}
+			</div>
+		{:else if tab === 'Gear'}
+			<div class="space-y-6">
+				<ItemListSection
+					{editor}
+					title="Weapons"
+					kind="weapon"
+					addLabel="Add weapon"
+					rows={sheet.weapons.map((w) => ({
+						id: w.id,
+						name: w.name,
+						detail: `DV ${w.damage} · AP ${w.ap} · pool ${w.pool}`
+					}))}
+				/>
+				<ItemListSection
+					{editor}
+					title="Armor"
+					kind="armor"
+					addLabel="Add armor"
+					rows={sheet.armor.map((a) => ({ id: a.id, name: a.name, detail: `Armor ${a.rating}` }))}
+				/>
+				<div class="flex items-center justify-end gap-2 text-sm">
+					<label for="grade">Grade for new cyberware</label>
+					<select id="grade" bind:value={grade} class="h-9 rounded-md border bg-background px-2">
+						{#each GRADES as g (g)}<option value={g}>{g}</option>{/each}
+					</select>
+				</div>
+				<ItemListSection
+					{editor}
+					title="Cyberware"
+					kind="cyberware"
+					addLabel="Add cyberware"
+					extra={() => ({ grade })}
+					rows={doc.cyberware
+						.filter((w) => w.kind === 'Cyberware')
+						.map((w) => ({
+							id: w.id,
+							name: w.name,
+							detail: `${w.grade} · ${essence(w.id) ?? 0} essence`,
+							rating: w.rating || undefined,
+							maxRating: w.rating ? 6 : undefined
+						}))}
+				/>
+				<ItemListSection
+					{editor}
+					title="Bioware"
+					kind="bioware"
+					addLabel="Add bioware"
+					extra={() => ({ grade: grade === 'Alphaware' ? 'Alphaware' : grade })}
+					rows={doc.cyberware
+						.filter((w) => w.kind === 'Bioware')
+						.map((w) => ({
+							id: w.id,
+							name: w.name,
+							detail: `${w.grade} · ${essence(w.id) ?? 0} essence`,
+							rating: w.rating || undefined,
+							maxRating: w.rating ? 6 : undefined
+						}))}
+				/>
+				<ItemListSection
+					{editor}
+					title="Gear"
+					kind="gear"
+					addLabel="Add gear"
+					rows={doc.gear.map((g) => ({
+						id: g.id,
+						name: g.name,
+						rating: g.rating || undefined,
+						maxRating: g.rating ? 12 : undefined
+					}))}
+				/>
+				<ItemListSection
+					{editor}
+					title="Lifestyles"
+					kind="lifestyle"
+					addLabel="Add lifestyle"
+					rows={sheet.lifestyles.map((l) => ({
+						id: l.id,
+						name: l.name,
+						detail: `${l.cost.toLocaleString('en-US')}¥ a month`
+					}))}
+				/>
+				<p class="text-sm text-muted-foreground">Essence {Number(sheet.essence.toFixed(2))}</p>
+			</div>
+		{:else if tab === 'Contacts'}
+			<ContactsSection {editor} />
+		{:else}
+			<div class="space-y-3" data-testid="finish">
+				{#if editor.build?.problems.length}
+					<p class="font-medium">Before you finish:</p>
+					<ul class="list-disc space-y-1 pl-5 text-sm" data-testid="build-problems">
+						{#each editor.build.problems as p, i (i)}<li>{p}</li>{/each}
+					</ul>
+				{:else}
+					<p>The build is legal. Finishing moves the character into career mode.</p>
+				{/if}
+				<Button
+					type="button"
+					disabled={!!editor.build?.problems.length || editor.busy}
+					onclick={finish}
+				>
+					Finish creation
+				</Button>
+			</div>
+		{/if}
+	</div>
+</div>

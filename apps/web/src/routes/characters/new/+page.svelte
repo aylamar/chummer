@@ -1,0 +1,51 @@
+<script lang="ts">
+	import { Alert, Button, Card, Input } from '#lib/components/ui/index.ts';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+	const LABELS: Record<string, string> = {
+		Priority: 'Priority',
+		SumtoTen: 'Sum to Ten',
+		Karma: 'Point buy (karma)',
+		LifeModule: 'Life modules'
+	};
+	const defaultRuleset = () => (data.rulesets.find((r) => r.isDefault) ?? data.rulesets[0])?.id;
+</script>
+
+<svelte:head><title>New character · Chummer Web</title></svelte:head>
+
+<div class="mx-auto max-w-lg space-y-6">
+	<h1 class="text-2xl font-semibold">New character</h1>
+	<Card>
+		<form method="POST" class="space-y-4">
+			<label class="block space-y-1.5 text-sm font-medium">
+				<span>Name</span>
+				<Input name="name" placeholder="New runner" />
+			</label>
+			<label class="block space-y-1.5 text-sm font-medium">
+				<span>Ruleset</span>
+				<select
+					name="rulesetId"
+					class="block h-10 w-full rounded-md border bg-background px-3 text-sm"
+					value={defaultRuleset()}
+				>
+					{#each data.rulesets as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
+				</select>
+			</label>
+			<fieldset class="space-y-2">
+				<legend class="text-sm font-medium">Build method</legend>
+				{#each data.buildMethods as m, i (m)}
+					<label class="flex items-center gap-2 text-sm">
+						<input type="radio" name="buildMethod" value={m} checked={i === 0} />
+						{LABELS[m] ?? m}
+					</label>
+				{/each}
+			</fieldset>
+			{#if form?.message}<Alert>{form.message}</Alert>{/if}
+			{#if !data.rulesets.length}
+				<Alert>An admin needs to set up a ruleset before characters can be built.</Alert>
+			{/if}
+			<Button type="submit" disabled={!data.rulesets.length}>Start building</Button>
+		</form>
+	</Card>
+</div>

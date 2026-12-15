@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Creating characters and saving edits. The client sends edit commands with the version it last
+// saw; the server applies them to the stored document, re-derives everything, refuses documents
+// that break hard rules, and saves only if nobody saved in between (optimistic locking).
+import { randomUUID } from 'node:crypto';
+import { and, eq } from 'drizzle-orm';
+import {
+	applyCommands,
+	BUILD_METHODS,
+	buildSheet,
+	checkBuild,
+	CommandError,
+	hardProblems,
+	newCharacter,
+	parseCharacter,
+	type BuildCheck,
+	type Character,
+	type Command,
+	type Sheet
+} from '@chummer/engine';
+import { getCharacter, type Viewer } from './characters.ts';
+import * as schema from './db/schema.ts';
+import { getRuleset } from './rules/rulesets.ts';
+import type { PackStorage } from './rules/storage.ts';
+import { improvementsFor, rulesFor } from './sheets.ts';
+import type { AppDb } from './users.ts';
+
+export class EditError extends Error {
+	constructor(
+		message: string,
+		readonly status: 400 | 404 | 409 | 422,
+		readonly problems: string[] = []
+	) {
+		super(message);
+	}
+}
+
+export interface EditResult {
+	id: string;
+	version: number;
+	doc: Character;
+	sheet: Sheet;
+	build: BuildCheck | null;
+}
+
+/** Start a new character in creation mode. */
+export async function createCharacter(
+	db: AppDb,
+	owner: Viewer,
+	opts: { name: string; rulesetId: string; buildMethod: string }
+): Promise<string> {
+	const ruleset = await getRuleset(db, opts.rulesetId);
+	if (!ruleset) throw new EditError('Pick a ruleset.', 400);
+	if (!(BUILD_METHODS as readonly string[]).includes(opts.buildMethod))
+		throw new EditError('Pick a build method.', 400);
+	const name = opts.name.trim().slice(0, 200) || 'New runner';
+	const doc = newCharacter({
+		buildMethod: opts.buildMethod as Character['buildMethod'],
+		metatype: { name: 'Human', category: 'Metahuman' },
+		identity: { name },
+		buildKarma: opts.buildMethod === 'Karma' ? 800 : 25
+	});
+	const id = randomUUID();
+	await db.insert(schema.characters).values({
+		id,
+		ownerId: owner.id,
+		rulesetId: ruleset.id,
+		name,
+		metatype: 'Human',
+		buildMethod: doc.buildMethod,
+		career: false,
+		doc,
+		schemaVersion: doc.schemaVersion
+	});
+	await db.insert(schema.auditLog).values({
+		actorId: owner.id,
+		action: 'character.create',
+		targetType: 'character',
+		targetId: id,
+		details: { name, buildMethod: doc.buildMethod }
+	});
+	return id;
+}
+
+/** The character with its sheet and build check, for the editor. */
+export async function loadForEdit(
+	db: AppDb,
+	storage: PackStorage,
+	viewer: Viewer,
+	id: string
+): Promise<EditResult> {
+	const row = await getCharacter(db, viewer, id);
+	if (!row) throw new EditError('Character not found.', 404);
+	const rules = await rulesFor(db, storage, row);
+	const doc = parseCharacter(row.doc);
+	const improvements = await improvementsFor(db, row.id, doc, rules);
+	const sheet = buildSheet(doc, { rules, improvements });
+	return {
+		id,
+		version: row.version,
+		doc,
+		sheet,
+		build: doc.created ? null : checkBuild(doc, { rules, improvements, sheet })
+	};
+}
+
+/**
+ * Apply edit commands to a character and save it. `finish` also ends creation, which needs a
+ * build with no problems.
+ */
+export async function editCharacter(
+	db: AppDb,
+	storage: PackStorage,
+	viewer: Viewer,
+	id: string,
+	opts: { version: number; commands: Command[]; finish?: boolean }
+): Promise<EditResult> {
+	const row = await getCharacter(db, viewer, id);
+	if (!row) throw new EditError('Character not found.', 404);
+	if (row.version !== opts.version)
+		throw new EditError('Someone else changed this character. Reload to see their changes.', 409);
+	if (!Array.isArray(opts.commands) || opts.commands.length > 200)
+		throw new EditError('Send up to 200 commands at a time.', 400);
+	const before = parseCharacter(row.doc);
+	if (before.created && opts.commands.length)
+		throw new EditError('Career mode editing is not available yet.', 400);
+	const rules = await rulesFor(db, storage, row);
+	let doc: Character;
+	try {
+		doc = applyCommands(before, opts.commands, { rules, newId: randomUUID });
+	} catch (e) {
+		if (e instanceof CommandError) throw new EditError(e.message, 400);
+		throw e;
+	}
+	const improvements = await improvementsFor(db, row.id, doc, rules);
+	const sheet = buildSheet(doc, { rules, improvements });
+	const hard = hardProblems(doc, { rules, improvements, sheet });
+	if (hard.length) throw new EditError('That change breaks the rules.', 422, hard);
+	let build: BuildCheck | null = checkBuild(doc, { rules, improvements, sheet });
+	if (opts.finish) {
+		if (build.problems.length)
+			throw new EditError('The build is not finished yet.', 422, build.problems);
+		doc = { ...doc, created: true };
+		build = null;
+	}
+	const name = doc.identity.name || doc.identity.alias || row.name;
+	const updated = await db
+		.update(schema.characters)
+		.set({
+			doc,
+			name,
+			metatype: doc.metatype.metavariant?.name ?? doc.metatype.name,
+			career: doc.created,
+			version: row.version + 1,
+			updatedAt: new Date()
+		})
+		.where(and(eq(schema.characters.id, id), eq(schema.characters.version, row.version)))
+		.returning({ version: schema.characters.version });
+	if (!updated.length)
+		throw new EditError('Someone else changed this character. Reload to see their changes.', 409);
+	if (opts.finish)
+		await db.insert(schema.auditLog).values({
+			actorId: viewer.id,
+			action: 'character.finish',
+			targetType: 'character',
+			targetId: id,
+			details: { name }
+		});
+	return { id, version: updated[0].version, doc, sheet, build };
+}

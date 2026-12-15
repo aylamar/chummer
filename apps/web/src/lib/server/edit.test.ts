@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { strToU8, zipSync } from 'fflate';
+import type { Command } from '@chummer/engine';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import * as schema from './db/schema.ts';
+import { createTestDb, type TestDb } from './db/test-db.ts';
+import { createCharacter, editCharacter, EditError, loadForEdit } from './edit.ts';
+import { listRecords } from './records.ts';
+import { importPackUpload } from './rules/packs.ts';
+import { createRuleset } from './rules/rulesets.ts';
+import { PackStorage } from './rules/storage.ts';
+import { rulesFor } from './sheets.ts';
+import { getCharacter } from './characters.ts';
+
+const limits = (min: number, max: number) =>
+	['bod', 'agi', 'rea', 'str', 'cha', 'int', 'log', 'wil', 'edg']
+		.map((a) => `<${a}min>${min}</${a}min><${a}max>${max}</${a}max><${a}aug>${max + 4}</${a}aug>`)
+		.join('');
+const tinyBase = {
+	'data/books.xml':
+		'<chummer><books><book><id>b1</id><name>Core</name><code>SR5</code></book></books></chummer>',
+	'data/qualities.xml':
+		'<chummer><qualities><quality><id>11111111-1111-1111-1111-111111111111</id><name>Lucky</name><karma>12</karma><category>Positive</category><source>SR5</source></quality><quality><id>11111111-1111-1111-1111-111111111112</id><name>Hidden</name><hide /></quality></qualities></chummer>',
+	'data/skills.xml':
+		'<chummer><skills><skill><id>33333333-3333-3333-3333-333333333333</id><name>Pistols</name><attribute>AGI</attribute><category>Combat Active</category><default>True</default></skill></skills></chummer>',
+	'data/metatypes.xml': `<chummer><metatypes><metatype><id>22222222-2222-2222-2222-222222222222</id><name>Human</name><category>Metahuman</category>${limits(1, 6)}<essmax>6</essmax></metatype></metatypes></chummer>`
+};
+
+let t: TestDb;
+let dir: string;
+let storage: PackStorage;
+let rulesetId: string;
+const alice = { id: 'alice', role: 'user' };
+const bob = { id: 'bob', role: 'user' };
+
+beforeAll(async () => {
+	t = await createTestDb();
+	dir = mkdtempSync(join(tmpdir(), 'chummer-edit-'));
+	storage = new PackStorage(dir);
+	for (const u of [alice, bob])
+		await t.db.insert(schema.user).values({
+			id: u.id,
+			name: u.id,
+			username: u.id,
+			email: `${u.id}@users.invalid`,
+			role: u.role
+		});
+	const zip = zipSync(
+		Object.fromEntries(Object.entries(tinyBase).map(([k, v]) => [k, strToU8(v)]))
+	);
+	const { added } = await importPackUpload(t.db, storage, {
+		bytes: zip,
+		fileName: 'data.zip',
+		uploadedBy: null
+	});
+	rulesetId = (await createRuleset(t.db, { name: 'Core', basePackId: added[0].id })).id;
+});
+afterAll(async () => {
+	await t.cleanup();
+	rmSync(dir, { recursive: true, force: true });
+});
+
+const fails = async (p: Promise<unknown>, status: number) => {
+	const e = await p.then(
+		() => undefined,
+		(err: unknown) => err
+	);
+	expect(e).toBeInstanceOf(EditError);
+	expect((e as EditError).status).toBe(status);
+	return e as EditError;
+};
+
+describe('creating and editing characters', () => {
+	it('creates, edits with commands and locks against stale versions', async () => {
+		await fails(
+			createCharacter(t.db, alice, { name: 'x', rulesetId: 'nope', buildMethod: 'Karma' }),
+			400
+		);
+		await fails(
+			createCharacter(t.db, alice, { name: 'x', rulesetId, buildMethod: 'Lottery' }),
+			400
+		);
+		const id = await createCharacter(t.db, alice, {
+			name: ' Razor ',
+			rulesetId,
+			buildMethod: 'Karma'
+		});
+		const start = await loadForEdit(t.db, storage, alice, id);
+		expect(start).toMatchObject({ version: 1, doc: { buildMethod: 'Karma', created: false } });
+		expect(start.build?.pools.karma.available).toBe(800);
+
+		const r = await editCharacter(t.db, storage, alice, id, {
+			version: 1,
+			commands: [
+				{ type: 'setIdentity', field: 'name', value: 'Razorback' },
+				{ type: 'setAttribute', abbrev: 'AGI', karma: 3 },
+				{ type: 'setSkill', name: 'Pistols', karma: 2 },
+				{ type: 'addItem', kind: 'quality', name: 'Lucky' }
+			]
+		});
+		expect(r.version).toBe(2);
+		expect(r.sheet.attributes.find((a) => a.abbrev === 'AGI')!.totalValue).toBe(4);
+		expect(r.build!.pools.karma.used).toBe(10 + 15 + 20 + 2 + 4 + 12);
+		const row = (await getCharacter(t.db, alice, id))!;
+		expect(row).toMatchObject({ name: 'Razorback', version: 2 });
+
+		await fails(editCharacter(t.db, storage, alice, id, { version: 1, commands: [] }), 409);
+		await fails(editCharacter(t.db, storage, bob, id, { version: 2, commands: [] }), 404);
+		await fails(loadForEdit(t.db, storage, bob, id), 404);
+		await fails(
+			editCharacter(t.db, storage, alice, id, {
+				version: 2,
+				commands: [{ type: 'addItem', kind: 'quality', name: 'Invented' }]
+			}),
+			400
+		);
+		await fails(
+			editCharacter(t.db, storage, alice, id, {
+				version: 2,
+				commands: Array.from({ length: 201 }, (): Command => ({ type: 'setNuyenKarma', karma: 0 }))
+			}),
+			400
+		);
+	});
+
+	it('refuses a tampered save that breaks the rules', async () => {
+		const id = await createCharacter(t.db, alice, {
+			name: 'Cheat',
+			rulesetId,
+			buildMethod: 'Karma'
+		});
+		const e = await fails(
+			editCharacter(t.db, storage, alice, id, {
+				version: 1,
+				commands: [{ type: 'setAttribute', abbrev: 'AGI', karma: 12 }]
+			}),
+			422
+		);
+		expect(e.problems.join()).toContain('AGI 13 is above its maximum of 6');
+		expect((await getCharacter(t.db, alice, id))!.version).toBe(1);
+	});
+
+	it('finishes a legal build and then refuses creation edits', async () => {
+		const id = await createCharacter(t.db, alice, {
+			name: 'Done',
+			rulesetId,
+			buildMethod: 'Karma'
+		});
+		const tooMuch = await fails(
+			editCharacter(t.db, storage, alice, id, {
+				version: 1,
+				commands: [{ type: 'setNuyenKarma', karma: 900 }],
+				finish: true
+			}),
+			422
+		);
+		expect(tooMuch.problems.join()).toContain('karma can be turned into nuyen');
+		const done = await editCharacter(t.db, storage, alice, id, {
+			version: 1,
+			commands: [],
+			finish: true
+		});
+		expect(done).toMatchObject({ version: 2, build: null, doc: { created: true } });
+		expect((await getCharacter(t.db, alice, id))!.career).toBe(true);
+		await fails(
+			editCharacter(t.db, storage, alice, id, {
+				version: 2,
+				commands: [{ type: 'setNuyenKarma', karma: 1 }]
+			}),
+			400
+		);
+	});
+
+	it('lists records for pickers, hiding hidden ones', async () => {
+		const id = await createCharacter(t.db, alice, { name: 'P', rulesetId, buildMethod: 'Karma' });
+		const rules = await rulesFor(t.db, storage, (await getCharacter(t.db, alice, id))!);
+		expect(listRecords(rules, 'quality').map((r) => r.name)).toEqual(['Lucky']);
+		expect(listRecords(rules, 'quality', { q: 'luc' })[0]).toMatchObject({ karma: '12' });
+		expect(listRecords(rules, 'quality', { q: 'zzz' })).toEqual([]);
+		expect(listRecords(rules, 'quality', { category: 'Negative' })).toEqual([]);
+		expect(listRecords(rules, 'metatype').map((r) => r.name)).toEqual(['Human']);
+	});
+});

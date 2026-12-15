@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Rules records for the pickers: a short summary of each record of one kind, searchable.
+import { ITEM_SOURCES, textOf, type ItemKind, type RulesIndex } from '@chummer/data';
+
+export interface RecordSummary {
+	id: string;
+	name: string;
+	category: string;
+	source: string;
+	page: string;
+	/** Karma for qualities, points for powers, nuyen for gear, as the data writes it. */
+	cost?: string;
+	karma?: string;
+	avail?: string;
+	rating?: string;
+}
+
+export const PICKER_KINDS = [
+	'quality',
+	'spell',
+	'power',
+	'complexForm',
+	'gear',
+	'weapon',
+	'armor',
+	'cyberware',
+	'bioware',
+	'vehicle',
+	'lifestyle',
+	'martialArt',
+	'mentorSpirit',
+	'skill',
+	'metatype',
+	'tradition'
+] as const satisfies readonly ItemKind[];
+export type PickerKind = (typeof PICKER_KINDS)[number];
+
+/** Records of a kind, filtered by a search string and the ruleset's books. */
+export function listRecords(
+	rules: RulesIndex,
+	kind: PickerKind,
+	opts: { q?: string; category?: string; limit?: number } = {}
+): RecordSummary[] {
+	const q = opts.q?.trim().toLowerCase() ?? '';
+	const books = new Set(rules.bundle.enabledBooks);
+	const out: RecordSummary[] = [];
+	for (const [file, section] of ITEM_SOURCES[kind]) {
+		for (const r of rules.bundle.files[file]?.[section] ?? []) {
+			if (q && !r.name.toLowerCase().includes(q)) continue;
+			if (opts.category && r.category !== opts.category) continue;
+			if (books.size && r.source && !books.has(r.source)) continue;
+			if (textOf(r.node, 'hide') !== undefined) continue;
+			out.push({
+				id: r.id,
+				name: r.name,
+				category: r.category ?? '',
+				source: r.source ?? '',
+				page: r.page ?? '',
+				cost: textOf(r.node, 'cost') ?? textOf(r.node, 'points'),
+				karma: textOf(r.node, 'karma'),
+				avail: textOf(r.node, 'avail'),
+				rating: textOf(r.node, 'rating')
+			});
+		}
+		// A metatype in metatypes.xml hides critters with the same name.
+		if (kind === 'metatype') break;
+	}
+	out.sort((a, b) => a.name.localeCompare(b.name));
+	return out.slice(0, opts.limit ?? 200);
+}
