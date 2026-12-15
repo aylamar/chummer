@@ -94,7 +94,10 @@
 	};
 	let sellPercent = $state<number | string>(50);
 	const sellable = $derived([
-		...doc.weapons.map((x) => ({ kind: 'weapon' as const, id: x.id, name: x.name })),
+		// Unarmed attacks come with the body and cannot be sold.
+		...doc.weapons
+			.filter((x) => x.category !== 'Unarmed')
+			.map((x) => ({ kind: 'weapon' as const, id: x.id, name: x.name })),
 		...doc.armor.map((x) => ({ kind: 'armor' as const, id: x.id, name: x.name })),
 		...doc.gear.map((x) => ({ kind: 'gear' as const, id: x.id, name: x.name })),
 		...doc.cyberware.map((x) => ({
