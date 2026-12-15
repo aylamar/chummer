@@ -45,7 +45,7 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 
 	// A specialization costs karma (7 by default).
 	await page.getByRole('tab', { name: 'Advance' }).click();
-	await page.getByRole('textbox', { name: 'Specialization' }).fill('Testing');
+	await page.getByRole('combobox', { name: 'Specialization' }).fill('Testing');
 	const learnSpec = page.getByRole('button', { name: /^Learn for \d+$/ });
 	const specCost = Number((await learnSpec.textContent())!.match(/(\d+)/)![1]);
 	await learnSpec.click();

@@ -283,7 +283,13 @@
 							bind:value={specName}
 							placeholder="Specialization"
 							aria-label="Specialization"
+							list="spec-options-career"
 						/>
+						<datalist id="spec-options-career">
+							{#each editor.sheet.skills.find((k) => k.name === specSkill)?.suggestedSpecializations ?? [] as o (o)}
+								<option value={o}></option>
+							{/each}
+						</datalist>
 						<Button
 							size="sm"
 							type="submit"

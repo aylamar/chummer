@@ -8,7 +8,8 @@
 	let { editor }: { editor: Editor } = $props();
 	const doc = $derived(editor.doc);
 	const priority = $derived(doc.buildMethod === 'Priority' || doc.buildMethod === 'SumtoTen');
-	const pool = (name: string) => editor.sheet.skills.find((s) => s.name === name)?.pool ?? 0;
+	const sheetSkill = (name: string) => editor.sheet.skills.find((s) => s.name === name);
+	const pool = (name: string) => sheetSkill(name)?.pool ?? 0;
 	const knowPool = (id: string) => editor.sheet.knowledgeSkills.find((s) => s.id === id)?.pool ?? 0;
 	const send = (cmd: Command) => void editor.send([cmd]);
 	let pickSkill = $state(false);
@@ -28,6 +29,7 @@
 		</div>
 		<ul class="divide-y" data-testid="skill-editor">
 			{#each doc.skills as s (s.name)}
+				{@const free = sheetSkill(s.name)?.specializations.filter((x) => x.free) ?? []}
 				<li class="space-y-2 py-2">
 					<div class="flex items-center justify-between gap-2">
 						<span class="font-medium">{s.name}</span>
@@ -56,8 +58,11 @@
 							Specialize
 						</Button>
 					</div>
-					{#if s.specializations.length}
+					{#if s.specializations.length || free.length}
 						<ul class="flex flex-wrap gap-2 text-xs">
+							{#each free as sp (sp.name)}
+								<li class="rounded-full bg-muted px-2 py-1">{sp.name} (free)</li>
+							{/each}
 							{#each s.specializations as sp (sp.name)}
 								<li class="rounded-full bg-muted px-2 py-1">
 									{sp.name}
@@ -88,7 +93,13 @@
 								bind:value={specName}
 								placeholder="Specialization"
 								aria-label="Specialization"
+								list="spec-options-build"
 							/>
+							<datalist id="spec-options-build">
+								{#each sheetSkill(s.name)?.suggestedSpecializations ?? [] as o (o)}
+									<option value={o}></option>
+								{/each}
+							</datalist>
 							<Button type="submit" size="sm">Add</Button>
 						</form>
 					{/if}
