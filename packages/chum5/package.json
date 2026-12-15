@@ -1,0 +1,16 @@
+{
+	"name": "@chummer/chum5",
+	"version": "0.0.0",
+	"private": true,
+	"license": "GPL-3.0-or-later",
+	"description": "Importer for Chummer5a .chum5 and .chum5lz character files.",
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"scripts": {
+		"check": "tsc -p tsconfig.json",
+		"lint": "eslint . && prettier --check src",
+		"test": "vitest run --coverage"
+	}
+}

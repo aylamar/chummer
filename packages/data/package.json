@@ -1,0 +1,16 @@
+{
+	"name": "@chummer/data",
+	"version": "0.0.0",
+	"private": true,
+	"license": "GPL-3.0-or-later",
+	"description": "Typed records and normalizers for Chummer5a rules data files.",
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"scripts": {
+		"check": "tsc -p tsconfig.json",
+		"lint": "eslint . && prettier --check src",
+		"test": "vitest run --coverage"
+	}
+}

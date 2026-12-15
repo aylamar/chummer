@@ -1,0 +1,16 @@
+{
+	"name": "@chummer/expr",
+	"version": "0.0.0",
+	"private": true,
+	"license": "GPL-3.0-or-later",
+	"description": "Evaluator for Chummer's cost, availability and rating expression strings.",
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"scripts": {
+		"check": "tsc -p tsconfig.json",
+		"lint": "eslint . && prettier --check src",
+		"test": "vitest run --coverage"
+	}
+}

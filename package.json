@@ -1,0 +1,33 @@
+{
+	"name": "chummer-web",
+	"private": true,
+	"license": "GPL-3.0-or-later",
+	"type": "module",
+	"packageManager": "pnpm@10.28.0",
+	"engines": {
+		"node": ">=22"
+	},
+	"scripts": {
+		"dev": "pnpm --filter @chummer/web dev",
+		"build": "turbo run build",
+		"check": "turbo run check",
+		"lint": "turbo run lint",
+		"format": "prettier --write .",
+		"test": "turbo run test",
+		"e2e": "pnpm --filter @chummer/web e2e",
+		"fixtures": "node tools/fetch-fixtures/fetch.mjs",
+		"db:up": "docker compose -f docker-compose.dev.yml up -d"
+	},
+	"devDependencies": {
+		"prettier": "^3.10.1",
+		"turbo": "^2.11.14",
+		"@eslint/js": "^10.0.1",
+		"eslint": "^10.15.0",
+		"eslint-config-prettier": "^10.1.8",
+		"typescript": "^6.0.3",
+		"typescript-eslint": "^8.72.2",
+		"vitest": "^5.1.0",
+		"@vitest/coverage-v8": "^5.1.0",
+		"@types/node": "^22"
+	}
+}

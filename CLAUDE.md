@@ -1,0 +1,69 @@
+# Chummer Web: guide for agents
+
+Chummer Web is a self-hosted, mobile-friendly, multi-user Shadowrun 5e character manager. It reads
+Chummer5a's XML rules data and imports `.chum5` characters. The project plan lives in the
+"Chummer Web project plan" doc; milestones M0 to M8 and their work packages (WP) come from it.
+
+## Layout
+
+| Path                   | What                                                                      |
+| ---------------------- | ------------------------------------------------------------------------- |
+| `apps/web`             | SvelteKit app (Svelte 5, adapter-node, Tailwind 4, Better Auth, Drizzle)  |
+| `packages/expr`        | Chummer expression evaluator (`Rating * 7500`, `(12 + Rating)F`, ...)     |
+| `packages/xml`         | Order-preserving XML DOM, XPath subset, custom data merge (`amend_` etc.) |
+| `packages/data`        | Typed records and normalizers for each rules data file                    |
+| `packages/engine`      | Pure rules engine: improvements, derived values, requirements             |
+| `packages/chum5`       | `.chum5` / `.chum5lz` importer                                            |
+| `tools/fetch-fixtures` | Downloads Chummer data, custom packs, test characters and C# source       |
+| `.fixtures/` (ignored) | Output of `pnpm fixtures`; tests read real data from here                 |
+
+## Commands
+
+```sh
+pnpm install
+pnpm fixtures          # once; downloads Chummer5a data at the pinned commit into .fixtures/
+pnpm db:up             # dev Postgres via docker-compose.dev.yml (or use any local Postgres)
+pnpm --filter @chummer/web db:migrate
+pnpm dev               # http://localhost:5173
+pnpm test              # Vitest in every package (web tests need Postgres)
+pnpm lint && pnpm check
+pnpm --filter @chummer/web build && pnpm e2e   # Playwright, phone (390x844) and desktop
+```
+
+Set `TURBO_TELEMETRY_DISABLED=1` in sandboxes without internet access to Vercel.
+
+## Conventions
+
+- **Port faithfully.** Read the C# in `.fixtures/source/Backend` (the pinned commit in
+  `tools/fetch-fixtures/fetch.mjs`) and cite the file and method in a comment above each port, e.g.
+  `// Port of Chummer/Backend/Static/Managers/XmlManager.cs: AmendNodeChildren`.
+- **When behaviour is unclear, follow Chummer**, not the rulebook, and leave a `// CHUMMER:` note.
+- **Rules packages stay pure.** `packages/*` may not import `fs`, `path`, `http`, `postgres`,
+  `drizzle-orm`, `svelte`, `@sveltejs/*` or call `fetch`. ESLint enforces this
+  (`eslint.packages.js`). Tests may read fixtures with `node:fs`.
+- **Never commit Chummer data files or test characters.** Load them from `.fixtures/`. Tests that
+  need fixtures should skip with a clear message when `.fixtures/` is missing.
+- **Every rules function has unit tests** built from real data records and, where possible, a real
+  test character. Engine code keeps 90%+ line coverage.
+- **Snapshots** are fine for whole-record output, reviewed by hand the first time.
+- **Character documents store choices, never derived totals.** The engine recomputes totals.
+- **Database access** goes through repository functions that take the `db` as a parameter, so tests
+  can pass the per-file schema from `createTestDb()` (`apps/web/src/lib/server/db/test-db.ts`).
+  Character queries are scoped to the owner unless the caller is an admin.
+- **Schema changes:** edit `apps/web/src/lib/server/db/schema.ts`, then
+  `pnpm --filter @chummer/web exec drizzle-kit generate --name <change>`. Never edit applied
+  migrations. Avoid `pgEnum` (it pins tables to the `public` schema and breaks per-test schemas).
+- **Imports in the web app** use the `#lib/...` alias with a file extension
+  (`#lib/utils.ts`, `#lib/components/ui/index.ts`).
+- **UI**: shadcn-style components in `apps/web/src/lib/components/ui`, built on Bits UI. Phone
+  first: test at 390x844. Pickers open as full-screen sheets on phones.
+- **Licence:** GPL-3.0-or-later. Start new source files with
+  `// SPDX-License-Identifier: GPL-3.0-or-later`.
+- **Env vars:** any new one goes in `.env.example`, `apps/web/src/env.ts` and the self-hosting doc.
+
+## Definition of done for a work package
+
+1. `pnpm lint`, `pnpm check` and `pnpm test` pass, and `pnpm e2e` if the UI changed.
+2. New code has tests; engine code has 90%+ line coverage.
+3. The PR lists what was ported, what was skipped and why, and open questions.
+4. One package per PR where possible, under about 1,000 changed lines excluding snapshots.

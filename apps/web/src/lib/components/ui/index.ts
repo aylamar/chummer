@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// shadcn-svelte style components, copied into the repo and built on Bits UI primitives.
+export { default as Button, buttonVariants } from './button.svelte';
+export { default as Input } from './input.svelte';
+export { default as Label } from './label.svelte';
+export { default as Card } from './card.svelte';
+export { default as Sheet } from './sheet.svelte';

@@ -1,0 +1,16 @@
+{
+	"name": "@chummer/engine",
+	"version": "0.0.0",
+	"private": true,
+	"license": "GPL-3.0-or-later",
+	"description": "Pure Shadowrun 5e rules engine: improvements, derived values, requirements.",
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"scripts": {
+		"check": "tsc -p tsconfig.json",
+		"lint": "eslint . && prettier --check src",
+		"test": "vitest run --coverage"
+	}
+}
