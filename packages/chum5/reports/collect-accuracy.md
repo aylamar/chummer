@@ -158,6 +158,7 @@ come from the current data, so items whose data changed since the file was saved
 - extra: SkillCategoryKarmaCost "Academic" from Quality value=-1
 - extra: SkillCategoryKarmaCostMultiplier "Academic" from Quality value=50
 - extra: SkillCategorySpecializationKarmaCostMultiplier "Academic" from Quality value=50
+- extra: SkillAttribute "LOG" from Quality value=2
 - extra: DisableQuality "3564b678-7721-4a8d-ac79-1600cf92dc14" from Cyberware
 - extra: Skill "Perception" from Bioware value=3
 - extra: DisableQuality "Celerity" from Bioware
@@ -195,6 +196,7 @@ come from the current data, so items whose data changed since the file was saved
 - missing: Attribute "STR" from Bioware aug=1
 - missing: SoftWeave from ArmorMod (item ran no bonus)
 - missing: SkillSpecializationOption "Unarmed Combat" from MartialArt (item ran no bonus)
+- extra: SpellDicePool "Heal" from Quality value=2
 - extra: Smartlink from Cyberware value=2
 - extra: DisableQuality "Celerity" from Bioware
 - extra: Attribute "AGI" from Bioware aug=2
@@ -224,7 +226,9 @@ come from the current data, so items whose data changed since the file was saved
 25 of 26 matched.
 
 - missing: Text "Los Angeles" from Quality (item ran no bonus)
+- extra: SkillAttribute "LOG" from Quality value=2
 - extra: SkillCategory "Social Active" from Quality value=-4
+- extra: SpellDicePool "Heal" from Quality value=2
 
 ## Harmony.chum5
 
@@ -349,6 +353,7 @@ come from the current data, so items whose data changed since the file was saved
 
 - missing: Text "Horizon Employees " from Quality
 - extra: Skill "Computer" from Quality value=2
+- extra: SkillAttribute "LOG" from Quality value=2
 - extra: Text "Horizon Employees" from Quality
 
 ## SCSi.chum5
@@ -442,6 +447,8 @@ come from the current data, so items whose data changed since the file was saved
 - extra: SkillCategoryKarmaCostMultiplier "Academic" from Quality value=50
 - extra: SkillCategorySpecializationKarmaCostMultiplier "Academic" from Quality value=50
 - extra: SkillCategoryKarmaCost "Street" from Quality value=-1
+- extra: SpellDescriptorDamage "Direct,NOT(Area)" from Quality value=2
+- extra: SpellDescriptorDrain "Direct,NOT(Area)" from Quality value=2
 - extra: DisableQuality "3564b678-7721-4a8d-ac79-1600cf92dc14" from Power
 
 ## Soma.chum5
@@ -466,6 +473,8 @@ come from the current data, so items whose data changed since the file was saved
 - extra: SkillCategoryKarmaCostMultiplier "Academic" from Quality value=50
 - extra: SkillCategorySpecializationKarmaCostMultiplier "Academic" from Quality value=50
 - extra: SkillCategoryKarmaCost "Street" from Quality value=-1
+- extra: SpellDescriptorDamage "Direct,NOT(Area)" from Quality value=2
+- extra: SpellDescriptorDrain "Direct,NOT(Area)" from Quality value=2
 - extra: DisableQuality "3564b678-7721-4a8d-ac79-1600cf92dc14" from Power
 
 ## Spirit_Warden.chum5
