@@ -17,7 +17,7 @@
 			.toSorted((a, b) => a.grade - b.grade)
 	);
 	let opts = $state({ group: false, ordeal: false, schooling: false });
-	let pickFor = $state<{ id: string; grade: number } | null>(null);
+	let pickFor = $state<{ id: string; grade: number; art: boolean } | null>(null);
 	let picking = $state(false);
 
 	function pick(r: PickedRecord) {
@@ -25,10 +25,16 @@
 		if (!grade) return;
 		void editor.send([
 			doc.created
-				? { type: 'learnMetamagic', name: r.name, sourceId: r.id, parentId: grade.id }
+				? {
+						type: 'learnMetamagic',
+						name: r.name,
+						sourceId: r.id,
+						parentId: grade.id,
+						...(grade.art ? { art: true } : {})
+					}
 				: {
 						type: 'addItem',
-						kind: technomancer ? 'echo' : 'metamagic',
+						kind: grade.art ? 'art' : technomancer ? 'echo' : 'metamagic',
 						name: r.name,
 						sourceId: r.id,
 						parentId: grade.id
@@ -75,7 +81,15 @@
 	{/if}
 	<ul class="divide-y text-sm">
 		{#each grades as g (g.id)}
-			{@const list = doc.metamagics.filter((m) => m.grade === g.grade)}
+			{@const list = [
+				...doc.metamagics
+					.filter((m) => m.grade === g.grade)
+					.map((m) => ({ id: m.id, name: m.name, kind: 'metamagic' as const })),
+				...(technomancer ? [] : doc.arts)
+					.filter((a) => a.grade === g.grade)
+					.map((a) => ({ id: a.id, name: `${a.name} (art)`, kind: 'art' as const }))
+			]}
+			{@const paid = list.some((m) => m.kind === 'metamagic')}
 			<li class="py-1.5">
 				<div class="flex items-center justify-between gap-2">
 					<span class="min-w-0 flex-1 font-medium">Grade {g.grade}</span>
@@ -86,12 +100,27 @@
 						aria-label="Add {thing} to grade {g.grade}"
 						disabled={editor.busy}
 						onclick={() => {
-							pickFor = { id: g.id, grade: g.grade };
+							pickFor = { id: g.id, grade: g.grade, art: false };
 							picking = true;
 						}}
 					>
-						+ {thing}{list.length ? ` (${editor.career?.costs.metamagic ?? 15})` : ''}
+						+ {thing}{paid ? ` (${editor.career?.costs.metamagic ?? 15})` : ''}
 					</Button>
+					{#if !technomancer}
+						<Button
+							size="sm"
+							variant="outline"
+							type="button"
+							aria-label="Add art to grade {g.grade}"
+							disabled={editor.busy}
+							onclick={() => {
+								pickFor = { id: g.id, grade: g.grade, art: true };
+								picking = true;
+							}}
+						>
+							+ art
+						</Button>
+					{/if}
 				</div>
 				{#if list.length}
 					<ul class="mt-1 pl-4" aria-label="{word} grade {g.grade}">
@@ -104,8 +133,7 @@
 									type="button"
 									aria-label="Remove {m.name}"
 									disabled={editor.busy}
-									onclick={() =>
-										void editor.send([{ type: 'removeItem', kind: 'metamagic', id: m.id }])}
+									onclick={() => void editor.send([{ type: 'removeItem', kind: m.kind, id: m.id }])}
 								>
 									Remove
 								</Button>
@@ -123,9 +151,13 @@
 {#if pickFor}
 	<RecordPicker
 		bind:open={picking}
-		title="{thing === 'echo' ? 'Echo' : 'Metamagic'} for grade {pickFor.grade}"
+		title="{pickFor.art
+			? 'Art'
+			: thing === 'echo'
+				? 'Echo'
+				: 'Metamagic'} for grade {pickFor.grade}"
 		characterId={editor.id}
-		kind={technomancer ? 'echo' : 'metamagic'}
+		kind={pickFor.art ? 'art' : technomancer ? 'echo' : 'metamagic'}
 		parentId={pickFor.id}
 		onpick={pick}
 	/>

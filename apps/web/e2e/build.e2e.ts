@@ -173,6 +173,8 @@ for (const { method, label } of METHODS) {
 		await expect(page.getByTestId('items-spell')).toContainText('Manabolt');
 		// Initiate, take a metamagic, then take the grade back to stay in budget.
 		await page.getByRole('button', { name: 'Initiate to grade 1' }).click();
+		await pick(page, 'Add art to grade 1', 'Centering');
+		await pick(page, 'Add metamagic to grade 1', 'Centering');
 		await pick(page, 'Add metamagic to grade 1', 'Improved Astral Form');
 		await expect(page.getByRole('list', { name: 'Initiation grade 1' })).toContainText(
 			'Improved Astral Form'
