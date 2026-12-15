@@ -9,6 +9,8 @@ import {
 	balances,
 	initiationCost,
 	startCareer,
+	startingNuyenDice,
+	startingNuyenOptions,
 	upgradeCosts,
 	type AnyCommand
 } from './career.ts';
@@ -45,14 +47,53 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 		);
 		const improvements = collectImprovements(doc, rules).improvements;
 		const sheet = buildSheet(doc, { rules, improvements });
-		return startCareer(doc, checkBuild(doc, { rules, improvements, sheet }), ctx);
+		return startCareer(doc, checkBuild(doc, { rules, improvements, sheet }), {
+			...ctx,
+			startingNuyen: { roll: 3 }
+		});
 	}
 
-	it('starts with leftover karma (up to 7) and nuyen (up to 5,000)', () => {
+	it('starts with leftover karma (up to 7), nuyen (up to 5,000) and the lifestyle roll', () => {
 		const doc = mage();
 		expect(doc.created).toBe(true);
+		// No lifestyle: Street (1D6 x 20) is added and the roll of 3 gives 60.
+		expect(doc.lifestyles.map((l) => l.name)).toEqual(['Street']);
 		expect(doc.expenses.map((e) => e.reason)).toEqual(['Starting Karma', 'Starting Nuyen']);
-		expect(balances(doc)).toEqual({ karma: 7, nuyen: 5000, karmaEarned: 7 });
+		expect(balances(doc)).toEqual({ karma: 7, nuyen: 5060, karmaEarned: 7 });
+	});
+
+	it('checks the starting nuyen roll against the lifestyle dice', () => {
+		const human = { name: 'Human', category: 'Metahuman' };
+		let doc = applyCommands(
+			newCharacter({ buildMethod: 'Karma', metatype: human }),
+			[{ type: 'addItem', kind: 'lifestyle', name: 'Low' }],
+			ctx
+		);
+		expect(startingNuyenDice(doc, rules)).toMatchObject({ name: 'Low', dice: 3, multiplier: 60 });
+		const improvements = collectImprovements(doc, rules).improvements;
+		const build = checkBuild(doc, {
+			rules,
+			improvements,
+			sheet: buildSheet(doc, { rules, improvements })
+		});
+		for (const roll of [undefined, 2, 19, 3.5])
+			expect(() =>
+				startCareer(doc, build, {
+					...ctx,
+					startingNuyen: roll === undefined ? undefined : { roll }
+				})
+			).toThrow(/Roll 3D6 for Low/);
+		doc = startCareer(doc, build, { ...ctx, startingNuyen: { roll: 10 } });
+		expect(doc.expenses.at(-1)).toMatchObject({ reason: 'Starting Nuyen' });
+		// The lifestyle overspends the empty nuyen pool; a negative leftover carries nothing over.
+		expect(balances(doc).nuyen).toBe(600);
+		expect(
+			startingNuyenOptions(newCharacter({ buildMethod: 'Karma', metatype: human }), rules)
+		).toEqual([{ lifestyleId: '', name: 'Street', dice: 1, multiplier: 20 }]);
+		expect(startingNuyenOptions(doc, rules).map((o) => o.name)).toEqual(['Low']);
+		expect(
+			startingNuyenDice(newCharacter({ buildMethod: 'Karma', metatype: human }), rules)
+		).toBeUndefined();
 	});
 
 	it('spends karma on attributes and skills at Chummer costs, and undoes it', () => {
@@ -109,7 +150,7 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 			ctx
 		);
 		expect(doc.spells.map((s) => s.name)).toEqual(['Manabolt']);
-		expect(balances(doc)).toMatchObject({ karma: 2, nuyen: 4000 });
+		expect(balances(doc)).toMatchObject({ karma: 2, nuyen: 4060 });
 		expect(doc.expenses.at(-1)).toMatchObject({ reason: 'Purchased Armor Jacket', amount: -1000 });
 
 		expect(() => applyCareerCommand(doc, { type: 'learnSpell', name: 'Stunbolt' }, ctx)).toThrow(
@@ -134,7 +175,7 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 		doc = applyCareerCommand(doc, { type: 'undoExpense', index: doc.expenses.length - 1 }, ctx);
 		expect(doc.armor).toEqual([]);
 		expect(doc.spells).toEqual([]);
-		expect(balances(doc)).toMatchObject({ karma: 7, nuyen: 5000 });
+		expect(balances(doc)).toMatchObject({ karma: 7, nuyen: 5060 });
 	});
 
 	it('initiates for karma, raising the Magic maximum', () => {
@@ -177,10 +218,12 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 			{ type: 'addExpense', kind: 'Nuyen', amount: -250.5, reason: 'Bribe' },
 			ctx
 		);
-		expect(balances(spent).nuyen).toBe(4749.5);
+		expect(balances(spent).nuyen).toBe(4809.5);
 		expect(spent.expenses.at(-1)!.undo?.kind).toBe('ManualSubtract');
 		const back = applyCareerCommand(spent, { type: 'undoExpense', index: 2 }, ctx);
-		expect(balances(back).nuyen).toBe(5000);
+		expect(balances(back).nuyen).toBe(5060);
+		// Chummer marks the starting entries ManualAdd, so they can be taken back.
+		expect(balances(applyCareerCommand(doc, { type: 'undoExpense', index: 1 }, ctx)).nuyen).toBe(0);
 
 		const bad: AnyCommand[] = [
 			{ type: 'setPriority', category: 'skills', value: 'A' },
@@ -192,7 +235,6 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 			{ type: 'improveKnowledgeSkill', id: 'missing' },
 			{ type: 'improveSkillGroup', name: 'Nope' },
 			{ type: 'buy', item: { type: 'addItem', kind: 'quality', name: 'Lucky' } },
-			{ type: 'undoExpense', index: 0 },
 			{ type: 'undoExpense', index: 99 }
 		];
 		for (const cmd of bad) expect(() => applyCareerCommand(doc, cmd, ctx)).toThrow(CommandError);
@@ -238,7 +280,7 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 				pools: { karma: { used: 0, available: 100 }, nuyen: { used: 0, available: 0 } },
 				settings: buildSettings(newCharacter({ buildMethod: 'Karma', metatype: human }), rules)
 			} as unknown as Parameters<typeof startCareer>[1],
-			ctx
+			{ ...ctx, startingNuyen: { roll: 1 } }
 		);
 		expect(() => applyCareerCommand(mundane, { type: 'initiate' }, ctx)).toThrow(/awakened/);
 		const maxed = { ...mundane, attributes: { BOD: { base: 0, karma: 5 } } };

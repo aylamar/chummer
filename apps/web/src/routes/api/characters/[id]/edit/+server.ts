@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Save edit commands. Body: { version, commands, finish? }. Answers with the new version, the
+// Save edit commands. Body: { version, commands, finish? }, where finish is { roll, lifestyleId? }. Answers with the new version, the
 // sheet and the build check, or { message, problems } with 400, 404, 409 or 422.
 import { error, json } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
-import { editCharacter, EditError } from '#lib/server/edit.ts';
+import { editCharacter, EditError, type FinishOptions } from '#lib/server/edit.ts';
 import { packStorage } from '#lib/server/rules/index.ts';
 import type { RequestHandler } from './$types';
 
@@ -19,14 +19,15 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 		const r = await editCharacter(db, packStorage, locals.user, params.id, {
 			version: Number(body.version),
 			commands: (body.commands ?? []) as never,
-			finish: body.finish === true
+			finish: finishOptions(body.finish)
 		});
 		return json({
 			version: r.version,
 			doc: r.doc,
 			sheet: r.sheet,
 			build: r.build,
-			career: r.career
+			career: r.career,
+			startingNuyen: r.startingNuyen
 		});
 	} catch (e) {
 		if (e instanceof EditError)
@@ -34,3 +35,13 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 		throw e;
 	}
 };
+
+function finishOptions(v: unknown): FinishOptions | undefined {
+	if (v === true) return { roll: NaN };
+	if (!v || typeof v !== 'object') return undefined;
+	const o = v as { roll?: unknown; lifestyleId?: unknown };
+	return {
+		roll: Number(o.roll),
+		lifestyleId: typeof o.lifestyleId === 'string' && o.lifestyleId ? o.lifestyleId : undefined
+	};
+}

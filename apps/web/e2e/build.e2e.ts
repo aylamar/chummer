@@ -58,7 +58,12 @@ async function priorities(page: Page, p: Record<string, string>) {
 async function finish(page: Page) {
 	await tab(page, 'Finish');
 	await expect(page.getByTestId('build-problems')).toHaveCount(0);
-	await page.getByRole('button', { name: 'Finish creation' }).click();
+	// Starting nuyen: finishing waits for the lifestyle's dice result.
+	const button = page.getByRole('button', { name: 'Finish creation' });
+	await expect(button).toBeDisabled();
+	await page.getByRole('button', { name: 'Roll', exact: true }).click();
+	await expect(page.getByTestId('starting-nuyen-total')).toContainText('¥ from the roll');
+	await button.click();
 	await expect(page).not.toHaveURL(/\/build$/);
 	await expect(page.getByText('Career ·')).toBeVisible();
 }
@@ -198,7 +203,27 @@ test('the server refuses a tampered save', async ({ page }) => {
 			{ type: 'setNuyenKarma', karma: 10 },
 			{ type: 'setAttribute', abbrev: 'BOD', base: 5 }
 		],
-		finish: true
+		finish: { roll: 3 }
 	});
 	expect(over.status()).toBe(422);
+});
+
+test('a life module that asks for choices', async ({ page }) => {
+	await start(page, 'Star', 'Life modules');
+	await tab(page, 'Life modules');
+	await page.getByRole('button', { name: 'Add Real Life module' }).click();
+	const picker = page.getByRole('dialog');
+	await picker.getByRole('textbox').fill('Celebrity');
+	await picker
+		.getByRole('button', { name: /^Celebrity/ })
+		.first()
+		.click();
+	const choices = page.getByRole('dialog', { name: 'Choices for Celebrity' });
+	await choices.getByLabel('Attribute 1').selectOption('STR');
+	await choices.getByLabel('Attribute 2').selectOption('LOG');
+	await choices.getByRole('button', { name: 'Add Celebrity' }).click();
+	await settled(page);
+	await expect(page.getByTestId('life-modules')).toContainText('Celebrity');
+	await tab(page, 'Attributes');
+	await expect(page.getByTestId('attribute-editor')).toContainText(/LOG\s*2 of/);
 });

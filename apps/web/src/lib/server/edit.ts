@@ -10,6 +10,7 @@ import {
 	applyCommands,
 	balances,
 	startCareer,
+	startingNuyenOptions,
 	upgradeCosts,
 	type AnyCommand,
 	type UpgradeCosts,
@@ -55,10 +56,21 @@ export interface EditResult {
 	build: BuildCheck | null;
 	/** Karma and nuyen left and upgrade costs, once the character is in career mode. */
 	career: CareerState | null;
+	/** Lifestyles the starting nuyen roll can use, while the character is in creation. */
+	startingNuyen: ReturnType<typeof startingNuyenOptions> | null;
+}
+
+/** What finishing creation needs: the starting nuyen dice result and the lifestyle rolled for. */
+export interface FinishOptions {
+	lifestyleId?: string;
+	roll: number;
 }
 
 const careerState = (doc: Character, sheet: Sheet, rules: RulesIndex): CareerState | null =>
 	doc.created ? { balances: balances(doc), costs: upgradeCosts(doc, sheet, rules) } : null;
+
+const nuyenState = (doc: Character, rules: RulesIndex) =>
+	doc.created ? null : startingNuyenOptions(doc, rules);
 
 /** Start a new character in creation mode. */
 export async function createCharacter(
@@ -118,20 +130,21 @@ export async function loadForEdit(
 		doc,
 		sheet,
 		build: doc.created ? null : checkBuild(doc, { rules, improvements, sheet }),
-		career: careerState(doc, sheet, rules)
+		career: careerState(doc, sheet, rules),
+		startingNuyen: nuyenState(doc, rules)
 	};
 }
 
 /**
  * Apply edit commands to a character and save it. `finish` also ends creation, which needs a
- * build with no problems.
+ * build with no problems and the starting nuyen roll.
  */
 export async function editCharacter(
 	db: AppDb,
 	storage: PackStorage,
 	viewer: Viewer,
 	id: string,
-	opts: { version: number; commands: AnyCommand[]; finish?: boolean }
+	opts: { version: number; commands: AnyCommand[]; finish?: FinishOptions }
 ): Promise<EditResult> {
 	const row = await getCharacter(db, viewer, id);
 	if (!row) throw new EditError('Character not found.', 404);
@@ -162,7 +175,12 @@ export async function editCharacter(
 	if (opts.finish && build) {
 		if (build.problems.length)
 			throw new EditError('The build is not finished yet.', 422, build.problems);
-		doc = startCareer(doc, build);
+		try {
+			doc = startCareer(doc, build, { rules, newId: randomUUID, startingNuyen: opts.finish });
+		} catch (e) {
+			if (e instanceof CommandError) throw new EditError(e.message, 400);
+			throw e;
+		}
 		build = null;
 	}
 	const name = doc.identity.name || doc.identity.alias || row.name;
@@ -194,6 +212,7 @@ export async function editCharacter(
 		doc,
 		sheet,
 		build,
-		career: careerState(doc, sheet, rules)
+		career: careerState(doc, sheet, rules),
+		startingNuyen: nuyenState(doc, rules)
 	};
 }

@@ -14,6 +14,7 @@ export interface PickedRecord {
 	karma?: string;
 	avail?: string;
 	rating?: string;
+	prompts?: { label: string; options: string[] }[];
 }
 
 export interface EditorState {
@@ -26,6 +27,21 @@ export interface EditorState {
 		balances: { karma: number; nuyen: number; karmaEarned: number };
 		costs: UpgradeCosts;
 	} | null;
+	startingNuyen: StartingNuyenOption[] | null;
+}
+
+/** A lifestyle the starting nuyen roll can use: roll `dice`D6, times `multiplier` nuyen. */
+export interface StartingNuyenOption {
+	lifestyleId: string;
+	name: string;
+	dice: number;
+	multiplier: number;
+}
+
+/** Ends creation with the starting nuyen dice result. */
+export interface FinishOptions {
+	lifestyleId?: string;
+	roll: number;
 }
 
 export class Editor {
@@ -35,6 +51,7 @@ export class Editor {
 	sheet = $state() as Sheet;
 	build = $state<BuildCheck | null>(null);
 	career = $state<EditorState['career']>(null);
+	startingNuyen = $state<StartingNuyenOption[] | null>(null);
 	busy = $state(false);
 	error = $state('');
 	problems = $state<string[]>([]);
@@ -48,10 +65,11 @@ export class Editor {
 		this.sheet = initial.sheet;
 		this.build = initial.build;
 		this.career = initial.career;
+		this.startingNuyen = initial.startingNuyen;
 	}
 
 	/** Send commands; resolves true when saved. Calls are queued so versions stay in order. */
-	send(commands: AnyCommand[], finish = false): Promise<boolean> {
+	send(commands: AnyCommand[], finish?: FinishOptions): Promise<boolean> {
 		const run = async () => {
 			this.busy = true;
 			this.error = '';
@@ -77,6 +95,7 @@ export class Editor {
 				this.sheet = body.sheet!;
 				this.build = body.build ?? null;
 				this.career = body.career ?? null;
+				this.startingNuyen = body.startingNuyen ?? null;
 				return true;
 			} catch {
 				this.error = 'The server could not be reached. Check your connection and try again.';

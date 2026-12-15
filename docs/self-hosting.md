@@ -54,7 +54,10 @@ The first ruleset becomes the default. Characters remember which ruleset they we
   items are kept as they were saved and still show on the sheet. See
   [importing characters](importing.md).
 - **Build**: **New character** starts the builder with Priority, Sum to Ten, Point buy (karma) or
-  Life modules. **Finish creation** moves the character into career mode.
+  Life modules. Life modules that let you pick an attribute or skill ask for it when you add them.
+  **Finish creation** asks for the starting nuyen roll of a lifestyle (roll real dice or tap
+  **Roll**), then moves the character into career mode with leftover karma (up to 7) and nuyen (up
+  to 5,000¥) plus the roll.
 
 Career characters have a **Karma, nuyen and advancement** page for the expense log, raising
 attributes and skills, learning spells, initiation, buying gear and undoing any logged purchase.

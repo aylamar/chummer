@@ -4,7 +4,7 @@
 // Attributes/Attribute.Core.cs, Skills/Skill.cs, Skills/KnowledgeSkill.cs and Skills/SkillGroup.cs,
 // Uniques/InitiationGrade.cs: KarmaCost, and the ExpenseLogEntry undo records.
 import type { RulesIndex } from '@chummer/data';
-import { textOf } from '@chummer/data';
+import { numberOf, textOf } from '@chummer/data';
 import { buildSettings, nuyenOfItems, type BuildCheck, type BuildSettings } from './build.ts';
 import type { AttributeName, Character } from './character.ts';
 import { collectImprovements } from './collect.ts';
@@ -430,28 +430,104 @@ export function applyCareerCommands(
 	return commands.reduce((d, c) => applyCareerCommand(d, c, ctx), doc);
 }
 
+/** The starting nuyen roll for a lifestyle: its dice and nuyen per pip. */
+export function startingNuyenDice(
+	doc: Character,
+	rules: RulesIndex,
+	lifestyleId?: string
+): { lifestyleId: string; name: string; dice: number; multiplier: number } | undefined {
+	const l = doc.lifestyles.find((x) => x.id === lifestyleId) ?? doc.lifestyles[0];
+	if (!l) return undefined;
+	const node = rules.find('lifestyle', '', l.baseLifestyle || l.name)?.node;
+	return {
+		lifestyleId: l.id,
+		name: l.name,
+		dice: numberOf(node, 'dice'),
+		multiplier: numberOf(node, 'multiplier')
+	};
+}
+
 /**
- * Finish creation: the character enters career mode with its leftover karma (up to the setting's
- * carryover) and leftover nuyen as the first expense entries.
- * CHUMMER: Chummer asks for a starting nuyen roll from the lifestyle; until that is ported, the
- * leftover nuyen carries over, up to 5,000 (SR5 core rules).
+ * The lifestyles a starting nuyen roll can use. A character without a lifestyle gets Street when
+ * creation ends, so Street is offered with an empty id.
+ */
+export function startingNuyenOptions(
+	doc: Character,
+	rules: RulesIndex
+): { lifestyleId: string; name: string; dice: number; multiplier: number }[] {
+	if (!doc.lifestyles.length) {
+		const node = rules.find('lifestyle', '', 'Street')?.node;
+		return [
+			{
+				lifestyleId: '',
+				name: 'Street',
+				dice: numberOf(node, 'dice'),
+				multiplier: numberOf(node, 'multiplier')
+			}
+		];
+	}
+	return doc.lifestyles.map((l) => startingNuyenDice(doc, rules, l.id)!);
+}
+
+/**
+ * Finish creation: the character enters career mode. Port of CharacterCreate.cs: the finish checks
+ * and SaveCharacterAsCreated. A character without a lifestyle gets Street. Leftover karma carries
+ * over up to the setting's carryover; nuyen is the leftover (up to 5,000, CharacterSettings'
+ * NuyenCarryover) plus the starting nuyen roll of a lifestyle: the dice result times its multiplier.
+ * Both become expense entries that can be undone.
  */
 export function startCareer(
 	input: Character,
 	build: BuildCheck,
-	ctx: { now?: () => string } = {}
+	ctx: CareerContext & { startingNuyen?: { lifestyleId?: string; roll: number } }
 ): Character {
-	const doc = structuredClone(input);
+	let doc = structuredClone(input);
+	if (!doc.lifestyles.length && ctx.rules.find('lifestyle', '', 'Street'))
+		doc = applyCommand(doc, { type: 'addItem', kind: 'lifestyle', name: 'Street' }, ctx);
+	const dice = startingNuyenDice(doc, ctx.rules, ctx.startingNuyen?.lifestyleId);
+	let rolled = 0;
+	if (dice && dice.dice > 0 && dice.multiplier > 0) {
+		const roll = ctx.startingNuyen?.roll;
+		if (
+			typeof roll !== 'number' ||
+			!Number.isInteger(roll) ||
+			roll < dice.dice ||
+			roll > dice.dice * 6
+		)
+			throw new CommandError(
+				`Roll ${dice.dice}D6 for ${dice.name}: enter a result from ${dice.dice} to ${dice.dice * 6}.`
+			);
+		rolled = roll * dice.multiplier;
+	}
 	const date = (ctx.now ?? today)();
 	const karma = Math.max(
 		0,
 		Math.min(build.pools.karma.available - build.pools.karma.used, build.settings.karma.carryover)
 	);
-	const nuyen = Math.max(0, Math.min(build.pools.nuyen.available - build.pools.nuyen.used, 5000));
-	doc.expenses.push(
-		{ date, amount: karma, reason: 'Starting Karma', type: 'Karma', refund: false },
-		{ date, amount: nuyen, reason: 'Starting Nuyen', type: 'Nuyen', refund: false }
+	const leftover = Math.max(
+		0,
+		Math.min(build.pools.nuyen.available - build.pools.nuyen.used, NUYEN_CARRYOVER)
 	);
+	if (karma)
+		doc.expenses.push({
+			date,
+			amount: karma,
+			reason: 'Starting Karma',
+			type: 'Karma',
+			refund: false,
+			undo: { kind: 'ManualAdd', objectId: '' }
+		});
+	doc.expenses.push({
+		date,
+		amount: Math.round((leftover + rolled) * 100) / 100,
+		reason: 'Starting Nuyen',
+		type: 'Nuyen',
+		refund: false,
+		undo: { kind: 'ManualAdd', objectId: '' }
+	});
 	doc.created = true;
 	return doc;
 }
+
+/** CharacterSettings.NuyenCarryover default; settings.xml does not set it. */
+const NUYEN_CARRYOVER = 5000;

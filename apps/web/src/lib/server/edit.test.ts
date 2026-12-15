@@ -26,6 +26,8 @@ const tinyBase = {
 		'<chummer><qualities><quality><id>11111111-1111-1111-1111-111111111111</id><name>Lucky</name><karma>12</karma><category>Positive</category><source>SR5</source></quality><quality><id>11111111-1111-1111-1111-111111111112</id><name>Hidden</name><hide /></quality></qualities></chummer>',
 	'data/skills.xml':
 		'<chummer><skills><skill><id>33333333-3333-3333-3333-333333333333</id><name>Pistols</name><attribute>AGI</attribute><category>Combat Active</category><default>True</default></skill></skills></chummer>',
+	'data/lifestyles.xml':
+		'<chummer><lifestyles><lifestyle><id>44444444-4444-4444-4444-444444444444</id><name>Street</name><cost>0</cost><dice>1</dice><multiplier>20</multiplier><source>SR5</source></lifestyle></lifestyles></chummer>',
 	'data/metatypes.xml': `<chummer><metatypes><metatype><id>22222222-2222-2222-2222-222222222222</id><name>Human</name><category>Metahuman</category>${limits(1, 6)}<essmax>6</essmax></metatype></metatypes></chummer>`
 };
 
@@ -153,17 +155,33 @@ describe('creating and editing characters', () => {
 			editCharacter(t.db, storage, alice, id, {
 				version: 1,
 				commands: [{ type: 'setNuyenKarma', karma: 900 }],
-				finish: true
+				finish: { roll: 3 }
 			}),
 			422
 		);
 		expect(tooMuch.problems.join()).toContain('karma can be turned into nuyen');
+		// Without a lifestyle the character gets Street, which rolls 1D6 x 20 starting nuyen.
+		const loaded = await loadForEdit(t.db, storage, alice, id);
+		expect(loaded.startingNuyen).toEqual([
+			{ lifestyleId: '', name: 'Street', dice: 1, multiplier: 20 }
+		]);
+		const noRoll = await fails(
+			editCharacter(t.db, storage, alice, id, { version: 1, commands: [], finish: { roll: 7 } }),
+			400
+		);
+		expect(noRoll.message).toBe('Roll 1D6 for Street: enter a result from 1 to 6.');
 		const done = await editCharacter(t.db, storage, alice, id, {
 			version: 1,
 			commands: [],
-			finish: true
+			finish: { roll: 4 }
 		});
-		expect(done).toMatchObject({ version: 2, build: null, doc: { created: true } });
+		expect(done).toMatchObject({
+			version: 2,
+			build: null,
+			startingNuyen: null,
+			doc: { created: true }
+		});
+		expect(done.career?.balances.nuyen).toBe(80);
 		expect((await getCharacter(t.db, alice, id))!.career).toBe(true);
 		await fails(
 			editCharacter(t.db, storage, alice, id, {
@@ -184,7 +202,7 @@ describe('creating and editing characters', () => {
 		expect(run.career?.balances.karma).toBe(27 - 10);
 		expect(run.doc.attributes.BOD?.karma).toBe(1);
 		await fails(
-			editCharacter(t.db, storage, alice, id, { version: 3, commands: [], finish: true }),
+			editCharacter(t.db, storage, alice, id, { version: 3, commands: [], finish: { roll: 1 } }),
 			400
 		);
 	});

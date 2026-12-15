@@ -1,7 +1,7 @@
 <!-- The character builder: sections as tabs, the points bar, and the finish step. -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { Alert, Button } from '#lib/components/ui/index.ts';
+	import { Alert, Button, Input } from '#lib/components/ui/index.ts';
 	import { cn } from '#lib/utils.ts';
 	import AttributesSection from './attributes-section.svelte';
 	import BasicsSection from './basics-section.svelte';
@@ -45,8 +45,34 @@
 		};
 		return find(sheet.cyberware);
 	};
+	// Starting nuyen: Chummer asks for a roll of the lifestyle's dice when creation ends
+	// (SelectLifestyleStartingNuyen). The player rolls real dice or lets the app roll.
+	let lifestyleId = $state('');
+	let roll = $state<number | null>(null);
+	const nuyenOptions = $derived(editor.startingNuyen ?? []);
+	const nuyenRoll = $derived(
+		nuyenOptions.find((o) => o.lifestyleId === lifestyleId) ?? nuyenOptions[0]
+	);
+	const needsRoll = $derived(!!nuyenRoll && nuyenRoll.dice > 0 && nuyenRoll.multiplier > 0);
+	const rollOk = $derived(
+		!needsRoll ||
+			(typeof roll === 'number' &&
+				Number.isInteger(roll) &&
+				roll >= nuyenRoll.dice &&
+				roll <= nuyenRoll.dice * 6)
+	);
+	function rollDice() {
+		if (!nuyenRoll) return;
+		let total = 0;
+		for (let i = 0; i < nuyenRoll.dice; i++) total += 1 + Math.floor(Math.random() * 6);
+		roll = total;
+	}
 	async function finish() {
-		if (await editor.send([], true)) await goto(`/characters/${editor.id}`);
+		const options = {
+			lifestyleId: nuyenRoll?.lifestyleId || undefined,
+			roll: needsRoll ? Number(roll) : 0
+		};
+		if (await editor.send([], options)) await goto(`/characters/${editor.id}`);
 	}
 </script>
 
@@ -261,9 +287,57 @@
 				{:else}
 					<p>The build is legal. Finishing moves the character into career mode.</p>
 				{/if}
+				{#if nuyenRoll}
+					<fieldset class="space-y-2 rounded-md border p-3" data-testid="starting-nuyen">
+						<legend class="px-1 text-sm font-medium">Starting nuyen</legend>
+						{#if nuyenOptions.length > 1}
+							<label class="flex items-center justify-between gap-2 text-sm">
+								<span>Lifestyle</span>
+								<select bind:value={lifestyleId} class="h-10 rounded-md border bg-background px-2">
+									{#each nuyenOptions as o (o.lifestyleId)}
+										<option value={o.lifestyleId}>{o.name}</option>
+									{/each}
+								</select>
+							</label>
+						{:else if !nuyenRoll.lifestyleId}
+							<p class="text-sm text-muted-foreground">
+								No lifestyle yet, so the character starts on the Street.
+							</p>
+						{/if}
+						{#if needsRoll}
+							<p class="text-sm">
+								Roll {nuyenRoll.dice}D6 for {nuyenRoll.name}; each pip is worth
+								{nuyenRoll.multiplier.toLocaleString('en-US')}¥. Leftover nuyen up to 5,000¥ is
+								added.
+							</p>
+							<div class="flex items-end gap-2">
+								<label class="flex-1 text-sm">
+									<span>Dice result ({nuyenRoll.dice} to {nuyenRoll.dice * 6})</span>
+									<Input
+										type="number"
+										inputmode="numeric"
+										min={nuyenRoll.dice}
+										max={nuyenRoll.dice * 6}
+										bind:value={roll}
+									/>
+								</label>
+								<Button type="button" variant="outline" onclick={rollDice}>Roll</Button>
+							</div>
+							{#if rollOk && typeof roll === 'number'}
+								<p class="text-sm text-muted-foreground" data-testid="starting-nuyen-total">
+									{(roll * nuyenRoll.multiplier).toLocaleString('en-US')}¥ from the roll
+								</p>
+							{/if}
+						{:else}
+							<p class="text-sm text-muted-foreground">
+								{nuyenRoll.name} gives no starting nuyen roll.
+							</p>
+						{/if}
+					</fieldset>
+				{/if}
 				<Button
 					type="button"
-					disabled={!!editor.build?.problems.length || editor.busy}
+					disabled={!!editor.build?.problems.length || editor.busy || !rollOk}
 					onclick={finish}
 				>
 					Finish creation
