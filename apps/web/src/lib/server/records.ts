@@ -4,6 +4,7 @@ import { ITEM_SOURCES, textOf, type ItemKind, type RulesIndex } from '@chummer/d
 import {
 	accessoryFits,
 	allowedTechniques,
+	collectImprovements,
 	metamagicAllowed,
 	lifestyleQualityAllowed,
 	requirementNode,
@@ -117,6 +118,13 @@ export function listRecords(
 	const techniques = art
 		? allowedTechniques(rules.find('martialArt', art.sourceId, art.name)?.node, art, rules)
 		: undefined;
+	// Metamagics: the grade they are for, against the tradition's MetamagicLimit.
+	const metaGrade =
+		doc && opts.parentId && kind === 'metamagic'
+			? doc.initiationGrades.find((g) => g.id === opts.parentId)?.grade
+			: undefined;
+	const metaImprovements =
+		metaGrade !== undefined && doc ? collectImprovements(doc, rules).improvements : [];
 	const parentSide =
 		doc && opts.parentId && (kind === 'cyberware' || kind === 'bioware')
 			? findWare(doc.cyberware, opts.parentId)?.location
@@ -136,7 +144,12 @@ export function listRecords(
 			if (textOf(r.node, 'hide') !== undefined) continue;
 			if (weapon && !accessoryFits(weapon, r.node, rules)) continue;
 			if (techniques && !techniques.includes(r.name)) continue;
-			if (doc && kind === 'metamagic' && !metamagicAllowed(doc, r.node)) continue;
+			if (
+				doc &&
+				kind === 'metamagic' &&
+				!metamagicAllowed(doc, r.node, metaGrade, metaImprovements)
+			)
+				continue;
 			// Standard lifestyles list core qualities and contracts, as Chummer's picker does.
 			if (kind === 'lifestyleQuality' && !lifestyleQualityAllowed(r.node)) continue;
 			out.push({
