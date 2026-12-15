@@ -6,9 +6,11 @@
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { cn } from '#lib/utils.ts';
-	import { mainNav, isActive } from './nav.ts';
+	import { navFor, isActive } from './nav.ts';
 
-	let { children }: { children: Snippet } = $props();
+	let { user, children }: { user: { username: string; role: string } | null; children: Snippet } =
+		$props();
+	const nav = $derived(navFor(user));
 </script>
 
 <div class="flex min-h-dvh flex-col">
@@ -16,7 +18,7 @@
 		<div class="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4">
 			<a href="/" class="font-semibold tracking-tight">Chummer Web</a>
 			<nav class="hidden gap-1 md:flex" aria-label="Main">
-				{#each mainNav as item (item.href)}
+				{#each nav as item (item.href)}
 					<a
 						href={item.href}
 						class={cn(
@@ -29,6 +31,18 @@
 					</a>
 				{/each}
 			</nav>
+			<div class="ml-auto flex items-center gap-2 text-sm">
+				{#if user}
+					<span class="hidden text-muted-foreground sm:inline" data-testid="current-user">
+						{user.username}
+					</span>
+					<form method="POST" action="/logout">
+						<button class="rounded-md px-3 py-2 hover:bg-accent" type="submit">Log out</button>
+					</form>
+				{:else}
+					<a class="rounded-md px-3 py-2 hover:bg-accent" href="/login">Log in</a>
+				{/if}
+			</div>
 		</div>
 	</header>
 
@@ -41,10 +55,10 @@
 		aria-label="Tabs"
 		data-testid="bottom-nav"
 	>
-		<ul class="grid grid-cols-3">
-			{#each mainNav as item (item.href)}
+		<ul class="flex">
+			{#each nav as item (item.href)}
 				{@const active = isActive(page.url.pathname, item.href)}
-				<li>
+				<li class="flex-1">
 					<a
 						href={item.href}
 						class={cn(

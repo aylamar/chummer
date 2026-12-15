@@ -16,8 +16,9 @@ test('home page renders with navigation for the viewport', async ({ page, isMobi
 			.getByRole('link', { name: 'Characters' })
 			.click();
 	}
-	await expect(page).toHaveURL(/\/characters$/);
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText(/characters/i);
+	// Characters needs an account, so anonymous visitors land on the login page.
+	await expect(page).toHaveURL(/\/login\?next=%2Fcharacters$/);
+	await expect(page.getByRole('heading', { level: 1, name: 'Log in' })).toBeVisible();
 });
 
 test('health check reports the database is reachable', async ({ request }) => {

@@ -4,7 +4,7 @@
 	import AppShell from '#lib/components/layout/app-shell.svelte';
 	import type { LayoutProps } from './$types';
 
-	let { children }: LayoutProps = $props();
+	let { data, children }: LayoutProps = $props();
 </script>
 
 <svelte:head>
@@ -12,6 +12,6 @@
 	<title>Chummer Web</title>
 </svelte:head>
 
-<AppShell>
+<AppShell user={data.user}>
 	{@render children()}
 </AppShell>

@@ -11,11 +11,18 @@
 		open = $bindable(false),
 		title,
 		description = undefined,
+		onOpenChange = undefined,
 		children
-	}: { open?: boolean; title: string; description?: string; children?: Snippet } = $props();
+	}: {
+		open?: boolean;
+		title: string;
+		description?: string;
+		onOpenChange?: (open: boolean) => void;
+		children?: Snippet;
+	} = $props();
 </script>
 
-<Dialog.Root bind:open>
+<Dialog.Root bind:open {onOpenChange}>
 	<Dialog.Portal>
 		<Dialog.Overlay class="fixed inset-0 z-40 bg-black/60" />
 		<Dialog.Content

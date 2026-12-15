@@ -13,8 +13,11 @@ cp .env.example .env    # set ORIGIN, BETTER_AUTH_SECRET and POSTGRES_PASSWORD
 docker compose up -d    # app on http://localhost:3000, Postgres 17 alongside
 ```
 
-The app runs database migrations on start. Rules data is not bundled: an admin uploads
-Chummer's `data/` folder after first login.
+The app runs database migrations on start. The first admin comes from `ADMIN_USERNAME` and
+`ADMIN_PASSWORD`, or from the one-time `/setup` page if those are not set. `REGISTRATION` controls
+sign-up: `invite` (default, admins create one-time links on the Users page), `open` or `closed`.
+
+Rules data is not bundled: an admin uploads Chummer's `data/` folder after first login.
 
 ## Development
 

@@ -1,6 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const port = 4173;
+const base = process.env.DATABASE_URL ?? 'postgres://chummer:chummer@localhost:5432/chummer';
+const e2eDb = new URL(base);
+e2eDb.pathname = e2eDb.pathname + '_e2e';
+
+export const E2E_ADMIN = { username: 'admin', password: 'e2e-admin-password' };
 
 export default defineConfig({
 	testDir: 'e2e',
@@ -27,14 +32,19 @@ export default defineConfig({
 		}
 	],
 	webServer: {
-		command: 'node scripts/migrate.js && node build',
+		// A fresh <db>_e2e database for every run, then migrations, then the built app.
+		command: 'node scripts/e2e-db.js && node scripts/migrate.js && node build',
 		port,
-		reuseExistingServer: !process.env.CI,
+		reuseExistingServer: false,
 		env: {
 			PORT: String(port),
 			ORIGIN: `http://localhost:${port}`,
-			DATABASE_URL: process.env.DATABASE_URL ?? 'postgres://chummer:chummer@localhost:5432/chummer',
-			BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? 'e2e-secret-e2e-secret-e2e-secret-e2e'
+			DATABASE_URL: e2eDb.toString(),
+			E2E_BASE_DATABASE_URL: base,
+			BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? 'e2e-secret-e2e-secret-e2e-secret-e2e',
+			ADMIN_USERNAME: E2E_ADMIN.username,
+			ADMIN_PASSWORD: E2E_ADMIN.password,
+			REGISTRATION: 'invite'
 		}
 	}
 });

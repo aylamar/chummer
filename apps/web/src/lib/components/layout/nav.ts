@@ -2,6 +2,7 @@
 import HomeIcon from '@lucide/svelte/icons/house';
 import UsersIcon from '@lucide/svelte/icons/users';
 import BookIcon from '@lucide/svelte/icons/book-open';
+import ShieldIcon from '@lucide/svelte/icons/shield';
 import type { Component } from 'svelte';
 
 export interface NavItem {
@@ -15,6 +16,13 @@ export const mainNav: NavItem[] = [
 	{ href: '/characters', label: 'Characters', icon: UsersIcon },
 	{ href: '/rules', label: 'Rules', icon: BookIcon }
 ];
+
+export const adminNav: NavItem = { href: '/admin/users', label: 'Admin', icon: ShieldIcon };
+
+/** Navigation for the current user: admins get an extra Admin tab. */
+export function navFor(user: { role: string } | null): NavItem[] {
+	return user?.role === 'admin' ? [...mainNav, adminNav] : mainNav;
+}
 
 /** True when `pathname` is inside the section that `href` links to. */
 export function isActive(pathname: string, href: string): boolean {
