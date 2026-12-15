@@ -534,6 +534,14 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 			(doc = applyCareerCommand(doc, { type: 'learnMetamagic', name, parentId: grade.id }, ctx));
 		learn('Improved Astral Form');
 		expect(balances(doc).karma).toBe(start);
+		// Arts cost nothing.
+		doc = applyCareerCommand(
+			doc,
+			{ type: 'learnMetamagic', name: 'Centering', parentId: grade.id, art: true },
+			ctx
+		);
+		expect(doc.arts.map((a) => a.name)).toEqual(['Centering']);
+		expect(balances(doc).karma).toBe(start);
 		learn('Noble Sacrifice');
 		expect(balances(doc).karma).toBe(start - 15);
 		expect(doc.expenses.at(-1)).toMatchObject({

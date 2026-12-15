@@ -52,7 +52,7 @@ export type CareerCommand =
 	/** Remove a quality: buying off a negative one costs karma. */
 	| { type: 'removeQuality'; id: string }
 	/** Add a metamagic (or echo) to an initiation (or submersion) grade, given as parentId. */
-	| { type: 'learnMetamagic'; name: string; sourceId?: string; parentId: string }
+	| { type: 'learnMetamagic'; name: string; sourceId?: string; parentId: string; art?: boolean }
 	/** Sell an item for a percentage (50 by default) of what it and its contents cost. */
 	| {
 			type: 'sell';
@@ -550,15 +550,15 @@ export function applyCareerCommand(
 				doc,
 				{
 					type: 'addItem',
-					kind: grade?.technomancer ? 'echo' : 'metamagic',
+					kind: career.art ? 'art' : grade?.technomancer ? 'echo' : 'metamagic',
 					name: career.name,
 					sourceId: career.sourceId,
 					parentId: career.parentId
 				},
 				{ ...ctx, newId: () => (ids[ids.length] = ctx.newId()) }
 			);
-			const m = next.metamagics.find((x) => x.id === ids[0])!;
-			if (m.paidWithKarma)
+			const m = next.metamagics.find((x) => x.id === ids[0]);
+			if (m?.paidWithKarma)
 				spend(next, ctx, {
 					type: 'Karma',
 					cost: buildSettings(doc, rules).karma.metamagic,

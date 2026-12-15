@@ -76,6 +76,7 @@ export const ITEM_LISTS = {
 	martialArt: 'martialArts',
 	metamagic: 'metamagics',
 	echo: 'metamagics',
+	art: 'arts',
 	mentorSpirit: 'mentorSpirits'
 } as const satisfies Partial<Record<ItemKind, keyof Character>>;
 export type ListKind = keyof typeof ITEM_LISTS;
@@ -193,6 +194,7 @@ const RECORD_KIND: Record<ListKind, ItemKind> = {
 	martialArt: 'martialArt',
 	metamagic: 'metamagic',
 	echo: 'echo',
+	art: 'art',
 	mentorSpirit: 'mentorSpirit'
 };
 
@@ -447,6 +449,7 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			doc.metamagics = doc.metamagics.filter(
 				(m) => m.grade !== top.grade || (m.kind === 'Echo') !== technomancer
 			);
+			if (!technomancer) doc.arts = doc.arts.filter((a) => a.grade !== top.grade);
 			return doc;
 		}
 		case 'removeItem': {
@@ -865,6 +868,14 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 			if (!allowedTechniques(artNode, art, ctx.rules).includes(rec.name))
 				throw new CommandError(`${art.name} does not teach ${rec.name}.`);
 			art.techniques.push({ ...base });
+			return;
+		}
+		case 'art': {
+			// Port of CharacterCareer.tsMetamagicAddArt_Click: arts belong to an initiation grade and
+			// cost nothing.
+			const grade = doc.initiationGrades.find((g) => g.id === cmd.parentId && !g.technomancer);
+			if (!grade) throw new CommandError('Pick the initiation grade to add it to.');
+			doc.arts.push({ ...base, grade: grade.grade });
 			return;
 		}
 		case 'metamagic':

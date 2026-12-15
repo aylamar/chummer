@@ -309,6 +309,27 @@ describe.skipIf(!haveCharacters)('checkBuild', () => {
 		expect(() => applyCommands(mage, [meta('Improved Astral Form', 'nope')], ctx)).toThrow(
 			'Pick the initiation grade to add it to.'
 		);
+		// Centering needs its art first; arts are free and belong to a grade.
+		expect(() => applyCommands(mage, [meta('Centering')], ctx)).toThrow('Art: Centering');
+		const art = (parentId: string): Command => ({
+			type: 'addItem',
+			kind: 'art',
+			name: 'Centering',
+			parentId
+		});
+		const centered = applyCommands(mage, [art(one!.id), meta('Centering')], ctx);
+		expect(centered.arts).toMatchObject([{ name: 'Centering', grade: 1 }]);
+		expect(spent(centered)).toBe(27);
+		expect(() => applyCommands(mage, [art('nope')], ctx)).toThrow(
+			'Pick the initiation grade to add it to.'
+		);
+		expect(
+			applyCommands(
+				centered,
+				[{ type: 'removeInitiationGrade' }, { type: 'removeInitiationGrade' }],
+				ctx
+			).arts
+		).toEqual([]);
 		// Taking back the top grade drops its metamagics.
 		const back = applyCommands(
 			withMeta,
