@@ -200,6 +200,42 @@ for (const [name, type] of [
 		});
 	});
 
+/**
+ * Port of AddImprovementCollection.weaponspecificdice (CreateWeaponSpecificImprovement): dice for
+ * the weapon chosen when the item was added. CHUMMER: Chummer keys the improvement by the weapon's
+ * id and keeps its name as the item's extra; the extra is all that is stored here, so the sheet
+ * matches the weapon by id or by name.
+ */
+registerHandler('weaponspecificdice', (node, ctx) => {
+	const weapon = ctx.forcedValue;
+	if (!weapon) {
+		ctx.warn('weaponspecificdice needs a weapon.');
+		return;
+	}
+	ctx.selectedValue = weapon;
+	ctx.add('WeaponSpecificDice', weapon, { value: ctx.dec(innerText(node)) });
+});
+
+/** Port of AddImprovementCollection.weaponaccuracy. */
+registerHandler('weaponaccuracy', (node, ctx) =>
+	ctx.add('WeaponAccuracy', textIn(node, 'name') ?? '', { value: ctx.dec(textIn(node, 'value')) })
+);
+
+/** Port of AddImprovementCollection.replaceattributes: new metatype limits for attributes. */
+registerHandler('replaceattributes', (node, ctx) => {
+	for (const r of childrenOf(node, 'replaceattribute')) {
+		const name = textIn(r, 'name');
+		if (!name) continue;
+		const int = (key: string) => Math.trunc(Number(textIn(r, key) ?? 0)) || 0;
+		ctx.add('ReplaceAttribute', name, {
+			value: 0,
+			min: int('min'),
+			max: int('max'),
+			augmentedMax: int('aug')
+		});
+	}
+});
+
 /** Port of AddImprovementCollection.enableattribute. */
 registerHandler('enableattribute', (node, ctx) => {
 	const name = (textIn(node, 'name') ?? '').toUpperCase();

@@ -10,8 +10,10 @@ import {
 	fillAttributes,
 	spellDv,
 	spellImprovements,
+	weaponAccuracy,
 	weaponSkillName
 } from './sheet.ts';
+import { itemPrompt } from './prompts.ts';
 import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
 
 const imp = (type: ImprovementType, value: number, f: Partial<Improvement> = {}): Improvement =>
@@ -243,6 +245,42 @@ describe.skipIf(!haveCharacters)('buildSheet with the Chummer data', () => {
 			free: true,
 			pool: unarmed.pool + 2
 		});
+	});
+
+	it('gives a weapon focus its dice and applies weapon accuracy improvements', () => {
+		const doc = newCharacter({
+			buildMethod: 'Priority',
+			metatype: human,
+			skills: [{ sourceId: '', name: 'Blades', base: 3 }],
+			weapons: [
+				{ id: 'w1', sourceId: '', name: 'Combat Knife' },
+				{ id: 'w2', sourceId: '', name: 'Katana' }
+			],
+			gear: [
+				{ id: 'g1', sourceId: '', name: 'Weapon Focus', rating: 3, extra: 'Katana', children: [] }
+			]
+		} as Parameters<typeof newCharacter>[0]);
+		expect(itemPrompt(rules.find('gear', '', 'Weapon Focus')!.node, doc, rules)).toEqual({
+			kind: 'choice',
+			label: 'Weapon',
+			options: ['Combat Knife', 'Katana']
+		});
+		const { improvements } = collectImprovements(doc, rules);
+		const s = buildSheet(doc, { rules, improvements });
+		const plain = buildSheet(doc, { rules, improvements: [] });
+		expect(s.weapons[1]!.pool).toBe(plain.weapons[1]!.pool + 3);
+		expect(s.weapons[0]!.pool).toBe(plain.weapons[0]!.pool);
+		const imp = (type: ImprovementType, improvedName: string, value: number) =>
+			improvement({ type, improvedName, source: 'Quality', sourceName: 'q', value });
+		const list = [
+			imp('WeaponSkillAccuracy', 'Blades', 1),
+			imp('WeaponSkillAccuracy', 'Katana', 1),
+			imp('WeaponAccuracy', '[contains]kata', 1),
+			imp('WeaponAccuracy', 'Katana', 5)
+		];
+		expect(weaponAccuracy('7', 'Katana', 'Blades', list)).toBe('10');
+		expect(weaponAccuracy('7', 'Knife', '', list)).toBe('7');
+		expect(weaponAccuracy('Physical', 'Katana', 'Blades', list)).toBe('Physical');
 	});
 
 	it('works out spell drain values', () => {

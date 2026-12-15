@@ -79,6 +79,11 @@ export function skillOptions(node: XmlNodeJson, rules: RulesIndex): string[] {
 	return out.sort((x, y) => x.localeCompare(y));
 }
 
+/** Port of Weapon.cs: RangeType, from the weapon's data <type>. */
+function weaponRangeType(w: Character['weapons'][number], rules: RulesIndex): string {
+	return childNode(rules.find('weapon', w.sourceId ?? '', w.name)?.node, 'type')?.t ?? 'Ranged';
+}
+
 /**
  * The choice an item's bonus asks for when it is added, if any. Only the first select of the bonus
  * is asked: an item keeps one extra.
@@ -109,6 +114,15 @@ export function itemPrompt(
 					// <discountqualities> is not offered.
 					const options = childNodes(c, 'quality').flatMap((q) => (q.t ? [q.t.trim()] : []));
 					return { kind: 'choice', label: 'Quality', options };
+				}
+				case 'weaponspecificdice': {
+					// Port of CreateWeaponSpecificImprovement: the character's weapons of the type.
+					const type = c.a?.type;
+					const options = doc.weapons
+						.filter((w) => !type || weaponRangeType(w, rules) === type)
+						.map((w) => w.name)
+						.filter((n, i, all) => all.indexOf(n) === i);
+					return { kind: 'choice', label: 'Weapon', options };
 				}
 				case 'selectskill': {
 					const knowledge = c.a?.knowledgeskills === 'True' || c.a?.knowledgeskill === 'True';

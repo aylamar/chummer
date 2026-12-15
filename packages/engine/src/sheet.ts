@@ -776,7 +776,13 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			w.accessories.some((a) => a.name.startsWith('Smartgun') && a.equipped && a.wirelessOn);
 		if (smartgun) add('Smartlink', valueOf(list, 'Smartlink', o).value);
 		add('Category', valueOf(list, 'WeaponCategoryDice', { ...o, improvedName: category }).value);
-		add('Weapon', valueOf(list, 'WeaponSpecificDice', { ...o, improvedName: w.id }).value);
+		add(
+			'Weapon',
+			valueOf(list, 'WeaponSpecificDice', { ...o, improvedName: w.id }).value +
+				(w.name !== w.id
+					? valueOf(list, 'WeaponSpecificDice', { ...o, improvedName: w.name }).value
+					: 0)
+		);
 		const strength = (a: string) => attrTotal(a);
 		return {
 			...base({ ...w, category }),
@@ -787,9 +793,14 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			ap: textOf(node, 'ap') ?? '-',
 			mode: textOf(node, 'mode') ?? '',
 			rc: textOf(node, 'rc') ?? '',
-			accuracy: fillAttributes(textOf(node, 'accuracy') ?? '', (a) =>
-				a === 'Physical' ? derived.limitPhysical : strength(a)
-			).replace(/^Physical$/, String(derived.limitPhysical)),
+			accuracy: weaponAccuracy(
+				fillAttributes(textOf(node, 'accuracy') ?? '', (a) =>
+					a === 'Physical' ? derived.limitPhysical : strength(a)
+				).replace(/^Physical$/, String(derived.limitPhysical)),
+				w.name,
+				skill,
+				list
+			),
 			ammo: textOf(node, 'ammo') ?? '',
 			reach: numberOf(node, 'reach'),
 			skill,
@@ -1105,4 +1116,36 @@ export function spellDv(
 	n = roundAwayFromZero(n, 0);
 	if (force) return n > 0 ? `F+${n}` : n < 0 ? `F${n}` : 'F';
 	return String(Math.max(n, 2));
+}
+
+/**
+ * A weapon's accuracy with WeaponSkillAccuracy (by weapon name or skill) and WeaponAccuracy
+ * ("[contains]text" in the weapon's name) improvements.
+ * Port of Chummer/Backend/Equipment/Weapon.cs: TotalAccuracy (the improvement part).
+ * CHUMMER: WeaponAccuracy without "[contains]" (the tusks in bioware.xml) is never applied.
+ */
+export function weaponAccuracy(
+	accuracy: string,
+	name: string,
+	skill: string,
+	list: readonly Improvement[]
+): string {
+	let bonus = 0;
+	for (const i of list) {
+		if (i.enabled === false) continue;
+		if (
+			i.type === 'WeaponSkillAccuracy' &&
+			(i.improvedName === name || (!!skill && i.improvedName === skill))
+		)
+			bonus += i.value;
+		else if (
+			i.type === 'WeaponAccuracy' &&
+			i.improvedName.startsWith('[contains]') &&
+			name.toUpperCase().includes(i.improvedName.slice('[contains]'.length).toUpperCase())
+		)
+			bonus += i.value;
+	}
+	bonus = roundAwayFromZero(bonus, 0);
+	if (!bonus || !/^-?\d+$/.test(accuracy.trim())) return accuracy;
+	return String(Number(accuracy) + bonus);
 }

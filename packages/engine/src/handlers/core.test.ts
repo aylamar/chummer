@@ -163,6 +163,29 @@ describe('skill handlers', () => {
 		]);
 		expect(imps(el('skillgroup', [el('bonus', '1')]))).toEqual([]);
 		expect(
+			imps(el('weaponspecificdice', 'Rating', { type: 'Melee' }), {
+				forcedValue: 'Katana',
+				rating: 4
+			})
+		).toEqual([{ type: 'WeaponSpecificDice', name: 'Katana', value: 4 }]);
+		expect(run(el('weaponspecificdice', 'Rating')).warnings).toHaveLength(1);
+		expect(imps(el('weaponaccuracy', [el('name', '[contains]Fangs'), el('value', '2')]))).toEqual([
+			{ type: 'WeaponAccuracy', name: '[contains]Fangs', value: 2 }
+		]);
+		expect(
+			imps(
+				el('replaceattributes', [
+					el('replaceattribute', [
+						el('name', 'BOD'),
+						el('min', '6'),
+						el('max', '12'),
+						el('aug', '16')
+					]),
+					el('replaceattribute', [el('min', '1')])
+				])
+			)
+		).toEqual([{ type: 'ReplaceAttribute', name: 'BOD', min: 6, max: 12, augmentedMax: 16 }]);
+		expect(
 			imps(el('skillattribute', [el('name', 'AGI', { precedence: '0' }), el('bonus', '-2')]))
 		).toEqual([{ type: 'SkillAttribute', name: 'AGI', uniqueName: 'precedence0', value: -2 }]);
 		expect(imps(el('skilllinkedattribute', [el('name', 'REA'), el('bonus', '1')]))).toEqual([
