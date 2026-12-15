@@ -208,7 +208,9 @@ export const vehicleMod = z.object({
 	rating: int.default(0),
 	includedInParent: z.boolean().default(false),
 	equipped: z.boolean().default(true),
-	weapons: z.array(weapon).default([])
+	weapons: z.array(weapon).default([]),
+	/** Drone limbs and similar ware fitted through the mod. */
+	cyberware: z.array(cyberware).default([])
 });
 
 export const weaponMount = z.object({

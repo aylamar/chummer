@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The improvements a saved character carries, and the engine's own from the bonus copies each item
+// keeps, for the import report.
+import {
+	createImprovements,
+	improvement,
+	type Improvement,
+	type ImprovementSource,
+	type ImprovementType
+} from '@chummer/engine';
+import type { XmlNodeJson } from '@chummer/data';
+import { bool, child, num, text, type Node } from './xml.ts';
+
+/** The improvements Chummer saved. Port of Chummer/Backend/Improvements/Improvement.cs: Load. */
+export function savedImprovements(ch: Node): Improvement[] {
+	return (child(ch, 'improvements')?.c ?? [])
+		.filter((n) => n.n === 'improvement')
+		.map((n) => {
+			const i = improvement({
+				type: (text(n, 'improvementttype') ?? '') as ImprovementType,
+				source: (text(n, 'improvementsource') ?? '') as ImprovementSource,
+				sourceName: text(n, 'sourcename') ?? '',
+				improvedName: text(n, 'improvedname') ?? '',
+				value: num(n, 'val'),
+				min: num(n, 'min'),
+				max: num(n, 'max'),
+				augmented: num(n, 'aug'),
+				augmentedMax: num(n, 'augmax'),
+				rating: num(n, 'rating', 1),
+				condition: text(n, 'condition') ?? '',
+				target: text(n, 'target') ?? '',
+				exclude: text(n, 'exclude') ?? '',
+				addToRating: bool(n, 'addtorating'),
+				custom: bool(n, 'custom'),
+				enabled: bool(n, 'enabled', true)
+			});
+			const unique = text(n, 'unique');
+			if (unique) i.uniqueName = unique;
+			return i;
+		});
+}
+
+/** Improvement source for each saved element that carries a bonus. */
+const SOURCES: Record<string, ImprovementSource> = {
+	quality: 'Quality',
+	power: 'Power',
+	gear: 'Gear',
+	armor: 'Armor',
+	armormod: 'ArmorMod',
+	critterpower: 'CritterPower',
+	technique: 'MartialArtTechnique',
+	martialarttechnique: 'MartialArtTechnique',
+	martialart: 'MartialArt',
+	mentorspirit: 'MentorSpirit',
+	spell: 'Spell',
+	art: 'Art',
+	enhancement: 'Enhancement',
+	accessory: 'WeaponAccessory',
+	weapon: 'Weapon',
+	complexform: 'ComplexForm',
+	aiprogram: 'AIProgram'
+};
+
+export interface ItemBonus {
+	element: string;
+	name: string;
+	source: ImprovementSource;
+	sourceName: string;
+	rating: number;
+	extra: string;
+	bonus: XmlNodeJson;
+}
+
+/**
+ * Every bonus block of every active item, with what Chummer passes to CreateImprovements.
+ * Uses the saved copy of each bonus, which is what Chummer applied when the file was saved.
+ */
+export function itemBonuses(ch: Node, saved: readonly Improvement[]): ItemBonus[] {
+	const freeLevels = (power: string) =>
+		saved
+			.filter((i) => i.type === 'AdeptPowerFreeLevels' && i.improvedName === power)
+			.reduce((n, i) => n + i.rating, 0);
+	const out: ItemBonus[] = [];
+	const walk = (n: Node) => {
+		for (const c of n.c ?? []) {
+			if (c.n === 'improvements') continue;
+			const guid = text(c, 'guid');
+			const source =
+				c.n === 'cyberware' || c.n === 'metamagic'
+					? (text(c, 'improvementsource') as ImprovementSource)
+					: SOURCES[c.n];
+			if (guid && source && !/^0{8}-/.test(guid)) {
+				const equipped = text(c, 'equipped');
+				const active = equipped === undefined || equipped.toLowerCase() === 'true';
+				let rating = num(c, 'rating', 1) || 1;
+				if (c.n === 'power') {
+					rating = num(c, 'rating', 0) + freeLevels(text(c, 'name') ?? '');
+					if (rating === 0) {
+						walk(c);
+						continue;
+					}
+				}
+				const base = {
+					element: c.n,
+					name: text(c, 'name') ?? '',
+					source,
+					sourceName: guid,
+					rating,
+					extra: text(c, 'extra') ?? ''
+				};
+				const blocks = ['bonus'];
+				if (bool(c, 'wirelesson')) blocks.push('wirelessbonus');
+				if (c.n === 'mentorspirit') blocks.push('choice1', 'choice2');
+				if (active)
+					for (const b of blocks) {
+						const bonus = child(c, b);
+						if (bonus?.c?.length) out.push({ ...base, bonus });
+					}
+			}
+			walk(c);
+		}
+	};
+	walk(ch);
+	return out;
+}
+
+/** Run the engine's bonus handlers over every item of a saved character. */
+export function engineImprovements(
+	ch: Node,
+	saved: readonly Improvement[],
+	lookup?: (file: string, nameOrId: string) => XmlNodeJson | undefined
+): { improvements: Improvement[]; warnings: string[] } {
+	const improvements: Improvement[] = [];
+	const warnings: string[] = [];
+	for (const b of itemBonuses(ch, saved)) {
+		const r = createImprovements(b.bonus, {
+			source: b.source,
+			sourceName: b.sourceName,
+			rating: b.rating,
+			friendlyName: b.name,
+			forcedValue: b.extra,
+			lookup
+		});
+		improvements.push(...r.improvements);
+		warnings.push(...r.warnings);
+	}
+	return { improvements, warnings };
+}

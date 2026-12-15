@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Part of Chummer Web, a web port of Chummer5a (https://github.com/chummer5a/chummer5a).
+// Importer for Chummer5a .chum5 and .chum5lz character files.
 
-export const packageName = '@chummer/chum5';
+export * from './import.ts';
+export * from './improvements.ts';
+export * from './link.ts';
+export * from './lzma.ts';
+export * from './map.ts';
+export * from './upgrade.ts';

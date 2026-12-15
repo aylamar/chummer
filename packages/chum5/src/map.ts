@@ -1,0 +1,605 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Map a saved character's XML to the character document, one function per collection.
+// Field names follow Chummer/Backend/Characters/Character.cs: Save and each item's Save method.
+import {
+	ATTRIBUTE_NAMES,
+	BUILD_METHODS,
+	CHARACTER_SCHEMA_VERSION,
+	type CharacterInput,
+	type Cyberware,
+	type Gear,
+	type Weapon
+} from '@chummer/engine';
+import { bool, child, int, isGuid, list, num, opt, sourceIdOf, text, type Node } from './xml.ts';
+
+export interface MapContext {
+	/** Name of a data record by id, for skills that are saved by id alone. */
+	recordName?: (file: string, id: string) => string | undefined;
+	/** Called for anything that could not be read as saved. */
+	warn: (message: string) => void;
+	/** A new id for items saved without one. */
+	newId: () => string;
+	/** Filled in with each item's saved XML, by item id. */
+	nodes?: Map<string, Node>;
+}
+
+type Input = CharacterInput;
+type Item = {
+	id: string;
+	sourceId: string;
+	name: string;
+	category?: string;
+	extra?: string;
+	source?: string;
+	page?: string;
+	notes?: string;
+};
+
+function item(n: Node, ctx: MapContext): Item {
+	const guid = text(n, 'guid')?.trim();
+	const id = isGuid(guid) ? guid.toLowerCase() : ctx.newId();
+	ctx.nodes?.set(id, n);
+	return {
+		id,
+		sourceId: sourceIdOf(n),
+		name: text(n, 'name') ?? '',
+		category: opt(n, 'category'),
+		extra: opt(n, 'extra'),
+		source: opt(n, 'source'),
+		page: opt(n, 'page'),
+		notes: opt(n, 'notes')
+	};
+}
+
+// --- Identity, metatype, priorities and attributes ---------------------------------------------
+
+function buildMethod(ch: Node, ctx: MapContext): Input['buildMethod'] {
+	const m = text(ch, 'buildmethod') ?? 'Priority';
+	if ((BUILD_METHODS as readonly string[]).includes(m)) return m as Input['buildMethod'];
+	ctx.warn(`Unknown build method "${m}", using Karma`);
+	return 'Karma';
+}
+
+const IDENTITY: Record<string, string> = {
+	name: 'name',
+	alias: 'alias',
+	playerName: 'playername',
+	sex: 'sex',
+	age: 'age',
+	eyes: 'eyes',
+	hair: 'hair',
+	skin: 'skin',
+	height: 'height',
+	weight: 'weight',
+	description: 'description',
+	background: 'background',
+	concept: 'concept',
+	notes: 'notes',
+	gameNotes: 'gamenotes',
+	primaryArm: 'primaryarm'
+};
+
+function identity(ch: Node): NonNullable<Input['identity']> {
+	const out: Record<string, string> = {};
+	for (const [key, tag] of Object.entries(IDENTITY)) out[key] = text(ch, tag) ?? '';
+	if (!out.primaryArm) out.primaryArm = 'Right';
+	return out as NonNullable<Input['identity']>;
+}
+
+/** "B,3" -> "B". */
+const priorityLetter = (s: string | undefined) => s?.split(',')[0]?.trim() || undefined;
+
+function priorities(ch: Node): Input['priorities'] {
+	const method = text(ch, 'buildmethod');
+	if (method !== 'Priority' && method !== 'SumtoTen') return undefined;
+	// <priorityskills> appears twice: the priority letter, then the talent's chosen skills.
+	const skillNodes = ch.c?.filter((c) => c.n === 'priorityskills') ?? [];
+	const letterNode = skillNodes.find((n) => !n.c?.length);
+	const talentSkills = skillNodes.flatMap(
+		(n) => n.c?.filter((c) => c.n === 'priorityskill').map((c) => c.t ?? '') ?? []
+	);
+	return {
+		metatype: priorityLetter(text(ch, 'prioritymetatype')),
+		attributes: priorityLetter(text(ch, 'priorityattributes')),
+		special: priorityLetter(text(ch, 'priorityspecial')),
+		skills: priorityLetter(letterNode?.t),
+		resources: priorityLetter(text(ch, 'priorityresources')),
+		talent: opt(ch, 'prioritytalent'),
+		talentSkills: talentSkills.filter(Boolean)
+	};
+}
+
+function metatype(ch: Node): Input['metatype'] {
+	const variant = opt(ch, 'metavariant');
+	const variantId = opt(ch, 'metavariantid');
+	return {
+		sourceId: isGuid(opt(ch, 'metatypeid')) ? opt(ch, 'metatypeid')!.toLowerCase() : '',
+		name: text(ch, 'metatype') ?? 'Human',
+		category: opt(ch, 'metatypecategory') ?? 'Metahuman',
+		metavariant: variant
+			? { sourceId: isGuid(variantId) ? variantId.toLowerCase() : '', name: variant }
+			: undefined
+	};
+}
+
+function attributes(ch: Node): Input['attributes'] {
+	const out: NonNullable<Input['attributes']> = {};
+	for (const a of list(ch, 'attributes', 'attribute')) {
+		const name = text(a, 'name') as (typeof ATTRIBUTE_NAMES)[number];
+		if (!(ATTRIBUTE_NAMES as readonly string[]).includes(name)) continue;
+		// Shapeshifters save a second set for their other form; the first one wins.
+		if (out[name]) continue;
+		out[name] = { base: int(a, 'base'), karma: int(a, 'karma') };
+	}
+	return out;
+}
+
+// --- Skills ----------------------------------------------------------------------------------
+
+function specializations(n: Node) {
+	return list(n, 'specs', 'spec').map((s) => ({
+		name: text(s, 'name') ?? '',
+		free: bool(s, 'free'),
+		expertise: bool(s, 'expertise')
+	}));
+}
+
+function skills(ch: Node, ctx: MapContext) {
+	const section = child(ch, 'newskills');
+	const active: NonNullable<Input['skills']> = [];
+	const knowledge: NonNullable<Input['knowledgeSkills']> = [];
+	const knowledgeNodes = new Set(list(section, 'knoskills', 'skill'));
+	for (const s of [...list(section, 'skills', 'skill'), ...knowledgeNodes]) {
+		const suid = sourceIdOf(s);
+		// Files before 5.188 have no <isknowledge>; their knowledge skills sit in <knoskills>.
+		if (bool(s, 'isknowledge') || knowledgeNodes.has(s)) {
+			const guid = text(s, 'guid');
+			knowledge.push({
+				id: isGuid(guid) ? guid.toLowerCase() : ctx.newId(),
+				sourceId: suid,
+				name: text(s, 'name') ?? (suid ? (ctx.recordName?.('skills.xml', suid) ?? '') : ''),
+				type: text(s, 'type') ?? 'Academic',
+				base: int(s, 'base'),
+				karma: int(s, 'karma'),
+				native: bool(s, 'isnativelanguage'),
+				specializations: specializations(s)
+			});
+			continue;
+		}
+		let name = suid ? ctx.recordName?.('skills.xml', suid) : undefined;
+		if (!name) {
+			name = text(s, 'name') ?? suid;
+			if (suid) ctx.warn(`Skill ${suid} is not in the ruleset`);
+		}
+		// Exotic skills keep what they are for in <specific>.
+		const specific = opt(s, 'specific');
+		active.push({
+			sourceId: suid,
+			name: specific ? `${name} (${specific})` : name,
+			base: int(s, 'base'),
+			karma: int(s, 'karma'),
+			specializations: specializations(s)
+		});
+	}
+	const groups = list(section, 'groups', 'group').map((g) => ({
+		name: text(g, 'name') ?? '',
+		base: int(g, 'base'),
+		karma: int(g, 'karma')
+	}));
+	return { skills: active, knowledgeSkills: knowledge, skillGroups: groups };
+}
+
+// --- Qualities and magic ---------------------------------------------------------------------
+
+const QUALITY_TYPES = ['Positive', 'Negative', 'LifeModule'] as const;
+
+function qualities(ch: Node, ctx: MapContext): NonNullable<Input['qualities']> {
+	return list(ch, 'qualities', 'quality').map((q) => {
+		const type = text(q, 'qualitytype') ?? 'Positive';
+		return {
+			...item(q, ctx),
+			type: (QUALITY_TYPES as readonly string[]).includes(type)
+				? (type as (typeof QUALITY_TYPES)[number])
+				: 'Positive',
+			origin: text(q, 'qualitysource') ?? 'Selected',
+			contributesToLimit: bool(q, 'contributetolimit', true),
+			contributesToBP: bool(q, 'contributetobp', true),
+			free: bool(q, 'free')
+		};
+	});
+}
+
+function magic(ch: Node, ctx: MapContext) {
+	const spells = list(ch, 'spells', 'spell').map((s) => ({
+		...item(s, ctx),
+		limited: bool(s, 'limited'),
+		extended: bool(s, 'extended'),
+		alchemical: bool(s, 'alchemical'),
+		freeBonus: bool(s, 'freebonus'),
+		grade: int(s, 'grade')
+	}));
+	const powers = list(ch, 'powers', 'power').map((p) => ({
+		...item(p, ctx),
+		rating: int(p, 'rating', 1),
+		discountedAdeptWay: bool(p, 'discounted'),
+		discountedGeas: bool(p, 'discountedgeas')
+	}));
+	const complexForms = list(ch, 'complexforms', 'complexform').map((c) => ({
+		...item(c, ctx),
+		grade: int(c, 'grade')
+	}));
+	const aiPrograms = list(ch, 'aiprograms', 'aiprogram').map((p) => item(p, ctx));
+	const critterPowers = list(ch, 'critterpowers', 'critterpower').map((p) => ({
+		...item(p, ctx),
+		rating: int(p, 'rating'),
+		// CHUMMER: critter powers that count toward the power limit were bought.
+		free: !bool(p, 'counttowardslimit', true),
+		grade: int(p, 'grade')
+	}));
+	const martialArts = list(ch, 'martialarts', 'martialart').map((m) => ({
+		...item(m, ctx),
+		free: bool(m, 'isquality'),
+		techniques: list(m, 'martialarttechniques', 'martialarttechnique').map((t) => item(t, ctx))
+	}));
+	const metamagics = list(ch, 'metamagics', 'metamagic').map((m) => ({
+		...item(m, ctx),
+		kind: text(m, 'improvementsource') === 'Echo' ? ('Echo' as const) : ('Metamagic' as const),
+		grade: int(m, 'grade'),
+		paidWithKarma: bool(m, 'paidwithkarma')
+	}));
+	const arts = list(ch, 'arts', 'art').map((a) => ({ ...item(a, ctx), grade: int(a, 'grade') }));
+	const enhancements = list(ch, 'enhancements', 'enhancement').map((e) => ({
+		...item(e, ctx),
+		grade: int(e, 'grade')
+	}));
+	const initiationGrades = list(ch, 'initiationgrades', 'initiationgrade').map((g) => {
+		const guid = text(g, 'guid');
+		return {
+			id: isGuid(guid) ? guid.toLowerCase() : ctx.newId(),
+			grade: int(g, 'grade'),
+			technomancer: bool(g, 'res'),
+			group: bool(g, 'group'),
+			ordeal: bool(g, 'ordeal'),
+			schooling: bool(g, 'schooling')
+		};
+	});
+	const spirits = list(ch, 'spirits', 'spirit').map((s) => {
+		const guid = text(s, 'guid');
+		return {
+			id: isGuid(guid) ? guid.toLowerCase() : ctx.newId(),
+			name: text(s, 'name') ?? '',
+			crittername: opt(s, 'crittername'),
+			kind: text(s, 'type') === 'Sprite' ? ('Sprite' as const) : ('Spirit' as const),
+			force: int(s, 'force', 1),
+			services: int(s, 'services'),
+			bound: bool(s, 'bound', true),
+			fettered: bool(s, 'fettered'),
+			notes: opt(s, 'notes')
+		};
+	});
+	const foci = list(ch, 'foci', 'focus').map((f) => ({
+		gearId: (text(f, 'gearid') ?? '').toLowerCase(),
+		target: text(f, 'guid') ?? ''
+	}));
+	const stackedFoci = list(ch, 'stackedfoci', 'stackedfocus').map((f) => {
+		const guid = text(f, 'guid');
+		return {
+			id: isGuid(guid) ? guid.toLowerCase() : ctx.newId(),
+			gearId: (text(f, 'gearid') ?? '').toLowerCase(),
+			bonded: bool(f, 'bonded'),
+			gearIds: list(f, 'gears', 'gear').map((g) => (text(g, 'guid') ?? '').toLowerCase())
+		};
+	});
+	const t = child(ch, 'tradition');
+	const tradition =
+		t && (text(t, 'name') ?? '') !== ''
+			? {
+					sourceId: sourceIdOf(t),
+					name: text(t, 'name') ?? '',
+					drain: opt(t, 'drain'),
+					spirits: {
+						combat: opt(t, 'spiritcombat'),
+						detection: opt(t, 'spiritdetection'),
+						health: opt(t, 'spirithealth'),
+						illusion: opt(t, 'spiritillusion'),
+						manipulation: opt(t, 'spiritmanipulation')
+					},
+					stream: text(t, 'traditiontype') === 'RES'
+				}
+			: undefined;
+	const mentorSpirits = list(ch, 'mentorspirits', 'mentorspirit').map((m) => {
+		const choices: Record<string, string> = {};
+		const c1 = opt(m, 'extrachoice1');
+		const c2 = opt(m, 'extrachoice2');
+		if (c1) choices.choice1 = c1;
+		if (c2) choices.choice2 = c2;
+		return { ...item(m, ctx), choices: Object.keys(choices).length ? choices : undefined };
+	});
+	return {
+		spells,
+		powers,
+		complexForms,
+		aiPrograms,
+		critterPowers,
+		martialArts,
+		metamagics,
+		arts,
+		enhancements,
+		initiationGrades,
+		spirits,
+		foci,
+		stackedFoci,
+		tradition,
+		mentorSpirits
+	};
+}
+
+// --- Equipment -------------------------------------------------------------------------------
+
+type GearInput = Gear;
+
+function gear(n: Node, ctx: MapContext): GearInput {
+	return {
+		...item(n, ctx),
+		rating: int(n, 'rating'),
+		qty: num(n, 'qty', 1),
+		equipped: bool(n, 'equipped', true),
+		wirelessOn: bool(n, 'wirelesson'),
+		location: opt(n, 'location'),
+		includedInParent: bool(n, 'includedinparent'),
+		bonded: bool(n, 'bonded'),
+		children: list(n, 'children', 'gear').map((g) => gear(g, ctx))
+	};
+}
+
+const gears = (n: Node, ctx: MapContext) => list(n, 'gears', 'gear').map((g) => gear(g, ctx));
+
+type CyberwareInput = Cyberware;
+
+function cyberware(n: Node, ctx: MapContext): CyberwareInput {
+	return {
+		...item(n, ctx),
+		kind: text(n, 'improvementsource') === 'Bioware' ? 'Bioware' : 'Cyberware',
+		grade: opt(n, 'grade') ?? 'Standard',
+		rating: int(n, 'rating'),
+		location: opt(n, 'location'),
+		includedInParent: bool(n, 'includedinparent') || !!opt(n, 'parentid'),
+		essenceDiscount: num(n, 'essdiscount'),
+		prototypeTranshuman: bool(n, 'prototypetranshuman'),
+		limbStrength: child(n, 'str') ? int(n, 'str') : undefined,
+		limbAgility: child(n, 'agi') ? int(n, 'agi') : undefined,
+		wirelessOn: bool(n, 'wirelesson'),
+		children: list(n, 'children', 'cyberware').map((c) => cyberware(c, ctx)),
+		gear: gears(n, ctx)
+	};
+}
+
+type WeaponInput = Weapon;
+
+function weapon(n: Node, ctx: MapContext): WeaponInput {
+	return {
+		...item(n, ctx),
+		equipped: bool(n, 'equipped', true),
+		location: opt(n, 'location'),
+		activeAmmo: opt(n, 'activeammo'),
+		includedInParent: bool(n, 'included') || bool(n, 'includedinparent'),
+		wirelessOn: bool(n, 'wirelesson'),
+		accessories: list(n, 'accessories', 'accessory').map((a) => ({
+			...item(a, ctx),
+			mount: opt(a, 'mount'),
+			extraMount: opt(a, 'extramount'),
+			rating: int(a, 'rating'),
+			equipped: bool(a, 'equipped', true),
+			includedInParent: bool(a, 'included'),
+			wirelessOn: bool(a, 'wirelesson'),
+			gear: gears(a, ctx)
+		})),
+		underbarrel: list(n, 'underbarrel', 'weapon').map((w) => weapon(w, ctx))
+	};
+}
+
+const weapons = (n: Node, ctx: MapContext) =>
+	list(n, 'weapons', 'weapon').map((w) => weapon(w, ctx));
+
+function vehicleMod(m: Node, ctx: MapContext) {
+	return {
+		...item(m, ctx),
+		rating: int(m, 'rating'),
+		includedInParent: bool(m, 'included'),
+		equipped: bool(m, 'equipped', true),
+		weapons: weapons(m, ctx),
+		cyberware: list(m, 'cyberwares', 'cyberware').map((c) => cyberware(c, ctx))
+	};
+}
+
+function equipment(ch: Node, ctx: MapContext) {
+	const armor = list(ch, 'armors', 'armor').map((a) => ({
+		...item(a, ctx),
+		rating: int(a, 'rating'),
+		equipped: bool(a, 'equipped', true),
+		location: opt(a, 'location'),
+		wirelessOn: bool(a, 'wirelesson'),
+		mods: list(a, 'armormods', 'armormod').map((m) => ({
+			...item(m, ctx),
+			rating: int(m, 'rating'),
+			equipped: bool(m, 'equipped', true),
+			includedInParent: bool(m, 'included'),
+			wirelessOn: bool(m, 'wirelesson'),
+			gear: gears(m, ctx)
+		})),
+		gear: gears(a, ctx)
+	}));
+	const vehicles = list(ch, 'vehicles', 'vehicle').map((v) => ({
+		...item(v, ctx),
+		location: opt(v, 'location'),
+		mods: list(v, 'mods', 'mod').map((m) => vehicleMod(m, ctx)),
+		weaponMounts: list(v, 'weaponmounts', 'weaponmount').map((w) => ({
+			...item(w, ctx),
+			includedInParent: bool(w, 'included'),
+			options: list(w, 'weaponmountoptions', 'weaponmountoption').map((o) => ({
+				sourceId: sourceIdOf(o),
+				name: text(o, 'name') ?? ''
+			})),
+			weapons: weapons(w, ctx),
+			mods: list(w, 'mods', 'mod').map((m) => vehicleMod(m, ctx))
+		})),
+		weapons: weapons(v, ctx),
+		gear: gears(v, ctx),
+		physicalCMFilled: int(v, 'physicalcmfilled'),
+		matrixCMFilled: int(v, 'matrixcmfilled')
+	}));
+	const drugs = list(ch, 'drugs', 'drug').map((d) => ({
+		...item(d, ctx),
+		qty: num(d, 'qty', 1),
+		grade: opt(d, 'grade') ?? 'Standard',
+		components: list(d, 'drugcomponents', 'drugcomponent').map((c) => ({
+			...item(c, ctx),
+			level: int(c, 'level')
+		}))
+	}));
+	const locations = (section: string) =>
+		list(ch, section, 'location')
+			.map((l) => text(l, 'name') ?? '')
+			.filter(Boolean);
+	return {
+		armor,
+		weapons: weapons(ch, ctx),
+		cyberware: list(ch, 'cyberwares', 'cyberware').map((c) => cyberware(c, ctx)),
+		gear: gears(ch, ctx),
+		vehicles,
+		drugs,
+		locations: {
+			gear: locations('gearlocations'),
+			armor: locations('armorlocations'),
+			weapons: locations('weaponlocations'),
+			vehicles: locations('vehiclelocations')
+		}
+	};
+}
+
+// --- Contacts, lifestyles, expenses and custom improvements ---------------------------------------
+
+function life(ch: Node, ctx: MapContext) {
+	const contacts = list(ch, 'contacts', 'contact').map((c) => {
+		const guid = text(c, 'guid');
+		const type = (text(c, 'type') ?? 'Contact') as 'Contact' | 'Enemy' | 'Pet';
+		return {
+			id: isGuid(guid) ? guid.toLowerCase() : ctx.newId(),
+			name: text(c, 'name') ?? '',
+			role: text(c, 'role') ?? '',
+			location: text(c, 'location') ?? '',
+			connection: int(c, 'connection', 1),
+			loyalty: int(c, 'loyalty', 1),
+			type: (type === 'Enemy' || type === 'Pet' ? type : 'Contact') as 'Contact' | 'Enemy' | 'Pet',
+			group: bool(c, 'group'),
+			family: bool(c, 'family'),
+			blackmail: bool(c, 'blackmail'),
+			free: bool(c, 'free'),
+			notes: opt(c, 'notes')
+		};
+	});
+	const lifestyles = list(ch, 'lifestyles', 'lifestyle').map((l) => ({
+		...item(l, ctx),
+		name: text(l, 'name') || text(l, 'baselifestyle') || '',
+		baseLifestyle: text(l, 'baselifestyle') ?? '',
+		months: int(l, 'months', 1),
+		roommates: int(l, 'roommates'),
+		percentage: num(l, 'percentage', 100),
+		primaryTenant: bool(l, 'primarytenant', true),
+		qualities: list(l, 'lifestylequalities', 'lifestylequality').map((q) => item(q, ctx))
+	}));
+	const expenses = list(ch, 'expenses', 'expense').map((e) => {
+		const undo = child(e, 'undo');
+		const nuyen = text(e, 'type') === 'Nuyen';
+		const kind = opt(undo, nuyen ? 'nuyentype' : 'karmatype');
+		return {
+			date: text(e, 'date') ?? '',
+			amount: num(e, 'amount'),
+			reason: text(e, 'reason') ?? '',
+			type: nuyen ? ('Nuyen' as const) : ('Karma' as const),
+			refund: bool(e, 'refund'),
+			undo:
+				undo && kind && opt(undo, 'objectid')
+					? {
+							kind,
+							objectId: text(undo, 'objectid') ?? '',
+							extra: opt(undo, 'extra'),
+							qty: child(undo, 'qty') ? num(undo, 'qty') : undefined
+						}
+					: undefined
+		};
+	});
+	const calendar = list(ch, 'calendar', 'week').map((w) => {
+		const guid = text(w, 'guid');
+		return {
+			id: isGuid(guid) ? guid.toLowerCase() : ctx.newId(),
+			year: int(w, 'year'),
+			month: int(w, 'month'),
+			week: int(w, 'week'),
+			notes: text(w, 'notes') ?? ''
+		};
+	});
+	const customImprovements = list(ch, 'improvements', 'improvement')
+		.filter((i) => bool(i, 'custom'))
+		.map((i) => ({
+			id: text(i, 'sourcename') || ctx.newId(),
+			type: text(i, 'improvementttype') ?? '',
+			improvedName: text(i, 'improvedname') ?? '',
+			value: num(i, 'val'),
+			min: int(i, 'min'),
+			max: int(i, 'max'),
+			augmented: num(i, 'aug'),
+			augmentedMax: int(i, 'augmax'),
+			rating: int(i, 'rating', 1),
+			uniqueName: opt(i, 'unique'),
+			condition: opt(i, 'condition'),
+			group: opt(i, 'customgroup'),
+			name: text(i, 'customname') ?? '',
+			enabled: bool(i, 'enabled', true),
+			notes: opt(i, 'notes')
+		}));
+	return { contacts, lifestyles, expenses, calendar, customImprovements };
+}
+
+/** The whole character document, before linking to a ruleset. */
+export function mapCharacter(ch: Node, ctx: MapContext): Input {
+	const sources = list(ch, 'sources', 'source')
+		.map((s) => s.t ?? '')
+		.filter(Boolean);
+	const customData = list(ch, 'customdatadirectorynames', 'directoryname')
+		.map((s) => s.t ?? '')
+		.filter(Boolean);
+	return {
+		schemaVersion: CHARACTER_SCHEMA_VERSION,
+		settings: text(ch, 'settings') || 'default.xml',
+		buildMethod: buildMethod(ch, ctx),
+		created: bool(ch, 'created'),
+		identity: identity(ch),
+		metatype: metatype(ch),
+		priorities: priorities(ch),
+		sumToTen: int(ch, 'sumtoten', 10),
+		buildKarma: int(ch, 'buildkarma', 25),
+		nuyenBP: int(ch, 'nuyenbp'),
+		magSplitAdept: int(ch, 'magsplitadept'),
+		attributes: attributes(ch),
+		magEnabled: bool(ch, 'magenabled'),
+		resEnabled: bool(ch, 'resenabled'),
+		depEnabled: bool(ch, 'depenabled'),
+		adept: bool(ch, 'adept'),
+		magician: bool(ch, 'magician'),
+		technomancer: bool(ch, 'technomancer'),
+		ai: bool(ch, 'ai'),
+		critter: bool(ch, 'critter'),
+		...skills(ch, ctx),
+		qualities: qualities(ch, ctx),
+		...magic(ch, ctx),
+		...equipment(ch, ctx),
+		...life(ch, ctx),
+		condition: { physical: int(ch, 'physicalcmfilled'), stun: int(ch, 'stuncmfilled') },
+		streetCred: int(ch, 'streetcred'),
+		notoriety: int(ch, 'notoriety'),
+		publicAwareness: int(ch, 'publicawareness'),
+		burntStreetCred: int(ch, 'burntstreetcred'),
+		sources: [...sources, ...customData.map((d) => `custom:${d}`)]
+	};
+}

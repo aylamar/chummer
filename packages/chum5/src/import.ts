@@ -1,0 +1,274 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Import a .chum5 or .chum5lz file: decompress, parse, upgrade, map, link and report.
+import { toNodeJson, type RulesBundle, type XmlNodeJson } from '@chummer/data';
+import {
+	diffImprovements,
+	parseCharacter,
+	type Character,
+	type Improvement
+} from '@chummer/engine';
+import { parseXml, rootOf } from '@chummer/xml';
+import { engineImprovements, itemBonuses, savedImprovements } from './improvements.ts';
+import { RulesIndex, linkCharacter, type UnmatchedItem } from './link.ts';
+import { decodeLzma } from './lzma.ts';
+import { mapCharacter } from './map.ts';
+import { parseVersion, upgradeDocument, upgradeXmlText, type UpgradeNotes } from './upgrade.ts';
+import { list, text, type Node } from './xml.ts';
+
+export class ImportError extends Error {}
+
+export interface ImportReport {
+	name: string;
+	appVersion: string;
+	createdVersion: string;
+	/** Items with no record in the ruleset, kept with their saved XML. */
+	unmatched: UnmatchedItem[];
+	matchedById: number;
+	matchedByName: number;
+	/** Books the character uses that the ruleset does not have, or has turned off. */
+	missingBooks: string[];
+	/** Custom data folders the character was made with. */
+	customData: string[];
+	upgrades: UpgradeNotes;
+	/** How many of each collection were read, to check that nothing was dropped. */
+	counts: Record<string, number>;
+	/** The engine's improvements against the saved ones, for items with bonuses. */
+	improvements: {
+		saved: number;
+		matched: number;
+		missing: Improvement[];
+		extra: Improvement[];
+	};
+	warnings: string[];
+}
+
+export interface ImportResult {
+	character: Character;
+	/** The improvements Chummer saved, the record of truth until the engine covers every bonus. */
+	savedImprovements: Improvement[];
+	report: ImportReport;
+	/** The decompressed XML text. */
+	xml: string;
+}
+
+export interface ImportOptions {
+	/** The ruleset to link items to. Without one, nothing is linked. */
+	rules?: RulesBundle | RulesIndex;
+	/** Ids for items saved without a GUID. Defaults to crypto.randomUUID. */
+	newId?: () => string;
+	/** File name, only used in messages. */
+	fileName?: string;
+}
+
+const utf8 = new TextDecoder('utf-8');
+
+/** The XML text of a .chum5 (plain XML) or .chum5lz (LZMA) file. */
+export function chum5Text(input: Uint8Array | string): string {
+	if (typeof input === 'string') return input.replace(/^\uFEFF/, '');
+	let bytes = input;
+	// Plain XML starts with "<" or a UTF-8 byte order mark; anything else is taken as LZMA.
+	const start = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
+	if (bytes[start] !== 0x3c) {
+		try {
+			bytes = decodeLzma(bytes);
+		} catch (e) {
+			throw new ImportError('This is not a Chummer character file (.chum5 or .chum5lz)', {
+				cause: e
+			});
+		}
+	}
+	return utf8.decode(bytes).replace(/^\uFEFF/, '');
+}
+
+/** Item counts per collection in the saved XML, nested items included. */
+function savedCounts(ch: Node): Record<string, number> {
+	// An item is an element of that name with child elements; fields such as a weapon's
+	// <cyberware>True</cyberware> or an armor's <armor>9</armor> are not.
+	const isItem = (c: Node, item: string) => c.n === item && !!c.c?.length;
+	const count = (n: Node | undefined, item: string): number =>
+		(n?.c ?? []).reduce((s, c) => s + (isItem(c, item) ? 1 : 0) + count(c, item), 0);
+	const top = (section: string, item: string) =>
+		count(
+			ch.c?.find((c) => c.n === section),
+			item
+		);
+	return {
+		qualities: top('qualities', 'quality'),
+		spells: top('spells', 'spell'),
+		powers: top('powers', 'power'),
+		complexForms: top('complexforms', 'complexform'),
+		critterPowers: top('critterpowers', 'critterpower'),
+		martialArts: top('martialarts', 'martialart'),
+		metamagics: top('metamagics', 'metamagic'),
+		contacts: top('contacts', 'contact'),
+		spirits: top('spirits', 'spirit'),
+		armor: top('armors', 'armor'),
+		weapons: count(ch, 'weapon'),
+		cyberware: count(ch, 'cyberware'),
+		gear: count(ch, 'gear') - top('stackedfoci', 'gear'),
+		vehicles: top('vehicles', 'vehicle'),
+		lifestyles: top('lifestyles', 'lifestyle'),
+		expenses: top('expenses', 'expense')
+	};
+}
+
+type Doc = Character;
+function docCounts(doc: Doc): Record<string, number> {
+	type G = Doc['gear'][number];
+	type W = Doc['weapons'][number];
+	type C = Doc['cyberware'][number];
+	const gearN = (g: readonly G[]): number => g.reduce((n, x) => n + 1 + gearN(x.children), 0);
+	const weaponN = (w: readonly W[]): number =>
+		w.reduce((n, x) => n + 1 + weaponN(x.underbarrel), 0);
+	const wareN = (c: readonly C[]): number => c.reduce((n, x) => n + 1 + wareN(x.children), 0);
+	const weaponGear = (w: readonly W[]): number =>
+		w.reduce(
+			(n, x) =>
+				n + x.accessories.reduce((m, a) => m + gearN(a.gear), 0) + weaponGear(x.underbarrel),
+			0
+		);
+	const wareGear = (c: readonly C[]): number =>
+		c.reduce((n, x) => n + gearN(x.gear) + wareGear(x.children), 0);
+	const vehicleWeapons = doc.vehicles.flatMap((v) => [
+		...v.weapons,
+		...v.mods.flatMap((m) => m.weapons),
+		...v.weaponMounts.flatMap((m) => m.weapons)
+	]);
+	return {
+		qualities: doc.qualities.length,
+		spells: doc.spells.length,
+		powers: doc.powers.length,
+		complexForms: doc.complexForms.length,
+		critterPowers: doc.critterPowers.length,
+		martialArts: doc.martialArts.length,
+		metamagics: doc.metamagics.length,
+		contacts: doc.contacts.length,
+		spirits: doc.spirits.length,
+		armor: doc.armor.length,
+		weapons: weaponN(doc.weapons) + weaponN(vehicleWeapons),
+		cyberware:
+			wareN(doc.cyberware) +
+			doc.vehicles.reduce((n, v) => n + v.mods.reduce((m, x) => m + wareN(x.cyberware), 0), 0),
+		gear:
+			gearN(doc.gear) +
+			doc.armor.reduce(
+				(n, a) => n + gearN(a.gear) + a.mods.reduce((m, x) => m + gearN(x.gear), 0),
+				0
+			) +
+			weaponGear(doc.weapons) +
+			weaponGear(vehicleWeapons) +
+			wareGear(doc.cyberware) +
+			doc.vehicles.reduce((n, v) => n + gearN(v.gear), 0),
+		vehicles: doc.vehicles.length,
+		lifestyles: doc.lifestyles.length,
+		expenses: doc.expenses.length
+	};
+}
+
+/**
+ * Import a saved character. Throws ImportError when the file is not a character.
+ * Port of the loading steps of Chummer/Backend/Characters/Character.cs: LoadCoreAsync.
+ */
+export function importChum5(input: Uint8Array | string, opts: ImportOptions = {}): ImportResult {
+	const raw = chum5Text(input);
+	let root: XmlNodeJson;
+	try {
+		root = toNodeJson(rootOf(parseXml(raw)));
+	} catch (e) {
+		throw new ImportError('The file is not valid XML', { cause: e });
+	}
+	if (root.n !== 'character') throw new ImportError('The file has no <character> element');
+	const version = parseVersion(text(root, 'appversion'));
+	const xml = upgradeXmlText(raw, version);
+	if (xml !== raw) root = toNodeJson(rootOf(parseXml(xml)));
+
+	const rules =
+		opts.rules instanceof RulesIndex
+			? opts.rules
+			: opts.rules
+				? new RulesIndex(opts.rules)
+				: undefined;
+	const warnings: string[] = [];
+	const nodes = new Map<string, Node>();
+	const newId = opts.newId ?? (() => crypto.randomUUID());
+	const mapped = mapCharacter(root, {
+		warn: (m) => warnings.push(m),
+		newId,
+		nodes,
+		recordName: rules ? (file, id) => rules.nameById(file, id) : undefined
+	});
+
+	const saved = savedImprovements(root);
+	const languageLimit = saved
+		.filter((i) => i.type === 'NativeLanguageLimit')
+		.reduce((n, i) => n + i.value, 0);
+	const upgrades = upgradeDocument(mapped, version, rules, { languageLimit });
+	const link = rules
+		? linkCharacter(mapped, rules, (id) => nodes.get(id))
+		: { matchedById: 0, matchedByName: 0, unmatched: [] };
+
+	let character: Character;
+	try {
+		character = parseCharacter(mapped);
+	} catch (e) {
+		throw new ImportError('The character could not be read', { cause: e });
+	}
+
+	// Books: the character's sources against the ruleset's books and enabled list.
+	const sources = character.sources.filter((s) => !s.startsWith('custom:'));
+	const bundle = rules?.bundle;
+	const known = new Set(bundle?.books.map((b) => b.code) ?? []);
+	const enabled = new Set(bundle?.enabledBooks ?? []);
+	const missingBooks = bundle
+		? sources.filter((s) => !known.has(s) || (enabled.size > 0 && !enabled.has(s)))
+		: [];
+
+	const items = new Set(itemBonuses(root, saved).map((b) => b.sourceName));
+	const fromItems = saved.filter((i) => items.has(i.sourceName));
+	const engine = engineImprovements(
+		root,
+		saved,
+		rules ? (file, nameOrId) => findAny(rules, file, nameOrId)?.node : undefined
+	);
+	const diff = diffImprovements(fromItems, engine.improvements);
+	warnings.push(...new Set(engine.warnings));
+
+	const report: ImportReport = {
+		name: character.identity.alias || character.identity.name || opts.fileName || '',
+		appVersion: text(root, 'appversion') ?? '',
+		createdVersion: text(root, 'createdversion') ?? '',
+		unmatched: link.unmatched,
+		matchedById: link.matchedById,
+		matchedByName: link.matchedByName,
+		missingBooks,
+		customData: list(root, 'customdatadirectorynames', 'directoryname')
+			.map((d) => d.t ?? '')
+			.filter(Boolean),
+		upgrades,
+		counts: docCounts(character),
+		improvements: {
+			saved: fromItems.length,
+			matched: diff.matched,
+			missing: diff.missing,
+			extra: diff.extra
+		},
+		warnings
+	};
+	const expected = savedCounts(root);
+	for (const [k, n] of Object.entries(expected))
+		if (report.counts[k] !== n)
+			warnings.push(`Read ${report.counts[k]} of ${n} ${k}; please report this file`);
+	return { character, savedImprovements: saved, report, xml };
+}
+
+function findAny(rules: RulesIndex, file: string, nameOrId: string) {
+	const sections = rules.bundle.files[file];
+	if (!sections) return undefined;
+	for (const records of Object.values(sections)) {
+		const r = records.find(
+			(x) => x.name === nameOrId || (x.id && x.id.toLowerCase() === nameOrId.toLowerCase())
+		);
+		if (r) return r;
+	}
+	return undefined;
+}
