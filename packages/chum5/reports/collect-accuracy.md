@@ -5,7 +5,7 @@ its improvements collected from the document and the ruleset, then compared with
 improvements Chummer saved for the same items. Unlike the engine accuracy report, the bonuses
 come from the current data, so items whose data changed since the file was saved differ too.
 
-**869 of 996 improvements match (87.2%).**
+**870 of 996 improvements match (87.3%).**
 
 ## Apex Predator.chum5
 
@@ -13,6 +13,7 @@ come from the current data, so items whose data changed since the file was saved
 
 - extra: BlockSpellDescriptor "Spell" from Quality
 - extra: LimitSpellCategory "Rituals" from Quality
+- extra: SkillSpecializationOption "Archery" from MartialArt
 - extra: Skill "Perception" from Bioware value=2
 - extra: Skill "Perception" from Bioware value=3
 
@@ -47,6 +48,9 @@ come from the current data, so items whose data changed since the file was saved
 - missing: LimitModifier "bc50bc6d-5b4e-4800-82cc-bff541f4e11a" from Armor value=1 (item ran no bonus)
 - missing: LimitModifier "2f6ef7c7-60d3-4761-b949-32dea8478ed0" from Armor value=1 (item ran no bonus)
 - extra: RestrictedGear from Quality value=24
+- extra: SkillSpecializationOption "Pistols" from MartialArt
+- extra: SkillSpecializationOption "Longarms" from MartialArt
+- extra: SkillSpecializationOption "Automatics" from MartialArt
 - extra: WeaponSkillAccuracy "Longarms" from Cyberware value=1
 - extra: WeaponSkillAccuracy "Longarms" from Cyberware value=1
 - extra: DisableQuality "Celerity" from Cyberware
@@ -159,6 +163,7 @@ come from the current data, so items whose data changed since the file was saved
 - extra: SkillCategoryKarmaCostMultiplier "Academic" from Quality value=50
 - extra: SkillCategorySpecializationKarmaCostMultiplier "Academic" from Quality value=50
 - extra: SkillAttribute "LOG" from Quality value=2
+- extra: SkillSpecializationOption "Gymnastics" from MartialArt
 - extra: DisableQuality "3564b678-7721-4a8d-ac79-1600cf92dc14" from Cyberware
 - extra: Skill "Perception" from Bioware value=3
 - extra: DisableQuality "Celerity" from Bioware
@@ -189,13 +194,12 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Gentle Earthquake.chum5
 
-24 of 29 matched.
+25 of 29 matched.
 
 - missing: Smartlink from Cyberware
 - missing: Attribute "AGI" from Bioware aug=2
 - missing: Attribute "STR" from Bioware aug=1
 - missing: SoftWeave from ArmorMod (item ran no bonus)
-- missing: SkillSpecializationOption "Unarmed Combat" from MartialArt (item ran no bonus)
 - extra: SpellDicePool "Heal" from Quality value=2
 - extra: Smartlink from Cyberware value=2
 - extra: DisableQuality "Celerity" from Bioware
@@ -214,6 +218,7 @@ come from the current data, so items whose data changed since the file was saved
 - extra: BlockSpellDescriptor "Spell" from Quality
 - extra: LimitSpellCategory "Rituals" from Quality
 - extra: DisableQuality "3564b678-7721-4a8d-ac79-1600cf92dc14" from Power
+- extra: SkillSpecializationOption "Unarmed Combat" from MartialArt
 - extra: UnarmedReach from MartialArtTechnique value=1
 - extra: DisableQuality "Celerity" from Cyberware
 - extra: DisableQuality "Celerity" from Cyberware
