@@ -24,6 +24,8 @@ import type { Improvement } from './improvement.ts';
 import { lifeModuleChoices, lifeModuleNode, lifeModulePrompts } from './lifemodules.ts';
 import { resolveMentorChoices } from './mentors.ts';
 import { answerPrompt, itemPrompt } from './prompts.ts';
+import { requirementParent, requirementView } from './requirement-view.ts';
+import { requirementsMet } from './requirements.ts';
 import { allGear } from './foci.ts';
 import { buildSheet, type Sheet } from './sheet.ts';
 
@@ -625,13 +627,30 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 		page: rec.page || undefined,
 		extra: cmd.extra ? String(cmd.extra).slice(0, 200) : undefined
 	};
-	// The bonus's selection (selectskill, selectattribute, selecttext) is answered by the extra.
+	const wareParent =
+		(cmd.kind === 'cyberware' || cmd.kind === 'bioware') && cmd.parentId
+			? findNested(doc.cyberware, cmd.parentId, (x) => x.children)?.item
+			: undefined;
+	// The bonus's selection (selectskill, selectattribute, selecttext) is answered by the extra,
+	// and so is the side of a limb.
+	let side: string | undefined;
 	if (cmd.kind !== 'mentorSpirit') {
-		const answer = answerPrompt(itemPrompt(node, doc, ctx.rules), rec.name, base.extra);
+		const prompt = itemPrompt(node, doc, ctx.rules, { parentSide: wareParent?.location });
+		const answer = answerPrompt(prompt, rec.name, base.extra);
 		if (typeof answer === 'string') throw new CommandError(answer);
 		base.extra = answer.extra;
+		if (prompt?.label === 'Side') {
+			side = answer.extra;
+			base.extra = undefined;
+		} else if (textOf(node, 'selectside') !== undefined) side = wareParent?.location;
 	}
 	const location = cmd.location ? String(cmd.location).slice(0, 100) : undefined;
+	// Port of SelectionShared.cs: RequirementsMetCoreAsync, as the selection forms call it.
+	const req = requirementsMet(node, requirementView(doc, ctx.rules), {
+		parent: requirementParent(doc, ctx.rules, cmd.kind, cmd.parentId),
+		location: side
+	});
+	if (!req.met) throw new CommandError(`${rec.name}: ${req.reasons.join('; ')}.`);
 	switch (cmd.kind) {
 		case 'quality': {
 			const type = textOf(node, 'category') === 'Negative' ? 'Negative' : 'Positive';
@@ -748,7 +767,7 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 				kind: cmd.kind === 'bioware' ? 'Bioware' : 'Cyberware',
 				grade,
 				rating,
-				location: cmd.extra === 'Left' || cmd.extra === 'Right' ? cmd.extra : undefined,
+				location: side,
 				includedInParent: false,
 				essenceDiscount: 0,
 				prototypeTranshuman: false,
@@ -757,9 +776,8 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 				gear: []
 			};
 			if (cmd.parentId) {
-				const parent = findNested(doc.cyberware, cmd.parentId, (x) => x.children);
-				if (!parent) throw new CommandError('Unknown parent item.');
-				parent.item.children.push({ ...w, grade: parent.item.grade });
+				if (!wareParent) throw new CommandError('Unknown parent item.');
+				wareParent.children.push({ ...w, grade: wareParent.grade });
 			} else doc.cyberware.push(w);
 			return;
 		}

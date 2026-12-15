@@ -86,7 +86,8 @@ export function skillOptions(node: XmlNodeJson, rules: RulesIndex): string[] {
 export function itemPrompt(
 	node: XmlNodeJson | undefined,
 	doc: Character,
-	rules: RulesIndex
+	rules: RulesIndex,
+	opts: { parentSide?: string } = {}
 ): ItemPrompt | undefined {
 	for (const block of ['bonus', 'firstlevelbonus']) {
 		for (const c of childNode(node, block)?.c ?? []) {
@@ -116,6 +117,11 @@ export function itemPrompt(
 			}
 		}
 	}
+	// Limbs and paired ware go on one side; parts inherit their parent's side.
+	// Port of Cyberware.cs: Create (selectside) with SelectSide.cs. CHUMMER: Chummer also forces the
+	// side when only one side meets the requirements or has a free modular mount.
+	if (childNode(node, 'selectside') && !opts.parentSide)
+		return { kind: 'choice', label: 'Side', options: ['Left', 'Right'] };
 	return undefined;
 }
 
