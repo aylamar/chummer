@@ -47,6 +47,7 @@ export interface KarmaCosts {
 	spiritFettering: number;
 	/** Each martial art technique after the first. */
 	technique: number;
+	metamagic: number;
 	/** Per point of Force to bond a focus, by focus type. */
 	foci: Record<string, number>;
 }
@@ -91,6 +92,7 @@ const DEFAULT_KARMA: KarmaCosts = {
 	spirit: 1,
 	spiritFettering: 3,
 	technique: 5,
+	metamagic: 15,
 	foci: {}
 };
 
@@ -150,11 +152,27 @@ export function buildSettings(doc: Character, rules: RulesIndex): BuildSettings 
 			spirit: kc('karmaspirit', DEFAULT_KARMA.spirit),
 			spiritFettering: kc('karmaspiritfettering', DEFAULT_KARMA.spiritFettering),
 			technique: kc('karmatechnique', DEFAULT_KARMA.technique),
+			metamagic: kc('karmametamagic', DEFAULT_KARMA.metamagic),
 			foci: Object.fromEntries(
 				Object.entries(FOCUS_KARMA_KEYS).map(([name, key]) => [name, kc(key, 1)])
 			)
 		}
 	};
+}
+
+/** Port of InitiationGrade.KarmaCost, with Chummer's default discounts. */
+export function initiationCost(
+	grade: number,
+	opts: { technomancer: boolean; group?: boolean; ordeal?: boolean; schooling?: boolean },
+	settings: BuildSettings
+): number {
+	const cost = settings.karma.initiationFlat + grade * settings.karma.initiation;
+	let multiplier = 1;
+	// CHUMMER: CharacterSettings defaults; settings.xml does not carry these percentages.
+	if (opts.group) multiplier -= 0.1;
+	if (opts.ordeal) multiplier -= opts.technomancer ? 0.2 : 0.1;
+	if (opts.schooling) multiplier -= 0.1;
+	return Math.round(cost * multiplier);
 }
 
 /** Priority letters to sum-to-ten values. */
@@ -494,6 +512,18 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 				return n + (cost ? num(cost) : 7) + Math.max(m.techniques.length - 1, 0) * k.technique;
 			}, 0)
 	);
+	// Initiation: each grade's karma, and KarmaMetamagic for each metamagic or echo after a
+	// grade's first. Port of CharacterCreate.CalculateBP.
+	spend(
+		'Initiation',
+		doc.initiationGrades.reduce(
+			(n, g) =>
+				n +
+				initiationCost(g.grade, g, settings) +
+				k.metamagic * Math.max(doc.metamagics.filter((m) => m.grade === g.grade).length - 1, 0),
+			0
+		)
+	);
 	// Foci and spirits. Port of CharacterCreate.CalculateBP.
 	const gearById = new Map(allGear(doc).map((g) => [g.id, g]));
 	spend(
@@ -545,6 +575,16 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	const proto = sheet.prototypeTranshuman;
 	if (proto && proto.used > proto.max)
 		problems.push(`Prototype transhuman ware uses ${proto.used} essence, more than ${proto.max}.`);
+	// Port of CharacterCareer.cmdAddMetamagic_Click: the grade may not pass Magic (or Resonance).
+	for (const technomancer of [false, true]) {
+		const grade = doc.initiationGrades.filter((g) => g.technomancer === technomancer).length;
+		const abbrev = technomancer ? 'RES' : 'MAG';
+		const limit = sheet.specialAttributes.find((a) => a.abbrev === abbrev)?.value ?? 0;
+		if (grade > limit)
+			problems.push(
+				`${technomancer ? 'Submersion' : 'Initiation'} grade ${grade} is higher than ${abbrev} ${limit}.`
+			);
+	}
 	const pp = sheet.magic?.powerPoints;
 	if (pp && pp.used > pp.available)
 		problems.push(`Adept powers use ${pp.used} power points, more than ${pp.available}.`);

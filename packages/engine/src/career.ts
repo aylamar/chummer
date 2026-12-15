@@ -6,7 +6,14 @@
 import { allGear, focusBindingKarma } from './foci.ts';
 import type { RulesIndex } from '@chummer/data';
 import { childNode, numberOf, textOf } from '@chummer/data';
-import { buildSettings, nuyenOfItems, type BuildCheck, type BuildSettings } from './build.ts';
+import {
+	buildSettings,
+	initiationCost,
+	nuyenOfItems,
+	type BuildCheck,
+	type BuildSettings
+} from './build.ts';
+export { initiationCost } from './build.ts';
 import type { AttributeName, Character } from './character.ts';
 import { collectImprovements } from './collect.ts';
 import { valueOf } from './improvement.ts';
@@ -35,6 +42,8 @@ export type CareerCommand =
 	| { type: 'takeQuality'; name: string; sourceId?: string; extra?: string }
 	/** Remove a quality: buying off a negative one costs karma. */
 	| { type: 'removeQuality'; id: string }
+	/** Add a metamagic (or echo) to an initiation (or submersion) grade, given as parentId. */
+	| { type: 'learnMetamagic'; name: string; sourceId?: string; parentId: string }
 	/** Pay another month of a lifestyle. */
 	| { type: 'payLifestyle'; id: string }
 	| { type: 'initiate'; group?: boolean; ordeal?: boolean; schooling?: boolean }
@@ -79,21 +88,6 @@ export function balances(doc: Character): { karma: number; nuyen: number; karmaE
 	return { karma, nuyen: Math.round(nuyen * 100) / 100, karmaEarned };
 }
 
-/** Port of InitiationGrade.KarmaCost, with Chummer's default discounts. */
-export function initiationCost(
-	grade: number,
-	opts: { technomancer: boolean; group?: boolean; ordeal?: boolean; schooling?: boolean },
-	settings: BuildSettings
-): number {
-	const cost = settings.karma.initiationFlat + grade * settings.karma.initiation;
-	let multiplier = 1;
-	// CHUMMER: CharacterSettings defaults; settings.xml does not carry these percentages.
-	if (opts.group) multiplier -= 0.1;
-	if (opts.ordeal) multiplier -= opts.technomancer ? 0.2 : 0.1;
-	if (opts.schooling) multiplier -= 0.1;
-	return Math.round(cost * multiplier);
-}
-
 /** Upgrade costs of the character's attributes and skills, or -1 at the maximum. */
 export interface UpgradeCosts {
 	attributes: Record<string, number>;
@@ -104,6 +98,8 @@ export interface UpgradeCosts {
 	complexForm: number;
 	/** KarmaTechnique: a martial art technique after the style's first. */
 	technique: number;
+	/** KarmaMetamagic: a metamagic or echo after a grade's first. */
+	metamagic: number;
 	/** Karma to buy off each negative quality, by id. */
 	buyOff: Record<string, number>;
 	initiation: number;
@@ -155,6 +151,7 @@ export function upgradeCosts(doc: Character, sheet: Sheet, rules: RulesIndex): U
 		spell: k.spell,
 		complexForm: k.newComplexForm,
 		technique: k.technique,
+		metamagic: k.metamagic,
 		buyOff: Object.fromEntries(
 			doc.qualities
 				.filter((q) => q.type === 'Negative')
@@ -227,7 +224,8 @@ const UNDO_KIND: Record<string, Extract<Command, { type: 'removeItem' }>['kind']
 	AddComplexForm: 'complexForm',
 	AddMartialArt: 'martialArt',
 	AddMartialArtTechnique: 'technique',
-	AddQuality: 'quality'
+	AddQuality: 'quality',
+	AddMetamagic: 'metamagic'
 };
 
 /**
@@ -496,6 +494,30 @@ export function applyCareerCommand(
 			}
 			return next;
 		}
+		case 'learnMetamagic': {
+			const grade = doc.initiationGrades.find((g) => g.id === career.parentId);
+			const ids: string[] = [];
+			const next = applyCommand(
+				doc,
+				{
+					type: 'addItem',
+					kind: grade?.technomancer ? 'echo' : 'metamagic',
+					name: career.name,
+					sourceId: career.sourceId,
+					parentId: career.parentId
+				},
+				{ ...ctx, newId: () => (ids[ids.length] = ctx.newId()) }
+			);
+			const m = next.metamagics.find((x) => x.id === ids[0])!;
+			if (m.paidWithKarma)
+				spend(next, ctx, {
+					type: 'Karma',
+					cost: buildSettings(doc, rules).karma.metamagic,
+					reason: `${m.kind === 'Echo' ? 'Echo' : 'Metamagic'} ${m.name}`,
+					undo: { kind: 'AddMetamagic', objectId: m.id }
+				});
+			return next;
+		}
 		case 'payLifestyle': {
 			// Port of Equipment/Lifestyle.cs: BuyExtraMonth.
 			const l = doc.lifestyles.find((x) => x.id === career.id);
@@ -543,6 +565,12 @@ export function applyCareerCommand(
 				throw new CommandError('Only awakened or emerged characters can initiate.');
 			const technomancer = doc.resEnabled && !doc.magEnabled;
 			const grade = doc.initiationGrades.filter((g) => g.technomancer === technomancer).length + 1;
+			// Port of CharacterCareer.cmdAddMetamagic_Click: the grade may not pass MAG (or RES).
+			const abbrev = technomancer ? 'RES' : 'MAG';
+			const limit =
+				sheetOf(doc, rules).specialAttributes.find((a) => a.abbrev === abbrev)?.value ?? 0;
+			if (grade > limit)
+				throw new CommandError(`Grade ${grade} would be higher than ${abbrev} ${limit}.`);
 			const cost = initiationCost(grade, { technomancer, ...career }, buildSettings(doc, rules));
 			const id = ctx.newId();
 			spend(doc, ctx, {

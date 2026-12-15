@@ -186,7 +186,6 @@ describe.skipIf(!haveCharacters)('less common edit commands', () => {
 				{ type: 'setSkillGroup', name: 'Firearms', karma: 2 },
 				{ type: 'addKnowledgeSkill', name: 'Seattle', kind: 'Street' },
 				{ type: 'addSpecialization', skill: 'Seattle', name: 'Redmond' },
-				{ type: 'addItem', kind: 'metamagic', name: 'Improved Astral Form' },
 				{ type: 'addItem', kind: 'vehicle', name: 'Dodge Scoot (Scooter)' },
 				{ type: 'addItem', kind: 'gear', name: 'Fake SIN', rating: 3, qty: 2, extra: 'Jane Roe' },
 				{ type: 'addItem', kind: 'cyberware', name: 'Obvious Full Arm', extra: 'Left' },
@@ -197,7 +196,6 @@ describe.skipIf(!haveCharacters)('less common edit commands', () => {
 		expect(doc.metatype.metavariant?.name).toBe('Dryad');
 		expect(doc.skillGroups[0]).toMatchObject({ name: 'Firearms', karma: 2 });
 		expect(doc.knowledgeSkills[0]!.specializations[0]!.name).toBe('Redmond');
-		expect(doc.metamagics[0]!.name).toBe('Improved Astral Form');
 		expect(doc.vehicles[0]!.name).toBe('Dodge Scoot (Scooter)');
 		expect(doc.gear[0]).toMatchObject({ rating: 3, qty: 2 });
 		const arm = doc.cyberware[0]!;

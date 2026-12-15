@@ -521,4 +521,35 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 			applyCareerCommand(again, { type: 'undoExpense', index: again.expenses.length - 1 }, ctx)
 		).toThrow(CommandError);
 	});
+
+	it('adds metamagics to a grade, the second one for karma, and stops grades at Magic', () => {
+		let doc = applyCareerCommands(
+			mage(),
+			[{ type: 'addExpense', kind: 'Karma', amount: 1000, reason: 'Run' }, { type: 'initiate' }],
+			ctx
+		);
+		const grade = doc.initiationGrades[0]!;
+		const start = balances(doc).karma;
+		const learn = (name: string) =>
+			(doc = applyCareerCommand(doc, { type: 'learnMetamagic', name, parentId: grade.id }, ctx));
+		learn('Improved Astral Form');
+		expect(balances(doc).karma).toBe(start);
+		learn('Noble Sacrifice');
+		expect(balances(doc).karma).toBe(start - 15);
+		expect(doc.expenses.at(-1)).toMatchObject({
+			reason: 'Metamagic Noble Sacrifice',
+			undo: { kind: 'AddMetamagic' }
+		});
+		doc = applyCareerCommand(doc, { type: 'undoExpense', index: doc.expenses.length - 1 }, ctx);
+		expect(doc.metamagics.map((m) => m.name)).toEqual(['Improved Astral Form']);
+		// Creation-only grade commands are refused in play.
+		expect(() => applyCareerCommand(doc, { type: 'addInitiationGrade' }, ctx)).toThrow(
+			CommandError
+		);
+		const magic = sheetOf(doc).specialAttributes.find((a) => a.abbrev === 'MAG')!.value;
+		for (let g = 2; g <= magic; g++) doc = applyCareerCommand(doc, { type: 'initiate' }, ctx);
+		expect(() => applyCareerCommand(doc, { type: 'initiate' }, ctx)).toThrow(
+			`Grade ${magic + 1} would be higher than MAG ${magic}.`
+		);
+	});
 });

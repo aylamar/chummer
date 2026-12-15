@@ -269,4 +269,103 @@ describe.skipIf(!haveCharacters)('checkBuild', () => {
 		);
 		expect(spent(removed)).toBe(7);
 	});
+
+	it('charges initiation grades and metamagics after a grade first', () => {
+		const mage = applyCommands(
+			newCharacter({ buildMethod: 'Priority', metatype: human }),
+			[
+				{ type: 'setPriority', category: 'special', value: 'A' },
+				{ type: 'setTalent', talent: 'Magician' },
+				{ type: 'addInitiationGrade' },
+				{ type: 'addInitiationGrade', group: true }
+			],
+			ctx
+		);
+		const [one, two] = mage.initiationGrades;
+		expect([one!.grade, two!.grade]).toEqual([1, 2]);
+		const meta = (name: string, parentId = one!.id): Command => ({
+			type: 'addItem',
+			kind: 'metamagic',
+			name,
+			parentId
+		});
+		const spent = (doc: Character) =>
+			check(doc).karmaSpent.find((i) => i.label === 'Initiation')?.karma ?? 0;
+		// Grade 1: 10 + 3; grade 2 in a group: (10 + 6) * 0.9.
+		expect(spent(mage)).toBe(13 + 14);
+		const withMeta = applyCommands(
+			mage,
+			[meta('Improved Astral Form'), meta('Noble Sacrifice')],
+			ctx
+		);
+		expect(withMeta.metamagics.map((m) => [m.grade, m.paidWithKarma])).toEqual([
+			[1, false],
+			[1, true]
+		]);
+		expect(spent(withMeta)).toBe(27 + 15);
+		expect(() => applyCommands(mage, [meta('Power Point')], ctx)).toThrow(
+			'Power Point is not for magicians.'
+		);
+		expect(() => applyCommands(mage, [meta('Improved Astral Form', 'nope')], ctx)).toThrow(
+			'Pick the initiation grade to add it to.'
+		);
+		// Taking back the top grade drops its metamagics.
+		const back = applyCommands(
+			withMeta,
+			[meta('Reckless Necro Conjuring', two!.id), { type: 'removeInitiationGrade' }],
+			ctx
+		);
+		expect(back.initiationGrades).toHaveLength(1);
+		expect(back.metamagics.map((m) => m.name)).toEqual(['Improved Astral Form', 'Noble Sacrifice']);
+		expect(() =>
+			applyCommands(
+				back,
+				[{ type: 'removeInitiationGrade' }, { type: 'removeInitiationGrade' }],
+				ctx
+			)
+		).toThrow('There is no grade to take back.');
+		// The grade may not pass Magic.
+		const many = applyCommands(
+			mage,
+			Array.from({ length: 5 }, () => ({ type: 'addInitiationGrade' }) as Command),
+			ctx
+		);
+		expect(text(many)).toContain('Initiation grade 7 is higher than MAG 6.');
+		expect(() =>
+			applyCommands(
+				newCharacter({ buildMethod: 'Karma', metatype: human }),
+				[{ type: 'addInitiationGrade' }],
+				ctx
+			)
+		).toThrow('Only awakened characters can initiate.');
+		// Technomancers submerge and take echoes.
+		const techno = applyCommands(
+			newCharacter({ buildMethod: 'Priority', metatype: human }),
+			[
+				{ type: 'setPriority', category: 'special', value: 'A' },
+				{ type: 'setTalent', talent: 'Technomancer' },
+				{ type: 'addInitiationGrade', technomancer: true }
+			],
+			ctx
+		);
+		const echo = applyCommands(
+			techno,
+			[
+				{
+					type: 'addItem',
+					kind: 'echo',
+					name: 'NeuroFilter',
+					parentId: techno.initiationGrades[0]!.id
+				}
+			],
+			ctx
+		);
+		expect(echo.metamagics[0]).toMatchObject({ kind: 'Echo', grade: 1, paidWithKarma: false });
+		expect(() => applyCommands(techno, [{ type: 'addInitiationGrade' }], ctx)).toThrow(
+			'Only awakened characters can initiate.'
+		);
+		expect(() =>
+			applyCommands(mage, [{ type: 'addInitiationGrade', technomancer: true }], ctx)
+		).toThrow('Only emerged characters can submerge.');
+	});
 });

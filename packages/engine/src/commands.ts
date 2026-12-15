@@ -75,6 +75,7 @@ export const ITEM_LISTS = {
 	technique: 'martialArts',
 	martialArt: 'martialArts',
 	metamagic: 'metamagics',
+	echo: 'metamagics',
 	mentorSpirit: 'mentorSpirits'
 } as const satisfies Partial<Record<ItemKind, keyof Character>>;
 export type ListKind = keyof typeof ITEM_LISTS;
@@ -128,6 +129,16 @@ export type Command =
 			prototypeTranshuman?: boolean;
 	  }
 	| { type: 'removeItem'; kind: ListKind; id: string }
+	/** Initiate (or submerge) at creation; career mode pays with the 'initiate' command. */
+	| {
+			type: 'addInitiationGrade';
+			technomancer?: boolean;
+			group?: boolean;
+			ordeal?: boolean;
+			schooling?: boolean;
+	  }
+	/** Take back the highest grade, with its metamagics or echoes. */
+	| { type: 'removeInitiationGrade'; technomancer?: boolean }
 	| { type: 'setTradition'; name: string }
 	/** Life module build: add a module or one of its versions by id. `choice` answers its prompt. */
 	| { type: 'addLifeModule'; id: string; choice?: string }
@@ -181,8 +192,20 @@ const RECORD_KIND: Record<ListKind, ItemKind> = {
 	technique: 'technique',
 	martialArt: 'martialArt',
 	metamagic: 'metamagic',
+	echo: 'echo',
 	mentorSpirit: 'mentorSpirit'
 };
+
+/**
+ * Whether a metamagic suits the character: magicians who are not adepts see only those for
+ * magicians, and adepts who are not magicians only those for adepts. Port of
+ * SelectMetamagic.BuildMetamagicList.
+ * CHUMMER: MetamagicLimit improvements, which narrow a grade's list, are not applied yet.
+ */
+export function metamagicAllowed(doc: Character, node: XmlNodeJson | undefined): boolean {
+	if (!doc.magEnabled || doc.magician === doc.adept) return true;
+	return textOf(node, doc.magician ? 'magician' : 'adept') === 'True';
+}
 
 /** Talent picks and the switches they turn on. */
 const TALENT_FLAGS: Record<string, Partial<Character>> = {
@@ -393,6 +416,39 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 		case 'addLifeModule':
 			addLifeModule(doc, cmd, ctx);
 			break;
+		case 'addInitiationGrade': {
+			const technomancer = !!cmd.technomancer;
+			if (technomancer ? !doc.resEnabled : !doc.magEnabled)
+				throw new CommandError(
+					technomancer
+						? 'Only emerged characters can submerge.'
+						: 'Only awakened characters can initiate.'
+				);
+			doc.initiationGrades.push({
+				id: ctx.newId(),
+				grade: doc.initiationGrades.filter((g) => g.technomancer === technomancer).length + 1,
+				technomancer,
+				group: !!cmd.group,
+				ordeal: !!cmd.ordeal,
+				schooling: !!cmd.schooling
+			});
+			return doc;
+		}
+		case 'removeInitiationGrade': {
+			const technomancer = !!cmd.technomancer;
+			const top = doc.initiationGrades
+				.filter((g) => g.technomancer === technomancer)
+				.reduce<Character['initiationGrades'][number] | undefined>(
+					(a, g) => (!a || g.grade > a.grade ? g : a),
+					undefined
+				);
+			if (!top) throw new CommandError('There is no grade to take back.');
+			doc.initiationGrades = doc.initiationGrades.filter((g) => g !== top);
+			doc.metamagics = doc.metamagics.filter(
+				(m) => m.grade !== top.grade || (m.kind === 'Echo') !== technomancer
+			);
+			return doc;
+		}
 		case 'removeItem': {
 			const found = findItem(doc, cmd.kind, cmd.id);
 			if (!found) throw new CommandError('Unknown item.');
@@ -812,8 +868,30 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 			return;
 		}
 		case 'metamagic':
-			doc.metamagics.push({ ...base, kind: 'Metamagic', grade: 0, paidWithKarma: true });
+		case 'echo': {
+			// Port of CharacterCareer.tsMetamagicAddMetamagic_Click: a metamagic (or echo) belongs to
+			// an initiation (or submersion) grade; one a grade comes free, more cost KarmaMetamagic.
+			const echo = cmd.kind === 'echo';
+			const grade = doc.initiationGrades.find((g) => g.id === cmd.parentId);
+			if (!grade || grade.technomancer !== echo)
+				throw new CommandError(
+					echo
+						? 'Pick the submersion grade to add it to.'
+						: 'Pick the initiation grade to add it to.'
+				);
+			if (!echo && !metamagicAllowed(doc, node))
+				throw new CommandError(`${rec.name} is not for ${doc.adept ? 'adepts' : 'magicians'}.`);
+			const paidWithKarma =
+				doc.metamagics.some((m) => m.grade === grade.grade) ||
+				doc.spells.some((x) => x.grade === grade.grade && grade.grade > 0);
+			doc.metamagics.push({
+				...base,
+				kind: echo ? 'Echo' : 'Metamagic',
+				grade: grade.grade,
+				paidWithKarma
+			});
 			return;
+		}
 		case 'mentorSpirit': {
 			// Port of AddImprovementCollection.selectmentorspirit and selectparagon: the Mentor Spirit
 			// (or Paragon) quality picks the mentor, and the quality's extra names it.
