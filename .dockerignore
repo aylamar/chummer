@@ -1,6 +1,6 @@
 **/node_modules
 **/.svelte-kit
-**/build
+apps/web/build
 **/coverage
 **/test-results
 **/playwright-report
@@ -9,3 +9,4 @@
 .git
 .env
 **/.env
+backups

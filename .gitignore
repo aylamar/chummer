@@ -9,3 +9,6 @@ test-results
 playwright-report
 *.tsbuildinfo
 .DS_Store
+
+# Self-hosting backups
+/backups/
