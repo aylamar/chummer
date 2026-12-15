@@ -9,3 +9,4 @@ import './handlers/index.ts';
 export * from './compare.ts';
 export * from './attributes.ts';
 export * from './limbs.ts';
+export * from './skills.ts';
