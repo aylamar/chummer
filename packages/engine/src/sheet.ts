@@ -3,6 +3,7 @@
 // rules records and the improvements. Ties together computeAttribute, computeSkill,
 // computeDerived and wareEssence the way Chummer's Character class does.
 import { armorCapacityRemaining } from './capacity.ts';
+import { valueToDec } from './bonus.ts';
 import { evaluate, needsEvaluation, processFixedValues } from '@chummer/expr';
 import {
 	childNode,
@@ -16,7 +17,13 @@ import {
 import { computeAttribute, type AttributeValues } from './attributes.ts';
 import type { Character, Cyberware, Gear, Weapon } from './character.ts';
 import { computeDerived, type ArmorInput, type DerivedValues } from './derived.ts';
-import { wareEssence, type WareEssence, type EssenceSettings } from './essence.ts';
+import {
+	roundAwayFromZero,
+	wareEssence,
+	wareEssencePrototypeInvariant,
+	type WareEssence,
+	type EssenceSettings
+} from './essence.ts';
 import { valueOf, type Improvement } from './improvement.ts';
 import { cyberlimbTotals, type LimbWare } from './limbs.ts';
 import { computeSkill, type SkillValues } from './skills.ts';
@@ -180,6 +187,8 @@ export interface Sheet {
 	streetCred: number;
 	notoriety: number;
 	publicAwareness: number;
+	/** Prototype transhuman essence: the most the character may have, and what its ware uses. */
+	prototypeTranshuman?: { max: number; used: number };
 	attributes: SheetAttribute[];
 	specialAttributes: SheetAttribute[];
 	derived: DerivedValues;
@@ -462,6 +471,24 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	};
 	const essenceCtx = { improvements: list, created, attributeTotal: attrTotal, settings };
 	const essenceOf = (w: Cyberware) => wareEssence(toEssence(w), essenceCtx);
+	// Port of Character.cs: PrototypeTranshuman (from ImprovementManager's PrototypeTranshuman case)
+	// and PrototypeTranshumanEssenceUsed.
+	const protoImprovements = list.filter((i) => i.type === 'PrototypeTranshuman' && i.enabled);
+	const protoMax = protoImprovements.some((i) => !i.improvedName)
+		? 1
+		: protoImprovements.reduce((n, i) => n + valueToDec(i.improvedName, i.rating), 0);
+	const prototypeTranshuman =
+		protoImprovements.length > 0
+			? {
+					max: protoMax,
+					used: roundAwayFromZero(
+						doc.cyberware
+							.filter((w) => w.prototypeTranshuman)
+							.reduce((n, w) => n + wareEssencePrototypeInvariant(toEssence(w), essenceCtx), 0),
+						settings?.essenceDecimals ?? 2
+					)
+				}
+			: undefined;
 	const cyberware = doc.cyberware.map(function sheetWare(w: Cyberware): SheetWare {
 		const node = ware(w).node;
 		return {
@@ -887,6 +914,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		karma: sum('Karma'),
 		nuyen: sum('Nuyen'),
 		essence: derived.essence,
+		prototypeTranshuman,
 		streetCred: doc.streetCred,
 		notoriety: doc.notoriety,
 		publicAwareness: doc.publicAwareness,

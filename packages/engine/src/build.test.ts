@@ -165,4 +165,46 @@ describe.skipIf(!haveCharacters)('checkBuild', () => {
 		expect(t).toContain('Positive metagenic qualities cost 32 karma, more than 30.');
 		expect(t).not.toContain('Positive qualities cost');
 	});
+
+	it('limits prototype transhuman essence', () => {
+		const start = applyCommands(
+			newCharacter({ buildMethod: 'Karma', metatype: human }),
+			[
+				{ type: 'addItem', kind: 'quality', name: 'Prototype Transhuman', extra: 'Wanted' },
+				{ type: 'addItem', kind: 'cyberware', name: 'Obvious Full Arm', extra: 'Left' },
+				{ type: 'addItem', kind: 'cyberware', name: 'Obvious Full Arm', extra: 'Right' }
+			],
+			ctx
+		);
+		const [left, right] = start.cyberware;
+		const proto = (id: string): Command => ({
+			type: 'updateItem',
+			kind: 'cyberware',
+			id,
+			prototypeTranshuman: true
+		});
+		const one = applyCommands(start, [proto(left!.id)], ctx);
+		const { improvements } = collectImprovements(one, rules);
+		const sheet = buildSheet(one, { rules, improvements });
+		expect(sheet.prototypeTranshuman).toEqual({ max: 1, used: 1 });
+		expect(sheet.essence).toBe(5);
+		expect(text(one)).not.toContain('Prototype transhuman');
+		expect(text(one, [proto(right!.id)])).toContain(
+			'Prototype transhuman ware uses 2 essence, more than 1.'
+		);
+		expect(() => applyCommands({ ...one, created: true }, [proto(right!.id)], ctx)).toThrow(
+			'Prototype transhuman is set during creation.'
+		);
+		const withHand = applyCommands(
+			one,
+			[{ type: 'addItem', kind: 'cyberware', name: 'Obvious Hand, Modular', parentId: left!.id }],
+			ctx
+		);
+		const hand = withHand.cyberware[0]!.children.at(-1)!;
+		expect(() => applyCommands(withHand, [proto(hand.id)], ctx)).toThrow(
+			'Only whole pieces of ware can be prototype transhuman.'
+		);
+		const none = buildSheet(start, { rules, improvements: [] });
+		expect(none.prototypeTranshuman).toBeUndefined();
+	});
 });

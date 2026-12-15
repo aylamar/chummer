@@ -437,7 +437,7 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	let metagenicNegative = 0;
 	for (const q of doc.qualities) {
 		if (q.free || !q.contributesToBP || q.type === 'LifeModule') continue;
-		if (q.origin !== 'Selected' && q.origin !== 'LifeModule') continue;
+		if (!['Selected', 'LifeModule', 'Improvement'].includes(q.origin)) continue;
 		const node = record('quality', q);
 		const karma = num(textOf(node, 'karma')) * k.quality;
 		if (karma >= 0) positive += karma;
@@ -523,6 +523,10 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	const multiSpec = doc.skills.filter((s) => s.specializations.length > 1).map((s) => s.name);
 	if (multiSpec.length)
 		problems.push(`Only one specialization per skill at creation: ${multiSpec.join(', ')}.`);
+	// Port of CharacterCreate.cs: ValidateCharacter (Message_OverPrototypeLimit).
+	const proto = sheet.prototypeTranshuman;
+	if (proto && proto.used > proto.max)
+		problems.push(`Prototype transhuman ware uses ${proto.used} essence, more than ${proto.max}.`);
 	const pp = sheet.magic?.powerPoints;
 	if (pp && pp.used > pp.available)
 		problems.push(`Adept powers use ${pp.used} power points, more than ${pp.available}.`);
