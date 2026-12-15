@@ -71,7 +71,16 @@
 							<ul>
 								{#each group.list as q (q.id)}
 									<li class="flex justify-between gap-2 py-0.5">
-										<span>{q.name}{q.extra ? ` (${q.extra})` : ''}</span>
+										<span>
+											<span class={q.suppressedBy ? 'text-muted-foreground line-through' : ''}>
+												{q.name}{q.extra ? ` (${q.extra})` : ''}
+											</span>
+											{#if q.suppressedBy}
+												<span class="block text-xs text-muted-foreground">
+													Suppressed by {q.suppressedBy}
+												</span>
+											{/if}
+										</span>
 										<span class="text-muted-foreground">{q.source} {q.page}</span>
 									</li>
 								{/each}
