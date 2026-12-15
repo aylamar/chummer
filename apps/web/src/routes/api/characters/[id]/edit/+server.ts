@@ -28,7 +28,8 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 			build: r.build,
 			career: r.career,
 			startingNuyen: r.startingNuyen,
-			spiritOptions: r.spiritOptions
+			spiritOptions: r.spiritOptions,
+			wareGrades: r.wareGrades
 		});
 	} catch (e) {
 		if (e instanceof EditError)

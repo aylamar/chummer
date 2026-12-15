@@ -51,7 +51,10 @@
 	let tab = $state('Basics');
 	let grade = $state('Standard');
 	let pickTradition = $state(false);
-	const GRADES = ['Standard', 'Alphaware', 'Used'];
+	const GRADES = $derived(
+		editor.wareGrades.cyberware.length ? editor.wareGrades.cyberware : ['Standard']
+	);
+	const bioGrade = $derived(editor.wareGrades.bioware.includes(grade) ? grade : 'Standard');
 
 	const essence = (id: string) => {
 		const find = (list: typeof sheet.cyberware): number | undefined => {
@@ -301,7 +304,7 @@
 					}))}
 				/>
 				<div class="flex items-center justify-end gap-2 text-sm">
-					<label for="grade">Grade for new cyberware</label>
+					<label for="grade">Grade for new ware</label>
 					<select id="grade" bind:value={grade} class="h-9 rounded-md border bg-background px-2">
 						{#each GRADES as g (g)}<option value={g}>{g}</option>{/each}
 					</select>
@@ -311,7 +314,7 @@
 					title="Cyberware"
 					kind="cyberware"
 					addLabel="Add cyberware"
-					extra={() => ({ grade })}
+					extra={() => ({ grade: GRADES.includes(grade) ? grade : GRADES[0] })}
 					child={{ kind: 'cyberware', label: 'Part' }}
 					rows={doc.cyberware
 						.filter((w) => w.kind === 'Cyberware')
@@ -338,7 +341,7 @@
 					title="Bioware"
 					kind="bioware"
 					addLabel="Add bioware"
-					extra={() => ({ grade: grade === 'Alphaware' ? 'Alphaware' : grade })}
+					extra={() => ({ grade: bioGrade })}
 					rows={doc.cyberware
 						.filter((w) => w.kind === 'Bioware')
 						.map((w) => ({

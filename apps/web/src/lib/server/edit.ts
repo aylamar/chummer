@@ -13,6 +13,8 @@ import {
 	startingNuyenOptions,
 	spiritOptions,
 	upgradeCosts,
+	wareGrades,
+	buildSettings,
 	type AnyCommand,
 	type UpgradeCosts,
 	BUILD_METHODS,
@@ -61,6 +63,25 @@ export interface EditResult {
 	startingNuyen: ReturnType<typeof startingNuyenOptions> | null;
 	/** Spirit or sprite types the character can bind or register. */
 	spiritOptions: ReturnType<typeof spiritOptions> | null;
+	/** Grades the character may pick for new cyberware and bioware. */
+	wareGrades: WareGrades;
+}
+
+export interface WareGrades {
+	cyberware: string[];
+	bioware: string[];
+}
+
+function wareGradeOptions(
+	doc: Character,
+	rules: RulesIndex,
+	improvements: Parameters<typeof wareGrades>[3]
+): WareGrades {
+	const banned = buildSettings(doc, rules).bannedGrades;
+	return {
+		cyberware: wareGrades(doc, 'cyberware', rules, improvements, { banned }),
+		bioware: wareGrades(doc, 'bioware', rules, improvements, { banned })
+	};
 }
 
 /** What finishing creation needs: the starting nuyen dice result and the lifestyle rolled for. */
@@ -135,7 +156,8 @@ export async function loadForEdit(
 		build: doc.created ? null : checkBuild(doc, { rules, improvements, sheet }),
 		career: careerState(doc, sheet, rules),
 		startingNuyen: nuyenState(doc, rules),
-		spiritOptions: spiritOptions(doc, rules)
+		spiritOptions: spiritOptions(doc, rules),
+		wareGrades: wareGradeOptions(doc, rules, improvements)
 	};
 }
 
@@ -218,6 +240,7 @@ export async function editCharacter(
 		build,
 		career: careerState(doc, sheet, rules),
 		startingNuyen: nuyenState(doc, rules),
-		spiritOptions: spiritOptions(doc, rules)
+		spiritOptions: spiritOptions(doc, rules),
+		wareGrades: wareGradeOptions(doc, rules, improvements)
 	};
 }
