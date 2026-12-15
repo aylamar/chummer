@@ -59,7 +59,7 @@ export interface EditResult {
 	career: CareerState | null;
 	/** Lifestyles the starting nuyen roll can use, while the character is in creation. */
 	startingNuyen: ReturnType<typeof startingNuyenOptions> | null;
-	/** Spirit or sprite types the character can bind or register, while in creation. */
+	/** Spirit or sprite types the character can bind or register. */
 	spiritOptions: ReturnType<typeof spiritOptions> | null;
 }
 
@@ -135,7 +135,7 @@ export async function loadForEdit(
 		build: doc.created ? null : checkBuild(doc, { rules, improvements, sheet }),
 		career: careerState(doc, sheet, rules),
 		startingNuyen: nuyenState(doc, rules),
-		spiritOptions: doc.created ? null : spiritOptions(doc, rules)
+		spiritOptions: spiritOptions(doc, rules)
 	};
 }
 
@@ -218,6 +218,6 @@ export async function editCharacter(
 		build,
 		career: careerState(doc, sheet, rules),
 		startingNuyen: nuyenState(doc, rules),
-		spiritOptions: doc.created ? null : spiritOptions(doc, rules)
+		spiritOptions: spiritOptions(doc, rules)
 	};
 }

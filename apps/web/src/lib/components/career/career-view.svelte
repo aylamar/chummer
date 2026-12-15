@@ -5,6 +5,8 @@
 	import { cn } from '#lib/utils.ts';
 	import { Editor, type EditorState, type PickedRecord } from '../build/editor.svelte.ts';
 	import RecordPicker from '../build/record-picker.svelte';
+	import FociSection from '../build/foci-section.svelte';
+	import SpiritsSection from '../build/spirits-section.svelte';
 
 	let { initial }: { initial: EditorState } = $props();
 	// svelte-ignore state_referenced_locally
@@ -214,6 +216,8 @@
 						</ul>
 					</section>
 				{/if}
+				{#if doc.magician || doc.technomancer}<SpiritsSection {editor} />{/if}
+				{#if doc.magEnabled}<FociSection {editor} />{/if}
 			</div>
 		{:else if tab === 'Buy'}
 			<div class="grid grid-cols-2 gap-2">

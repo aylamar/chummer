@@ -3,6 +3,7 @@
 // undo it. Ports the career-mode parts of Chummer/Backend: the UpgradeKarmaCost properties of
 // Attributes/Attribute.Core.cs, Skills/Skill.cs, Skills/KnowledgeSkill.cs and Skills/SkillGroup.cs,
 // Uniques/InitiationGrade.cs: KarmaCost, and the ExpenseLogEntry undo records.
+import { allGear, focusBindingKarma } from './foci.ts';
 import type { RulesIndex } from '@chummer/data';
 import { numberOf, textOf } from '@chummer/data';
 import { buildSettings, nuyenOfItems, type BuildCheck, type BuildSettings } from './build.ts';
@@ -22,6 +23,7 @@ export type CareerCommand =
 	/** Buy an item with nuyen; the item is an addItem command. */
 	| { type: 'buy'; item: Extract<Command, { type: 'addItem' }> }
 	| { type: 'initiate'; group?: boolean; ordeal?: boolean; schooling?: boolean }
+	| { type: 'bondFocus'; gearId: string }
 	| { type: 'undoExpense'; index: number };
 
 /** Edit commands that cost nothing and may be used in career mode as they are. */
@@ -33,7 +35,12 @@ export const FREE_CAREER_COMMANDS = [
 	'updateContact',
 	'removeContact',
 	'addKnowledgeSkill',
-	'setTradition'
+	'setTradition',
+	// Summoning and binding in play cost services and reagents, not karma.
+	'addSpirit',
+	'updateSpirit',
+	'removeSpirit',
+	'unbondFocus'
 ] as const satisfies readonly Command['type'][];
 
 export type AnyCommand = Command | CareerCommand;
@@ -367,6 +374,18 @@ export function applyCareerCommand(
 			});
 			return doc;
 		}
+		case 'bondFocus': {
+			// Port of CharacterCareer's focus bonding: the binding karma becomes a BindFocus expense.
+			const next = applyCommand(doc, { type: 'bondFocus', gearId: career.gearId }, ctx);
+			const gear = allGear(next).find((g) => g.id === career.gearId)!;
+			spend(next, ctx, {
+				type: 'Karma',
+				cost: focusBindingKarma(gear, buildSettings(doc, rules).karma.foci),
+				reason: `Bond ${gear.name}`,
+				undo: { kind: 'BindFocus', objectId: gear.id }
+			});
+			return next;
+		}
 		case 'undoExpense': {
 			const entry = doc.expenses[career.index];
 			if (!entry?.undo) throw new CommandError('That entry cannot be undone.');
@@ -398,6 +417,11 @@ export function applyCareerCommand(
 					const g = doc.skillGroups.find((x) => x.name === objectId);
 					if (!g?.karma) throw cannot();
 					g.karma -= 1;
+					break;
+				}
+				case 'BindFocus': {
+					if (!doc.foci.some((f) => f.gearId === objectId)) throw cannot();
+					doc = applyCommand(doc, { type: 'unbondFocus', gearId: objectId }, ctx);
 					break;
 				}
 				case 'ImproveInitiateGrade': {

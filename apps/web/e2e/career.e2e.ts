@@ -54,4 +54,15 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	await expect(nuyen).toHaveText('8,355¥');
 	await page.getByRole('tab', { name: 'Log' }).click();
 	await expect(page.getByTestId('expense-log')).toContainText('Purchased Armor Vest');
+
+	// Spirits bind for free in play.
+	await page.getByRole('tab', { name: 'Magic' }).click();
+	const spirits = page.getByTestId('spirits');
+	await expect(spirits).toBeVisible();
+	const before = await spirits.locator('li').count();
+	await page.getByRole('button', { name: 'Bind', exact: true }).click();
+	await expect(spirits.getByRole('button', { name: /^Remove / })).toHaveCount(
+		before === 1 && (await spirits.textContent())!.includes('None yet') ? 1 : before + 1
+	);
+	await expect(karma).toHaveText('51');
 });

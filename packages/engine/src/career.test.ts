@@ -288,4 +288,49 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 			applyCareerCommand(maxed, { type: 'improveAttribute', abbrev: 'BOD' }, ctx)
 		).toThrow(/maximum/);
 	});
+
+	it('bonds a focus for karma, undoes it, and binds spirits for free', () => {
+		let doc = applyCareerCommand(
+			mage(),
+			{
+				type: 'buy',
+				item: { type: 'addItem', kind: 'gear', name: 'Spellcasting Focus, Combat', rating: 1 }
+			},
+			ctx
+		);
+		const focus = doc.gear.at(-1)!;
+		doc = applyCareerCommand(doc, { type: 'bondFocus', gearId: focus.id }, ctx);
+		// Spellcasting focus: Force 1 x 2 karma.
+		expect(balances(doc).karma).toBe(5);
+		expect(doc.expenses.at(-1)).toMatchObject({
+			reason: 'Bond Spellcasting Focus, Combat',
+			undo: { kind: 'BindFocus' }
+		});
+		const undone = applyCareerCommand(
+			doc,
+			{ type: 'undoExpense', index: doc.expenses.length - 1 },
+			ctx
+		);
+		expect(undone.foci).toEqual([]);
+		expect(balances(undone).karma).toBe(7);
+		// Unbonding by hand first leaves nothing to undo.
+		const unbonded = applyCareerCommand(doc, { type: 'unbondFocus', gearId: focus.id }, ctx);
+		expect(() =>
+			applyCareerCommand(
+				unbonded,
+				{ type: 'undoExpense', index: unbonded.expenses.length - 1 },
+				ctx
+			)
+		).toThrow(CommandError);
+		const bound = applyCareerCommands(
+			doc,
+			[
+				{ type: 'setTradition', name: 'Hermetic' },
+				{ type: 'addSpirit', name: 'Spirit of Fire', force: 2, services: 3 }
+			],
+			ctx
+		);
+		expect(bound.spirits).toHaveLength(1);
+		expect(balances(bound).karma).toBe(5);
+	});
 });

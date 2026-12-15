@@ -1,4 +1,5 @@
-<!-- Foci: gear of the Foci category, bonded for karma (Force x the focus type's multiplier). -->
+<!-- Foci: gear of the Foci category, bonded for karma (Force x the focus type's multiplier). In
+     career mode bonding is logged as a karma expense. -->
 <script lang="ts">
 	import type { Gear } from '@chummer/engine';
 	import { Button } from '#lib/components/ui/index.ts';
