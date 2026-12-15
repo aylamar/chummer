@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// M6 acceptance: the sheets of a mage, a decker and a street samurai match their ARIA snapshots on
+// phone and desktop, damage boxes can be tapped, and share links show a read-only sheet.
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+import { ADMIN, CHARACTERS_DIR, login, logout } from './helpers.ts';
+
+test.skip(!existsSync(CHARACTERS_DIR), 'Run pnpm fixtures to get the sample characters');
+
+async function importOne(page: Page, file: string): Promise<string> {
+	await page.goto('/characters');
+	await page.getByLabel('.chum5 or .chum5lz files').setInputFiles(join(CHARACTERS_DIR, file));
+	await page.getByRole('button', { name: 'Import' }).click();
+	const results = page.getByTestId('import-results');
+	await expect(results).toContainText(`from ${file}`, { timeout: 60_000 });
+	await results.getByRole('link').first().click();
+	await expect(page.getByTestId('character-name')).toBeVisible();
+	return page.url();
+}
+
+const CHARACTERS = [
+	{ role: 'mage', file: 'Miko.chum5', tabs: ['Overview', 'Skills', 'Magic', 'Gear', 'Notes'] },
+	{ role: 'decker', file: 'BLUE.chum5', tabs: ['Overview', 'Skills', 'Gear', 'Notes'] },
+	{
+		role: 'samurai',
+		file: 'Gentle Earthquake.chum5',
+		tabs: ['Overview', 'Skills', 'Gear', 'Notes']
+	}
+];
+
+for (const c of CHARACTERS)
+	test(`sheet of the ${c.role} matches its snapshots`, async ({ page }) => {
+		await login(page, ADMIN.username, ADMIN.password);
+		await importOne(page, c.file);
+		for (const tab of c.tabs) {
+			await page.getByRole('tab', { name: tab }).click();
+			await expect(page.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
+			await expect(page.getByRole('tabpanel')).toMatchAriaSnapshot({
+				name: `${c.role}-${tab.toLowerCase()}.aria.yml`
+			});
+		}
+	});
+
+test('tap damage boxes, then share the sheet read-only', async ({ page, browser }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	const url = await importOne(page, 'Gentle Earthquake.chum5');
+
+	await page.getByRole('button', { name: 'Physical box 3' }).click();
+	await expect(page.getByTestId('physical-filled')).toHaveText(/^3 \//);
+	await expect(page.getByTestId('wound-modifier')).toHaveText('Wound modifier -1');
+	await page.reload();
+	await expect(page.getByTestId('physical-filled')).toHaveText(/^3 \//);
+	// Tapping the last filled box clears it.
+	await page.getByRole('button', { name: 'Physical box 3, filled' }).click();
+	await expect(page.getByTestId('physical-filled')).toHaveText(/^2 \//);
+	await page.getByRole('button', { name: 'Stun box 1', exact: true }).click();
+	await expect(page.getByTestId('stun-filled')).toHaveText(/^1 \//);
+
+	await page.getByText('Share and manage').click();
+	await page.getByRole('button', { name: 'Create share link' }).click();
+	const link = page.getByTestId('share-links').getByRole('link').first();
+	await expect(link).toBeVisible();
+	const shareUrl = await link.getAttribute('href');
+
+	// Someone without an account sees the sheet with no edit controls.
+	const guest = await browser.newContext();
+	const view = await guest.newPage();
+	await view.goto(shareUrl!);
+	await expect(view.getByTestId('character-name')).toHaveText('Gentle Earthquake');
+	await expect(view.getByText('Shared character, read only')).toBeVisible();
+	await expect(view.getByTestId('physical-filled')).toHaveText(/^2 \//);
+	await expect(view.getByRole('button', { name: /Physical box/ })).toHaveCount(0);
+	await expect(view.getByRole('img', { name: 'Physical box 1, filled', exact: true })).toBeVisible();
+	await expect(view.getByText('Create share link')).toHaveCount(0);
+
+	// Revoking the link takes the sheet down.
+	await page.goto(url);
+	await page.getByText('Share and manage').click();
+	await page.getByRole('button', { name: 'Revoke' }).click();
+	await expect(page.getByTestId('share-links').getByRole('link')).toHaveCount(0);
+	const gone = await view.goto(shareUrl!);
+	expect(gone?.status()).toBe(404);
+	await guest.close();
+	await logout(page);
+});

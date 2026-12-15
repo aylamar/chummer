@@ -1,0 +1,47 @@
+- tabpanel "Skills":
+  - heading /Active skills\(\d+\)/ [level=3]
+  - checkbox "Show unrated skills"
+  - text: Show unrated skills
+  - group: /Animal Handling CHA, rating 5 \d+/
+  - group: Artisan INT, rating 2 8
+  - group: Binding MAG, rating 2 8
+  - group: /Counterspelling MAG, rating 6 \d+/
+  - group: Disguise INT, rating 2 6
+  - group: /Etiquette CHA, rating 5 · Tea Ceremonies \(\d+\) \d+/
+  - group: Gymnastics AGI, rating 3 9
+  - group: Palming AGI, rating 2 6
+  - group: Perception INT, rating 2 6
+  - group: Sneaking AGI, rating 2 6
+  - group: /Spellcasting MAG, rating 6 · Manipulation \(\d+\) \d+/
+  - group: /Summoning MAG, rating 5 · Plant Spirit \(\d+\) \d+/
+  - heading "Skill groups" [level=3]
+  - list:
+    - listitem: Stealth 2
+  - heading "Knowledge and languages(6)" [level=3]
+  - group: Fashion Interest · INT, rating 3 7
+  - group: "Area Knowledge: Neo-Tokyo Street · INT, rating 2 6"
+  - group: Japanese Language · INT, rating 1 5
+  - group: Classical Music Interest · INT, rating 2 6
+  - group: Magical Theory (Academic) Academic · LOG, rating 2 · Mentor Spirits (7) 5
+  - group: English Language · INT, rating 3 · Speak (9) 7
+  - heading /Qualities\(\d+\)/ [level=3]
+  - paragraph: Positive
+  - list:
+    - listitem: /Changeling \(Class III SURGE\) RF \d+/
+    - listitem: /Functional Tail \(Prehensile\) RF \d+/
+    - listitem: /Balance Receptor RF \d+/
+    - listitem: /Low-Light Vision SR5 \d+/
+    - listitem: /Magician SR5 \d+/
+    - listitem: /Vomeronasal Organ RF \d+/
+    - listitem: /Keen-Eared RF \d+/
+    - listitem: /Mentor Spirit \(Dolphin\) SR5 \d+/
+  - paragraph: Negative
+  - list:
+    - listitem: /Mood Hair RF \d+/
+    - listitem: /Nocturnal RF \d+/
+    - listitem: /Slow Healer RF \d+/
+    - listitem: /Phobia \(Common, Mild\) \(Cynophobia\) RF \d+/
+    - listitem: /Impaired Attribute \(Strength\) RF \d+/
+    - listitem: /Poor Self Control \(Attention-Seeking\) CF \d+/
+    - listitem: /Lightweight CF \d+/
+    - listitem: /One Born Every Minute CA \d+/

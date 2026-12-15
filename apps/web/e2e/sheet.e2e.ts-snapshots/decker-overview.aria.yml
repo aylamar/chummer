@@ -1,0 +1,88 @@
+- tabpanel "Overview":
+  - heading "Attributes" [level=3]
+  - term: BOD
+  - definition: "4"
+  - term: AGI
+  - definition: 5(1)
+  - term: REA
+  - definition: 3(1)
+  - term: STR
+  - definition: 7(3)
+  - term: CHA
+  - definition: "5"
+  - term: INT
+  - definition: "5"
+  - term: LOG
+  - definition: "4"
+  - term: WIL
+  - definition: 4(2)
+  - term: EDG
+  - definition: "2"
+  - term: ESS
+  - definition: /\d+\.\d+/
+  - heading "Condition" [level=3]
+  - text: /Physical 0 \/ \d+/
+  - button "Physical box 1"
+  - button "Physical box 2"
+  - button "Physical box 3": "-1"
+  - button "Physical box 4"
+  - button "Physical box 5"
+  - button "Physical box 6": "-2"
+  - button "Physical box 7"
+  - button "Physical box 8"
+  - button "Physical box 9": "-3"
+  - button /Physical box \d+/
+  - button /Physical box \d+/
+  - button /Physical box \d+/: "-4"
+  - button /Physical box \d+/
+  - button /Physical box \d+/
+  - button /Physical box \d+/
+  - button /Physical box \d+/
+  - button /Physical box \d+/
+  - button /Physical box \d+/
+  - button /Physical box \d+/
+  - text: /Stun 0 \/ \d+/
+  - button "Stun box 1"
+  - button "Stun box 2"
+  - button "Stun box 3": "-1"
+  - button "Stun box 4"
+  - button "Stun box 5"
+  - button "Stun box 6": "-2"
+  - button "Stun box 7"
+  - button "Stun box 8"
+  - button "Stun box 9": "-3"
+  - button /Stun box \d+/
+  - heading "Limits and initiative" [level=3]
+  - term: Physical limit
+  - definition: "7"
+  - term: Mental limit
+  - definition: "6"
+  - term: Social limit
+  - definition: "6"
+  - term: Initiative
+  - definition: 8 + 1d6
+  - term: Matrix (AR)
+  - definition: 8 + 1d6
+  - term: Matrix (cold sim)
+  - definition: 5 + 3d6
+  - term: Matrix (hot sim)
+  - definition: 5 + 4d6
+  - heading "Other values" [level=3]
+  - term: Armor
+  - definition: /\d+/
+  - term: Composure
+  - definition: "9"
+  - term: Judge intentions
+  - definition: /\d+/
+  - term: Memory
+  - definition: "8"
+  - term: Lift and carry
+  - definition: /\d+/
+  - term: Dodge
+  - definition: "8"
+  - term: Movement
+  - definition: /\d+\/\d+ m/
+  - term: Street cred
+  - definition: "0"
+  - term: Notoriety
+  - definition: "0"

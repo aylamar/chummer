@@ -1,0 +1,27 @@
+- tabpanel "Notes":
+  - heading "Contacts(1)" [level=3]
+  - list:
+    - listitem: Umlag Fixer · Seattle C4 / L2
+  - heading "Personal details" [level=3]
+  - term: Player
+  - definition: Maxderkuh
+  - term: Sex
+  - definition: Male
+  - term: Age
+  - definition: /\d+/
+  - term: Height
+  - definition: /[\d,.]+[bkmBKM]+ 50cm/
+  - term: Weight
+  - definition: /\d+ KG/
+  - term: Eyes
+  - definition: Red
+  - term: Hair
+  - definition: Grey
+  - term: Skin
+  - definition: Black
+  - heading "Concept" [level=3]
+  - paragraph: A berserker tank that loses his mind when a fight has entered and does everything to protect his team with all his might.
+  - heading "Description" [level=3]
+  - paragraph: A minotaur,the minority in the minority of the trolls. An appearence that's easy to remember,because he looks special,even for a minotaur. Generally a sweet guy when met upon the street,but will immediately sheath his weapon when he smells the smallest of a problem. Uses a greande launcher to initiate the fight and switches to a blade when the clip is empty. Not very smart,but knows how to effectively exterminate threats. His eyes shine red like rubies,the eye contact with him just burns into your soul. He has a lot of fur which covers most of his grey skin underneath. His nose has a big,golden piercing that almost looks like a doorhandle and his ears are pierced with the same colors as well. He wears a rocker outfit in his everyday life,ripped jeans,a dirty shirt and a leatherjacket with spikes on them. It is quite ironic,since he actually only listens to harp music.
+  - heading "Background" [level=3]
+  - paragraph: As a minotaur,it's always hard to come by. Money was always low and he was raised on the streets. Maichail was always involved in fights and soon he got picked up by runners. They got him into the business and nowadays he's a Street Samurai. He got the name ''Gentle Earthquake'' after everyone noticed that he's the most loyal dude when you're friends with him,but will rip you apart if you're a threat to him or his partners.

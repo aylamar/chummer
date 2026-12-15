@@ -141,4 +141,24 @@ export const characterImports = pgTable('character_imports', {
 	importedAt: timestamp('imported_at', { withTimezone: true }).notNull().defaultNow()
 });
 
+/**
+ * Read-only share links. Anyone with the token can view the sheet without logging in; the owner
+ * revokes a link by deleting it.
+ */
+export const characterShares = pgTable(
+	'character_shares',
+	{
+		id: text('id').primaryKey(),
+		characterId: text('character_id')
+			.notNull()
+			.references(() => characters.id, { onDelete: 'cascade' }),
+		token: text('token').notNull().unique(),
+		createdBy: text('created_by')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [index('character_shares_character_idx').on(t.characterId)]
+);
+
 export * from './auth.schema';

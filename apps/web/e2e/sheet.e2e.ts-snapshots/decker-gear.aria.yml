@@ -1,0 +1,136 @@
+- tabpanel "Gear":
+  - heading /Weapons\(\d+\)/ [level=3]
+  - group: Unarmed Attack DV 7S · AP - · Reach 0 · Acc 7 4
+  - group: /Remington Roomsweeper DV 7P · AP -1 · SA · RC 0 · Acc 4 · Ammo 8\(m\) \d+/
+  - group: /Streetline Special DV 6P · AP - · SA · RC 0 · Acc 4 · Ammo 6\(c\) \d+/
+  - group: Retractable Climbing Claws DV 8P · AP -3 · Reach 0 · Acc Physical-1 4
+  - group: Retractable Climbing Claws DV 8P · AP -3 · Reach 0 · Acc Physical-1 4
+  - group: Retractable Climbing Claws DV 8P · AP -3 · Reach 0 · Acc Physical-1 4
+  - group: Retractable Climbing Claws DV 8P · AP -3 · Reach 0 · Acc Physical-1 4
+  - group: Monofilament Chainsaw DV 8P · AP -6 · Reach 1 · Acc 3 0
+  - group: Knife (Survival Kit) DV 8P · AP -1 · Reach 0 · Acc 5 4
+  - group: /Ares Predator V DV 8P · AP -1 · SA · RC 0 · Acc 5 · Ammo \d+\(c\) \d+/
+  - heading "Armor(5)" [level=3]
+  - list:
+    - listitem: /Armor Jacket \(Nonconductivity, Thermal Damping, Electrochromic Clothing, Gel Packs\) \d+/
+    - listitem: Ballistic Mask 2
+    - listitem: "Securetech PPP: Arms Kit 1"
+    - listitem: "Securetech PPP: Legs Kit 1"
+    - listitem: "Vashon Island: Ace of Coins (AR Fashion, Electrochromic Clothing, Shock Weave, Concealed Pocket, Nonconductivity) 7"
+  - heading "Cyberware and bioware(9)" [level=3]
+  - list:
+    - listitem: Obvious Full Leg (Left) Standard 0.9 ESS
+    - listitem: Customized Agility R7
+    - listitem: Customized Strength R8
+    - listitem: Armor R2
+    - listitem: Retractable Climbing Claws (Feet)
+    - listitem: Synthetic Full Arm (Left) Standard 0.9 ESS
+    - listitem: Customized Agility R7
+    - listitem: Customized Strength R8
+    - listitem: Armor R2
+    - listitem: Retractable Climbing Claws (Hands)
+    - listitem: Obvious Full Arm (Right) Standard 0.9 ESS
+    - listitem: Customized Agility R6
+    - listitem: Customized Strength R8
+    - listitem: Armor R2
+    - listitem: Retractable Climbing Claws (Hands)
+    - listitem: Synthetic Full Leg (Right) Standard 0.9 ESS
+    - listitem: Customized Agility R6
+    - listitem: Customized Strength R8
+    - listitem: Armor R2
+    - listitem: Retractable Climbing Claws (Feet)
+    - listitem: /Cybereyes Basic System R3 Standard \d+\.\d+ ESS/
+    - listitem: Image Link
+    - listitem: Vision Enhancement R3
+    - listitem: Vision Magnification
+    - listitem: Microscopic Lenses
+    - listitem: Smartlink
+    - listitem: Flare Compensation
+    - listitem: /Datajack Alphaware \d+\.\d+ ESS/
+    - listitem: /Cyberears R2 Standard \d+\.\d+ ESS/
+    - listitem: Sound Link
+    - listitem: Select Sound Filter R4
+    - listitem: Increased Hearing Spectrum
+    - listitem: Audio Analyzer
+    - listitem: /Reaction Enhancers R2 Used \d+\.\d+ ESS/
+    - listitem: /Visualizer Alphaware \d+\.\d+ ESS/
+  - heading /Gear\(\d+\)/ [level=3]
+  - list:
+    - listitem: Fake SIN (Saeder-Krupp "Johnny Blast") R3
+    - listitem: Fake License (Private Investigator License) R3
+    - listitem: Fake License (Restricted Cyberware License) R3
+    - listitem: Fake License (Pistol License) R3
+    - listitem: Long Haul ×5
+    - listitem: Medkit R6
+    - listitem: Medkit Supplies
+    - listitem: Autopicker R4
+    - listitem: Lockpick Set
+    - listitem: Crowbar
+    - listitem: Chisel
+    - listitem: Miniwelder
+    - listitem: Miniwelder Fuel Canister
+    - listitem: /Stealth Tags ×\d+/
+    - listitem: /Standard Tags ×\d+/
+    - listitem: Slap Patch, Stim Patch R4 ×6
+    - listitem: Duffel Bag (Good)
+    - listitem: Telescoping Mirror on a Stick ×2
+    - listitem: Theatrical Cosmetics Kit
+    - listitem: "/Ammo: APDS \\(Heavy Pistols\\) ×\\d+/"
+    - listitem: "/Ammo: Flechette Rounds \\(Heavy Pistols\\) ×\\d+/"
+    - listitem: "/Ammo: Stick-n-Shock \\(Heavy Pistols\\) ×\\d+/"
+    - listitem: "/Ammo: Subsonic \\(Heavy Pistols\\) ×\\d+/"
+    - listitem: "/Ammo: Flechette Rounds \\(Holdouts\\) ×\\d+/"
+    - listitem: Kamikaze ×5
+    - listitem: "/Ammo: Subsonic \\(Holdouts\\) ×\\d+/"
+    - listitem: Monofilament Chainsaw
+    - listitem: /Cram ×\d+/
+    - listitem: /Jazz ×\d+/
+    - listitem: /Betameth ×\d+/
+    - listitem: Flashlight, Low-light
+    - listitem: Respirator R6
+    - listitem: Survival Kit
+    - listitem: Lighter
+    - listitem: Compass
+    - listitem: Matches
+    - listitem: Lightweight Thermal Blanket
+    - listitem: Several Days' Worth of Ration Bars
+    - listitem: Water Purification Unit
+    - listitem: Reloading Rail
+    - listitem: Body Bag
+    - listitem: Bodyguard BTL
+    - listitem: Pacifier
+    - listitem: /Novacoke ×\d+/
+    - listitem: Essy Motors DroneMaster
+    - listitem: Commlink Functionality
+    - listitem: Music Player
+    - listitem: Micro Trid-Projector
+    - listitem: Touchscreen Display
+    - listitem: Camera, Micro
+    - listitem: RFID Tag Scanner
+    - listitem: GPS Guidance System
+    - listitem: Chip Player
+    - listitem: Credstick Reader
+    - listitem: Earbuds
+    - listitem: Shock- and Water-Resistant Case
+    - listitem: Add Module
+    - listitem: Program Carrier (Maneuver)
+    - listitem: "[Model] Maneuvering Autosoft (All) R6"
+    - listitem: Swarm
+    - listitem: Clearsight Autosoft R6
+    - listitem: "[Model] Stealth Autosoft (All) R6"
+  - heading "Vehicles and drones(4)" [level=3]
+  - paragraph: Harley-Davidson Nightmare
+  - paragraph: Handling 4/3 · Speed 5 · Accel 2 · Body 8 · Armor 8 · Pilot 2 · Sensor 3
+  - paragraph: "Mods: Spoof Chips, Morphing License Plate, GridLink Override, Vehicle Tag Eraser"
+  - paragraph: MCT Fly-Spy (Minidrone)
+  - paragraph: Handling 4 · Speed 3 · Accel 2 · Body 1 · Armor 0 · Pilot 3 · Sensor 3
+  - paragraph: "Mods: Realistic Features"
+  - paragraph: MCT Fly-Spy (Minidrone)
+  - paragraph: Handling 4 · Speed 3 · Accel 2 · Body 1 · Armor 0 · Pilot 3 · Sensor 3
+  - paragraph: "Mods: Realistic Features"
+  - paragraph: Telestrian Shamus
+  - paragraph: Handling 3 · Speed 3 · Accel 1 · Body 4 · Armor 4 · Pilot 3 · Sensor 8
+  - heading "Lifestyles(2)" [level=3]
+  - list:
+    - listitem: /Redmond \(Medium\) 1 mo · \d+,\d+¥\/mo/
+    - listitem: /Grannies House 'Hollywood' \(Bolt Hole\) 1 mo · \d+,\d+¥\/mo/

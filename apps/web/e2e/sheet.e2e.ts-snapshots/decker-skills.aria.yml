@@ -1,0 +1,38 @@
+- tabpanel "Skills":
+  - heading /Active skills\(\d+\)/ [level=3]
+  - checkbox "Show unrated skills"
+  - text: Show unrated skills
+  - group: Con CHA, rating 4 9
+  - group: /Etiquette CHA, rating 6 \d+/
+  - group: /Gymnastics AGI, rating 3 · Climbing \(\d+\) 8/
+  - group: Impersonation CHA, rating 4 9
+  - group: /Intimidation CHA, rating 3 · Interrogation \(\d+\) 8/
+  - group: /Leadership CHA, rating 6 \d+/
+  - group: /Locksmith AGI, rating 4 · Tumbler \(\d+\) 9/
+  - group: /Negotiation CHA, rating 6 \d+/
+  - group: /Palming AGI, rating 5 \d+/
+  - group: /Perception INT, rating 5 · Visual \(\d+\) \d+/
+  - group: Performance CHA, rating 4 9
+  - group: /Pilot Aircraft REA, rating 6 · Remote Operation \(\d+\) 9/
+  - group: /Pistols AGI, rating 6 · Semi-Automatics \(\d+\) \d+/
+  - group: /Tracking INT, rating 6 \d+/
+  - heading "Skill groups" [level=3]
+  - list:
+    - listitem: Influence 6
+    - listitem: Acting 4
+  - heading "Knowledge and languages(4)" [level=3]
+  - group: English Language, native N
+  - group: "/Area Knowledge: Seattle Street · INT, rating 6 · Safe Houses \\(\\d+\\) \\d+/"
+  - group: /Bars and Clubs Street · INT, rating 5 · High-Class \(\d+\) \d+/
+  - group: /Gangs Street · INT, rating 6 · Seattle \(\d+\) \d+/
+  - heading "Qualities(6)" [level=3]
+  - paragraph: Positive
+  - list:
+    - listitem: /Biocompatability \(Cyberware\) CF \d+/
+    - listitem: /Low-Light Vision SR5 \d+/
+    - listitem: /Cyber-Singularity Seeker CF \d+/
+    - listitem: /Indomitable \(Social\) SR5 \d+/
+  - paragraph: Negative
+  - list:
+    - listitem: /SINner \(Corporate Limited\) \(Evo\) SR5 \d+/
+    - listitem: /Insomnia \(Basic\) SR5 \d+/

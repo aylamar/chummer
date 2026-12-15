@@ -1,0 +1,88 @@
+- tabpanel "Overview":
+  - heading "Attributes" [level=3]
+  - term: BOD
+  - definition: "2"
+  - term: AGI
+  - definition: "4"
+  - term: REA
+  - definition: "3"
+  - term: STR
+  - definition: "2"
+  - term: CHA
+  - definition: "7"
+  - term: INT
+  - definition: "4"
+  - term: LOG
+  - definition: "3"
+  - term: WIL
+  - definition: "6"
+  - term: EDG
+  - definition: "1"
+  - term: MAG
+  - definition: "6"
+  - term: ESS
+  - definition: "6"
+  - heading "Condition" [level=3]
+  - text: Physical 0 / 9
+  - button "Physical box 1"
+  - button "Physical box 2"
+  - button "Physical box 3": "-1"
+  - button "Physical box 4"
+  - button "Physical box 5"
+  - button "Physical box 6": "-2"
+  - button "Physical box 7"
+  - button "Physical box 8"
+  - button "Physical box 9": "-3"
+  - button /Physical box \d+/
+  - button /Physical box \d+/
+  - button /Physical box \d+/
+  - text: /Stun 0 \/ \d+/
+  - button "Stun box 1"
+  - button "Stun box 2"
+  - button "Stun box 3": "-1"
+  - button "Stun box 4"
+  - button "Stun box 5"
+  - button "Stun box 6": "-2"
+  - button "Stun box 7"
+  - button "Stun box 8"
+  - button "Stun box 9": "-3"
+  - button /Stun box \d+/
+  - button /Stun box \d+/
+  - heading "Limits and initiative" [level=3]
+  - term: Physical limit
+  - definition: "3"
+  - term: Mental limit
+  - definition: "6"
+  - term: Social limit
+  - definition: "9"
+  - term: Astral limit
+  - definition: "9"
+  - term: Initiative
+  - definition: 7 + 1d6
+  - term: Astral
+  - definition: 8 + 3d6
+  - term: Matrix (AR)
+  - definition: 7 + 1d6
+  - term: Matrix (cold sim)
+  - definition: 4 + 3d6
+  - term: Matrix (hot sim)
+  - definition: 4 + 4d6
+  - heading "Other values" [level=3]
+  - term: Armor
+  - definition: "8"
+  - term: Composure
+  - definition: /\d+/
+  - term: Judge intentions
+  - definition: /\d+/
+  - term: Memory
+  - definition: "9"
+  - term: Lift and carry
+  - definition: "4"
+  - term: Dodge
+  - definition: "7"
+  - term: Movement
+  - definition: /8\/\d+ m/
+  - term: Street cred
+  - definition: "0"
+  - term: Notoriety
+  - definition: "0"

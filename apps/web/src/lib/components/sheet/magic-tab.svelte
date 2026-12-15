@@ -1,0 +1,106 @@
+<script lang="ts">
+	import type { Sheet } from '@chummer/engine';
+	import PoolRow from './pool-row.svelte';
+	import Section from './section.svelte';
+
+	let { sheet }: { sheet: Sheet } = $props();
+	const m = $derived(sheet.magic!);
+	const isTechno = $derived(m.kind === 'Technomancer');
+	const drainLabel = $derived(isTechno ? 'Fading' : 'Drain');
+	const attrs = (s?: string) => s?.replace(/[{}]/g, '') ?? '';
+</script>
+
+<div class="grid gap-4 md:grid-cols-2">
+	<Section title={isTechno ? 'Resonance' : 'Magic'}>
+		<dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm" data-testid="magic-summary">
+			<dt class="text-muted-foreground">Type</dt>
+			<dd class="text-right">{m.kind}</dd>
+			{#if m.tradition}
+				<dt class="text-muted-foreground">{isTechno ? 'Stream' : 'Tradition'}</dt>
+				<dd class="text-right">{m.tradition}</dd>
+			{/if}
+			{#if m.drainAttributes}
+				<dt class="text-muted-foreground">{drainLabel} resistance</dt>
+				<dd class="text-right tabular-nums">{attrs(m.drainAttributes)} = {m.drainPool}</dd>
+			{/if}
+			<dt class="text-muted-foreground">{isTechno ? 'Submersion' : 'Initiate'} grade</dt>
+			<dd class="text-right tabular-nums">{m.initiateGrade}</dd>
+			{#if m.mentor}
+				<dt class="text-muted-foreground">{isTechno ? 'Paragon' : 'Mentor spirit'}</dt>
+				<dd class="text-right">{m.mentor}</dd>
+			{/if}
+			{#if m.powerPoints}
+				<dt class="text-muted-foreground">Power points</dt>
+				<dd class="text-right tabular-nums">
+					{Number(m.powerPoints.used.toFixed(2))} of {m.powerPoints.available}
+				</dd>
+			{/if}
+		</dl>
+	</Section>
+
+	{#if m.spells.length}
+		<Section title="Spells" count={m.spells.length}>
+			{#each m.spells as s (s.id)}
+				<PoolRow
+					name={s.name}
+					pool={s.pool}
+					detail="{s.category} · {s.type} · {s.range} · {s.duration} · DV {s.dv}"
+				>
+					{#if s.descriptors}<p class="text-muted-foreground">{s.descriptors}</p>{/if}
+					{#if s.damage && s.damage !== '0'}<p>Damage: {s.damage}</p>{/if}
+				</PoolRow>
+			{/each}
+		</Section>
+	{/if}
+
+	{#if m.powers.length}
+		<Section title="Adept powers" count={m.powers.length}>
+			<ul class="text-sm">
+				{#each m.powers as p (p.id)}
+					<li class="flex justify-between gap-2 border-b py-2 last:border-b-0">
+						<span>
+							{p.name}{p.extra ? ` (${p.extra})` : ''}{p.rating > 1 ? ` ${p.rating}` : ''}
+						</span>
+						<span class="text-muted-foreground tabular-nums">{p.points} PP</span>
+					</li>
+				{/each}
+			</ul>
+		</Section>
+	{/if}
+
+	{#if m.complexForms.length}
+		<Section title="Complex forms" count={m.complexForms.length}>
+			{#each m.complexForms as c (c.id)}
+				<PoolRow
+					name={c.name}
+					pool={c.pool}
+					detail="Target {c.target} · {c.duration} · FV {c.fv}"
+				/>
+			{/each}
+		</Section>
+	{/if}
+
+	{#if m.spirits.length}
+		<Section title={isTechno ? 'Sprites' : 'Spirits'} count={m.spirits.length}>
+			<ul class="text-sm">
+				{#each m.spirits as s (s.id)}
+					<li class="flex justify-between gap-2 border-b py-2 last:border-b-0">
+						<span>{s.name}</span>
+						<span class="text-muted-foreground">
+							Force {s.force} · {s.services}
+							{isTechno ? 'tasks' : 'services'}{s.bound ? '' : ' · unbound'}
+						</span>
+					</li>
+				{/each}
+			</ul>
+		</Section>
+	{/if}
+
+	{#if m.metamagics.length}
+		<Section title={isTechno ? 'Echoes' : 'Metamagics'} count={m.metamagics.length}>
+			<ul class="text-sm">
+				{#each m.metamagics as x (x.id)}<li class="py-0.5">{x.name}</li>{/each}
+			</ul>
+		</Section>
+	{/if}
+</div>

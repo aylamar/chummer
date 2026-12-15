@@ -1,0 +1,29 @@
+- tabpanel "Notes":
+  - heading "Contacts(3)" [level=3]
+  - list:
+    - listitem: Johnston Fixer · Redmond C4 / L3
+    - listitem: Erika Infobroker · Bellevue C4 / L3
+    - listitem: Larry Police Chief · Hollywood C4 / L3
+  - heading "Personal details" [level=3]
+  - term: Player
+  - definition: Patches the Pirate Panda
+  - term: Sex
+  - definition: Male
+  - term: Age
+  - definition: /\d+/
+  - term: Height
+  - definition: 6'7"
+  - term: Weight
+  - definition: /\d+/
+  - term: Eyes
+  - definition: Brown
+  - term: Hair
+  - definition: Black
+  - term: Skin
+  - definition: White
+  - heading "Concept" [level=3]
+  - paragraph: Essentially the anti-thesis of RED, a street knowledgeable PI who has a myriad of skills aside from murder to help him in the shadows.
+  - heading "Description" [level=3]
+  - paragraph: A very average looking Elf, aside from the very garrish mish-mash of Obvious and Synthetic Cyber limbs. Tends ot keep himself out of view, as if he were hiding from something.
+  - heading "Background" [level=3]
+  - paragraph: Troy was one of many meta children experimented on by the EVO coporation. Unlike many of these other children however he also had a sister in the program as well. Though his body was much more extensively ravaged by augmentations than that of his sister, he managed to keep his mind intact throughout the ordeal, his level-headedness earning him the nickname of BLUE, for remaining cool. He heard whispers however of his sister becoming increasingly volatile and exceptionally violent. In a bid to secure both of their freedoms and realizing she was much more physically capable than he was he setup the circumstances by which RED would make her escape, though he did not expect the path of viscera she would carve on her way out of the facility, though it did make tracking her down fairly easy. Once free they both attempted to blend into society in their own ways, while RED took the high road, BLUE took the low one, working drek jobs to make ends meet and eventually opening up a PI office. Both brother and sister however would eventually find themselves working the shadows, though rarely encountering each other in the process. Though they now live apart in the outside world they do everything they can to keep in contact and ensure that the other is still alive, though this is mostly due to BLUE's concern for the health of his sister, RED does seem to care about his well-being as well, just not to the same degree.

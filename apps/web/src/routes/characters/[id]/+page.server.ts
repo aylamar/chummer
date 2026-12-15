@@ -1,17 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { error, redirect } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import { deleteCharacter, getCharacter, getCharacterImport } from '#lib/server/characters.ts';
 import { db } from '#lib/server/db/index.ts';
 import { requireUser } from '#lib/server/guards.ts';
-import type { Character } from '@chummer/engine';
+import { packStorage } from '#lib/server/rules/index.ts';
+import {
+	createShare,
+	listShares,
+	revokeShare,
+	setDamage,
+	sheetFor,
+	type DamageTrack
+} from '#lib/server/sheets.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
 	const me = requireUser(locals.user);
 	const row = await getCharacter(db, me, params.id);
 	if (!row) error(404, 'Character not found');
-	const imp = await getCharacterImport(db, me, row.id);
-	const doc = row.doc as Character;
+	const [sheet, imp, shares] = await Promise.all([
+		sheetFor(db, packStorage, row),
+		getCharacterImport(db, me, row.id),
+		listShares(db, me, row.id)
+	]);
 	return {
 		character: {
 			id: row.id,
@@ -19,32 +30,42 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 			metatype: row.metatype,
 			buildMethod: row.buildMethod,
 			career: row.career,
-			mine: row.ownerId === me.id,
-			concept: doc.identity.concept,
-			playerName: doc.identity.playerName
+			mine: row.ownerId === me.id
 		},
-		importInfo: imp
-			? {
-					fileName: imp.fileName,
-					appVersion: imp.appVersion,
-					importedAt: imp.importedAt,
-					report: {
-						unmatched: imp.report.unmatched,
-						missingBooks: imp.report.missingBooks,
-						customData: imp.report.customData,
-						upgrades: imp.report.upgrades,
-						counts: imp.report.counts,
-						improvements: {
-							saved: imp.report.improvements.saved,
-							matched: imp.report.improvements.matched
-						}
-					}
-				}
-			: null
+		sheet,
+		imported: imp ? { fileName: imp.fileName, unmatched: imp.report.unmatched.length } : null,
+		shares: shares.map((s) => ({ id: s.id, token: s.token, createdAt: s.createdAt }))
 	};
 };
 
 export const actions: Actions = {
+	damage: async ({ locals, params, request }) => {
+		const me = requireUser(locals.user);
+		const form = await request.formData();
+		const track = String(form.get('track'));
+		if (track !== 'physical' && track !== 'stun') return fail(400, { message: 'Unknown monitor.' });
+		const row = await getCharacter(db, me, params.id);
+		if (!row) error(404, 'Character not found');
+		const sheet = await sheetFor(db, packStorage, row);
+		const max =
+			track === 'physical'
+				? sheet.derived.physicalCM + sheet.derived.cmOverflow
+				: sheet.derived.stunCM;
+		const value = Number(form.get('value'));
+		await setDamage(db, me, row.id, track as DamageTrack, value, max);
+		return { ok: true };
+	},
+	share: async ({ locals, params }) => {
+		const me = requireUser(locals.user);
+		if (!(await createShare(db, me, params.id))) error(404, 'Character not found');
+		return { shared: true };
+	},
+	unshare: async ({ locals, params, request }) => {
+		const me = requireUser(locals.user);
+		const form = await request.formData();
+		await revokeShare(db, me, params.id, String(form.get('share')));
+		return { unshared: true };
+	},
 	delete: async ({ locals, params }) => {
 		const me = requireUser(locals.user);
 		if (!(await deleteCharacter(db, me, params.id))) error(404, 'Character not found');

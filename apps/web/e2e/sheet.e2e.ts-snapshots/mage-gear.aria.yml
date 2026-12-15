@@ -1,0 +1,61 @@
+- tabpanel "Gear":
+  - heading "Weapons(2)" [level=3]
+  - group: Unarmed Attack DV 2S · AP - · Reach 0 · Acc 3 3
+  - group: Staff DV 5P · AP - · Reach 2 · Acc 6 3
+  - heading "Armor(4)" [level=3]
+  - list:
+    - listitem: Armor Clothing 6
+    - listitem: Good Dress 0
+    - listitem: Clothing 0
+    - listitem: Custom Ballistic Mask 2
+  - heading /Gear\(\d+\)/ [level=3]
+  - list:
+    - listitem: Fake SIN (Japanese Imperial State) R3
+    - listitem: Fake License (Mage License) R3
+    - listitem: Hermes Ikon
+    - listitem: Commlink Functionality
+    - listitem: Music Player
+    - listitem: Micro Trid-Projector
+    - listitem: Touchscreen Display
+    - listitem: Camera, Micro
+    - listitem: RFID Tag Scanner
+    - listitem: GPS Guidance System
+    - listitem: Chip Player
+    - listitem: Credstick Reader
+    - listitem: Earbuds
+    - listitem: Shock- and Water-Resistant Case
+    - listitem: Meta Link ×2
+    - listitem: Commlink Functionality
+    - listitem: Music Player
+    - listitem: Micro Trid-Projector
+    - listitem: Touchscreen Display
+    - listitem: Camera, Micro
+    - listitem: RFID Tag Scanner
+    - listitem: GPS Guidance System
+    - listitem: Chip Player
+    - listitem: Credstick Reader
+    - listitem: Earbuds
+    - listitem: Shock- and Water-Resistant Case
+    - listitem: Micro-Transceiver
+    - listitem: Glasses R4
+    - listitem: Flare Compensation
+    - listitem: Low Light
+    - listitem: Thermographic Vision
+    - listitem: Contacts R1
+    - listitem: Image Link
+    - listitem: Camera, Micro R1
+    - listitem: Earbuds R2
+    - listitem: Select Sound Filter R1
+    - listitem: Sound Link
+    - listitem: Slap Patch, Trauma Patch
+    - listitem: Slap Patch, Stim Patch R6
+    - listitem: /Reagents, per dram \(Shinto\) ×\d+/
+    - listitem: Traditional Tattoo Kit
+    - listitem: Golden Lotus Flower
+  - heading "Vehicles and drones(1)" [level=3]
+  - paragraph: Festo Pigeon 2.0 (Minidrone)
+  - paragraph: Handling 4 · Speed 2 · Accel 1 · Body 1 · Armor 0 · Pilot 2 · Sensor 2
+  - paragraph: "Mods: Realistic Features (Drone)"
+  - heading "Lifestyles(1)" [level=3]
+  - list:
+    - listitem: /Apartment, Downtown \(Medium\) 1 mo · \d+,\d+¥\/mo/

@@ -29,6 +29,13 @@
       "when": 1797319394861,
       "tag": "0003_characters",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797320478574,
+      "tag": "0004_character_shares",
+      "breakpoints": true
     }
   ]
 }

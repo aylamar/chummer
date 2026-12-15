@@ -1,0 +1,85 @@
+<script lang="ts">
+	import type { Sheet, SheetSkill } from '@chummer/engine';
+	import PoolRow from './pool-row.svelte';
+	import Section from './section.svelte';
+
+	let { sheet }: { sheet: Sheet } = $props();
+	let showUnrated = $state(false);
+	const active = $derived(sheet.skills.filter((s) => showUnrated || s.rating > 0));
+	const detail = (s: SheetSkill) =>
+		[
+			`${s.attribute}, rating ${s.rating}`,
+			s.specializations.map((x) => `${x.name} (${x.pool})`).join(', ')
+		]
+			.filter(Boolean)
+			.join(' · ');
+	const positive = $derived(sheet.qualities.filter((q) => q.type !== 'Negative'));
+	const negative = $derived(sheet.qualities.filter((q) => q.type === 'Negative'));
+</script>
+
+<div class="grid gap-4 md:grid-cols-2">
+	<div class="space-y-4">
+		<Section title="Active skills" count={active.length}>
+			<label class="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
+				<input type="checkbox" bind:checked={showUnrated} /> Show unrated skills
+			</label>
+			<div data-testid="active-skills">
+				{#each active as s (s.id)}
+					<PoolRow name={s.name} pool={s.pool} breakdown={s.breakdown} detail={detail(s)}>
+						{#if s.specializations.length}
+							<p class="mt-1">
+								With {s.specializations.map((x) => `${x.name}: ${x.pool}`).join(', ')}
+							</p>
+						{/if}
+					</PoolRow>
+				{:else}
+					<p class="text-sm text-muted-foreground">No rated skills.</p>
+				{/each}
+			</div>
+		</Section>
+		{#if sheet.skillGroups.some((g) => g.rating > 0)}
+			<Section title="Skill groups">
+				<ul class="text-sm">
+					{#each sheet.skillGroups.filter((g) => g.rating > 0) as g (g.name)}
+						<li class="flex justify-between py-0.5">
+							<span>{g.name}</span><span class="tabular-nums">{g.rating}</span>
+						</li>
+					{/each}
+				</ul>
+			</Section>
+		{/if}
+	</div>
+	<div class="space-y-4">
+		<Section title="Knowledge and languages" count={sheet.knowledgeSkills.length}>
+			{#each sheet.knowledgeSkills as s (s.id)}
+				<PoolRow
+					name={s.name}
+					pool={s.native ? 'N' : s.pool}
+					breakdown={s.native ? [] : s.breakdown}
+					detail={s.native ? `${s.category}, native` : `${s.category} · ${detail(s)}`}
+				/>
+			{:else}
+				<p class="text-sm text-muted-foreground">None.</p>
+			{/each}
+		</Section>
+		<Section title="Qualities" count={sheet.qualities.length}>
+			<div data-testid="qualities" class="space-y-3 text-sm">
+				{#each [{ label: 'Positive', list: positive }, { label: 'Negative', list: negative }] as group (group.label)}
+					{#if group.list.length}
+						<div>
+							<p class="font-medium">{group.label}</p>
+							<ul>
+								{#each group.list as q (q.id)}
+									<li class="flex justify-between gap-2 py-0.5">
+										<span>{q.name}{q.extra ? ` (${q.extra})` : ''}</span>
+										<span class="text-muted-foreground">{q.source} {q.page}</span>
+									</li>
+								{/each}
+							</ul>
+						</div>
+					{/if}
+				{/each}
+			</div>
+		</Section>
+	</div>
+</div>

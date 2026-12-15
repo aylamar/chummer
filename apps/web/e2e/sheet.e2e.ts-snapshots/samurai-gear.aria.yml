@@ -1,0 +1,73 @@
+- tabpanel "Gear":
+  - heading "Weapons(7)" [level=3]
+  - group: Goring Horns DV 9P · AP -1 · Reach 0 · Acc 9 0
+  - group: Unarmed Attack DV 7S · AP - · Reach 0 · Acc 9 6
+  - group: Goring Horns DV 9P · AP -1 · Reach 0 · Acc 9 0
+  - group: /Ares Antioch-2 DV Grenade · AP - · SS · RC 0 · Acc 4 · Ammo 8\(m\) \d+/
+  - group: /Katana DV 10P · AP -3 · Reach 1 · Acc 7 \d+/
+  - group: "/Minigrenade: Flash-Bang DV 10S \\([\\d,.]+[bkmBKM]+ Radius\\) · AP -4 · 0 · RC 0 · Acc 0 · Ammo 0 \\d+/"
+  - group: "/Minigrenade: Fragmentation DV 18P\\(f\\) \\(-1\\/m\\) · AP \\+5 · 0 · RC 0 · Acc 0 · Ammo 0 \\d+/"
+  - heading "Armor(5)" [level=3]
+  - list:
+    - listitem: /Armor Jacket \(Nonconductivity, Fire Resistance\) \d+/
+    - listitem: Forearm Guards (YNT Softweave Armor) 1
+    - listitem: "Securetech PPP: Legs Kit 1"
+    - listitem: "Securetech PPP: Arms Kit 1"
+    - listitem: Custom Ballistic Mask 2
+  - heading "Cyberware and bioware(6)" [level=3]
+  - list:
+    - listitem: /Bone Lacing \(Titanium\) Used \d+\.\d+ ESS/
+    - listitem: /Smartlink Used \d+\.\d+ ESS/
+    - listitem: Narco None 0.2 ESS
+    - listitem: Muscle Toner R2 Used 0.5 ESS
+    - listitem: /Muscle Augmentation R1 Used \d+\.\d+ ESS/
+    - listitem: /Orthoskin R2 Used \d+\.\d+ ESS/
+  - heading /Gear\(\d+\)/ [level=3]
+  - list:
+    - listitem: Fake SIN (Altair Drivas) R4
+    - listitem: Fake License (Bounty Hunter's License) R4
+    - listitem: Fake License (Restricted Augmentations License) R4
+    - listitem: Fake License (Weapon License) R4
+    - listitem: Renraku Sensei
+    - listitem: Commlink Functionality
+    - listitem: Music Player
+    - listitem: Micro Trid-Projector
+    - listitem: Touchscreen Display
+    - listitem: Camera, Micro
+    - listitem: RFID Tag Scanner
+    - listitem: GPS Guidance System
+    - listitem: Chip Player
+    - listitem: Credstick Reader
+    - listitem: Earbuds
+    - listitem: Shock- and Water-Resistant Case
+    - listitem: Meta Link
+    - listitem: Commlink Functionality
+    - listitem: Music Player
+    - listitem: Micro Trid-Projector
+    - listitem: Touchscreen Display
+    - listitem: Camera, Micro
+    - listitem: RFID Tag Scanner
+    - listitem: GPS Guidance System
+    - listitem: Chip Player
+    - listitem: Credstick Reader
+    - listitem: Earbuds
+    - listitem: Shock- and Water-Resistant Case
+    - listitem: Portable Chemical Injector, Thigh
+    - listitem: Biomonitor
+    - listitem: Kamikaze
+    - listitem: Betameth
+    - listitem: Neostigmine
+    - listitem: Ondanstron
+    - listitem: Guts
+    - listitem: Long Haul ×2
+    - listitem: Kamikaze ×3
+    - listitem: Betameth ×3
+    - listitem: Slap Patch, Stim Patch R6 ×2
+    - listitem: Slap Patch, Antidote Patch R6
+    - listitem: Hard-Shell Briefcase R12
+    - listitem: "Minigrenade: Flash-Bang ×8"
+    - listitem: "Minigrenade: Fragmentation ×8"
+    - listitem: Trodes
+  - heading "Lifestyles(1)" [level=3]
+  - list:
+    - listitem: /Apartment,Lowell,Everett \(Low\) 1 mo · \d+,\d+¥\/mo/

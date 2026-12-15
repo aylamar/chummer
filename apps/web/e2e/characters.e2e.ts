@@ -32,6 +32,7 @@ test('import several characters, find them, and read the import report', async (
 		.first()
 		.click();
 	await expect(page.getByRole('heading', { name: 'Barrett', level: 1 })).toBeVisible();
+	await page.getByRole('link', { name: /Import report/ }).click();
 	const report = page.getByTestId('import-report');
 	await expect(report).toContainText('Imported from Barrett.chum5 (saved by Chummer 5.202.29)');
 	await expect(report).toContainText('Rules engine check');

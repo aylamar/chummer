@@ -1,0 +1,23 @@
+- tabpanel "Notes":
+  - heading "Contacts(3)" [level=3]
+  - list:
+    - listitem: "Yoshida Masahiro Teacher: Sorcery · Kyoto, Japan C3 / L4"
+    - listitem: Teo Verville Fixer · Downtown, Seattle C3 / L4
+    - listitem: "Ksena Jordan Gear: Magic · Tacoma, Seattle C3 / L4"
+  - heading "Personal details" [level=3]
+  - term: Player
+  - definition: yourdoom9898
+  - term: Sex
+  - definition: Female
+  - term: Age
+  - definition: /\d+/
+  - term: Height
+  - definition: 5'8"
+  - term: Weight
+  - definition: /\d+ lb/
+  - term: Eyes
+  - definition: Hazel
+  - term: Hair
+  - definition: Brown
+  - term: Skin
+  - definition: White

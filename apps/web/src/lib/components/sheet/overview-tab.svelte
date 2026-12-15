@@ -1,0 +1,128 @@
+<script lang="ts">
+	import type { Sheet } from '@chummer/engine';
+	import ConditionMonitor from './condition-monitor.svelte';
+	import Section from './section.svelte';
+
+	let { sheet, editable = false }: { sheet: Sheet; editable?: boolean } = $props();
+	const d = $derived(sheet.derived);
+	const init = (value: number, dice: number) => `${value} + ${dice}d6`;
+	const ess = $derived(Number(sheet.essence.toFixed(2)));
+</script>
+
+<div class="grid gap-4 md:grid-cols-2">
+	<Section title="Attributes">
+		<dl class="grid grid-cols-3 gap-2 sm:grid-cols-5" data-testid="attributes">
+			{#each [...sheet.attributes, ...sheet.specialAttributes] as a (a.abbrev)}
+				<div class="rounded-md bg-muted px-2 py-1.5 text-center">
+					<dt class="text-xs text-muted-foreground">{a.abbrev}</dt>
+					<dd class="text-lg font-semibold tabular-nums">
+						{a.totalValue}{#if a.totalValue !== a.value}<span
+								class="ml-1 text-xs font-normal text-muted-foreground"
+							>
+								({a.value})
+							</span>{/if}
+					</dd>
+				</div>
+			{/each}
+			<div class="rounded-md bg-muted px-2 py-1.5 text-center">
+				<dt class="text-xs text-muted-foreground">ESS</dt>
+				<dd class="text-lg font-semibold tabular-nums">{ess}</dd>
+			</div>
+		</dl>
+	</Section>
+
+	<Section title="Condition">
+		<div class="space-y-4">
+			<ConditionMonitor
+				label="Physical"
+				track="physical"
+				boxes={d.physicalCM}
+				overflow={d.cmOverflow}
+				filled={sheet.condition.physical}
+				threshold={d.cmThreshold}
+				offset={d.physicalCMThresholdOffset}
+				{editable}
+			/>
+			<ConditionMonitor
+				label="Stun"
+				track="stun"
+				boxes={d.stunCM}
+				filled={sheet.condition.stun}
+				threshold={d.cmThreshold}
+				offset={d.stunCMThresholdOffset}
+				{editable}
+			/>
+			{#if d.woundModifier}
+				<p class="text-sm text-destructive" data-testid="wound-modifier">
+					Wound modifier {d.woundModifier}
+				</p>
+			{/if}
+		</div>
+	</Section>
+
+	<Section title="Limits and initiative">
+		<dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+			<dt class="text-muted-foreground">Physical limit</dt>
+			<dd class="text-right tabular-nums">{d.limitPhysical}</dd>
+			<dt class="text-muted-foreground">Mental limit</dt>
+			<dd class="text-right tabular-nums">{d.limitMental}</dd>
+			<dt class="text-muted-foreground">Social limit</dt>
+			<dd class="text-right tabular-nums">{d.limitSocial}</dd>
+			{#if sheet.magic && sheet.magic.kind !== 'Technomancer'}
+				<dt class="text-muted-foreground">Astral limit</dt>
+				<dd class="text-right tabular-nums">{d.limitAstral}</dd>
+			{/if}
+			<dt class="text-muted-foreground">Initiative</dt>
+			<dd class="text-right tabular-nums">{init(d.initiativeValue, d.initiativeDice)}</dd>
+			{#if sheet.magic && sheet.magic.kind !== 'Technomancer' && sheet.magic.kind !== 'Adept'}
+				<dt class="text-muted-foreground">Astral</dt>
+				<dd class="text-right tabular-nums">
+					{init(d.astralInitiativeValue, d.astralInitiativeDice)}
+				</dd>
+			{/if}
+			<dt class="text-muted-foreground">Matrix (AR)</dt>
+			<dd class="text-right tabular-nums">
+				{init(d.matrixInitiativeValue, d.matrixInitiativeDice)}
+			</dd>
+			<dt class="text-muted-foreground">Matrix (cold sim)</dt>
+			<dd class="text-right tabular-nums">
+				{init(d.matrixInitiativeColdValue, d.matrixInitiativeColdDice)}
+			</dd>
+			<dt class="text-muted-foreground">Matrix (hot sim)</dt>
+			<dd class="text-right tabular-nums">
+				{init(d.matrixInitiativeHotValue, d.matrixInitiativeHotDice)}
+			</dd>
+		</dl>
+	</Section>
+
+	<Section title="Other values">
+		<dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+			<dt class="text-muted-foreground">Armor</dt>
+			<dd class="text-right tabular-nums">{d.armor}</dd>
+			<dt class="text-muted-foreground">Composure</dt>
+			<dd class="text-right tabular-nums">{d.composure}</dd>
+			<dt class="text-muted-foreground">Judge intentions</dt>
+			<dd class="text-right tabular-nums">{d.judgeIntentions}</dd>
+			<dt class="text-muted-foreground">Memory</dt>
+			<dd class="text-right tabular-nums">{d.memory}</dd>
+			<dt class="text-muted-foreground">Lift and carry</dt>
+			<dd class="text-right tabular-nums">{d.liftAndCarry}</dd>
+			<dt class="text-muted-foreground">Dodge</dt>
+			<dd class="text-right tabular-nums">{d.dodge}</dd>
+			<dt class="text-muted-foreground">Movement</dt>
+			<dd class="text-right tabular-nums">
+				{d.movement.ground.walk}/{d.movement.ground.run} m
+			</dd>
+			{#if sheet.created}
+				<dt class="text-muted-foreground">Karma</dt>
+				<dd class="text-right tabular-nums">{sheet.karma}</dd>
+				<dt class="text-muted-foreground">Nuyen</dt>
+				<dd class="text-right tabular-nums">{sheet.nuyen.toLocaleString('en-US')}¥</dd>
+			{/if}
+			<dt class="text-muted-foreground">Street cred</dt>
+			<dd class="text-right tabular-nums">{sheet.streetCred}</dd>
+			<dt class="text-muted-foreground">Notoriety</dt>
+			<dd class="text-right tabular-nums">{sheet.notoriety}</dd>
+		</dl>
+	</Section>
+</div>

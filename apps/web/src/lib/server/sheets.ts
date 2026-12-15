@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Character sheets: build the sheet for a character, track damage, and read-only share links.
+import { randomBytes, randomUUID } from 'node:crypto';
+import { and, desc, eq } from 'drizzle-orm';
+import { BUNDLE_FORMAT, RulesIndex, type RulesBundle } from '@chummer/data';
+import { buildSheet, parseCharacter, type Improvement, type Sheet } from '@chummer/engine';
+import { getCharacter, type CharacterRow, type Viewer } from './characters.ts';
+import * as schema from './db/schema.ts';
+import { compileRulesetById, loadBundle } from './rules/rulesets.ts';
+import type { PackStorage } from './rules/storage.ts';
+import type { AppDb } from './users.ts';
+
+const EMPTY_BUNDLE: RulesBundle = { format: BUNDLE_FORMAT, books: [], enabledBooks: [], files: {} };
+
+/** The character's ruleset, compiled; an empty one when the ruleset was deleted. */
+async function rulesFor(db: AppDb, storage: PackStorage, row: CharacterRow): Promise<RulesIndex> {
+	if (!row.rulesetId) return new RulesIndex(EMPTY_BUNDLE);
+	try {
+		const compiled = await compileRulesetById(db, storage, row.rulesetId);
+		return new RulesIndex((await loadBundle(db, compiled.hash)) ?? EMPTY_BUNDLE);
+	} catch {
+		return new RulesIndex(EMPTY_BUNDLE);
+	}
+}
+
+/**
+ * Improvements for the sheet. Imported characters use the ones Chummer saved, the record of
+ * truth until the engine collects every bonus itself.
+ */
+async function improvementsFor(db: AppDb, characterId: string): Promise<Improvement[]> {
+	const [row] = await db
+		.select({ saved: schema.characterImports.savedImprovements })
+		.from(schema.characterImports)
+		.where(eq(schema.characterImports.characterId, characterId))
+		.orderBy(desc(schema.characterImports.importedAt))
+		.limit(1);
+	return (row?.saved as Improvement[] | undefined) ?? [];
+}
+
+/** Build the sheet of a character row. The caller checks access. */
+export async function sheetFor(db: AppDb, storage: PackStorage, row: CharacterRow): Promise<Sheet> {
+	const [rules, improvements] = await Promise.all([
+		rulesFor(db, storage, row),
+		improvementsFor(db, row.id)
+	]);
+	return buildSheet(parseCharacter(row.doc), { rules, improvements });
+}
+
+export type DamageTrack = 'physical' | 'stun';
+
+/**
+ * Set the boxes filled on a condition monitor. Only the owner (or an admin) may; the value is
+ * clamped to 0..max. Returns the new condition, or undefined when the character is not found.
+ */
+export async function setDamage(
+	db: AppDb,
+	viewer: Viewer,
+	id: string,
+	track: DamageTrack,
+	value: number,
+	max: number
+): Promise<{ physical: number; stun: number } | undefined> {
+	const row = await getCharacter(db, viewer, id);
+	if (!row) return undefined;
+	const doc = parseCharacter(row.doc);
+	const filled = Math.max(0, Math.min(Math.trunc(value) || 0, Math.max(0, max)));
+	doc.condition = { ...doc.condition, [track]: filled };
+	await db
+		.update(schema.characters)
+		.set({ doc, version: row.version + 1, updatedAt: new Date() })
+		.where(eq(schema.characters.id, id));
+	return doc.condition;
+}
+
+export interface ShareLink {
+	id: string;
+	token: string;
+	createdAt: Date;
+}
+
+/** Share links of a character the viewer may open. */
+export async function listShares(
+	db: AppDb,
+	viewer: Viewer,
+	characterId: string
+): Promise<ShareLink[]> {
+	if (!(await getCharacter(db, viewer, characterId))) return [];
+	return db
+		.select({
+			id: schema.characterShares.id,
+			token: schema.characterShares.token,
+			createdAt: schema.characterShares.createdAt
+		})
+		.from(schema.characterShares)
+		.where(eq(schema.characterShares.characterId, characterId))
+		.orderBy(desc(schema.characterShares.createdAt));
+}
+
+/** Create a share link with a random 128-bit token. */
+export async function createShare(
+	db: AppDb,
+	viewer: Viewer,
+	characterId: string
+): Promise<ShareLink | undefined> {
+	const row = await getCharacter(db, viewer, characterId);
+	if (!row) return undefined;
+	const share = {
+		id: randomUUID(),
+		characterId,
+		token: randomBytes(16).toString('base64url'),
+		createdBy: viewer.id
+	};
+	const [created] = await db.insert(schema.characterShares).values(share).returning();
+	await db.insert(schema.auditLog).values({
+		actorId: viewer.id,
+		action: 'character.share',
+		targetType: 'character',
+		targetId: characterId,
+		details: { name: row.name }
+	});
+	return { id: created!.id, token: created!.token, createdAt: created!.createdAt };
+}
+
+/** Revoke a share link. Returns whether one was removed. */
+export async function revokeShare(
+	db: AppDb,
+	viewer: Viewer,
+	characterId: string,
+	shareId: string
+): Promise<boolean> {
+	if (!(await getCharacter(db, viewer, characterId))) return false;
+	const removed = await db
+		.delete(schema.characterShares)
+		.where(
+			and(
+				eq(schema.characterShares.id, shareId),
+				eq(schema.characterShares.characterId, characterId)
+			)
+		)
+		.returning({ id: schema.characterShares.id });
+	if (removed.length)
+		await db.insert(schema.auditLog).values({
+			actorId: viewer.id,
+			action: 'character.unshare',
+			targetType: 'character',
+			targetId: characterId,
+			details: {}
+		});
+	return removed.length > 0;
+}
+
+/** The character behind a share token, for anyone holding it. */
+export async function getSharedCharacter(
+	db: AppDb,
+	token: string
+): Promise<CharacterRow | undefined> {
+	if (!token || token.length > 64) return undefined;
+	const [row] = await db
+		.select({ character: schema.characters })
+		.from(schema.characterShares)
+		.innerJoin(schema.characters, eq(schema.characters.id, schema.characterShares.characterId))
+		.where(eq(schema.characterShares.token, token));
+	return row?.character;
+}
