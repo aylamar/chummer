@@ -379,6 +379,31 @@ for (const name of ['spellcategory', 'spellcategorydicepool'])
 		})
 	);
 
+/**
+ * Port of AddImprovementCollection.addskillspecialization: a free specialization. CHUMMER: Chummer
+ * adds the specialization to the skill and keys the improvement by its id; the document stores
+ * choices only, so the improvement carries the specialization's name and the sheet adds it.
+ */
+registerHandler('addskillspecialization', (node, ctx) => {
+	const skill = textIn(node, 'skill') ?? '';
+	const spec = textIn(node, 'spec') ?? '';
+	if (skill && spec) ctx.add('SkillSpecialization', skill, { uniqueName: spec });
+});
+
+/**
+ * Port of AddImprovementCollection.addskillspecializationoption: a specialization the skill may
+ * take, for each of <skills><skill> or the single <skill>.
+ */
+registerHandler('addskillspecializationoption', (node, ctx) => {
+	const list = childrenOf(childOf(node, 'skills') ?? { n: 'skills' }, 'skill').map(
+		(n) => n.t ?? ''
+	);
+	const skills = list.length ? list : [textIn(node, 'skill') ?? ''];
+	const spec = textIn(node, 'spec') ?? '';
+	for (const skill of skills.filter(Boolean))
+		ctx.add('SkillSpecializationOption', skill, { uniqueName: spec });
+});
+
 /** Port of AddImprovementCollection.spelldicepool: a bonus for one spell, by id or name. */
 registerHandler('spelldicepool', (node, ctx) =>
 	ctx.add('SpellDicePool', textIn(node, 'id') ?? textIn(node, 'name') ?? '', {

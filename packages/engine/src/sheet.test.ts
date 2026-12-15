@@ -205,6 +205,46 @@ describe.skipIf(!haveCharacters)('buildSheet with the Chummer data', () => {
 		expect(power!.dv).not.toBe(mana!.dv);
 	});
 
+	it('adds free and suggested specializations (Skill.CGLSpecializations)', () => {
+		const doc = newCharacter({
+			buildMethod: 'Priority',
+			metatype: human,
+			skills: [
+				{ sourceId: '', name: 'Unarmed Combat', base: 3 },
+				{ sourceId: '', name: 'Etiquette', base: 2, specializations: [{ name: 'Street' }] }
+			],
+			martialArts: [{ id: 'm1', sourceId: '', name: '52 Blocks', techniques: [] }]
+		} as Parameters<typeof newCharacter>[0]);
+		const extra = improvement({
+			type: 'SkillSpecialization',
+			improvedName: 'Etiquette',
+			uniqueName: 'Moroccan',
+			source: 'Quality',
+			sourceName: 'lm'
+		});
+		const improvements = [...collectImprovements(doc, rules).improvements, extra];
+		const s = buildSheet(doc, { rules, improvements });
+		const unarmed = s.skills.find((k) => k.name === 'Unarmed Combat')!;
+		expect(unarmed.suggestedSpecializations).toContain('52 Blocks');
+		expect(unarmed.suggestedSpecializations).toContain('Blocking');
+		expect(unarmed.specializations).toEqual([]);
+		const etiquette = s.skills.find((k) => k.name === 'Etiquette')!;
+		expect(etiquette.specializations.map((x) => [x.name, x.free])).toEqual([
+			['Street', undefined],
+			['Moroccan', true]
+		]);
+		const free = buildSheet(doc, {
+			rules,
+			improvements,
+			settings: { freeMartialArtSpecialization: true }
+		});
+		expect(free.skills.find((k) => k.name === 'Unarmed Combat')!.specializations[0]).toMatchObject({
+			name: '52 Blocks',
+			free: true,
+			pool: unarmed.pool + 2
+		});
+	});
+
 	it('works out spell drain values', () => {
 		expect(spellDv('F-3', 0, false, false, false)).toBe('F-3');
 		expect(spellDv('F-3', 3, true, false, false)).toBe('F');

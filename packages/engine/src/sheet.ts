@@ -36,6 +36,8 @@ export interface SheetSettings extends EssenceSettings {
 	specializationBonus?: number;
 	/** Limb count setting, 6 by default. */
 	limbCount?: number;
+	/** Martial arts give their specialization option for free (FreeMartialArtSpecialization). */
+	freeMartialArtSpecialization?: boolean;
 }
 
 export interface SheetContext {
@@ -66,7 +68,9 @@ export interface SheetSkill {
 	ratingMaximum: number;
 	pool: number;
 	/** Pool with the best specialization, when the skill has one. */
-	specializations: { name: string; pool: number; expertise: boolean }[];
+	specializations: { name: string; pool: number; expertise: boolean; free?: boolean }[];
+	/** Specializations to suggest: the skill's <specs> and SkillSpecializationOption names. */
+	suggestedSpecializations?: string[];
 	breakdown: PoolPart[];
 	knowledge: boolean;
 	native: boolean;
@@ -570,8 +574,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		v: SkillValues,
 		attribute: string,
 		category: string,
-		specs: { name: string; expertise: boolean }[],
-		extra: { group?: string; knowledge: boolean; native: boolean }
+		specs: { name: string; expertise: boolean; free?: boolean }[],
+		extra: { group?: string; knowledge: boolean; native: boolean; suggested?: string[] }
 	): SheetSkill => {
 		const attr = attrTotal(attribute);
 		const breakdown: PoolPart[] = [];
@@ -595,8 +599,10 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			specializations: specs.map((s) => ({
 				name: s.name,
 				expertise: s.expertise,
+				...(s.free ? { free: true } : {}),
 				pool: pool > 0 ? pool + (s.expertise ? specBonus + 1 : specBonus) : 0
 			})),
+			...(extra.suggested?.length ? { suggestedSpecializations: extra.suggested } : {}),
 			breakdown,
 			knowledge: extra.knowledge,
 			native: extra.native,
@@ -625,11 +631,39 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			},
 			skillCtx
 		);
-		return toSheetSkill(s.sourceId || s.name, v, attribute, category, s.specializations, {
-			group,
-			knowledge: false,
-			native: false
-		});
+		// Port of AddImprovementCollection.addskillspecialization and addskillspecializationoption
+		// (with FreeMartialArtSpecialization): specializations improvements give are free.
+		const granted = list
+			.filter(
+				(i) =>
+					i.improvedName === s.name &&
+					i.enabled !== false &&
+					(i.type === 'SkillSpecialization' ||
+						(i.type === 'SkillSpecializationOption' &&
+							i.source === 'MartialArt' &&
+							settings.freeMartialArtSpecialization))
+			)
+			.map((i) => i.uniqueName ?? '')
+			.filter((n, idx, all) => n && all.indexOf(n) === idx)
+			.filter((n) => !s.specializations.some((x) => x.name === n))
+			.map((name) => ({ name, expertise: false, free: true }));
+		// Port of Skill.cs: CGLSpecializations.
+		const suggested = [
+			...childNodes(childNode(node, 'specs'), 'spec').map((x) => x.t ?? ''),
+			...list
+				.filter((i) => i.type === 'SkillSpecializationOption' && i.improvedName === s.name)
+				.map((i) => i.uniqueName ?? '')
+		]
+			.filter((n, idx, all) => n && all.indexOf(n) === idx)
+			.sort((a, b) => a.localeCompare(b));
+		return toSheetSkill(
+			s.sourceId || s.name,
+			v,
+			attribute,
+			category,
+			[...s.specializations, ...granted],
+			{ group, knowledge: false, native: false, suggested }
+		);
 	};
 	const skills = doc.skills.map(activeSkill);
 	// Skills the document does not list but improvements give levels to (life modules) or whose

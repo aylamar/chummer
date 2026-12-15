@@ -168,6 +168,24 @@ describe('skill handlers', () => {
 		expect(imps(el('skilllinkedattribute', [el('name', 'REA'), el('bonus', '1')]))).toEqual([
 			{ type: 'SkillLinkedAttribute', name: 'REA', value: 1 }
 		]);
+		expect(
+			imps(el('addskillspecialization', [el('skill', 'Etiquette'), el('spec', 'Moroccan')]))
+		).toEqual([{ type: 'SkillSpecialization', name: 'Etiquette', uniqueName: 'Moroccan' }]);
+		expect(imps(el('addskillspecialization', [el('skill', 'Etiquette')]))).toEqual([]);
+		expect(
+			imps(
+				el('addskillspecializationoption', [
+					el('skills', [el('skill', 'Blades'), el('skill', 'Clubs')]),
+					el('spec', 'Parrying')
+				])
+			)
+		).toEqual([
+			{ type: 'SkillSpecializationOption', name: 'Blades', uniqueName: 'Parrying' },
+			{ type: 'SkillSpecializationOption', name: 'Clubs', uniqueName: 'Parrying' }
+		]);
+		expect(
+			imps(el('addskillspecializationoption', [el('skill', 'Unarmed Combat'), el('spec', 'Kicks')]))
+		).toEqual([{ type: 'SkillSpecializationOption', name: 'Unarmed Combat', uniqueName: 'Kicks' }]);
 		expect(imps(el('spelldicepool', [el('name', 'Heal'), el('val', '2')]))).toEqual([
 			{ type: 'SpellDicePool', name: 'Heal', value: 2 }
 		]);
