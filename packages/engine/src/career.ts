@@ -20,6 +20,13 @@ export type CareerCommand =
 	| { type: 'improveSkillGroup'; name: string }
 	| { type: 'learnSpell'; name: string; sourceId?: string }
 	| { type: 'learnComplexForm'; name: string; sourceId?: string }
+	/** Learn a martial art, or a technique of one (parentId), with karma. */
+	| {
+			type: 'learnMartialArt';
+			name: string;
+			sourceId?: string;
+			parentId?: string;
+	  }
 	/** Buy an item with nuyen; the item is an addItem command. */
 	| { type: 'buy'; item: Extract<Command, { type: 'addItem' }> }
 	| { type: 'initiate'; group?: boolean; ordeal?: boolean; schooling?: boolean }
@@ -87,6 +94,8 @@ export interface UpgradeCosts {
 	skillGroups: Record<string, number>;
 	spell: number;
 	complexForm: number;
+	/** KarmaTechnique: a martial art technique after the style's first. */
+	technique: number;
 	initiation: number;
 }
 
@@ -135,6 +144,7 @@ export function upgradeCosts(doc: Character, sheet: Sheet, rules: RulesIndex): U
 		skillGroups,
 		spell: k.spell,
 		complexForm: k.newComplexForm,
+		technique: k.technique,
 		initiation: initiationCost(
 			grade + 1,
 			{ technomancer: doc.resEnabled && !doc.magEnabled },
@@ -199,7 +209,9 @@ const UNDO_KIND: Record<string, Extract<Command, { type: 'removeItem' }>['kind']
 	AddVehicle: 'vehicle',
 	AddLifestyle: 'lifestyle',
 	AddSpell: 'spell',
-	AddComplexForm: 'complexForm'
+	AddComplexForm: 'complexForm',
+	AddMartialArt: 'martialArt',
+	AddMartialArtTechnique: 'technique'
 };
 
 /** Apply one career-mode command. Creation-only commands are refused. */
@@ -334,6 +346,40 @@ export function applyCareerCommand(
 				cost: spell ? k.spell : k.newComplexForm,
 				reason: `Learn ${career.name}`,
 				undo: { kind: spell ? 'AddSpell' : 'AddComplexForm', objectId: ids[0]! }
+			});
+			return next;
+		}
+		case 'learnMartialArt': {
+			// Port of Uniques/MartialArt.cs: Purchase (the style's Cost, 7 by default) and
+			// CharacterCareer.tsMartialArtsAddTechnique_Click (KarmaTechnique, but the first
+			// technique of a style is free).
+			const technique = !!career.parentId;
+			const art = technique ? doc.martialArts.find((m) => m.id === career.parentId) : undefined;
+			let cost: number;
+			if (technique) {
+				cost = art?.techniques.length ? buildSettings(doc, rules).karma.technique : 0;
+			} else {
+				const node = rules.find('martialArt', career.sourceId ?? '', career.name)?.node;
+				const text = node ? textOf(node, 'cost') : '';
+				cost = text ? numberOf(node, 'cost') : 7;
+			}
+			const ids: string[] = [];
+			const next = applyCommand(
+				doc,
+				{
+					type: 'addItem',
+					kind: technique ? 'technique' : 'martialArt',
+					name: career.name,
+					sourceId: career.sourceId,
+					parentId: career.parentId
+				},
+				{ ...ctx, newId: () => (ids[ids.length] = ctx.newId()) }
+			);
+			spend(next, ctx, {
+				type: 'Karma',
+				cost,
+				reason: `Learn ${career.name}`,
+				undo: { kind: technique ? 'AddMartialArtTechnique' : 'AddMartialArt', objectId: ids[0]! }
 			});
 			return next;
 		}

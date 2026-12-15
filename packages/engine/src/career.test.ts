@@ -360,4 +360,43 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 		expect(balances(undone).nuyen).toBe(before);
 		expect(undone.weapons.at(-1)!.accessories.some((a) => a.name === 'Imaging Scope')).toBe(false);
 	});
+
+	it('learns a martial art and its techniques with karma, and undoes them', () => {
+		let doc = applyCareerCommand(
+			mage(),
+			{ type: 'addExpense', kind: 'Karma', amount: 30, reason: 'Run' },
+			ctx
+		);
+		const start = balances(doc).karma;
+		doc = applyCareerCommand(doc, { type: 'learnMartialArt', name: 'Aikido' }, ctx);
+		const art = doc.martialArts.at(-1)!;
+		expect(balances(doc).karma).toBe(start - 7);
+		expect(doc.expenses.at(-1)).toMatchObject({
+			reason: 'Learn Aikido',
+			undo: { kind: 'AddMartialArt', objectId: art.id }
+		});
+		// The first technique comes with the style; later ones cost KarmaTechnique (5).
+		const learn = (name: string) =>
+			(doc = applyCareerCommand(doc, { type: 'learnMartialArt', name, parentId: art.id }, ctx));
+		learn('Counterstrike');
+		expect(balances(doc).karma).toBe(start - 7);
+		learn('Called Shot (Disarm)');
+		expect(balances(doc).karma).toBe(start - 12);
+		expect(doc.expenses.at(-1)?.undo?.kind).toBe('AddMartialArtTechnique');
+		expect(() => learn('Ballestra')).toThrow(CommandError);
+		expect(() =>
+			applyCareerCommand(
+				doc,
+				{ type: 'learnMartialArt', name: 'Called Shot (Feint)', parentId: 'x' },
+				ctx
+			)
+		).toThrow('Pick the martial art to add it to.');
+
+		doc = applyCareerCommand(doc, { type: 'undoExpense', index: doc.expenses.length - 1 }, ctx);
+		expect(doc.martialArts.at(-1)!.techniques.map((t) => t.name)).toEqual(['Counterstrike']);
+		expect(balances(doc).karma).toBe(start - 7);
+		const artEntry = doc.expenses.findIndex((e) => e.undo?.kind === 'AddMartialArt');
+		doc = applyCareerCommand(doc, { type: 'undoExpense', index: artEntry }, ctx);
+		expect(doc.martialArts).toHaveLength(0);
+	});
 });
