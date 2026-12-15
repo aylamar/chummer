@@ -512,7 +512,8 @@ registerHandler('attributelevel', (node, ctx) => {
 		const options = (childOf(node, 'options')?.c ?? [])
 			.map((o) => o.t ?? '')
 			.filter((o) => o !== 'ESS');
-		name = chosen(ctx, options.length === 1 ? options[0] : '');
+		// A module can ask more than once (Celebrity): each prompt takes the next stored choice.
+		name = options.length === 1 ? options[0]! : ctx.nextForcedValue();
 		if (!name) {
 			ctx.warn('attributelevel needs a choice');
 			return;

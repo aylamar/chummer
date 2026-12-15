@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rules records for the pickers: a short summary of each record of one kind, searchable.
 import { ITEM_SOURCES, textOf, type ItemKind, type RulesIndex } from '@chummer/data';
-import { lifeModuleChoices } from '@chummer/engine';
+import { lifeModuleChoices, lifeModuleNode, lifeModulePrompts } from '@chummer/engine';
 
 export interface RecordSummary {
 	id: string;
@@ -14,6 +14,8 @@ export interface RecordSummary {
 	karma?: string;
 	avail?: string;
 	rating?: string;
+	/** Life modules: what the player chooses when adding it. */
+	prompts?: { label: string; options: string[] }[];
 }
 
 export const PICKER_KINDS = [
@@ -54,7 +56,8 @@ export function listRecords(
 				category: c.module ?? c.stage,
 				source: c.source,
 				page: c.page,
-				karma: String(c.karma)
+				karma: String(c.karma),
+				prompts: lifeModulePrompts(lifeModuleNode(rules, c.id))
 			}))
 			.slice(0, opts.limit ?? 200);
 	const out: RecordSummary[] = [];

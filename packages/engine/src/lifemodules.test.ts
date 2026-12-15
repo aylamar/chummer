@@ -5,7 +5,12 @@ import { checkBuild } from './build.ts';
 import { newCharacter, type Character } from './character.ts';
 import { collectImprovements } from './collect.ts';
 import { applyCommands, CommandError, type Command } from './commands.ts';
-import { lifeModuleChoices, lifeModuleNode, lifeModuleStages } from './lifemodules.ts';
+import {
+	lifeModuleChoices,
+	lifeModuleNode,
+	lifeModulePrompts,
+	lifeModuleStages
+} from './lifemodules.ts';
 import { buildSheet } from './sheet.ts';
 import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
 
@@ -109,6 +114,32 @@ describe.skipIf(!haveCharacters)('life modules', () => {
 			expect(r.sheet.skills.find((x) => x.name === s.name)?.rating).toBeGreaterThan(0);
 	});
 
+	it('asks for the choices a module needs and applies each in order', () => {
+		const celebrity = byName('Celebrity');
+		const node = lifeModuleNode(rules, celebrity.id);
+		expect(lifeModulePrompts(node).map((p) => p.label)).toEqual(['Attribute', 'Attribute']);
+		expect(lifeModulePrompts(node)[0]!.options).toContain('LOG');
+		const rmaf = lifeModuleChoices(rules).find((c) => c.name.startsWith('RMAF Veteran'))!;
+		expect(lifeModulePrompts(lifeModuleNode(rules, rmaf.id))).toEqual([
+			{ label: 'Skill', options: ['Pilot Ground Craft', 'Pilot Watercraft'] }
+		]);
+
+		const start = newCharacter({
+			buildMethod: 'LifeModule',
+			metatype: { name: 'Human', category: 'Metahuman' }
+		});
+		for (const choice of [undefined, 'STR', 'STR, ESS', 'STR, BOD, AGI'])
+			expect(() =>
+				applyCommands(start, [{ type: 'addLifeModule', id: celebrity.id, choice }], ctx)
+			).toThrow(/Choose one attribute/);
+		const base = run(start, []);
+		const r = run(start, [{ type: 'addLifeModule', id: celebrity.id, choice: 'STR, BOD' }]);
+		const value = (s: typeof r.sheet, a: string) => s.attributes.find((x) => x.abbrev === a)!.value;
+		expect(value(r.sheet, 'STR')).toBe(value(base.sheet, 'STR') + 1);
+		expect(value(r.sheet, 'BOD')).toBe(value(base.sheet, 'BOD') + 1);
+		expect(r.warnings.filter((w) => w.includes('attributelevel'))).toEqual([]);
+	});
+
 	it('refuses modules outside a life module build and unknown modules', () => {
 		const ucas = byName('General UCAS');
 		const karma = newCharacter({
@@ -134,9 +165,12 @@ describe.skipIf(!haveCharacters)('less common edit commands', () => {
 	it('adds a module with qualities and a choice; removing it removes them', () => {
 		const lm = newCharacter({ buildMethod: 'LifeModule', metatype: human });
 		const farm = lifeModuleChoices(rules).find((c) => c.name === 'Farm Living')!;
-		const doc = applyCommands(lm, [{ type: 'addLifeModule', id: farm.id, choice: 'Corn' }], ctx);
+		expect(() =>
+			applyCommands(lm, [{ type: 'addLifeModule', id: farm.id, choice: 'Corn' }], ctx)
+		).toThrow(/nothing to choose/);
+		const doc = applyCommands(lm, [{ type: 'addLifeModule', id: farm.id }], ctx);
 		const module = doc.qualities.find((q) => q.type === 'LifeModule')!;
-		expect(module.extra).toBe('Corn');
+		expect(module.extra).toBeUndefined();
 		const added = doc.qualities.filter((q) => q.addedBy === module.id).map((q) => q.name);
 		expect(added).toEqual(['Uneducated', 'Toughness']);
 		const after = applyCommands(doc, [{ type: 'removeItem', kind: 'quality', id: module.id }], ctx);

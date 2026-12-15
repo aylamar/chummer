@@ -99,3 +99,30 @@ export function lifeModuleNode(rules: RulesIndex, idOrName: string): XmlNodeJson
 	}
 	return undefined;
 }
+
+export interface LifeModulePrompt {
+	label: string;
+	options: string[];
+}
+
+/**
+ * The choices a module asks for when it is added, in order: attributes from <attributelevel>
+ * options and skills from <selectskill limittoskill>. Their answers are stored, comma separated,
+ * as the module's extra.
+ * CHUMMER: <skilllevel> and <skillgrouplevel> with <options> but no name are not applied by
+ * Chummer (AddImprovementCollection logs an error), so they ask nothing here either.
+ */
+export function lifeModulePrompts(node: XmlNodeJson | undefined): LifeModulePrompt[] {
+	const out: LifeModulePrompt[] = [];
+	for (const b of childNode(node, 'bonus')?.c ?? []) {
+		if (b.n === 'attributelevel' && !textOf(b, 'name')) {
+			const options = (childNode(b, 'options')?.c ?? [])
+				.map((o) => o.t ?? '')
+				.filter((o) => o && o !== 'ESS');
+			if (options.length > 1) out.push({ label: 'Attribute', options });
+		}
+		if (b.n === 'selectskill' && b.a?.limittoskill)
+			out.push({ label: 'Skill', options: b.a.limittoskill.split(',').map((s) => s.trim()) });
+	}
+	return out;
+}

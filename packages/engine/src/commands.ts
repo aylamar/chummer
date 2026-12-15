@@ -19,7 +19,7 @@ import {
 	type Gear
 } from './character.ts';
 import type { Improvement } from './improvement.ts';
-import { lifeModuleChoices, lifeModuleNode } from './lifemodules.ts';
+import { lifeModuleChoices, lifeModuleNode, lifeModulePrompts } from './lifemodules.ts';
 import { buildSheet, type Sheet } from './sheet.ts';
 
 export class CommandError extends Error {
@@ -463,13 +463,25 @@ function addLifeModule(
 	const choice = lifeModuleChoices(ctx.rules).find((c) => c.id === cmd.id.toLowerCase());
 	const node = choice && lifeModuleNode(ctx.rules, choice.id);
 	if (!choice || !node) throw new CommandError('That life module is not in the ruleset.');
+	// Every prompt needs one of its options, in order.
+	const prompts = lifeModulePrompts(node);
+	const answers = (cmd.choice ?? '')
+		.split(',')
+		.map((a) => a.trim())
+		.filter(Boolean);
+	if (answers.length !== prompts.length || prompts.some((p, i) => !p.options.includes(answers[i]!)))
+		throw new CommandError(
+			prompts.length
+				? `Choose ${prompts.map((p) => `one ${p.label.toLowerCase()} (${p.options.join(', ')})`).join(' and ')}.`
+				: `${choice.name} has nothing to choose.`
+		);
 	const id = ctx.newId();
 	doc.qualities.push({
 		id,
 		sourceId: choice.id,
 		name: choice.name,
 		category: 'LifeModule',
-		extra: cmd.choice ? String(cmd.choice).slice(0, 200) : undefined,
+		extra: answers.length ? answers.join(', ') : undefined,
 		source: choice.source || undefined,
 		page: choice.page || undefined,
 		type: 'LifeModule',

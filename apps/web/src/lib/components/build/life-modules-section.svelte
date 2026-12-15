@@ -1,6 +1,6 @@
 <!-- Life module build: pick modules stage by stage. Each module is kept as a LifeModule quality. -->
 <script lang="ts">
-	import { Button } from '#lib/components/ui/index.ts';
+	import { Button, Sheet } from '#lib/components/ui/index.ts';
 	import type { Editor, PickedRecord } from './editor.svelte.ts';
 	import RecordPicker from './record-picker.svelte';
 
@@ -9,6 +9,17 @@
 	const STAGES = ['Nationality', 'Formative Years', 'Teen Years', 'Further Education', 'Real Life'];
 	let stage = $state<string | undefined>();
 	let open = $state(false);
+	// A picked module that asks for choices, and the answers so far.
+	let asking = $state<PickedRecord | null>(null);
+	let answers = $state<string[]>([]);
+	function picked(r: PickedRecord) {
+		if (!r.prompts?.length) {
+			void editor.send([{ type: 'addLifeModule', id: r.id }]);
+			return;
+		}
+		asking = r;
+		answers = r.prompts.map((p) => p.options[0] ?? '');
+	}
 	const modules = $derived(editor.doc.qualities.filter((q) => q.type === 'LifeModule'));
 	const added = (id: string) =>
 		editor.doc.qualities.filter((q) => q.addedBy === id).map((q) => q.name);
@@ -67,5 +78,32 @@
 	characterId={editor.id}
 	kind="lifeModule"
 	category={stage}
-	onpick={(r: PickedRecord) => void editor.send([{ type: 'addLifeModule', id: r.id }])}
+	onpick={picked}
 />
+
+<Sheet
+	open={!!asking}
+	onOpenChange={(o) => !o && (asking = null)}
+	title="Choices for {asking?.name ?? ''}"
+>
+	{#if asking}
+		<form
+			class="space-y-3"
+			onsubmit={(e) => {
+				e.preventDefault();
+				void editor.send([{ type: 'addLifeModule', id: asking!.id, choice: answers.join(', ') }]);
+				asking = null;
+			}}
+		>
+			{#each asking.prompts ?? [] as p, i (i)}
+				<label class="flex items-center justify-between gap-2 text-sm">
+					<span>{p.label} {i + 1}</span>
+					<select bind:value={answers[i]} class="h-10 rounded-md border bg-background px-2">
+						{#each p.options as o (o)}<option value={o}>{o}</option>{/each}
+					</select>
+				</label>
+			{/each}
+			<Button type="submit" class="w-full">Add {asking.name}</Button>
+		</form>
+	{/if}
+</Sheet>
