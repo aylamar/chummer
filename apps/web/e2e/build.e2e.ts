@@ -283,3 +283,27 @@ test('bind a spirit and bond a focus', async ({ page }) => {
 	await settled(page);
 	await expect(page.getByTestId('foci')).toContainText('bonded');
 });
+
+test('fit an accessory, an armor mod and a vehicle mod', async ({ page }) => {
+	await start(page, 'Rigger', 'Point buy (karma)');
+	await raise(page, 'Karma for nuyen', 10);
+	await tab(page, 'Gear');
+	await pick(page, 'Add weapon', 'Ares Predator V');
+	await pick(page, 'Add accessory to Ares Predator V', 'Imaging Scope');
+	await expect(page.getByRole('list', { name: 'Accessories on Ares Predator V' })).toContainText(
+		'Imaging Scope'
+	);
+	await pick(page, 'Add armor', 'Armor Jacket');
+	await pick(page, 'Add mod to Armor Jacket', 'Fire Resistance');
+	await expect(page.getByRole('list', { name: 'Mods on Armor Jacket' })).toContainText(
+		'Fire Resistance'
+	);
+	await pick(page, 'Add vehicle', 'Dodge Scoot', 'Dodge Scoot (Scooter)');
+	await pick(page, 'Add mod to Dodge Scoot (Scooter)', 'Signature Dampening');
+	await expect(page.getByRole('list', { name: 'Mods on Dodge Scoot (Scooter)' })).toContainText(
+		'Signature Dampening'
+	);
+	await page.getByRole('button', { name: 'Remove Imaging Scope from Ares Predator V' }).click();
+	await settled(page);
+	await expect(page.getByRole('list', { name: 'Accessories on Ares Predator V' })).toHaveCount(0);
+});

@@ -205,10 +205,15 @@
 					title="Weapons"
 					kind="weapon"
 					addLabel="Add weapon"
+					child={{ kind: 'accessory', label: 'Accessory' }}
 					rows={sheet.weapons.map((w) => ({
 						id: w.id,
 						name: w.name,
-						detail: `DV ${w.damage} · AP ${w.ap} · pool ${w.pool}`
+						detail: `DV ${w.damage} · AP ${w.ap} · pool ${w.pool}`,
+						children: doc.weapons
+							.find((x) => x.id === w.id)
+							?.accessories.filter((a) => !a.includedInParent)
+							.map((a) => ({ id: a.id, name: a.name, detail: a.mount }))
 					}))}
 				/>
 				<ItemListSection
@@ -216,7 +221,20 @@
 					title="Armor"
 					kind="armor"
 					addLabel="Add armor"
-					rows={sheet.armor.map((a) => ({ id: a.id, name: a.name, detail: `Armor ${a.rating}` }))}
+					child={{ kind: 'armorMod', label: 'Mod' }}
+					rows={sheet.armor.map((a) => ({
+						id: a.id,
+						name: a.name,
+						detail: `Armor ${a.rating}`,
+						children: doc.armor
+							.find((x) => x.id === a.id)
+							?.mods.filter((m) => !m.includedInParent)
+							.map((m) => ({
+								id: m.id,
+								name: m.name,
+								detail: m.rating ? `Rating ${m.rating}` : undefined
+							}))
+					}))}
 				/>
 				<div class="flex items-center justify-end gap-2 text-sm">
 					<label for="grade">Grade for new cyberware</label>
@@ -266,6 +284,20 @@
 						name: g.name,
 						rating: g.rating || undefined,
 						maxRating: g.rating ? 12 : undefined
+					}))}
+				/>
+				<ItemListSection
+					{editor}
+					title="Vehicles and drones"
+					kind="vehicle"
+					addLabel="Add vehicle"
+					child={{ kind: 'vehicleMod', label: 'Mod' }}
+					rows={doc.vehicles.map((v) => ({
+						id: v.id,
+						name: v.name,
+						children: v.mods
+							.filter((m) => !m.includedInParent)
+							.map((m) => ({ id: m.id, name: m.name }))
 					}))}
 				/>
 				<ItemListSection

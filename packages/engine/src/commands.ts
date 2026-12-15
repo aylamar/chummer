@@ -8,7 +8,8 @@ import {
 	numberOf,
 	textOf,
 	type ItemKind,
-	type RulesIndex
+	type RulesIndex,
+	type XmlNodeJson
 } from '@chummer/data';
 import {
 	ATTRIBUTE_NAMES,
@@ -16,7 +17,8 @@ import {
 	type AttributeName,
 	type Character,
 	type Cyberware,
-	type Gear
+	type Gear,
+	type Weapon
 } from './character.ts';
 import type { Improvement } from './improvement.ts';
 import { lifeModuleChoices, lifeModuleNode, lifeModulePrompts } from './lifemodules.ts';
@@ -60,6 +62,10 @@ export const ITEM_LISTS = {
 	cyberware: 'cyberware',
 	bioware: 'cyberware',
 	vehicle: 'vehicles',
+	/** Nested kinds: added with a parentId, found inside their parent's list. */
+	accessory: 'weapons',
+	armorMod: 'armor',
+	vehicleMod: 'vehicles',
 	lifestyle: 'lifestyles',
 	martialArt: 'martialArts',
 	metamagic: 'metamagics',
@@ -96,6 +102,8 @@ export type Command =
 			/** Add inside this item (gear in gear, accessories on weapons, ware in ware). */
 			parentId?: string;
 			location?: string;
+			/** Weapon accessories: the mount to use (accessoryMountOptions). */
+			mount?: string;
 			/** Mentor spirits: the bonus choices, in the order mentorPrompts asks for them. */
 			choices?: string[];
 	  }
@@ -157,6 +165,9 @@ const RECORD_KIND: Record<ListKind, ItemKind> = {
 	cyberware: 'cyberware',
 	bioware: 'bioware',
 	vehicle: 'vehicle',
+	accessory: 'accessory',
+	armorMod: 'armorMod',
+	vehicleMod: 'vehicleMod',
 	lifestyle: 'lifestyle',
 	martialArt: 'martialArt',
 	metamagic: 'metamagic',
@@ -592,7 +603,15 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 	const node = rec.node;
 	const minRating = numberOf(node, 'minrating');
 	const maxRating = Math.max(numberOf(node, 'rating'), numberOf(node, 'maxrating'));
-	const rated = ['gear', 'armor', 'cyberware', 'bioware'].includes(cmd.kind);
+	const rated = [
+		'gear',
+		'armor',
+		'cyberware',
+		'bioware',
+		'accessory',
+		'armorMod',
+		'vehicleMod'
+	].includes(cmd.kind);
 	const rating =
 		cmd.rating === undefined || !rated
 			? Math.max(minRating, maxRating ? 1 : 0)
@@ -756,6 +775,52 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 				matrixCMFilled: 0
 			});
 			return;
+		case 'accessory': {
+			const w = findNested(doc.weapons, cmd.parentId ?? '', (x) => x.underbarrel)?.item;
+			if (!w) throw new CommandError('Pick the weapon to fit it to.');
+			const options = accessoryMountOptions(w, node, ctx.rules);
+			const mount = cmd.mount ?? options[0];
+			if (!mount || !options.includes(mount))
+				throw new CommandError(`${rec.name} has no free mount on ${w.name}.`);
+			w.accessories.push({
+				...base,
+				mount: mount === 'None' ? undefined : mount,
+				rating,
+				equipped: true,
+				includedInParent: false,
+				wirelessOn: false,
+				gear: []
+			});
+			return;
+		}
+		case 'armorMod': {
+			// CHUMMER: armor capacity is not checked yet.
+			const a = doc.armor.find((x) => x.id === cmd.parentId);
+			if (!a) throw new CommandError('Pick the armor to fit it to.');
+			a.mods.push({
+				...base,
+				rating,
+				equipped: true,
+				includedInParent: false,
+				wirelessOn: false,
+				gear: []
+			});
+			return;
+		}
+		case 'vehicleMod': {
+			// CHUMMER: vehicle mod slots are not checked yet.
+			const v = doc.vehicles.find((x) => x.id === cmd.parentId);
+			if (!v) throw new CommandError('Pick the vehicle to fit it to.');
+			v.mods.push({
+				...base,
+				rating,
+				includedInParent: false,
+				equipped: true,
+				weapons: [],
+				cyberware: []
+			});
+			return;
+		}
 		case 'lifestyle':
 			doc.lifestyles.push({
 				...base,
@@ -832,4 +897,35 @@ export function spiritOptions(
 	for (const c of childNode(rec?.node, 'spirits')?.c ?? []) if (c.t) names.add(c.t.trim());
 	for (const v of Object.values(t?.spirits ?? {})) if (v) names.add(v);
 	return { kind: sprite ? 'Sprite' : 'Spirit', names: [...names] };
+}
+
+/**
+ * The mounts an accessory can go on: its own mounts (split on "/") that the weapon has free, then
+ * "None". Port of SelectWeaponAccessory.UpdateGearInfo with Weapon.GetAccessoryMountsAsync: the
+ * weapon's accessory mounts, plus those its accessories add, less those its equipped accessories
+ * use, plus Internal and None.
+ * CHUMMER: CheckAccessoryRequirements (required and forbidden weapon details) is not applied yet.
+ */
+export function accessoryMountOptions(
+	weapon: Weapon,
+	accessory: XmlNodeJson | undefined,
+	rules: RulesIndex
+): string[] {
+	const wnode = rules.find('weapon', weapon.sourceId, weapon.name)?.node;
+	const count = new Map<string, number>();
+	const bump = (m: string, d: number) => count.set(m, (count.get(m) ?? 0) + d);
+	for (const m of childNodes(childNode(wnode, 'accessorymounts'), 'mount')) if (m.t) bump(m.t, 1);
+	for (const a of weapon.accessories) {
+		if (!a.equipped) continue;
+		const anode = rules.find('accessory', a.sourceId, a.name)?.node;
+		for (const m of (textOf(anode, 'addmount') ?? '').split('/').filter(Boolean)) bump(m, 1);
+		if (a.mount && count.has(a.mount)) bump(a.mount, -1);
+		if (a.extraMount && count.has(a.extraMount)) bump(a.extraMount, -1);
+	}
+	const free = new Set([...count].filter(([, n]) => n > 0).map(([m]) => m));
+	free.add('Internal');
+	free.add('None');
+	const own = (textOf(accessory, 'mount') ?? '').split('/').filter(Boolean);
+	if (!own.includes('None')) own.push('None');
+	return own.filter((m) => free.has(m));
 }

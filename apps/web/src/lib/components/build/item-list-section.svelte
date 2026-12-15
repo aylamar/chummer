@@ -12,6 +12,8 @@
 		detail?: string;
 		rating?: number;
 		maxRating?: number;
+		/** Items fitted to this one (accessories, mods). */
+		children?: { id: string; name: string; detail?: string }[];
 	}
 	let {
 		editor,
@@ -19,7 +21,8 @@
 		kind,
 		rows,
 		addLabel = 'Add',
-		extra = undefined
+		extra = undefined,
+		child = undefined
 	}: {
 		editor: Editor;
 		title: string;
@@ -28,7 +31,11 @@
 		addLabel?: string;
 		/** Extra fields for the add command, e.g. a cyberware grade. */
 		extra?: () => Partial<Extract<Command, { type: 'addItem' }>>;
+		/** Items that fit inside a row: weapon accessories, armor or vehicle mods. */
+		child?: { kind: ListKind; label: string };
 	} = $props();
+	// The row whose child picker is open.
+	let parent = $state<Row | null>(null);
 	let open = $state(false);
 	const testid = $derived(`items-${kind}`);
 	// A picked record whose bonus asks for a choice (a skill, an attribute or a text), and the answer.
@@ -78,6 +85,17 @@
 							void editor.send([{ type: 'updateItem', kind, id: r.id, rating: v }])}
 					/>
 				{/if}
+				{#if child}
+					<Button
+						size="sm"
+						variant="outline"
+						type="button"
+						aria-label="Add {child.label.toLowerCase()} to {r.name}"
+						onclick={() => (parent = r)}
+					>
+						+ {child.label}
+					</Button>
+				{/if}
 				<Button
 					size="sm"
 					variant="ghost"
@@ -87,6 +105,35 @@
 				>
 					Remove
 				</Button>
+				{#if child && r.children?.length}
+					<ul
+						class="w-full space-y-1 border-l-2 pl-3"
+						aria-label="{child.label === 'Accessory'
+							? 'Accessories'
+							: `${child.label}s`} on {r.name}"
+					>
+						{#each r.children as c (c.id)}
+							<li class="flex items-center justify-between gap-2 text-sm">
+								<span class="min-w-0 flex-1">
+									{c.name}
+									{#if c.detail}<span class="text-xs text-muted-foreground">
+											· {c.detail}
+										</span>{/if}
+								</span>
+								<Button
+									size="sm"
+									variant="ghost"
+									type="button"
+									aria-label="Remove {c.name} from {r.name}"
+									onclick={() =>
+										void editor.send([{ type: 'removeItem', kind: child.kind, id: c.id }])}
+								>
+									Remove
+								</Button>
+							</li>
+						{/each}
+					</ul>
+				{/if}
 			</li>
 		{:else}
 			<li class="py-2 text-sm text-muted-foreground">None yet.</li>
@@ -95,6 +142,22 @@
 </section>
 
 <RecordPicker bind:open {title} characterId={editor.id} {kind} onpick={picked} />
+
+{#if child}
+	<RecordPicker
+		bind:open={() => !!parent, (o) => !o && (parent = null)}
+		title="{child.label} for {parent?.name ?? ''}"
+		characterId={editor.id}
+		kind={child.kind}
+		onpick={(r: PickedRecord) => {
+			const p = parent;
+			if (p)
+				void editor.send([
+					{ type: 'addItem', kind: child.kind, name: r.name, sourceId: r.id, parentId: p.id }
+				]);
+		}}
+	/>
+{/if}
 
 <Sheet
 	open={!!asking}
