@@ -2,7 +2,7 @@
 // Characters: import, list and read. Every query is scoped to the owner unless the caller is an
 // admin.
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, ilike, or, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
 import { importChum5, ImportError, RulesIndex, type ImportReport } from '@chummer/chum5';
 import type { Character } from '@chummer/engine';
 import * as schema from './db/schema.ts';
@@ -135,10 +135,11 @@ export interface CharacterListItem {
 export async function listCharacters(
 	db: AppDb,
 	viewer: Viewer,
-	opts: { search?: string; allUsers?: boolean } = {}
+	opts: { search?: string; allUsers?: boolean; ownerId?: string } = {}
 ): Promise<CharacterListItem[]> {
 	const where: SQL[] = [];
 	if (!(isAdmin(viewer) && opts.allUsers)) where.push(eq(schema.characters.ownerId, viewer.id));
+	else if (opts.ownerId) where.push(eq(schema.characters.ownerId, opts.ownerId));
 	const q = opts.search?.trim();
 	if (q) {
 		const like = `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
@@ -161,6 +162,20 @@ export async function listCharacters(
 		.leftJoin(schema.rulesets, eq(schema.rulesets.id, schema.characters.rulesetId))
 		.where(where.length ? and(...where) : undefined)
 		.orderBy(desc(schema.characters.updatedAt));
+}
+
+/** Counts for the admin overview. Admins only. */
+export async function characterStats(db: AppDb, viewer: Viewer) {
+	if (!isAdmin(viewer)) throw new Error('Admins only');
+	const [row] = await db
+		.select({
+			characters: count(),
+			career: sql<number>`count(*) filter (where ${schema.characters.career})`.mapWith(Number),
+			owners: sql<number>`count(distinct ${schema.characters.ownerId})`.mapWith(Number)
+		})
+		.from(schema.characters);
+	const [users] = await db.select({ n: count() }).from(schema.user);
+	return { ...row, users: users.n };
 }
 
 /** One character, if the viewer owns it or is an admin. */

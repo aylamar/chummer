@@ -1,0 +1,62 @@
+<script lang="ts">
+	import { Button, Card, Input } from '#lib/components/ui/index.ts';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+	const when = (d: Date) =>
+		d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+</script>
+
+<svelte:head><title>All characters · Admin · Chummer Web</title></svelte:head>
+
+<div class="space-y-4">
+	<dl class="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="admin-stats">
+		{#each [['Characters', data.stats.characters], ['In career', data.stats.career], ['Users', data.stats.users], ['Users with characters', data.stats.owners]] as [label, value] (label)}
+			<Card class="p-3">
+				<dt class="text-xs text-muted-foreground">{label}</dt>
+				<dd class="text-xl font-semibold tabular-nums">{value}</dd>
+			</Card>
+		{/each}
+	</dl>
+
+	<form method="GET" class="flex flex-wrap gap-2" role="search">
+		<Input
+			name="q"
+			type="search"
+			placeholder="Search by name or metatype"
+			value={data.search}
+			aria-label="Search characters"
+			class="min-w-40 flex-1"
+		/>
+		<select
+			name="owner"
+			aria-label="Owner"
+			class="h-10 rounded-md border bg-background px-2 text-sm"
+			value={data.ownerId}
+		>
+			<option value="">Every owner</option>
+			{#each data.owners as o (o.id)}<option value={o.id}>{o.username}</option>{/each}
+		</select>
+		<Button type="submit" variant="secondary">Filter</Button>
+	</form>
+
+	<ul class="divide-y rounded-xl border bg-card" data-testid="admin-characters">
+		{#each data.characters as c (c.id)}
+			<li>
+				<a href="/characters/{c.id}" class="flex items-center gap-3 p-3 hover:bg-muted/50">
+					<div class="min-w-0 flex-1">
+						<p class="truncate font-medium">{c.name}</p>
+						<p class="truncate text-sm text-muted-foreground">
+							{c.ownerName ?? 'Unknown owner'} · {c.rulesetName ?? 'No ruleset'} · {c.career
+								? 'Career'
+								: 'Creation'}
+						</p>
+					</div>
+					<span class="shrink-0 text-xs text-muted-foreground">{when(c.updatedAt)}</span>
+				</a>
+			</li>
+		{:else}
+			<li class="p-4 text-sm text-muted-foreground">No characters match.</li>
+		{/each}
+	</ul>
+</div>

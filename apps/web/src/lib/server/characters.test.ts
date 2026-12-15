@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+	characterStats,
 	deleteCharacter,
 	getCharacter,
 	getCharacterImport,
@@ -144,6 +145,23 @@ describe('listing and access', () => {
 		const all = await listCharacters(t.db, admin, { allUsers: true });
 		expect(all.length).toBeGreaterThanOrEqual(2);
 		expect(await listCharacters(t.db, admin)).toEqual([]);
+		const alices = await listCharacters(t.db, admin, { allUsers: true, ownerId: alice.id });
+		expect(alices.map((c) => c.name).sort()).toEqual(['Nameless', 'Rook']);
+		// Owners cannot filter by someone else.
+		expect(
+			(await listCharacters(t.db, bob, { allUsers: true, ownerId: alice.id })).every(
+				(c) => c.ownerName === 'bob'
+			)
+		).toBe(true);
+	});
+
+	it('counts characters and users for the admin overview', async () => {
+		const stats = await characterStats(t.db, admin);
+		expect(stats.characters).toBeGreaterThanOrEqual(2);
+		expect(stats.users).toBeGreaterThanOrEqual(3);
+		expect(stats.owners).toBeGreaterThanOrEqual(1);
+		expect(stats.career).toBeLessThanOrEqual(stats.characters);
+		await expect(characterStats(t.db, alice)).rejects.toThrow('Admins only');
 	});
 
 	it('searches by name and metatype, treating wildcards literally', async () => {
