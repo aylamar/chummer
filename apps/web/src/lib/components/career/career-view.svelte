@@ -24,6 +24,14 @@
 	let pickSkill = $state(false);
 	let pickSpell = $state(false);
 	let pickArt = $state(false);
+	let pickQuality = $state(false);
+	// A picked quality whose bonus asks for a choice before it is taken.
+	let askingQuality = $state<PickedRecord | null>(null);
+	function takeQuality(r: PickedRecord, extra?: string) {
+		void editor.send([
+			{ type: 'takeQuality', name: r.name, sourceId: r.id, ...(extra ? { extra } : {}) }
+		]);
+	}
 	// The martial art a picked technique is learned for.
 	let techniqueFor = $state<{ id: string; name: string } | null>(null);
 	let pickTechnique = $state(false);
@@ -249,6 +257,55 @@
 						{/each}
 					</ul>
 				</section>
+				<section class="space-y-2">
+					<div class="flex items-center justify-between">
+						<h3 class="font-semibold">Qualities</h3>
+						<Button size="sm" variant="outline" type="button" onclick={() => (pickQuality = true)}>
+							Take quality
+						</Button>
+					</div>
+					<p class="text-xs text-muted-foreground">
+						Positive qualities cost twice their karma in play; negative ones give none.
+					</p>
+					<ul class="divide-y text-sm" data-testid="career-qualities">
+						{#each doc.qualities as q (q.id)}
+							{@const label = q.extra ? `${q.name} (${q.extra})` : q.name}
+							{@const fixed = q.origin === 'Metatype' || q.origin === 'Improvement'}
+							<li class="flex items-center justify-between gap-2 py-1.5">
+								<span class="min-w-0 flex-1">
+									{label}
+									<span class="text-xs text-muted-foreground">{q.type.toLowerCase()}</span>
+								</span>
+								{#if !fixed && q.type === 'Negative'}
+									{@const cost = costs.buyOff[q.id] ?? 0}
+									<Button
+										size="sm"
+										variant="outline"
+										type="button"
+										aria-label="Buy off {label} for {cost}"
+										disabled={cost > (career?.balances.karma ?? 0) || editor.busy}
+										onclick={() => void editor.send([{ type: 'removeQuality', id: q.id }])}
+									>
+										Buy off ({cost})
+									</Button>
+								{:else if !fixed && q.type === 'Positive'}
+									<Button
+										size="sm"
+										variant="ghost"
+										type="button"
+										aria-label="Remove {label}"
+										disabled={editor.busy}
+										onclick={() => void editor.send([{ type: 'removeQuality', id: q.id }])}
+									>
+										Remove
+									</Button>
+								{/if}
+							</li>
+						{:else}
+							<li class="py-1.5 text-muted-foreground">None yet.</li>
+						{/each}
+					</ul>
+				</section>
 			</div>
 		{:else if tab === 'Magic' && costs}
 			<div class="space-y-6">
@@ -431,6 +488,22 @@
 	kind="martialArt"
 	onpick={(r: PickedRecord) =>
 		void editor.send([{ type: 'learnMartialArt', name: r.name, sourceId: r.id }])}
+/>
+<RecordPicker
+	bind:open={pickQuality}
+	title="Quality"
+	characterId={editor.id}
+	kind="quality"
+	onpick={(r: PickedRecord) => {
+		const p = r.prompt;
+		if (p && !(p.kind === 'choice' && p.options.length === 1)) askingQuality = r;
+		else takeQuality(r);
+	}}
+/>
+<PromptSheet
+	bind:record={askingQuality}
+	verb="Take"
+	onanswer={(r: PickedRecord, a: string) => takeQuality(r, a)}
 />
 {#if techniqueFor}
 	<RecordPicker

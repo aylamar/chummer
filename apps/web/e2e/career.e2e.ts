@@ -68,6 +68,23 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	await page.getByRole('button', { name: 'Undo Learn Aikido' }).click();
 	await expect(karma).toHaveText('51');
 
+	// Qualities cost twice their karma in play, and negative ones are bought off.
+	await page.getByRole('tab', { name: 'Advance' }).click();
+	await page.getByRole('button', { name: 'Take quality' }).click();
+	await picker.getByRole('textbox').fill('Bad Luck');
+	await picker
+		.getByRole('button', { name: /^Bad Luck/ })
+		.first()
+		.click();
+	await expect(karma).toHaveText('51');
+	await page.getByRole('button', { name: 'Buy off Bad Luck for 24' }).click();
+	await expect(karma).toHaveText('27');
+	await expect(page.getByTestId('career-qualities')).not.toContainText('Bad Luck');
+	await page.getByRole('tab', { name: 'Log' }).click();
+	await page.getByRole('button', { name: 'Undo Buy off Bad Luck' }).click();
+	await expect(karma).toHaveText('51');
+	await page.getByRole('button', { name: 'Undo Add negative quality Bad Luck' }).click();
+
 	await page.getByRole('tab', { name: 'Buy' }).click();
 	await page.getByRole('button', { name: 'Buy armor' }).click();
 	const dialog = page.getByRole('dialog');
