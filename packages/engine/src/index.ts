@@ -15,3 +15,5 @@ export * from './requirements.ts';
 export * from './essence.ts';
 export * from './sheet.ts';
 export * from './collect.ts';
+export * from './build.ts';
+export * from './commands.ts';

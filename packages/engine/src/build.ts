@@ -1,0 +1,545 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Character creation: what a build may spend (priorities, karma, nuyen) and what it has spent,
+// with the rules a finished build must meet.
+// Port of the creation totals in Chummer/Forms/Character Forms/CharacterCreate.cs (CalculateBP and
+// friends) and the costs in Chummer/Backend/Character Settings/CharacterSettings.cs.
+import { evaluate, needsEvaluation, parseAvailability, processFixedValues } from '@chummer/expr';
+import {
+	childNode,
+	childNodes,
+	numberOf,
+	textOf,
+	type ItemKind,
+	type RulesIndex,
+	type XmlNodeJson
+} from '@chummer/data';
+import type { Character, Cyberware, Gear, Weapon } from './character.ts';
+import { valueOf, type Improvement } from './improvement.ts';
+import type { Sheet } from './sheet.ts';
+
+export interface KarmaCosts {
+	attribute: number;
+	quality: number;
+	specialization: number;
+	knowledgeSpecialization: number;
+	newKnowledgeSkill: number;
+	newActiveSkill: number;
+	newSkillGroup: number;
+	improveKnowledgeSkill: number;
+	improveActiveSkill: number;
+	improveSkillGroup: number;
+	spell: number;
+	newComplexForm: number;
+	contact: number;
+	nuyenPerKarma: number;
+}
+
+export interface BuildSettings {
+	name: string;
+	buildMethod: Character['buildMethod'];
+	/** Karma to build with (Chummer's BuildPoints). */
+	buildKarma: number;
+	qualityKarmaLimit: number;
+	priorityTable: string;
+	sumToTen: number;
+	availability: number;
+	/** Most karma that may be turned into nuyen. */
+	nuyenMaxKarma: number;
+	bannedGrades: string[];
+	contactPointsExpression: string;
+	knowledgePointsExpression: string;
+	karma: KarmaCosts;
+}
+
+const DEFAULT_KARMA: KarmaCosts = {
+	attribute: 5,
+	quality: 1,
+	specialization: 7,
+	knowledgeSpecialization: 7,
+	newKnowledgeSkill: 1,
+	newActiveSkill: 2,
+	newSkillGroup: 5,
+	improveKnowledgeSkill: 1,
+	improveActiveSkill: 2,
+	improveSkillGroup: 5,
+	spell: 5,
+	newComplexForm: 4,
+	contact: 1,
+	nuyenPerKarma: 2000
+};
+
+const SETTINGS_FOR_METHOD: Record<Character['buildMethod'], string> = {
+	Priority: 'Standard',
+	SumtoTen: 'Sum-to-Ten',
+	Karma: 'Point Buy',
+	LifeModule: 'Life Modules'
+};
+
+/**
+ * The gameplay settings of a build from settings.xml: by the document's settings name or id, or
+ * else the stock setting for its build method.
+ */
+export function buildSettings(doc: Character, rules: RulesIndex): BuildSettings {
+	const all = rules.bundle.files['settings.xml']?.settings ?? [];
+	const want = doc.settings.replace(/\.xml$/, '');
+	const rec =
+		all.find((r) => r.id.toLowerCase() === want.toLowerCase() || r.name.trim() === want) ??
+		all.find((r) => r.name === SETTINGS_FOR_METHOD[doc.buildMethod]);
+	const n = rec?.node;
+	const k = childNode(n, 'karmacost');
+	const kc = (key: string, d: number) => numberOf(k, key, d);
+	const buildMethod = (textOf(n, 'buildmethod') as Character['buildMethod']) || doc.buildMethod;
+	return {
+		name: rec?.name.trim() ?? SETTINGS_FOR_METHOD[doc.buildMethod],
+		buildMethod,
+		buildKarma: numberOf(n, 'buildpoints', doc.buildMethod === 'Karma' ? 800 : 25),
+		qualityKarmaLimit: numberOf(n, 'qualitykarmalimit', 25),
+		priorityTable: textOf(n, 'prioritytable') ?? 'Standard',
+		sumToTen: numberOf(n, 'sumtoten', 10),
+		availability: numberOf(n, 'availability', 12),
+		nuyenMaxKarma: numberOf(n, 'nuyenmaxbp', 10),
+		bannedGrades: childNodes(childNode(n, 'bannedwaregrades'), 'grade').map((g) => g.t ?? ''),
+		contactPointsExpression: textOf(n, 'contactpointsexpression') ?? '{CHAUnaug} * 3',
+		knowledgePointsExpression:
+			textOf(n, 'knowledgepointsexpression') ?? '({INTUnaug} + {LOGUnaug}) * 2',
+		karma: {
+			attribute: kc('karmaattribute', DEFAULT_KARMA.attribute),
+			quality: kc('karmaquality', DEFAULT_KARMA.quality),
+			specialization: kc('karmaspecialization', DEFAULT_KARMA.specialization),
+			knowledgeSpecialization: kc('karmaknospecialization', DEFAULT_KARMA.knowledgeSpecialization),
+			newKnowledgeSkill: kc('karmanewknowledgeskill', DEFAULT_KARMA.newKnowledgeSkill),
+			newActiveSkill: kc('karmanewactiveskill', DEFAULT_KARMA.newActiveSkill),
+			newSkillGroup: kc('karmanewskillgroup', DEFAULT_KARMA.newSkillGroup),
+			improveKnowledgeSkill: kc('karmaimproveknowledgeskill', DEFAULT_KARMA.improveKnowledgeSkill),
+			improveActiveSkill: kc('karmaimproveactiveskill', DEFAULT_KARMA.improveActiveSkill),
+			improveSkillGroup: kc('karmaimproveskillgroup', DEFAULT_KARMA.improveSkillGroup),
+			spell: kc('karmaspell', DEFAULT_KARMA.spell),
+			newComplexForm: kc('karmanewcomplexform', DEFAULT_KARMA.newComplexForm),
+			contact: kc('karmacontact', DEFAULT_KARMA.contact),
+			nuyenPerKarma: numberOf(n, 'nuyenperbpwftm', DEFAULT_KARMA.nuyenPerKarma)
+		}
+	};
+}
+
+/** Priority letters to sum-to-ten values. */
+export const PRIORITY_VALUE: Record<string, number> = { A: 4, B: 3, C: 2, D: 1, E: 0 };
+export const PRIORITY_CATEGORIES = [
+	'metatype',
+	'attributes',
+	'special',
+	'skills',
+	'resources'
+] as const;
+
+/** The row of priorities.xml for a category and letter. */
+export function priorityRow(
+	rules: RulesIndex,
+	category: string,
+	letter: string | undefined,
+	table = 'Standard'
+): XmlNodeJson | undefined {
+	if (!letter) return undefined;
+	const rows = rules.bundle.files['priorities.xml']?.priorities ?? [];
+	const matches = rows.filter(
+		(r) => textOf(r.node, 'category') === category && textOf(r.node, 'value') === letter[0]
+	);
+	return (
+		matches.find((r) => textOf(r.node, 'prioritytable') === table) ??
+		matches.find((r) => !textOf(r.node, 'prioritytable')) ??
+		matches[0]
+	)?.node;
+}
+
+export interface Pool {
+	/** What the pool is, e.g. "Attribute points". */
+	label: string;
+	used: number;
+	available: number;
+}
+
+export interface BuildCheck {
+	settings: BuildSettings;
+	pools: {
+		karma: Pool;
+		nuyen: Pool;
+		attributes?: Pool;
+		special?: Pool;
+		skills?: Pool;
+		skillGroups?: Pool;
+		knowledge: Pool;
+		contacts: Pool;
+		spells?: Pool;
+		complexForms?: Pool;
+		powerPoints?: Pool;
+	};
+	/** Karma spent, by what it was spent on. */
+	karmaSpent: { label: string; karma: number }[];
+	/** Rules a finished build breaks. Empty means the build is legal. */
+	problems: string[];
+}
+
+const num = (text: string | undefined, rating = 0): number => {
+	if (!text) return 0;
+	let t = processFixedValues(text, rating).replace(/\bRating\b/g, String(rating));
+	// Variable(20-100000) costs: the lowest value.
+	t = t.replace(/^Variable\((\d+(?:\.\d+)?)-[^)]*\)$/, '$1');
+	if (!needsEvaluation(t)) return Number(t) || 0;
+	try {
+		return evaluate(t);
+	} catch {
+		return 0;
+	}
+};
+
+/** Karma to raise a value from `from` to `to`, each level costing level × multiplier. */
+export function karmaForLevels(from: number, to: number, multiplier: number, newCost = 0): number {
+	let total = 0;
+	for (let level = from + 1; level <= to; level++)
+		total += level === 1 && newCost ? newCost : level * multiplier;
+	return total;
+}
+
+export interface BuildContext {
+	rules: RulesIndex;
+	improvements: readonly Improvement[];
+	/** The sheet of the same document, for attribute values and power points. */
+	sheet: Sheet;
+}
+
+/** Check a build in creation mode. */
+export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
+	const { rules, sheet } = ctx;
+	const list = ctx.improvements;
+	const o = { created: false };
+	const settings = buildSettings(doc, rules);
+	const k = settings.karma;
+	const problems: string[] = [];
+	const karmaSpent: { label: string; karma: number }[] = [];
+	const spend = (label: string, karma: number) => {
+		if (karma) karmaSpent.push({ label, karma });
+	};
+	const priority = doc.buildMethod === 'Priority' || doc.buildMethod === 'SumtoTen';
+	const p = doc.priorities ?? { talentSkills: [] };
+	const row = (category: string, letter: string | undefined) =>
+		priority ? priorityRow(rules, category, letter, settings.priorityTable) : undefined;
+	const record = (kind: ItemKind, it: { sourceId?: string; name: string; snapshot?: unknown }) =>
+		(rules.find(kind, it.sourceId ?? '', it.name)?.node ??
+			(it.snapshot as XmlNodeJson | undefined)) as XmlNodeJson | undefined;
+
+	// Priorities.
+	if (doc.buildMethod === 'Priority') {
+		const letters = PRIORITY_CATEGORIES.map((c) => p[c]?.[0]);
+		if (letters.some((l) => !l)) problems.push('Pick a priority for every category.');
+		else if (new Set(letters).size !== letters.length)
+			problems.push('Each priority letter can be used only once.');
+	} else if (doc.buildMethod === 'SumtoTen') {
+		const total = PRIORITY_CATEGORIES.reduce(
+			(n, c) => n + (PRIORITY_VALUE[p[c]?.[0] ?? ''] ?? 0),
+			0
+		);
+		if (PRIORITY_CATEGORIES.some((c) => !p[c]))
+			problems.push('Pick a priority for every category.');
+		if (total > settings.sumToTen)
+			problems.push(`The priorities add up to ${total}, more than ${settings.sumToTen}.`);
+	}
+
+	// Metatype: special attribute points (priority) or karma (karma build).
+	const heritage = row('Heritage', p.metatype);
+	const metaInRow = childNodes(childNode(heritage, 'metatypes'), 'metatype').find(
+		(m) => textOf(m, 'name') === doc.metatype.name
+	);
+	const variantInRow = doc.metatype.metavariant
+		? childNodes(childNode(metaInRow, 'metavariants'), 'metavariant').find(
+				(m) => textOf(m, 'name') === doc.metatype.metavariant?.name
+			)
+		: undefined;
+	if (priority && heritage && !metaInRow)
+		problems.push(`${doc.metatype.name} is not available at priority ${p.metatype}.`);
+	if (priority) spend('Metatype', numberOf(variantInRow ?? metaInRow, 'karma'));
+	else {
+		const metaNode = record('metatype', doc.metatype);
+		const variant = doc.metatype.metavariant
+			? childNodes(childNode(metaNode, 'metavariants'), 'metavariant').find(
+					(v) => textOf(v, 'name') === doc.metatype.metavariant?.name
+				)
+			: undefined;
+		spend('Metatype', numberOf(variant ?? metaNode, 'karma'));
+	}
+
+	// Attributes.
+	const allAttrs = [...sheet.attributes, ...sheet.specialAttributes];
+	const physicalMental = sheet.attributes.filter((a) => a.abbrev !== 'EDG');
+	const special = allAttrs.filter((a) => ['EDG', 'MAG', 'RES', 'DEP'].includes(a.abbrev));
+	const choice = (abbrev: string) =>
+		doc.attributes[abbrev as keyof Character['attributes']] ?? { base: 0, karma: 0 };
+	let attributeKarma = 0;
+	for (const a of allAttrs) {
+		const c = choice(a.abbrev);
+		const from = a.totalBase;
+		attributeKarma += karmaForLevels(from, from + c.karma, k.attribute);
+		if (a.value > a.totalMaximum) problems.push(`${a.abbrev} is above its maximum.`);
+	}
+	spend('Attributes', attributeKarma);
+	const atMax = sheet.attributes.filter(
+		(a) => a.abbrev !== 'EDG' && a.value >= a.totalMaximum && a.totalMaximum > 0
+	);
+	if (atMax.length > 1)
+		problems.push(
+			`Only one physical or mental attribute may be at its maximum (${atMax.map((a) => a.abbrev).join(', ')}).`
+		);
+	const attributesPool: Pool | undefined = priority
+		? {
+				label: 'Attribute points',
+				used: physicalMental.reduce((n, a) => n + choice(a.abbrev).base, 0),
+				available: numberOf(row('Attributes', p.attributes), 'attributes')
+			}
+		: undefined;
+	const specialPool: Pool | undefined = priority
+		? {
+				label: 'Special attribute points',
+				used: special.reduce((n, a) => n + choice(a.abbrev).base, 0),
+				available: numberOf(variantInRow ?? metaInRow, 'value')
+			}
+		: undefined;
+	if (!priority && allAttrs.some((a) => choice(a.abbrev).base))
+		problems.push('A karma build buys attributes with karma only.');
+
+	// Talent.
+	const talent = childNodes(childNode(row('Talent', p.special), 'talents'), 'talent').find(
+		(t) => textOf(t, 'value') === p.talent
+	);
+	if (priority && p.talent && !talent)
+		problems.push(`${p.talent} is not available at priority ${p.special}.`);
+	const talentSkillValue = numberOf(talent, 'skillval');
+	const talentSkills = new Set(p.talentSkills.slice(0, numberOf(talent, 'skillqty')));
+
+	// Skills.
+	let skillPoints = 0;
+	let skillKarma = 0;
+	let specKarma = 0;
+	for (const s of doc.skills) {
+		const free = talentSkills.has(s.name) ? talentSkillValue : 0;
+		skillPoints += Math.max(0, s.base - free);
+		skillKarma += karmaForLevels(
+			s.base,
+			s.base + s.karma,
+			k.improveActiveSkill,
+			s.base === 0 ? k.newActiveSkill : 0
+		);
+		for (const sp of s.specializations)
+			if (!sp.free) {
+				if (priority && s.base > 0) skillPoints += 1;
+				else specKarma += k.specialization;
+			}
+	}
+	let groupPoints = 0;
+	let groupKarma = 0;
+	for (const g of doc.skillGroups) {
+		groupPoints += g.base;
+		groupKarma += karmaForLevels(
+			g.base,
+			g.base + g.karma,
+			k.improveSkillGroup,
+			g.base === 0 ? k.newSkillGroup : 0
+		);
+	}
+	spend('Active skills', skillKarma);
+	spend('Skill groups', groupKarma);
+	if (!priority && (skillPoints || groupPoints))
+		problems.push('A karma build buys skills with karma only.');
+	for (const s of sheet.skills)
+		if (s.rating > 6 + valueOf(list, 'Skill', { ...o, improvedName: s.name }).used.length)
+			problems.push(`${s.name} is above rating 6.`);
+
+	// Knowledge skills.
+	const natural = (abbrev: string) => allAttrs.find((a) => a.abbrev === abbrev)?.value ?? 0;
+	const fill = (expr: string) =>
+		num(
+			expr.replace(/\{(\w+?)(Unaug)?\}/g, (_, a: string, unaug?: string) =>
+				String(unaug ? natural(a) : (allAttrs.find((x) => x.abbrev === a)?.totalValue ?? 0))
+			)
+		);
+	let knowledgePoints = 0;
+	let knowledgeKarma = 0;
+	for (const s of doc.knowledgeSkills) {
+		if (s.native) continue;
+		knowledgePoints += s.base;
+		knowledgeKarma += karmaForLevels(
+			s.base,
+			s.base + s.karma,
+			k.improveKnowledgeSkill,
+			s.base === 0 ? k.newKnowledgeSkill : 0
+		);
+		for (const sp of s.specializations)
+			if (!sp.free) {
+				if (s.base > 0) knowledgePoints += 1;
+				else specKarma += k.knowledgeSpecialization;
+			}
+	}
+	const knowledgeFree = fill(settings.knowledgePointsExpression);
+	// Knowledge points over the free amount are bought with karma at the new-skill cost.
+	spend('Knowledge skills', knowledgeKarma);
+	spend('Specializations', specKarma);
+
+	// Qualities.
+	let positive = 0;
+	let negative = 0;
+	let positiveLimit = 0;
+	let negativeLimit = 0;
+	for (const q of doc.qualities) {
+		if (q.free || !q.contributesToBP || q.origin !== 'Selected') continue;
+		const karma = num(textOf(record('quality', q), 'karma')) * k.quality;
+		if (karma >= 0) positive += karma;
+		else negative -= karma;
+		if (!q.contributesToLimit) continue;
+		if (karma >= 0) positiveLimit += karma;
+		else negativeLimit -= karma;
+	}
+	if (positiveLimit > settings.qualityKarmaLimit)
+		problems.push(
+			`Positive qualities cost ${positiveLimit} karma, more than ${settings.qualityKarmaLimit}.`
+		);
+	if (negativeLimit > settings.qualityKarmaLimit)
+		problems.push(
+			`Negative qualities give ${negativeLimit} karma, more than ${settings.qualityKarmaLimit}.`
+		);
+	spend('Positive qualities', positive);
+	spend('Negative qualities', -negative);
+
+	// Spells, complex forms, power points.
+	const freeSpells = priority ? numberOf(talent, 'spells') : 0;
+	const paidSpells = doc.spells.filter((s) => !s.freeBonus).length;
+	spend('Spells', Math.max(0, paidSpells - freeSpells) * k.spell);
+	const freeForms = priority ? numberOf(talent, 'cfp') : 0;
+	spend('Complex forms', Math.max(0, doc.complexForms.length - freeForms) * k.newComplexForm);
+	const pp = sheet.magic?.powerPoints;
+	if (pp && pp.used > pp.available)
+		problems.push(`Adept powers use ${pp.used} power points, more than ${pp.available}.`);
+
+	// Contacts.
+	const contactFree = fill(settings.contactPointsExpression);
+	const contactUsed = doc.contacts
+		.filter((c) => !c.free && c.type === 'Contact')
+		.reduce((n, c) => n + c.connection + c.loyalty, 0);
+	spend('Contacts', Math.max(0, contactUsed - contactFree) * k.contact);
+
+	// Nuyen.
+	if (doc.nuyenBP > settings.nuyenMaxKarma)
+		problems.push(`At most ${settings.nuyenMaxKarma} karma can be turned into nuyen.`);
+	spend('Nuyen', doc.nuyenBP);
+	const nuyenAvailable =
+		(priority ? numberOf(row('Resources', p.resources), 'resources') : 0) +
+		doc.nuyenBP * k.nuyenPerKarma;
+	const tooRare: string[] = [];
+	const checkAvail = (name: string, node: XmlNodeJson | undefined, rating: number) => {
+		const avail = textOf(node, 'avail');
+		if (!avail) return;
+		try {
+			if (parseAvailability(avail, rating).value > settings.availability) tooRare.push(name);
+		} catch {
+			/* unreadable availability: not checked */
+		}
+	};
+	const cost = (
+		kind: ItemKind,
+		it: { name: string; sourceId?: string; snapshot?: unknown },
+		rating: number
+	) => {
+		const node = record(kind, it);
+		checkAvail(it.name, node, rating);
+		return num(textOf(node, 'cost'), rating);
+	};
+	let nuyen = 0;
+	const gear = (g: Gear) => {
+		// <costfor> is how many units the cost buys (ammunition comes in boxes of 10).
+		const per = numberOf(record('gear', g), 'costfor', 1) || 1;
+		if (!g.includedInParent) nuyen += (cost('gear', g, g.rating) * g.qty) / per;
+		for (const c of g.children) gear(c);
+	};
+	const gradeCost = (w: Cyberware) => {
+		const g = rules.find(w.kind === 'Bioware' ? 'biowareGrade' : 'cyberwareGrade', '', w.grade);
+		if (settings.bannedGrades.includes(w.grade))
+			problems.push(`${w.grade} is not allowed at creation (${w.name}).`);
+		return g ? numberOf(g.node, 'cost', 1) : 1;
+	};
+	const ware = (w: Cyberware, multiplier = gradeCost(w)) => {
+		if (!w.includedInParent)
+			nuyen += cost(w.kind === 'Bioware' ? 'bioware' : 'cyberware', w, w.rating) * multiplier;
+		for (const c of w.children) ware(c, multiplier);
+		for (const g of w.gear) gear(g);
+	};
+	const weapon = (w: Weapon) => {
+		if (!w.includedInParent) nuyen += cost('weapon', w, 0);
+		for (const a of w.accessories) if (!a.includedInParent) nuyen += cost('accessory', a, a.rating);
+		for (const u of w.underbarrel) weapon(u);
+	};
+	for (const g of doc.gear) gear(g);
+	for (const w of doc.cyberware) ware(w);
+	for (const w of doc.weapons) weapon(w);
+	for (const a of doc.armor) {
+		nuyen += cost('armor', a, a.rating);
+		for (const m of a.mods) if (!m.includedInParent) nuyen += cost('armorMod', m, m.rating);
+		for (const g of a.gear) gear(g);
+	}
+	for (const v of doc.vehicles) {
+		nuyen += cost('vehicle', v, 0);
+		for (const m of v.mods) if (!m.includedInParent) nuyen += cost('vehicleMod', m, m.rating);
+		for (const w of v.weapons) weapon(w);
+		for (const g of v.gear) gear(g);
+	}
+	for (const l of doc.lifestyles) {
+		const node = record('lifestyle', { name: l.baseLifestyle || l.name });
+		nuyen += num(textOf(node, 'cost')) * l.months;
+	}
+	if (tooRare.length)
+		problems.push(
+			`Availability above ${settings.availability} at creation: ${[...new Set(tooRare)].join(', ')}.`
+		);
+
+	const karmaUsed = karmaSpent.reduce((n, s) => n + s.karma, 0);
+	const pools: BuildCheck['pools'] = {
+		karma: { label: 'Karma', used: karmaUsed, available: settings.buildKarma },
+		nuyen: { label: 'Nuyen', used: Math.round(nuyen * 100) / 100, available: nuyenAvailable },
+		attributes: attributesPool,
+		special: specialPool,
+		skills: priority
+			? {
+					label: 'Skill points',
+					used: skillPoints,
+					available: numberOf(row('Skills', p.skills), 'skills')
+				}
+			: undefined,
+		skillGroups: priority
+			? {
+					label: 'Skill group points',
+					used: groupPoints,
+					available: numberOf(row('Skills', p.skills), 'skillgroups')
+				}
+			: undefined,
+		knowledge: { label: 'Knowledge points', used: knowledgePoints, available: knowledgeFree },
+		contacts: { label: 'Contact points', used: contactUsed, available: contactFree },
+		spells: freeSpells
+			? { label: 'Free spells', used: Math.min(paidSpells, freeSpells), available: freeSpells }
+			: undefined,
+		complexForms: freeForms
+			? {
+					label: 'Free complex forms',
+					used: Math.min(doc.complexForms.length, freeForms),
+					available: freeForms
+				}
+			: undefined,
+		powerPoints: pp ? { label: 'Power points', used: pp.used, available: pp.available } : undefined
+	};
+	for (const pool of Object.values(pools))
+		if (pool && pool !== pools.knowledge && pool.used > pool.available + 1e-9)
+			problems.push(`${pool.label}: ${pool.used} used of ${pool.available}.`);
+	// Knowledge points beyond the free ones are paid with karma, one per point.
+	if (knowledgePoints > knowledgeFree) {
+		const extra = (knowledgePoints - knowledgeFree) * k.newKnowledgeSkill;
+		spend('Extra knowledge points', extra);
+		pools.karma.used += extra;
+		if (pools.karma.used > pools.karma.available)
+			problems.push(`Karma: ${pools.karma.used} used of ${pools.karma.available}.`);
+	}
+	return { settings, pools, karmaSpent, problems };
+}

@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { describe, expect, it } from 'vitest';
+import { RulesIndex } from '@chummer/data';
+import { buildSettings, checkBuild, priorityRow } from './build.ts';
+import { newCharacter, type Character } from './character.ts';
+import { collectImprovements } from './collect.ts';
+import { applyCommands, type Command } from './commands.ts';
+import { buildSheet } from './sheet.ts';
+import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
+
+describe.skipIf(!haveCharacters)('checkBuild', () => {
+	const rules = new RulesIndex(dataBundle());
+	let n = 0;
+	const ctx = { rules, newId: () => `b-${++n}` };
+	const human = { name: 'Human', category: 'Metahuman' };
+	const check = (doc: Character, cmds: Command[] = []) => {
+		const d = applyCommands(doc, cmds, ctx);
+		const { improvements } = collectImprovements(d, rules);
+		return checkBuild(d, { rules, improvements, sheet: buildSheet(d, { rules, improvements }) });
+	};
+	const text = (doc: Character, cmds: Command[] = []) => check(doc, cmds).problems.join(' | ');
+
+	it('reads gameplay settings by name, id or build method', () => {
+		const std = buildSettings(newCharacter({ buildMethod: 'Priority', metatype: human }), rules);
+		expect(std).toMatchObject({ name: 'Standard', buildKarma: 25, availability: 12 });
+		expect(std.bannedGrades).toContain('Betaware');
+		const karma = buildSettings(newCharacter({ buildMethod: 'Karma', metatype: human }), rules);
+		expect(karma).toMatchObject({ name: 'Point Buy', buildKarma: 800 });
+		const street = buildSettings(
+			newCharacter({ buildMethod: 'Priority', metatype: human, settings: 'Street Level' }),
+			rules
+		);
+		expect(street.name).toBe('Street Level');
+		expect(priorityRow(rules, 'Resources', 'A', 'Prime Runner')).toBeDefined();
+		expect(priorityRow(rules, 'Resources', undefined)).toBeUndefined();
+	});
+
+	it('checks sum-to-ten totals and priority availability', () => {
+		const d = newCharacter({ buildMethod: 'SumtoTen', metatype: human });
+		const t = text(d, [
+			{ type: 'setMetatype', name: 'Troll' },
+			...(['metatype', 'attributes', 'special', 'skills', 'resources'] as const).map(
+				(category): Command => ({ type: 'setPriority', category, value: 'A' })
+			)
+		]);
+		expect(t).toContain('add up to 20');
+		const e = text(d, [
+			{ type: 'setMetatype', name: 'Troll' },
+			{ type: 'setPriority', category: 'metatype', value: 'E' },
+			{ type: 'setPriority', category: 'special', value: 'E' },
+			{ type: 'setTalent', talent: 'Magician' }
+		]);
+		expect(e).toContain('Troll is not available at priority E');
+		expect(e).toContain('Magician is not available at priority E');
+		expect(e).toContain('Pick a priority');
+	});
+
+	it('flags karma builds that use points, and overspending', () => {
+		const d = newCharacter({ buildMethod: 'Karma', metatype: human });
+		const t = text(d, [
+			{ type: 'setAttribute', abbrev: 'BOD', base: 2 },
+			{ type: 'setSkill', name: 'Pistols', base: 2 },
+			{ type: 'setNuyenKarma', karma: 500 },
+			{ type: 'addItem', kind: 'cyberware', name: 'Wired Reflexes', rating: 1, grade: 'Betaware' },
+			{ type: 'addItem', kind: 'weapon', name: 'Ares Alpha' },
+			{ type: 'addItem', kind: 'quality', name: 'Exceptional Attribute', extra: 'AGI' },
+			{ type: 'addItem', kind: 'quality', name: 'Photographic Memory' },
+			{ type: 'addItem', kind: 'quality', name: 'Analytical Mind' },
+			{ type: 'addItem', kind: 'quality', name: 'Ambidextrous' },
+			{ type: 'addItem', kind: 'quality', name: 'Combat Paralysis' },
+			{ type: 'addItem', kind: 'quality', name: 'Uncouth' },
+			{ type: 'addItem', kind: 'quality', name: 'Uneducated' },
+			{ type: 'addItem', kind: 'gear', name: 'Fake SIN', rating: 6 }
+		]);
+		expect(t).toContain('attributes with karma only');
+		expect(t).toContain('skills with karma only');
+		expect(t).toContain('can be turned into nuyen');
+		expect(t).toContain('Betaware is not allowed');
+		expect(t).toContain('Availability above 12');
+		expect(t).toContain('Positive qualities cost');
+		expect(t).toContain('Negative qualities give');
+	});
+
+	it('charges karma for specializations, contacts and knowledge beyond the free points', () => {
+		const d = newCharacter({ buildMethod: 'Karma', metatype: human });
+		const r = check(d, [
+			{ type: 'setSkill', name: 'Pistols', karma: 2 },
+			{ type: 'addSpecialization', skill: 'Pistols', name: 'Revolvers' },
+			{ type: 'addContact', name: 'A', connection: 6, loyalty: 6 },
+			{ type: 'addKnowledgeSkill', name: 'History', kind: 'Academic' },
+			{ type: 'addItem', kind: 'spell', name: 'Heal' },
+			{ type: 'addItem', kind: 'complexForm', name: 'Puppeteer' }
+		]);
+		const spent = Object.fromEntries(r.karmaSpent.map((s) => [s.label, s.karma]));
+		expect(spent['Active skills']).toBe(2 + 4);
+		expect(spent.Specializations).toBe(7);
+		expect(spent.Contacts).toBe(12 - 3);
+		expect(spent.Spells).toBe(5);
+		expect(spent['Complex forms']).toBe(4);
+		expect(r.pools.contacts).toMatchObject({ used: 12, available: 3 });
+		const k = applyCommands(
+			d,
+			[{ type: 'addKnowledgeSkill', name: 'History', kind: 'Academic' }],
+			ctx
+		);
+		const over = check(k, [{ type: 'setKnowledgeSkill', id: k.knowledgeSkills[0]!.id, base: 6 }]);
+		expect(over.karmaSpent.find((s) => s.label === 'Extra knowledge points')?.karma).toBe(2);
+	});
+
+	it('checks adept power points and skills above 6', () => {
+		const d = newCharacter({ buildMethod: 'Priority', metatype: human });
+		const t = text(d, [
+			{ type: 'setPriority', category: 'special', value: 'C' },
+			{ type: 'setTalent', talent: 'Adept' },
+			{ type: 'addItem', kind: 'power', name: 'Improved Reflexes', rating: 6 },
+			{ type: 'setSkill', name: 'Pistols', base: 6, karma: 1 }
+		]);
+		expect(t).toContain('power points');
+		expect(t).toContain('Pistols is above rating 6');
+	});
+});

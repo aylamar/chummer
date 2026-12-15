@@ -1,0 +1,626 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Edit commands: pure functions from one character document to the next. The browser sends
+// commands; the server applies them to the stored document, checks the result and saves it, so a
+// client cannot save what the commands do not allow.
+import { childNode, numberOf, textOf, type ItemKind, type RulesIndex } from '@chummer/data';
+import {
+	ATTRIBUTE_NAMES,
+	parseCharacter,
+	type AttributeName,
+	type Character,
+	type Cyberware,
+	type Gear
+} from './character.ts';
+import type { Improvement } from './improvement.ts';
+import { buildSheet, type Sheet } from './sheet.ts';
+
+export class CommandError extends Error {
+	override name = 'CommandError';
+}
+
+export const IDENTITY_FIELDS = [
+	'name',
+	'alias',
+	'playerName',
+	'sex',
+	'age',
+	'eyes',
+	'hair',
+	'skin',
+	'height',
+	'weight',
+	'description',
+	'background',
+	'concept',
+	'notes',
+	'gameNotes'
+] as const;
+export type IdentityField = (typeof IDENTITY_FIELDS)[number];
+
+/** Kinds of items the add, update and remove commands handle, and where they live. */
+export const ITEM_LISTS = {
+	quality: 'qualities',
+	spell: 'spells',
+	power: 'powers',
+	complexForm: 'complexForms',
+	gear: 'gear',
+	weapon: 'weapons',
+	armor: 'armor',
+	cyberware: 'cyberware',
+	bioware: 'cyberware',
+	vehicle: 'vehicles',
+	lifestyle: 'lifestyles',
+	martialArt: 'martialArts',
+	metamagic: 'metamagics',
+	mentorSpirit: 'mentorSpirits'
+} as const satisfies Partial<Record<ItemKind, keyof Character>>;
+export type ListKind = keyof typeof ITEM_LISTS;
+
+export type Command =
+	| { type: 'setIdentity'; field: IdentityField; value: string }
+	| { type: 'setMetatype'; name: string; metavariant?: string }
+	| {
+			type: 'setPriority';
+			category: 'metatype' | 'attributes' | 'special' | 'skills' | 'resources';
+			value: string;
+	  }
+	| { type: 'setTalent'; talent: string; skills?: string[] }
+	| { type: 'setAttribute'; abbrev: AttributeName; base?: number; karma?: number }
+	| { type: 'setSkill'; name: string; base?: number; karma?: number }
+	| { type: 'setSkillGroup'; name: string; base?: number; karma?: number }
+	| { type: 'addSpecialization'; skill: string; name: string }
+	| { type: 'removeSpecialization'; skill: string; name: string }
+	| { type: 'addKnowledgeSkill'; name: string; kind: string; native?: boolean }
+	| { type: 'setKnowledgeSkill'; id: string; base?: number; karma?: number }
+	| { type: 'removeKnowledgeSkill'; id: string }
+	| {
+			type: 'addItem';
+			kind: ListKind;
+			name: string;
+			sourceId?: string;
+			rating?: number;
+			extra?: string;
+			grade?: string;
+			qty?: number;
+			/** Add inside this item (gear in gear, accessories on weapons, ware in ware). */
+			parentId?: string;
+			location?: string;
+	  }
+	| {
+			type: 'updateItem';
+			kind: ListKind;
+			id: string;
+			rating?: number;
+			qty?: number;
+			equipped?: boolean;
+			wirelessOn?: boolean;
+			location?: string;
+			months?: number;
+			notes?: string;
+	  }
+	| { type: 'removeItem'; kind: ListKind; id: string }
+	| { type: 'setTradition'; name: string }
+	| { type: 'addContact'; name: string; role?: string; connection?: number; loyalty?: number }
+	| {
+			type: 'updateContact';
+			id: string;
+			name?: string;
+			role?: string;
+			location?: string;
+			connection?: number;
+			loyalty?: number;
+	  }
+	| { type: 'removeContact'; id: string }
+	| { type: 'setNuyenKarma'; karma: number };
+
+export interface CommandContext {
+	rules: RulesIndex;
+	newId: () => string;
+}
+
+const int = (v: unknown, what: string, min = 0, max = 100): number => {
+	if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > max)
+		throw new CommandError(`${what} must be a whole number from ${min} to ${max}.`);
+	return v;
+};
+
+const RECORD_KIND: Record<ListKind, ItemKind> = {
+	quality: 'quality',
+	spell: 'spell',
+	power: 'power',
+	complexForm: 'complexForm',
+	gear: 'gear',
+	weapon: 'weapon',
+	armor: 'armor',
+	cyberware: 'cyberware',
+	bioware: 'bioware',
+	vehicle: 'vehicle',
+	lifestyle: 'lifestyle',
+	martialArt: 'martialArt',
+	metamagic: 'metamagic',
+	mentorSpirit: 'mentorSpirit'
+};
+
+/** Talent picks and the switches they turn on. */
+const TALENT_FLAGS: Record<string, Partial<Character>> = {
+	Magician: { magEnabled: true, magician: true },
+	'Aspected Magician': { magEnabled: true, magician: true },
+	Enchanter: { magEnabled: true, magician: true },
+	Explorer: { magEnabled: true, magician: true },
+	Apprentice: { magEnabled: true, magician: true },
+	Adept: { magEnabled: true, adept: true },
+	'Mystic Adept': { magEnabled: true, adept: true, magician: true },
+	Technomancer: { resEnabled: true, technomancer: true }
+};
+const NO_TALENT: Partial<Character> = {
+	magEnabled: false,
+	resEnabled: false,
+	adept: false,
+	magician: false,
+	technomancer: false
+};
+
+/** Walk nested items to find one by id. */
+function findNested<T extends { id: string }>(
+	list: T[],
+	id: string,
+	children: (t: T) => T[]
+): { parent: T[]; item: T } | undefined {
+	for (const it of list) {
+		if (it.id === id) return { parent: list, item: it };
+		const hit = findNested(children(it), id, children);
+		if (hit) return hit;
+	}
+	return undefined;
+}
+
+/** Apply one command. Returns a new document; the input is not changed. */
+export function applyCommand(input: Character, cmd: Command, ctx: CommandContext): Character {
+	const doc = structuredClone(input);
+	const { rules } = ctx;
+	switch (cmd.type) {
+		case 'setIdentity': {
+			if (!IDENTITY_FIELDS.includes(cmd.field)) throw new CommandError('Unknown field.');
+			if (typeof cmd.value !== 'string' || cmd.value.length > 20_000)
+				throw new CommandError('Text is too long.');
+			doc.identity[cmd.field] = cmd.value;
+			break;
+		}
+		case 'setMetatype': {
+			const rec = rules.find('metatype', '', cmd.name);
+			if (!rec) throw new CommandError(`Unknown metatype ${cmd.name}.`);
+			let metavariant: Character['metatype']['metavariant'];
+			if (cmd.metavariant) {
+				const v = (childNode(rec.node, 'metavariants')?.c ?? []).find(
+					(m) => textOf(m, 'name') === cmd.metavariant
+				);
+				if (!v) throw new CommandError(`Unknown metavariant ${cmd.metavariant}.`);
+				metavariant = { sourceId: textOf(v, 'id') ?? '', name: cmd.metavariant };
+			}
+			doc.metatype = {
+				sourceId: rec.id.toLowerCase(),
+				name: rec.name,
+				category: rec.category || 'Metahuman',
+				metavariant
+			};
+			// Metatype limits change; start the attributes over at the new minimums.
+			doc.attributes = {};
+			break;
+		}
+		case 'setPriority': {
+			if (doc.buildMethod !== 'Priority' && doc.buildMethod !== 'SumtoTen')
+				throw new CommandError('Only priority builds have priorities.');
+			if (!/^[A-E]$/.test(cmd.value)) throw new CommandError('Priorities are A to E.');
+			doc.priorities ??= { talentSkills: [] };
+			doc.priorities[cmd.category] = cmd.value;
+			if (cmd.category === 'special') {
+				doc.priorities.talent = undefined;
+				doc.priorities.talentSkills = [];
+				Object.assign(doc, NO_TALENT);
+			}
+			break;
+		}
+		case 'setTalent': {
+			if (!(cmd.talent in TALENT_FLAGS) && cmd.talent !== '')
+				throw new CommandError(`Unknown talent ${cmd.talent}.`);
+			doc.priorities ??= { talentSkills: [] };
+			doc.priorities.talent = cmd.talent || undefined;
+			doc.priorities.talentSkills = (cmd.skills ?? []).slice(0, 3);
+			Object.assign(doc, NO_TALENT, TALENT_FLAGS[cmd.talent] ?? {});
+			break;
+		}
+		case 'setAttribute': {
+			if (!ATTRIBUTE_NAMES.includes(cmd.abbrev)) throw new CommandError('Unknown attribute.');
+			const cur = doc.attributes[cmd.abbrev] ?? { base: 0, karma: 0 };
+			doc.attributes[cmd.abbrev] = {
+				base: cmd.base === undefined ? cur.base : int(cmd.base, cmd.abbrev, 0, 20),
+				karma: cmd.karma === undefined ? cur.karma : int(cmd.karma, cmd.abbrev, 0, 20)
+			};
+			break;
+		}
+		case 'setSkill': {
+			const rec = rules.find('skill', '', cmd.name);
+			if (!rec) throw new CommandError(`Unknown skill ${cmd.name}.`);
+			let s = doc.skills.find((x) => x.name === rec.name);
+			if (!s) {
+				s = {
+					sourceId: rec.id.toLowerCase(),
+					name: rec.name,
+					base: 0,
+					karma: 0,
+					specializations: []
+				};
+				doc.skills.push(s);
+			}
+			if (cmd.base !== undefined) s.base = int(cmd.base, cmd.name, 0, 13);
+			if (cmd.karma !== undefined) s.karma = int(cmd.karma, cmd.name, 0, 13);
+			if (!s.base && !s.karma && !s.specializations.length)
+				doc.skills = doc.skills.filter((x) => x !== s);
+			break;
+		}
+		case 'setSkillGroup': {
+			const groups = rules.bundle.files['skills.xml']?.skillgroups ?? [];
+			const known =
+				groups.some((g) => g.name === cmd.name) ||
+				(rules.bundle.files['skills.xml']?.skills ?? []).some(
+					(s) => textOf(s.node, 'skillgroup') === cmd.name
+				);
+			if (!known) throw new CommandError(`Unknown skill group ${cmd.name}.`);
+			let g = doc.skillGroups.find((x) => x.name === cmd.name);
+			if (!g) {
+				g = { name: cmd.name, base: 0, karma: 0 };
+				doc.skillGroups.push(g);
+			}
+			if (cmd.base !== undefined) g.base = int(cmd.base, cmd.name, 0, 13);
+			if (cmd.karma !== undefined) g.karma = int(cmd.karma, cmd.name, 0, 13);
+			if (!g.base && !g.karma) doc.skillGroups = doc.skillGroups.filter((x) => x !== g);
+			break;
+		}
+		case 'addSpecialization':
+		case 'removeSpecialization': {
+			const s =
+				doc.skills.find((x) => x.name === cmd.skill) ??
+				doc.knowledgeSkills.find((x) => x.id === cmd.skill || x.name === cmd.skill);
+			if (!s) throw new CommandError(`Raise ${cmd.skill} before specializing.`);
+			const name = String(cmd.name).trim().slice(0, 100);
+			if (!name) throw new CommandError('Name the specialization.');
+			if (cmd.type === 'removeSpecialization')
+				s.specializations = s.specializations.filter((x) => x.name !== name);
+			else if (!s.specializations.some((x) => x.name === name))
+				s.specializations.push({ name, free: false, expertise: false });
+			break;
+		}
+		case 'addKnowledgeSkill': {
+			const kinds = ['Academic', 'Interest', 'Language', 'Professional', 'Street'];
+			if (!kinds.includes(cmd.kind)) throw new CommandError('Unknown knowledge skill type.');
+			const name = String(cmd.name).trim().slice(0, 100);
+			if (!name) throw new CommandError('Name the knowledge skill.');
+			const rec = rules.find('knowledgeSkill', '', name);
+			doc.knowledgeSkills.push({
+				id: ctx.newId(),
+				sourceId: rec?.id.toLowerCase() ?? '',
+				name,
+				type: cmd.kind,
+				base: 0,
+				karma: 0,
+				native: !!cmd.native && cmd.kind === 'Language',
+				specializations: []
+			});
+			break;
+		}
+		case 'setKnowledgeSkill': {
+			const s = doc.knowledgeSkills.find((x) => x.id === cmd.id);
+			if (!s) throw new CommandError('Unknown knowledge skill.');
+			if (cmd.base !== undefined) s.base = int(cmd.base, s.name, 0, 13);
+			if (cmd.karma !== undefined) s.karma = int(cmd.karma, s.name, 0, 13);
+			break;
+		}
+		case 'removeKnowledgeSkill':
+			doc.knowledgeSkills = doc.knowledgeSkills.filter((x) => x.id !== cmd.id);
+			break;
+		case 'addItem':
+			addItem(doc, cmd, ctx);
+			break;
+		case 'updateItem': {
+			const found = findItem(doc, cmd.kind, cmd.id);
+			if (!found) throw new CommandError('Unknown item.');
+			const it = found.item as Record<string, unknown>;
+			if (cmd.rating !== undefined && 'rating' in it) {
+				const rec = rules.find(RECORD_KIND[cmd.kind], String(it.sourceId ?? ''), String(it.name));
+				const max =
+					Math.max(numberOf(rec?.node, 'rating'), numberOf(rec?.node, 'maxrating')) || 100;
+				it.rating = int(cmd.rating, String(it.name), 0, max);
+			}
+			if (cmd.qty !== undefined && 'qty' in it) it.qty = int(cmd.qty, 'Quantity', 1, 10_000);
+			if (cmd.equipped !== undefined && 'equipped' in it) it.equipped = !!cmd.equipped;
+			if (cmd.wirelessOn !== undefined && 'wirelessOn' in it) it.wirelessOn = !!cmd.wirelessOn;
+			if (cmd.months !== undefined && 'months' in it)
+				it.months = int(cmd.months, 'Months', 1, 1200);
+			if (cmd.location !== undefined) it.location = String(cmd.location).slice(0, 100) || undefined;
+			if (cmd.notes !== undefined) it.notes = String(cmd.notes).slice(0, 20_000);
+			break;
+		}
+		case 'removeItem': {
+			const found = findItem(doc, cmd.kind, cmd.id);
+			if (!found) throw new CommandError('Unknown item.');
+			found.parent.splice(found.parent.indexOf(found.item), 1);
+			if (cmd.kind === 'quality') syncQualityFlags(doc);
+			break;
+		}
+		case 'setTradition': {
+			const rec = rules.find('tradition', '', cmd.name);
+			if (!rec) throw new CommandError(`Unknown tradition ${cmd.name}.`);
+			doc.tradition = {
+				sourceId: rec.id.toLowerCase(),
+				name: rec.name,
+				spirits: {},
+				stream: false
+			};
+			break;
+		}
+		case 'addContact':
+			doc.contacts.push({
+				id: ctx.newId(),
+				name: String(cmd.name ?? '').slice(0, 200),
+				role: String(cmd.role ?? '').slice(0, 200),
+				location: '',
+				connection: int(cmd.connection ?? 1, 'Connection', 1, 12),
+				loyalty: int(cmd.loyalty ?? 1, 'Loyalty', 1, 6),
+				type: 'Contact',
+				group: false,
+				family: false,
+				blackmail: false,
+				free: false
+			});
+			break;
+		case 'updateContact': {
+			const c = doc.contacts.find((x) => x.id === cmd.id);
+			if (!c) throw new CommandError('Unknown contact.');
+			if (cmd.name !== undefined) c.name = String(cmd.name).slice(0, 200);
+			if (cmd.role !== undefined) c.role = String(cmd.role).slice(0, 200);
+			if (cmd.location !== undefined) c.location = String(cmd.location).slice(0, 200);
+			if (cmd.connection !== undefined) c.connection = int(cmd.connection, 'Connection', 1, 12);
+			if (cmd.loyalty !== undefined) c.loyalty = int(cmd.loyalty, 'Loyalty', 1, 6);
+			break;
+		}
+		case 'removeContact':
+			doc.contacts = doc.contacts.filter((x) => x.id !== cmd.id);
+			break;
+		case 'setNuyenKarma':
+			doc.nuyenBP = int(cmd.karma, 'Karma for nuyen', 0, 1000);
+			break;
+		default:
+			throw new CommandError('Unknown command.');
+	}
+	return parseCharacter(doc);
+}
+
+/** Apply commands in order. */
+export function applyCommands(
+	doc: Character,
+	commands: readonly Command[],
+	ctx: CommandContext
+): Character {
+	return commands.reduce((d, c) => applyCommand(d, c, ctx), doc);
+}
+
+function findItem(
+	doc: Character,
+	kind: ListKind,
+	id: string
+): { parent: { id: string }[]; item: { id: string } } | undefined {
+	const search = (list: { id: string }[]): ReturnType<typeof findItem> => {
+		for (const it of list) {
+			if (it.id === id) return { parent: list, item: it };
+			const o = it as Record<string, unknown>;
+			for (const key of ['children', 'accessories', 'mods', 'gear', 'underbarrel'])
+				if (Array.isArray(o[key])) {
+					const hit = search(o[key] as { id: string }[]);
+					if (hit) return hit;
+				}
+		}
+		return undefined;
+	};
+	return search(doc[ITEM_LISTS[kind]] as { id: string }[]);
+}
+
+/** Karma-build magic qualities switch the matching flags. */
+function syncQualityFlags(doc: Character) {
+	if (doc.buildMethod === 'Priority' || doc.buildMethod === 'SumtoTen') return;
+	const has = (n: string) => doc.qualities.some((q) => q.name === n);
+	Object.assign(doc, NO_TALENT);
+	for (const [name, flags] of Object.entries(TALENT_FLAGS))
+		if (has(name)) Object.assign(doc, flags);
+}
+
+function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx: CommandContext) {
+	const kind = RECORD_KIND[cmd.kind];
+	if (!kind) throw new CommandError('Unknown kind of item.');
+	const rec = ctx.rules.find(kind, cmd.sourceId ?? '', cmd.name);
+	if (!rec) throw new CommandError(`${cmd.name} is not in the ruleset.`);
+	const node = rec.node;
+	const minRating = numberOf(node, 'minrating');
+	const maxRating = Math.max(numberOf(node, 'rating'), numberOf(node, 'maxrating'));
+	const rated = ['gear', 'armor', 'cyberware', 'bioware'].includes(cmd.kind);
+	const rating =
+		cmd.rating === undefined || !rated
+			? Math.max(minRating, maxRating ? 1 : 0)
+			: int(cmd.rating, rec.name, minRating, maxRating || 0);
+	const base = {
+		id: ctx.newId(),
+		sourceId: rec.id.toLowerCase(),
+		name: rec.name,
+		category: rec.category || undefined,
+		source: rec.source || undefined,
+		page: rec.page || undefined,
+		extra: cmd.extra ? String(cmd.extra).slice(0, 200) : undefined
+	};
+	const location = cmd.location ? String(cmd.location).slice(0, 100) : undefined;
+	switch (cmd.kind) {
+		case 'quality': {
+			const type = textOf(node, 'category') === 'Negative' ? 'Negative' : 'Positive';
+			doc.qualities.push({
+				...base,
+				type,
+				origin: 'Selected',
+				contributesToLimit: textOf(node, 'contributetolimit') !== 'False',
+				contributesToBP: true,
+				free: false
+			});
+			syncQualityFlags(doc);
+			return;
+		}
+		case 'spell':
+			doc.spells.push({
+				...base,
+				limited: false,
+				extended: false,
+				alchemical: false,
+				freeBonus: false,
+				grade: 0
+			});
+			return;
+		case 'power':
+			doc.powers.push({
+				...base,
+				rating: textOf(node, 'levels') === 'True' ? int(cmd.rating ?? 1, rec.name, 1, 20) : 1,
+				discountedAdeptWay: false,
+				discountedGeas: false
+			});
+			return;
+		case 'complexForm':
+			doc.complexForms.push({ ...base, grade: 0 });
+			return;
+		case 'martialArt':
+			doc.martialArts.push({ ...base, free: false, techniques: [] });
+			return;
+		case 'metamagic':
+			doc.metamagics.push({ ...base, kind: 'Metamagic', grade: 0, paidWithKarma: true });
+			return;
+		case 'mentorSpirit':
+			doc.mentorSpirits = [base];
+			return;
+		case 'gear': {
+			const g: Gear = {
+				...base,
+				rating,
+				qty: cmd.qty === undefined ? 1 : int(cmd.qty, 'Quantity', 1, 10_000),
+				equipped: true,
+				wirelessOn: false,
+				location,
+				includedInParent: false,
+				bonded: false,
+				children: []
+			};
+			if (cmd.parentId) {
+				const parent = findNested(doc.gear, cmd.parentId, (x) => x.children);
+				if (!parent) throw new CommandError('Unknown parent item.');
+				parent.item.children.push(g);
+			} else doc.gear.push(g);
+			return;
+		}
+		case 'weapon':
+			doc.weapons.push({
+				...base,
+				equipped: true,
+				location,
+				includedInParent: false,
+				wirelessOn: false,
+				accessories: [],
+				underbarrel: []
+			});
+			return;
+		case 'armor':
+			doc.armor.push({
+				...base,
+				rating,
+				equipped: true,
+				location,
+				wirelessOn: false,
+				mods: [],
+				gear: []
+			});
+			return;
+		case 'cyberware':
+		case 'bioware': {
+			const grades =
+				ctx.rules.bundle.files[cmd.kind === 'bioware' ? 'bioware.xml' : 'cyberware.xml']?.grades;
+			const grade = cmd.grade ?? 'Standard';
+			if (!grades?.some((g) => g.name === grade)) throw new CommandError(`Unknown grade ${grade}.`);
+			const w: Cyberware = {
+				...base,
+				kind: cmd.kind === 'bioware' ? 'Bioware' : 'Cyberware',
+				grade,
+				rating,
+				location: cmd.extra === 'Left' || cmd.extra === 'Right' ? cmd.extra : undefined,
+				includedInParent: false,
+				essenceDiscount: 0,
+				prototypeTranshuman: false,
+				wirelessOn: false,
+				children: [],
+				gear: []
+			};
+			if (cmd.parentId) {
+				const parent = findNested(doc.cyberware, cmd.parentId, (x) => x.children);
+				if (!parent) throw new CommandError('Unknown parent item.');
+				parent.item.children.push({ ...w, grade: parent.item.grade });
+			} else doc.cyberware.push(w);
+			return;
+		}
+		case 'vehicle':
+			doc.vehicles.push({
+				...base,
+				location,
+				mods: [],
+				weaponMounts: [],
+				weapons: [],
+				gear: [],
+				physicalCMFilled: 0,
+				matrixCMFilled: 0
+			});
+			return;
+		case 'lifestyle':
+			doc.lifestyles.push({
+				...base,
+				name: cmd.extra || rec.name,
+				extra: undefined,
+				baseLifestyle: rec.name,
+				months: 1,
+				roommates: 0,
+				percentage: 100,
+				primaryTenant: true,
+				qualities: []
+			});
+			return;
+	}
+}
+
+export interface DocumentProblem {
+	message: string;
+}
+
+/**
+ * Hard rules every saved document must meet, whatever its build state: values within their limits
+ * and items that exist in the ruleset. A document that breaks one is not saved.
+ */
+export function hardProblems(
+	doc: Character,
+	ctx: { rules: RulesIndex; improvements: readonly Improvement[]; sheet?: Sheet }
+): string[] {
+	const sheet = ctx.sheet ?? buildSheet(doc, ctx);
+	const out: string[] = [];
+	for (const a of [...sheet.attributes, ...sheet.specialAttributes]) {
+		const c = doc.attributes[a.abbrev as AttributeName] ?? { base: 0, karma: 0 };
+		const raw = a.totalMinimum + c.base + c.karma;
+		if (raw > a.totalMaximum)
+			out.push(`${a.abbrev} ${raw} is above its maximum of ${a.totalMaximum}.`);
+	}
+	for (const s of [...sheet.skills, ...sheet.knowledgeSkills]) {
+		const choice =
+			doc.skills.find((x) => x.name === s.name) ?? doc.knowledgeSkills.find((x) => x.id === s.id);
+		const learned = (choice?.base ?? 0) + (choice?.karma ?? 0);
+		const max = doc.created ? 12 : 6;
+		if (learned > max + 1) out.push(`${s.name} is above rating ${max}.`);
+	}
+	return out;
+}

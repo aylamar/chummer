@@ -7,6 +7,68 @@ import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
 
 describe.skipIf(!haveCharacters)('collectImprovements', () => {
 	const rules = new RulesIndex(dataBundle());
+	it('walks every kind of item, skipping what is off or missing', () => {
+		const doc = newCharacter({
+			buildMethod: 'Karma',
+			metatype: { name: 'Human' },
+			critterPowers: [{ id: 'cp', sourceId: '', name: 'Natural Weapon', rating: 0 }],
+			metamagics: [
+				{ id: 'mm', sourceId: '', name: 'Masking' },
+				{ id: 'ec', sourceId: '', name: 'Overclocking', kind: 'Echo' }
+			],
+			arts: [{ id: 'ar', sourceId: '', name: 'Nope' }],
+			enhancements: [{ id: 'en', sourceId: '', name: 'Nope' }],
+			mentorSpirits: [{ id: 'me', sourceId: '', name: 'Bear' }],
+			spells: [{ id: 'sp', sourceId: '', name: 'Heal' }],
+			complexForms: [{ id: 'cf', sourceId: '', name: 'Puppeteer' }],
+			aiPrograms: [{ id: 'ai', sourceId: '', name: 'Nope' }],
+			martialArts: [
+				{
+					id: 'ma',
+					sourceId: '',
+					name: 'Krav Maga',
+					techniques: [{ id: 't', sourceId: '', name: 'Nope' }]
+				}
+			],
+			cyberware: [
+				{
+					id: 'cy',
+					sourceId: '',
+					name: 'Cybereyes Basic System',
+					rating: 1,
+					wirelessOn: true,
+					children: [{ id: 'cc', sourceId: '', name: 'Smartlink' }],
+					gear: [{ id: 'cg', sourceId: '', name: 'Medkit', rating: 1 }]
+				}
+			],
+			armor: [
+				{
+					id: 'am',
+					sourceId: '',
+					name: 'Armor Jacket',
+					mods: [
+						{ id: 'm1', sourceId: '', name: 'Fire Resistance', rating: 2 },
+						{ id: 'm2', sourceId: '', name: 'Nonconductivity', rating: 2, equipped: false }
+					],
+					gear: [{ id: 'ag', sourceId: '', name: 'Medkit', rating: 1, equipped: false }]
+				}
+			],
+			weapons: [
+				{
+					id: 'we',
+					sourceId: '',
+					name: 'Ares Predator V',
+					accessories: [{ id: 'ac', sourceId: '', name: 'Laser Sight', equipped: false }]
+				}
+			]
+		});
+		const { improvements } = collectImprovements(doc, rules);
+		const ids = new Set(improvements.map((i) => i.sourceName));
+		expect(ids.has('m1')).toBe(true);
+		expect(ids.has('m2')).toBe(false);
+		expect(ids.has('ac')).toBe(false);
+	});
+
 	it('runs the bonuses of qualities, ware, armor, gear and powers', () => {
 		const doc = newCharacter({
 			buildMethod: 'Priority',
