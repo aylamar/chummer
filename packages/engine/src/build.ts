@@ -430,16 +430,35 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	let negative = 0;
 	let positiveLimit = 0;
 	let negativeLimit = 0;
+	// Changelings: metagenic qualities count against their own limit, not the quality limit.
+	// Port of Quality.cs: ContributeToLimit and ContributeToMetagenicLimit.
+	const metagenicLimit = Math.round(valueOf(ctx.improvements, 'MetageneticLimit').value);
+	let metagenicPositive = 0;
+	let metagenicNegative = 0;
 	for (const q of doc.qualities) {
 		if (q.free || !q.contributesToBP || q.type === 'LifeModule') continue;
 		if (q.origin !== 'Selected' && q.origin !== 'LifeModule') continue;
-		const karma = num(textOf(record('quality', q), 'karma')) * k.quality;
+		const node = record('quality', q);
+		const karma = num(textOf(node, 'karma')) * k.quality;
 		if (karma >= 0) positive += karma;
 		else negative -= karma;
+		if (metagenicLimit > 0 && textOf(node, 'metagenic') === 'True') {
+			if (karma >= 0) metagenicPositive += karma;
+			else metagenicNegative -= karma;
+			continue;
+		}
 		if (!q.contributesToLimit) continue;
 		if (karma >= 0) positiveLimit += karma;
 		else negativeLimit -= karma;
 	}
+	if (metagenicPositive > metagenicLimit)
+		problems.push(
+			`Positive metagenic qualities cost ${metagenicPositive} karma, more than ${metagenicLimit}.`
+		);
+	if (metagenicNegative > metagenicLimit)
+		problems.push(
+			`Negative metagenic qualities give ${metagenicNegative} karma, more than ${metagenicLimit}.`
+		);
 	if (positiveLimit > settings.qualityKarmaLimit)
 		problems.push(
 			`Positive qualities cost ${positiveLimit} karma, more than ${settings.qualityKarmaLimit}.`

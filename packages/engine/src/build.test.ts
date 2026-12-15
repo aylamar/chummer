@@ -148,4 +148,21 @@ describe.skipIf(!haveCharacters)('checkBuild', () => {
 		]);
 		expect(fine).not.toMatch(/tradition|native|specialization|Essence/);
 	});
+
+	it('limits metagenic qualities of changelings separately', () => {
+		const d = newCharacter({ buildMethod: 'Karma', metatype: human });
+		const metagenic: Command[] = [
+			'Arcane Arrester',
+			'Celerity',
+			'Retractable Claws',
+			'Animal Pelage (Quills)',
+			'Animal Pelage (Insulating Pelt)'
+		].map((name) => ({ type: 'addItem', kind: 'quality', name }));
+		const t = text(d, [
+			{ type: 'addItem', kind: 'quality', name: 'Changeling (Class I SURGE)' },
+			...metagenic
+		]);
+		expect(t).toContain('Positive metagenic qualities cost 32 karma, more than 30.');
+		expect(t).not.toContain('Positive qualities cost');
+	});
 });
