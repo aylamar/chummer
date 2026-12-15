@@ -185,6 +185,7 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 		const bad: AnyCommand[] = [
 			{ type: 'setPriority', category: 'skills', value: 'A' },
 			{ type: 'addExpense', kind: 'Karma', amount: 0, reason: '' },
+			{ type: 'addExpense', kind: 'Nuyen', amount: 1e12, reason: '' },
 			{ type: 'addExpense', kind: 'Essence' as 'Karma', amount: 1, reason: '' },
 			{ type: 'improveAttribute', abbrev: 'XYZ' as 'BOD' },
 			{ type: 'improveSkill', name: 'Underwater Basket Weaving' },

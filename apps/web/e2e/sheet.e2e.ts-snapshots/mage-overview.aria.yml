@@ -26,26 +26,26 @@
   - text: Physical 0 / 9
   - button "Physical box 1"
   - button "Physical box 2"
-  - button "Physical box 3": "-1"
+  - button "Physical box 3 -1"
   - button "Physical box 4"
   - button "Physical box 5"
-  - button "Physical box 6": "-2"
+  - button "Physical box 6 -2"
   - button "Physical box 7"
   - button "Physical box 8"
-  - button "Physical box 9": "-3"
+  - button "Physical box 9 -3"
   - button /Physical box \d+/
   - button /Physical box \d+/
   - button /Physical box \d+/
   - text: /Stun 0 \/ \d+/
   - button "Stun box 1"
   - button "Stun box 2"
-  - button "Stun box 3": "-1"
+  - button "Stun box 3 -1"
   - button "Stun box 4"
   - button "Stun box 5"
-  - button "Stun box 6": "-2"
+  - button "Stun box 6 -2"
   - button "Stun box 7"
   - button "Stun box 8"
-  - button "Stun box 9": "-3"
+  - button "Stun box 9 -3"
   - button /Stun box \d+/
   - button /Stun box \d+/
   - heading "Limits and initiative" [level=3]

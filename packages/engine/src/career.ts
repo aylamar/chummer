@@ -203,7 +203,12 @@ export function applyCareerCommand(
 	const career = cmd as CareerCommand;
 	switch (career.type) {
 		case 'addExpense': {
-			if (!Number.isFinite(career.amount) || career.amount === 0)
+			if (
+				typeof career.amount !== 'number' ||
+				!Number.isFinite(career.amount) ||
+				career.amount === 0 ||
+				Math.abs(career.amount) > 1e9
+			)
 				throw new CommandError('Enter an amount.');
 			if (career.kind !== 'Karma' && career.kind !== 'Nuyen')
 				throw new CommandError('Unknown kind of expense.');

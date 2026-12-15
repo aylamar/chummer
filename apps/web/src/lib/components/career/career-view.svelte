@@ -107,7 +107,7 @@
 									size="sm"
 									variant="outline"
 									type="button"
-									aria-label="Raise {a.abbrev}"
+									aria-label="Raise {a.abbrev}: {cost < 0 ? 'Max' : `+1 for ${cost}`}"
 									disabled={cost < 0 || cost > (career?.balances.karma ?? 0) || editor.busy}
 									onclick={() =>
 										void editor.send([{ type: 'improveAttribute', abbrev: a.abbrev as never }])}
@@ -137,7 +137,7 @@
 									size="sm"
 									variant="outline"
 									type="button"
-									aria-label="Raise {s.name}"
+									aria-label="Raise {s.name}: {cost < 0 ? 'Max' : `+1 for ${cost}`}"
 									disabled={cost < 0 || cost > (career?.balances.karma ?? 0) || editor.busy}
 									onclick={() => void editor.send([{ type: 'improveSkill', name: s.name }])}
 								>
@@ -159,7 +159,7 @@
 										size="sm"
 										variant="outline"
 										type="button"
-										aria-label="Raise {s.name}"
+										aria-label="Raise {s.name}: {cost < 0 ? 'Max' : `+1 for ${cost}`}"
 										disabled={cost < 0 || cost > (career?.balances.karma ?? 0) || editor.busy}
 										onclick={() => void editor.send([{ type: 'improveKnowledgeSkill', id: s.id }])}
 									>

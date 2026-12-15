@@ -63,7 +63,9 @@
 					type="submit"
 					name="value"
 					value={n === shown ? n - 1 : n}
-					aria-label="{label} box {n}{on ? ', filled' : ''}"
+					aria-label="{label} box {n}{!on && marker(n) ? ` ${marker(n)}` : ''}{on
+						? ', filled'
+						: ''}"
 					aria-pressed={on}
 					class={cn(
 						'relative flex h-10 items-center justify-center rounded-md border text-xs transition-colors',
@@ -78,7 +80,9 @@
 			{:else}
 				<div
 					role="img"
-					aria-label="{label} box {n}{on ? ', filled' : ''}"
+					aria-label="{label} box {n}{!on && marker(n) ? ` ${marker(n)}` : ''}{on
+						? ', filled'
+						: ''}"
 					class={cn(
 						'flex h-10 items-center justify-center rounded-md border text-xs',
 						on ? 'border-destructive bg-destructive/80 text-white' : 'bg-background',
