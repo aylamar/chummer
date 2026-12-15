@@ -657,4 +657,47 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 		] as AnyCommand[])
 			expect(() => applyCareerCommand(doc, bad, ctx)).toThrow(CommandError);
 	});
+
+	it('lets mystic adepts buy power points with karma', () => {
+		expect(() => applyCareerCommand(mage(), { type: 'buyPowerPoint' }, ctx)).toThrow(
+			'Only mystic adepts buy power points.'
+		);
+		let doc: Character = {
+			...mage(),
+			adept: true,
+			expenses: [
+				...mage().expenses,
+				{ date: '', amount: 100, reason: 'Run', type: 'Karma', refund: false }
+			]
+		};
+		const start = balances(doc).karma;
+		doc = applyCareerCommand(doc, { type: 'buyPowerPoint' }, ctx);
+		expect(doc.magSplitAdept).toBe(1);
+		expect(balances(doc).karma).toBe(start - 5);
+		expect(upgradeCosts(doc, sheetOf(doc), rules).powerPoint).toBe(5);
+		doc = applyCareerCommand(doc, { type: 'undoExpense', index: doc.expenses.length - 1 }, ctx);
+		expect(doc.magSplitAdept).toBe(0);
+		const mag = sheetOf(doc).specialAttributes.find((a) => a.abbrev === 'MAG')!.value;
+		const full = { ...doc, magSplitAdept: mag };
+		expect(() => applyCareerCommand(full, { type: 'buyPowerPoint' }, ctx)).toThrow(
+			`Power points cannot pass MAG ${mag}.`
+		);
+		const undo = {
+			...doc,
+			expenses: [
+				...doc.expenses,
+				{
+					date: '',
+					amount: -5,
+					reason: 'x',
+					type: 'Karma' as const,
+					refund: false,
+					undo: { kind: 'AddPowerPoint', objectId: '' }
+				}
+			]
+		};
+		expect(() =>
+			applyCareerCommand(undo, { type: 'undoExpense', index: undo.expenses.length - 1 }, ctx)
+		).toThrow(CommandError);
+	});
 });

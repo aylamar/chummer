@@ -60,6 +60,8 @@ export type CareerCommand =
 			id: string;
 			percent?: number;
 	  }
+	/** Mystic adepts: buy a power point with karma. */
+	| { type: 'buyPowerPoint' }
 	/** Pay another month of a lifestyle. */
 	| { type: 'payLifestyle'; id: string }
 	| { type: 'initiate'; group?: boolean; ordeal?: boolean; schooling?: boolean }
@@ -114,6 +116,8 @@ export interface UpgradeCosts {
 	complexForm: number;
 	/** KarmaTechnique: a martial art technique after the style's first. */
 	technique: number;
+	/** KarmaMysticAdeptPowerPoint: a power point for a mystic adept. */
+	powerPoint: number;
 	/** KarmaMetamagic: a metamagic or echo after a grade's first. */
 	metamagic: number;
 	/** Karma for a new specialization: active skills by name, knowledge skills by id. */
@@ -171,6 +175,7 @@ export function upgradeCosts(doc: Character, sheet: Sheet, rules: RulesIndex): U
 		complexForm: k.newComplexForm,
 		technique: k.technique,
 		metamagic: k.metamagic,
+		powerPoint: k.mysticAdeptPowerPoint,
 		specializations: Object.fromEntries([
 			...sheet.skills.map((s) => [s.name, specializationKarma(s, false, k, improvements)]),
 			...sheet.knowledgeSkills.map((s) => [s.id, specializationKarma(s, true, k, improvements)])
@@ -596,6 +601,22 @@ export function applyCareerCommand(
 			});
 			return next;
 		}
+		case 'buyPowerPoint': {
+			// Port of CharacterCareer.cmdIncreasePowerPoints_Click.
+			if (!doc.adept || !doc.magician)
+				throw new CommandError('Only mystic adepts buy power points.');
+			const mag = sheetOf(doc, rules).specialAttributes.find((a) => a.abbrev === 'MAG')?.value ?? 0;
+			if (doc.magSplitAdept + 1 > mag)
+				throw new CommandError(`Power points cannot pass MAG ${mag}.`);
+			spend(doc, ctx, {
+				type: 'Karma',
+				cost: buildSettings(doc, rules).karma.mysticAdeptPowerPoint,
+				reason: 'Power point',
+				undo: { kind: 'AddPowerPoint', objectId: '' }
+			});
+			doc.magSplitAdept += 1;
+			return doc;
+		}
 		case 'payLifestyle': {
 			// Port of Equipment/Lifestyle.cs: BuyExtraMonth.
 			const l = doc.lifestyles.find((x) => x.id === career.id);
@@ -730,6 +751,10 @@ export function applyCareerCommand(
 					s.specializations = s.specializations.filter((x) => x.name !== entry.undo!.extra);
 					break;
 				}
+				case 'AddPowerPoint':
+					if (doc.magSplitAdept < 1) throw cannot();
+					doc.magSplitAdept -= 1;
+					break;
 				case 'IncreaseLifestyle': {
 					const l = doc.lifestyles.find((x) => x.id === objectId);
 					if (!l || l.months <= 1) throw cannot();

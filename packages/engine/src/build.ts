@@ -48,6 +48,7 @@ export interface KarmaCosts {
 	/** Each martial art technique after the first. */
 	technique: number;
 	metamagic: number;
+	mysticAdeptPowerPoint: number;
 	/** Per point of Force to bond a focus, by focus type. */
 	foci: Record<string, number>;
 }
@@ -93,6 +94,7 @@ const DEFAULT_KARMA: KarmaCosts = {
 	spiritFettering: 3,
 	technique: 5,
 	metamagic: 15,
+	mysticAdeptPowerPoint: 5,
 	foci: {}
 };
 
@@ -153,6 +155,7 @@ export function buildSettings(doc: Character, rules: RulesIndex): BuildSettings 
 			spiritFettering: kc('karmaspiritfettering', DEFAULT_KARMA.spiritFettering),
 			technique: kc('karmatechnique', DEFAULT_KARMA.technique),
 			metamagic: kc('karmametamagic', DEFAULT_KARMA.metamagic),
+			mysticAdeptPowerPoint: kc('karmamysadpp', DEFAULT_KARMA.mysticAdeptPowerPoint),
 			foci: Object.fromEntries(
 				Object.entries(FOCUS_KARMA_KEYS).map(([name, key]) => [name, kc(key, 1)])
 			)
@@ -542,6 +545,10 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	const freeSpells = priority ? numberOf(talent, 'spells') : 0;
 	const paidSpells = doc.spells.filter((s) => !s.freeBonus).length;
 	spend('Spells', Math.max(0, paidSpells - freeSpells) * k.spell);
+	// Mystic adepts buy power points with karma. Port of CharacterCreate.CalculateBP.
+	// CHUMMER: the PrioritySpellsAsAdeptPowers option (off by default) is not applied.
+	const mystic = doc.adept && doc.magician;
+	spend('Power points', mystic ? doc.magSplitAdept * k.mysticAdeptPowerPoint : 0);
 	const freeForms = priority ? numberOf(talent, 'cfp') : 0;
 	spend('Complex forms', Math.max(0, doc.complexForms.length - freeForms) * k.newComplexForm);
 	// Martial arts: the style's cost (7 by default), which includes its first technique, then
@@ -630,6 +637,9 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 				`${technomancer ? 'Submersion' : 'Initiation'} grade ${grade} is higher than ${abbrev} ${limit}.`
 			);
 	}
+	const magTotal = sheet.specialAttributes.find((a) => a.abbrev === 'MAG')?.value ?? 0;
+	if (doc.adept && doc.magician && doc.magSplitAdept > magTotal)
+		problems.push(`${doc.magSplitAdept} power points bought, more than MAG ${magTotal}.`);
 	const pp = sheet.magic?.powerPoints;
 	if (pp && pp.used > pp.available)
 		problems.push(`Adept powers use ${pp.used} power points, more than ${pp.available}.`);

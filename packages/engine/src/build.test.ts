@@ -389,4 +389,34 @@ describe.skipIf(!haveCharacters)('checkBuild', () => {
 			applyCommands(mage, [{ type: 'addInitiationGrade', technomancer: true }], ctx)
 		).toThrow('Only emerged characters can submerge.');
 	});
+
+	it('charges mystic adepts karma for power points, up to Magic', () => {
+		const mystic = applyCommands(
+			newCharacter({ buildMethod: 'Priority', metatype: human }),
+			[
+				{ type: 'setPriority', category: 'special', value: 'A' },
+				{ type: 'setTalent', talent: 'Mystic Adept' },
+				{ type: 'setPowerPoints', value: 2 }
+			],
+			ctx
+		);
+		const spent = (doc: Character) =>
+			check(doc).karmaSpent.find((i) => i.label === 'Power points')?.karma ?? 0;
+		expect(spent(mystic)).toBe(10);
+		const { improvements } = collectImprovements(mystic, rules);
+		expect(buildSheet(mystic, { rules, improvements }).magic?.powerPoints?.available).toBe(2);
+		const mag = buildSheet(mystic, { rules, improvements }).specialAttributes.find(
+			(a) => a.abbrev === 'MAG'
+		)!.value;
+		expect(text(mystic, [{ type: 'setPowerPoints', value: mag + 1 }])).toContain(
+			`${mag + 1} power points bought, more than MAG ${mag}.`
+		);
+		expect(() =>
+			applyCommands(
+				newCharacter({ buildMethod: 'Karma', metatype: human }),
+				[{ type: 'setPowerPoints', value: 1 }],
+				ctx
+			)
+		).toThrow('Only mystic adepts buy power points.');
+	});
 });

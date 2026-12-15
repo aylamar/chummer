@@ -141,6 +141,8 @@ export type Command =
 	/** Take back the highest grade, with its metamagics or echoes. */
 	| { type: 'removeInitiationGrade'; technomancer?: boolean }
 	| { type: 'setTradition'; name: string }
+	/** Mystic adepts: power points bought with karma. */
+	| { type: 'setPowerPoints'; value: number }
 	/** Life module build: add a module or one of its versions by id. `choice` answers its prompt. */
 	| { type: 'addLifeModule'; id: string; choice?: string }
 	| { type: 'addContact'; name: string; role?: string; connection?: number; loyalty?: number }
@@ -474,6 +476,11 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			}
 			break;
 		}
+		case 'setPowerPoints':
+			if (!doc.adept || !doc.magician)
+				throw new CommandError('Only mystic adepts buy power points.');
+			doc.magSplitAdept = int(cmd.value, 'Power points', 0, 50);
+			break;
 		case 'setTradition': {
 			const rec = rules.find('tradition', '', cmd.name);
 			if (!rec) throw new CommandError(`Unknown tradition ${cmd.name}.`);
