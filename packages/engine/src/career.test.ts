@@ -611,4 +611,42 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 			applyCareerCommand(again, { type: 'undoExpense', index: again.expenses.length - 1 }, ctx)
 		).toThrow(CommandError);
 	});
+
+	it('sells items for a share of what they cost, contents included', () => {
+		let doc = applyCareerCommands(
+			mage(),
+			[
+				{ type: 'buy', item: { type: 'addItem', kind: 'armor', name: 'Armor Jacket' } },
+				{ type: 'buy', item: { type: 'addItem', kind: 'weapon', name: 'Ares Predator V' } }
+			],
+			ctx
+		);
+		const gun = doc.weapons.at(-1)!;
+		doc = applyCareerCommand(
+			doc,
+			{
+				type: 'buy',
+				item: { type: 'addItem', kind: 'accessory', name: 'Imaging Scope', parentId: gun.id }
+			},
+			ctx
+		);
+		const start = balances(doc).nuyen;
+		const jacket = doc.armor.at(-1)!;
+		doc = applyCareerCommand(doc, { type: 'sell', kind: 'armor', id: jacket.id }, ctx);
+		expect(balances(doc).nuyen).toBe(start + 500);
+		expect(doc.expenses.at(-1)).toMatchObject({ amount: 500, reason: 'Sold Armor Jacket' });
+		expect(doc.armor.some((a) => a.id === jacket.id)).toBe(false);
+		// At full price the scope's cost comes back with the gun.
+		const paid = (name: string) =>
+			-doc.expenses.find((e) => e.reason === `Purchased ${name}`)!.amount;
+		const both = paid('Ares Predator V') + paid('Imaging Scope');
+		doc = applyCareerCommand(doc, { type: 'sell', kind: 'weapon', id: gun.id, percent: 100 }, ctx);
+		expect(balances(doc).nuyen).toBe(start + 500 + both);
+		for (const bad of [
+			{ type: 'sell', kind: 'lifestyle', id: doc.lifestyles[0]!.id },
+			{ type: 'sell', kind: 'weapon', id: 'gone' },
+			{ type: 'sell', kind: 'armor', id: 'x', percent: -1 }
+		] as AnyCommand[])
+			expect(() => applyCareerCommand(doc, bad, ctx)).toThrow(CommandError);
+	});
 });

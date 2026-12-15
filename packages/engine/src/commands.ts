@@ -572,7 +572,7 @@ export function applyCommands(
 	return commands.reduce((d, c) => applyCommand(d, c, ctx), doc);
 }
 
-function findItem(
+export function findItem(
 	doc: Character,
 	kind: ListKind,
 	id: string

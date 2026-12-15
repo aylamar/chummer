@@ -19,7 +19,13 @@ import type { AttributeName, Character } from './character.ts';
 import { collectImprovements } from './collect.ts';
 import { valueOf } from './improvement.ts';
 import { lifestyleMonthlyCost } from './lifestyles.ts';
-import { applyCommand, CommandError, type Command, type CommandContext } from './commands.ts';
+import {
+	applyCommand,
+	CommandError,
+	findItem,
+	type Command,
+	type CommandContext
+} from './commands.ts';
 import { buildSheet, type Sheet } from './sheet.ts';
 
 export type CareerCommand =
@@ -47,6 +53,13 @@ export type CareerCommand =
 	| { type: 'removeQuality'; id: string }
 	/** Add a metamagic (or echo) to an initiation (or submersion) grade, given as parentId. */
 	| { type: 'learnMetamagic'; name: string; sourceId?: string; parentId: string }
+	/** Sell an item for a percentage (50 by default) of what it and its contents cost. */
+	| {
+			type: 'sell';
+			kind: Extract<Command, { type: 'removeItem' }>['kind'];
+			id: string;
+			percent?: number;
+	  }
 	/** Pay another month of a lifestyle. */
 	| { type: 'payLifestyle'; id: string }
 	| { type: 'initiate'; group?: boolean; ordeal?: boolean; schooling?: boolean }
@@ -552,6 +565,35 @@ export function applyCareerCommand(
 					reason: `${m.kind === 'Echo' ? 'Echo' : 'Metamagic'} ${m.name}`,
 					undo: { kind: 'AddMetamagic', objectId: m.id }
 				});
+			return next;
+		}
+		case 'sell': {
+			// Port of Equipment/Gear.cs (and the other items'): SellAsync. The sale refunds a share of
+			// the cost the item takes off the character, its contents included.
+			if (!NUYEN_UNDO[career.kind] || career.kind === 'lifestyle')
+				throw new CommandError('That cannot be sold.');
+			const percent = career.percent ?? 50;
+			if (
+				typeof percent !== 'number' ||
+				!Number.isFinite(percent) ||
+				percent < 0 ||
+				percent > 9999.99
+			)
+				throw new CommandError('Enter a percentage from 0 to 9,999.99.');
+			const found = findItem(doc, career.kind, career.id);
+			if (!found) throw new CommandError('That item is not on the character.');
+			const name = (found.item as { name?: string }).name ?? '';
+			const worth = (d: Character) =>
+				nuyenOfItems(d, rules, { improvements: collectImprovements(d, rules).improvements });
+			const next = applyCommand(doc, { type: 'removeItem', kind: career.kind, id: career.id }, ctx);
+			const amount = Math.round((worth(doc) - worth(next)) * percent) / 100;
+			next.expenses.push({
+				date: (ctx.now ?? today)(),
+				amount,
+				reason: `Sold ${name}`,
+				type: 'Nuyen',
+				refund: false
+			});
 			return next;
 		}
 		case 'payLifestyle': {
