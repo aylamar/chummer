@@ -43,6 +43,18 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	await page.getByRole('button', { name: 'Undo Improve WIL' }).click();
 	await expect(karma).toHaveText('51');
 
+	// A specialization costs karma (7 by default).
+	await page.getByRole('tab', { name: 'Advance' }).click();
+	await page.getByRole('textbox', { name: 'Specialization' }).fill('Testing');
+	const learnSpec = page.getByRole('button', { name: /^Learn for \d+$/ });
+	const specCost = Number((await learnSpec.textContent())!.match(/(\d+)/)![1]);
+	await learnSpec.click();
+	await expect(karma).toHaveText(String(51 - specCost));
+	await page.getByRole('tab', { name: 'Log' }).click();
+	await page.getByRole('button', { name: /^Undo Learn specialization / }).click();
+	await expect(karma).toHaveText('51');
+	await page.getByRole('tab', { name: 'Advance' }).click();
+
 	// Martial arts cost their style's karma; the first technique comes with it.
 	await page.getByRole('tab', { name: 'Advance' }).click();
 	await page.getByRole('button', { name: 'Learn martial art' }).click();

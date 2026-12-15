@@ -25,6 +25,16 @@
 	let pickSkill = $state(false);
 	let pickSpell = $state(false);
 	let pickArt = $state(false);
+	// A new specialization: the skill (active by name, knowledge by id) and its name.
+	const specTargets = $derived([
+		...sheet.skills.filter((s) => s.rating > 0).map((s) => ({ key: s.name, name: s.name })),
+		...sheet.knowledgeSkills
+			.filter((s) => !s.native && s.rating > 0)
+			.map((s) => ({ key: s.id, name: s.name }))
+	]);
+	let specSkill = $state<string | undefined>(undefined);
+	let specName = $state('');
+	const specCost = $derived(costs?.specializations[specSkill ?? ''] ?? 0);
 	let pickQuality = $state(false);
 	// A picked quality whose bonus asks for a choice before it is taken.
 	let askingQuality = $state<PickedRecord | null>(null);
@@ -220,6 +230,47 @@
 							</li>
 						{/each}
 					</ul>
+					<form
+						class="flex flex-wrap items-end gap-2"
+						aria-label="Learn a specialization"
+						onsubmit={(e) => {
+							e.preventDefault();
+							if (!specSkill || !specName.trim()) return;
+							void editor.send([
+								{ type: 'learnSpecialization', skill: specSkill, name: specName.trim() }
+							]);
+							specName = '';
+						}}
+					>
+						<label class="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+							Specialize
+							<select
+								class="h-9 rounded-md border bg-background px-2"
+								bind:value={specSkill}
+								aria-label="Skill to specialize"
+							>
+								{#each specTargets as t (t.key)}
+									<option value={t.key}>{t.name}</option>
+								{/each}
+							</select>
+						</label>
+						<Input
+							class="min-w-0 flex-1"
+							bind:value={specName}
+							placeholder="Specialization"
+							aria-label="Specialization"
+						/>
+						<Button
+							size="sm"
+							type="submit"
+							disabled={!specSkill ||
+								!specName.trim() ||
+								specCost > (career?.balances.karma ?? 0) ||
+								editor.busy}
+						>
+							Learn for {specCost}
+						</Button>
+					</form>
 				</section>
 				<section class="space-y-2">
 					<div class="flex items-center justify-between">
