@@ -24,3 +24,4 @@ export * from './prompts.ts';
 export * from './foci.ts';
 export * from './capacity.ts';
 export * from './requirement-view.ts';
+export * from './lifestyles.ts';

@@ -70,6 +70,7 @@ export const ITEM_LISTS = {
 	armorMod: 'armor',
 	vehicleMod: 'vehicles',
 	lifestyle: 'lifestyles',
+	lifestyleQuality: 'lifestyles',
 	martialArt: 'martialArts',
 	metamagic: 'metamagics',
 	mentorSpirit: 'mentorSpirits'
@@ -174,6 +175,7 @@ const RECORD_KIND: Record<ListKind, ItemKind> = {
 	armorMod: 'armorMod',
 	vehicleMod: 'vehicleMod',
 	lifestyle: 'lifestyle',
+	lifestyleQuality: 'lifestyleQuality',
 	martialArt: 'martialArt',
 	metamagic: 'metamagic',
 	mentorSpirit: 'mentorSpirit'
@@ -520,7 +522,7 @@ function findItem(
 		for (const it of list) {
 			if (it.id === id) return { parent: list, item: it };
 			const o = it as Record<string, unknown>;
-			for (const key of ['children', 'accessories', 'mods', 'gear', 'underbarrel'])
+			for (const key of ['children', 'accessories', 'mods', 'gear', 'underbarrel', 'qualities'])
 				if (Array.isArray(o[key])) {
 					const hit = search(o[key] as { id: string }[]);
 					if (hit) return hit;
@@ -605,6 +607,24 @@ function addLifeModule(
 			});
 	}
 	syncQualityFlags(doc);
+}
+
+/**
+ * The node requirements are checked on. Lifestyle qualities are <quality> elements of
+ * lifestyles.xml; as "lifestylequality" their limit counts the lifestyle's qualities and honours
+ * <allowmultiple>. CHUMMER: Chummer checks the <quality> element, whose default limit of 1
+ * counts the character's qualities instead.
+ */
+export function requirementNode(kind: string, node: XmlNodeJson): XmlNodeJson {
+	return kind === 'lifestyleQuality' ? { ...node, n: 'lifestylequality' } : node;
+}
+
+/**
+ * Standard lifestyles take core lifestyle qualities and contracts only, as SelectLifestyleQuality
+ * filters them (source SR5 or category Contracts). This port has only standard lifestyles.
+ */
+export function lifestyleQualityAllowed(node: XmlNodeJson | undefined): boolean {
+	return textOf(node, 'source') === 'SR5' || textOf(node, 'category') === 'Contracts';
 }
 
 /**
@@ -710,7 +730,7 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 	}
 	const location = cmd.location ? String(cmd.location).slice(0, 100) : undefined;
 	// Port of SelectionShared.cs: RequirementsMetCoreAsync, as the selection forms call it.
-	const req = requirementsMet(node, view, { parent, location: side });
+	const req = requirementsMet(requirementNode(cmd.kind, node), view, { parent, location: side });
 	if (!req.met) throw new CommandError(`${rec.name}: ${req.reasons.join('; ')}.`);
 	if (cmd.kind !== 'mentorSpirit') grantQualities(doc, node, base.id, grantedChoice, ctx);
 	switch (cmd.kind) {
@@ -903,6 +923,14 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 			});
 			return;
 		}
+		case 'lifestyleQuality': {
+			const l = doc.lifestyles.find((x) => x.id === cmd.parentId);
+			if (!l) throw new CommandError('Pick the lifestyle to add it to.');
+			if (!lifestyleQualityAllowed(node))
+				throw new CommandError(`${rec.name} needs an advanced lifestyle.`);
+			l.qualities.push({ ...base, builtIn: false, free: false });
+			return;
+		}
 		case 'lifestyle':
 			doc.lifestyles.push({
 				...base,
@@ -913,6 +941,8 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 				roommates: 0,
 				percentage: 100,
 				primaryTenant: true,
+				splitCost: false,
+				trustFund: false,
 				qualities: []
 			});
 			return;

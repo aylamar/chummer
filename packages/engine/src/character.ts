@@ -368,7 +368,20 @@ export const lifestyle = z.object({
 	roommates: int.default(0),
 	percentage: z.number().default(100),
 	primaryTenant: z.boolean().default(true),
-	qualities: z.array(z.object({ ...itemFields })).default([])
+	/** Roommates pay their share of the cost. */
+	splitCost: z.boolean().default(false),
+	/** Paid by a trust fund: the lifestyle itself costs nothing. */
+	trustFund: z.boolean().default(false),
+	qualities: z
+		.array(
+			z.object({
+				...itemFields,
+				/** Came with the lifestyle: costs nothing and changes nothing. */
+				builtIn: z.boolean().default(false),
+				free: z.boolean().default(false)
+			})
+		)
+		.default([])
 });
 
 export const drug = z.object({

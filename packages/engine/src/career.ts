@@ -341,14 +341,19 @@ export function applyCareerCommand(
 			const kind = career.item.kind;
 			const undoKind = NUYEN_UNDO[kind];
 			if (!undoKind) throw new CommandError('That cannot be bought with nuyen.');
-			const before = nuyenOfItems(doc, rules);
+			const before = nuyenOfItems(doc, rules, {
+				improvements: collectImprovements(doc, rules).improvements
+			});
 			const ids: string[] = [];
 			const next = applyCommand(
 				doc,
 				{ ...career.item, type: 'addItem' },
 				{ ...ctx, newId: () => (ids[ids.length] = ctx.newId()) }
 			);
-			const cost = Math.round((nuyenOfItems(next, rules) - before) * 100) / 100;
+			const after = nuyenOfItems(next, rules, {
+				improvements: collectImprovements(next, rules).improvements
+			});
+			const cost = Math.round((after - before) * 100) / 100;
 			spend(next, ctx, {
 				type: 'Nuyen',
 				cost,

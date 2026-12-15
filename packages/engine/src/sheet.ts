@@ -4,6 +4,7 @@
 // computeDerived and wareEssence the way Chummer's Character class does.
 import { armorCapacityRemaining } from './capacity.ts';
 import { valueToDec } from './bonus.ts';
+import { lifestyleMonthlyCost } from './lifestyles.ts';
 import { evaluate, needsEvaluation, processFixedValues } from '@chummer/expr';
 import {
 	childNode,
@@ -801,12 +802,11 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 
 	// Lifestyles.
 	const lifestyles: SheetLifestyle[] = doc.lifestyles.map((l) => {
-		const node = record('lifestyle', { ...l, name: l.baseLifestyle || l.name });
 		return {
 			...base(l),
 			baseLifestyle: l.baseLifestyle,
 			months: l.months,
-			cost: numeric(textOf(node, 'cost'))
+			cost: Math.round(lifestyleMonthlyCost(doc, l, rules, list) * 100) / 100
 		};
 	});
 

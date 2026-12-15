@@ -20,6 +20,7 @@ import { overCapacity } from './capacity.ts';
 import { allGear, FOCUS_KARMA_KEYS, focusBindingKarma, spiritKarma } from './foci.ts';
 import type { Sheet } from './sheet.ts';
 import { roundAwayFromZero } from './essence.ts';
+import { lifestyleMonthlyCost } from './lifestyles.ts';
 
 export interface KarmaCosts {
 	attribute: number;
@@ -556,6 +557,7 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 		}
 	};
 	const nuyen = nuyenOfItems(doc, rules, {
+		improvements: ctx.improvements,
 		onRecord: checkAvail,
 		onGrade: (w) => {
 			if (settings.bannedGrades.includes(w.grade))
@@ -626,6 +628,8 @@ export function nuyenOfItems(
 	hooks: {
 		onRecord?: (name: string, node: XmlNodeJson | undefined, rating: number) => void;
 		onGrade?: (w: Cyberware) => void;
+		/** For LifestyleCost improvements (metatype, dependents and so on). */
+		improvements?: readonly Improvement[];
 	} = {}
 ): number {
 	const record = (kind: ItemKind, it: { sourceId?: string; name: string; snapshot?: unknown }) =>
@@ -677,9 +681,8 @@ export function nuyenOfItems(
 		for (const w of v.weapons) weapon(w);
 		for (const g of v.gear) gear(g);
 	}
-	for (const l of doc.lifestyles) {
-		const node = record('lifestyle', { name: l.baseLifestyle || l.name });
-		nuyen += num(textOf(node, 'cost')) * l.months;
-	}
+	// Port of Lifestyle.cs: TotalCost: the monthly cost times the months bought.
+	for (const l of doc.lifestyles)
+		nuyen += lifestyleMonthlyCost(doc, l, rules, hooks.improvements) * l.months;
 	return nuyen;
 }
