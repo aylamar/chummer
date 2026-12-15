@@ -4,6 +4,7 @@ import { ITEM_SOURCES, textOf, type ItemKind, type RulesIndex } from '@chummer/d
 import {
 	accessoryFits,
 	allowedTechniques,
+	metamagicAllowed,
 	lifestyleQualityAllowed,
 	requirementNode,
 	allowedSides,
@@ -57,6 +58,8 @@ export const PICKER_KINDS = [
 	'lifestyleQuality',
 	'martialArt',
 	'technique',
+	'metamagic',
+	'echo',
 	'mentorSpirit',
 	'skill',
 	'metatype',
@@ -132,6 +135,7 @@ export function listRecords(
 			if (textOf(r.node, 'hide') !== undefined) continue;
 			if (weapon && !accessoryFits(weapon, r.node, rules)) continue;
 			if (techniques && !techniques.includes(r.name)) continue;
+			if (doc && kind === 'metamagic' && !metamagicAllowed(doc, r.node)) continue;
 			// Standard lifestyles list core qualities and contracts, as Chummer's picker does.
 			if (kind === 'lifestyleQuality' && !lifestyleQualityAllowed(r.node)) continue;
 			out.push({

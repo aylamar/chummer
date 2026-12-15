@@ -7,6 +7,7 @@
 	import PromptSheet from '../build/prompt-sheet.svelte';
 	import RecordPicker from '../build/record-picker.svelte';
 	import FociSection from '../build/foci-section.svelte';
+	import InitiationSection from '../build/initiation-section.svelte';
 	import SpiritsSection from '../build/spirits-section.svelte';
 
 	let { initial }: { initial: EditorState } = $props();
@@ -350,6 +351,7 @@
 						</ul>
 					</section>
 				{/if}
+				<InitiationSection {editor} manageGrades={false} />
 				{#if doc.magician || doc.technomancer}<SpiritsSection {editor} />{/if}
 				{#if doc.magEnabled}<FociSection {editor} />{/if}
 			</div>

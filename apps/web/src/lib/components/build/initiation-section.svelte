@@ -1,0 +1,132 @@
+<!-- Initiation (or submersion) grades and the metamagics (or echoes) on each. One a grade is free;
+     more cost KarmaMetamagic. At creation grades are added here; in play the career view initiates
+     and this section adds metamagics, logged as karma expenses. -->
+<script lang="ts">
+	import { Button } from '#lib/components/ui/index.ts';
+	import type { Editor, PickedRecord } from './editor.svelte.ts';
+	import RecordPicker from './record-picker.svelte';
+
+	let { editor, manageGrades = true }: { editor: Editor; manageGrades?: boolean } = $props();
+	const doc = $derived(editor.doc);
+	const technomancer = $derived(doc.resEnabled && !doc.magEnabled);
+	const word = $derived(technomancer ? 'Submersion' : 'Initiation');
+	const thing = $derived(technomancer ? 'echo' : 'metamagic');
+	const grades = $derived(
+		doc.initiationGrades
+			.filter((g) => g.technomancer === technomancer)
+			.toSorted((a, b) => a.grade - b.grade)
+	);
+	let opts = $state({ group: false, ordeal: false, schooling: false });
+	let pickFor = $state<{ id: string; grade: number } | null>(null);
+	let picking = $state(false);
+
+	function pick(r: PickedRecord) {
+		const grade = pickFor;
+		if (!grade) return;
+		void editor.send([
+			doc.created
+				? { type: 'learnMetamagic', name: r.name, sourceId: r.id, parentId: grade.id }
+				: {
+						type: 'addItem',
+						kind: technomancer ? 'echo' : 'metamagic',
+						name: r.name,
+						sourceId: r.id,
+						parentId: grade.id
+					}
+		]);
+	}
+</script>
+
+<section class="space-y-2" data-testid="initiation">
+	<h3 class="font-semibold">{word}</h3>
+	{#if manageGrades}
+		<div class="flex flex-wrap items-center gap-4 text-sm">
+			<label class="flex items-center gap-2">
+				<input type="checkbox" bind:checked={opts.group} /> Group
+			</label>
+			<label class="flex items-center gap-2">
+				<input type="checkbox" bind:checked={opts.ordeal} /> Ordeal
+			</label>
+			<label class="flex items-center gap-2">
+				<input type="checkbox" bind:checked={opts.schooling} /> Schooling
+			</label>
+		</div>
+		<div class="flex flex-wrap gap-2">
+			<Button
+				size="sm"
+				type="button"
+				disabled={editor.busy}
+				onclick={() => void editor.send([{ type: 'addInitiationGrade', technomancer, ...opts }])}
+			>
+				{technomancer ? 'Submerge' : 'Initiate'} to grade {grades.length + 1}
+			</Button>
+			{#if grades.length}
+				<Button
+					size="sm"
+					variant="ghost"
+					type="button"
+					disabled={editor.busy}
+					onclick={() => void editor.send([{ type: 'removeInitiationGrade', technomancer }])}
+				>
+					Take back grade {grades.length}
+				</Button>
+			{/if}
+		</div>
+	{/if}
+	<ul class="divide-y text-sm">
+		{#each grades as g (g.id)}
+			{@const list = doc.metamagics.filter((m) => m.grade === g.grade)}
+			<li class="py-1.5">
+				<div class="flex items-center justify-between gap-2">
+					<span class="min-w-0 flex-1 font-medium">Grade {g.grade}</span>
+					<Button
+						size="sm"
+						variant="outline"
+						type="button"
+						aria-label="Add {thing} to grade {g.grade}"
+						disabled={editor.busy}
+						onclick={() => {
+							pickFor = { id: g.id, grade: g.grade };
+							picking = true;
+						}}
+					>
+						+ {thing}{list.length ? ` (${editor.career?.costs.metamagic ?? 15})` : ''}
+					</Button>
+				</div>
+				{#if list.length}
+					<ul class="mt-1 pl-4" aria-label="{word} grade {g.grade}">
+						{#each list as m (m.id)}
+							<li class="flex items-center justify-between gap-2">
+								<span class="text-muted-foreground">{m.name}</span>
+								<Button
+									size="sm"
+									variant="ghost"
+									type="button"
+									aria-label="Remove {m.name}"
+									disabled={editor.busy}
+									onclick={() =>
+										void editor.send([{ type: 'removeItem', kind: 'metamagic', id: m.id }])}
+								>
+									Remove
+								</Button>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</li>
+		{:else}
+			<li class="py-1.5 text-muted-foreground">Not yet.</li>
+		{/each}
+	</ul>
+</section>
+
+{#if pickFor}
+	<RecordPicker
+		bind:open={picking}
+		title="{thing === 'echo' ? 'Echo' : 'Metamagic'} for grade {pickFor.grade}"
+		characterId={editor.id}
+		kind={technomancer ? 'echo' : 'metamagic'}
+		parentId={pickFor.id}
+		onpick={pick}
+	/>
+{/if}
