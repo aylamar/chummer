@@ -99,7 +99,9 @@
 	{#if m.metamagics.length}
 		<Section title={isTechno ? 'Echoes' : 'Metamagics'} count={m.metamagics.length}>
 			<ul class="text-sm">
-				{#each m.metamagics as x (x.id)}<li class="py-0.5">{x.name}</li>{/each}
+				{#each m.metamagics as x (x.id)}<li class="py-0.5">
+						{x.name}{#if x.free}<span class="text-muted-foreground"> (free)</span>{/if}
+					</li>{/each}
 			</ul>
 		</Section>
 	{/if}
