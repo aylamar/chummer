@@ -55,8 +55,7 @@
 		}}
 	>
 		<input type="hidden" name="track" value={track} />
-		{#each { length: total } as _, i (i)}
-			{@const n = i + 1}
+		{#each Array.from({ length: total }, (_, i) => i + 1) as n (n)}
 			{@const on = n <= shown}
 			{@const isOverflow = n > boxes}
 			{#if editable}

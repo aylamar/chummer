@@ -100,7 +100,7 @@ describe('sheetFor', () => {
 		const sheet = await sheetFor(t.db, storage, { ...row, rulesetId: null });
 		expect(sheet.name).toBe('Grit');
 		const broken = await sheetFor(t.db, storage, { ...row, rulesetId: 'missing' });
-		expect(broken.skills[0]!.attribute).toBe('AGI');
+		expect(broken.skills[0].attribute).toBe('AGI');
 	});
 });
 

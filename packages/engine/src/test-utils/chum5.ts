@@ -3,7 +3,13 @@
 // Chummer saved. Each item in a .chum5 keeps a copy of its bonus XML, its rating and its choice.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { compileRuleset, toNodeJson, type DataRecord, type RulesBundle, type XmlNodeJson } from '@chummer/data';
+import {
+	compileRuleset,
+	toNodeJson,
+	type DataRecord,
+	type RulesBundle,
+	type XmlNodeJson
+} from '@chummer/data';
 import { parseXml, rootOf } from '@chummer/xml';
 import { createImprovements } from '../bonus.ts';
 import { improvement, type Improvement } from '../improvement.ts';

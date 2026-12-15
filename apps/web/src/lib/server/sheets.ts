@@ -118,7 +118,7 @@ export async function createShare(
 		targetId: characterId,
 		details: { name: row.name }
 	});
-	return { id: created!.id, token: created!.token, createdAt: created!.createdAt };
+	return { id: created.id, token: created.token, createdAt: created.createdAt };
 }
 
 /** Revoke a share link. Returns whether one was removed. */

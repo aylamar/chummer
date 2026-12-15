@@ -71,7 +71,9 @@ test('tap damage boxes, then share the sheet read-only', async ({ page, browser 
 	await expect(view.getByText('Shared character, read only')).toBeVisible();
 	await expect(view.getByTestId('physical-filled')).toHaveText(/^2 \//);
 	await expect(view.getByRole('button', { name: /Physical box/ })).toHaveCount(0);
-	await expect(view.getByRole('img', { name: 'Physical box 1, filled', exact: true })).toBeVisible();
+	await expect(
+		view.getByRole('img', { name: 'Physical box 1, filled', exact: true })
+	).toBeVisible();
 	await expect(view.getByText('Create share link')).toHaveCount(0);
 
 	// Revoking the link takes the sheet down.

@@ -7,12 +7,14 @@
 
 	/** Group items by their location, unfiled items first. */
 	function byLocation<T extends { location?: string }>(items: T[]): [string, T[]][] {
-		const groups = new Map<string, T[]>();
+		const groups: Record<string, T[]> = {};
 		for (const it of items) {
 			const key = it.location || '';
-			groups.set(key, [...(groups.get(key) ?? []), it]);
+			(groups[key] ??= []).push(it);
 		}
-		return [...groups].sort(([a], [b]) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)));
+		return Object.entries(groups).sort(([a], [b]) =>
+			a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)
+		);
 	}
 	const weaponDetail = (w: SheetWeapon) =>
 		[
