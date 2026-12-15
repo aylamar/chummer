@@ -55,6 +55,16 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	await page.getByRole('tab', { name: 'Log' }).click();
 	await expect(page.getByTestId('expense-log')).toContainText('Purchased Armor Vest');
 
+	// Mods are bought for a piece of armor.
+	await page.getByRole('tab', { name: 'Buy' }).click();
+	await page.getByRole('button', { name: 'Buy mod for Armor Vest' }).last().click();
+	await dialog.getByRole('textbox').fill('Fire Resistance');
+	await dialog
+		.getByRole('button', { name: /^Fire Resistance/ })
+		.first()
+		.click();
+	await expect(nuyen).toHaveText('8,105¥');
+
 	// Spirits bind for free in play.
 	await page.getByRole('tab', { name: 'Magic' }).click();
 	const spirits = page.getByTestId('spirits');

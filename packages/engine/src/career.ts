@@ -182,11 +182,17 @@ const NUYEN_UNDO: Partial<Record<string, string>> = {
 	cyberware: 'AddCyberware',
 	bioware: 'AddBioware',
 	vehicle: 'AddVehicle',
-	lifestyle: 'AddLifestyle'
+	lifestyle: 'AddLifestyle',
+	accessory: 'AddWeaponAccessory',
+	armorMod: 'AddArmorMod',
+	vehicleMod: 'AddVehicleMod'
 };
 const UNDO_KIND: Record<string, Extract<Command, { type: 'removeItem' }>['kind']> = {
 	AddGear: 'gear',
 	AddWeapon: 'weapon',
+	AddWeaponAccessory: 'accessory',
+	AddArmorMod: 'armorMod',
+	AddVehicleMod: 'vehicleMod',
 	AddArmor: 'armor',
 	AddCyberware: 'cyberware',
 	AddBioware: 'bioware',

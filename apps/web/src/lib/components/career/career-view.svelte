@@ -23,6 +23,23 @@
 	let pickSkill = $state(false);
 	let pickSpell = $state(false);
 	let buyKind = $state<ListKind | null>(null);
+	// The weapon, armor or vehicle a bought accessory or mod is fitted to.
+	let buyParent = $state<{ id: string; name: string } | null>(null);
+	const fittable = $derived([
+		...doc.weapons.map((w) => ({
+			kind: 'accessory' as const,
+			label: 'accessory',
+			id: w.id,
+			name: w.name
+		})),
+		...doc.armor.map((a) => ({ kind: 'armorMod' as const, label: 'mod', id: a.id, name: a.name })),
+		...doc.vehicles.map((v) => ({
+			kind: 'vehicleMod' as const,
+			label: 'mod',
+			id: v.id,
+			name: v.name
+		}))
+	]);
 	let buyOpen = $state(false);
 	const BUY: { kind: ListKind; label: string }[] = [
 		{ kind: 'weapon', label: 'Weapon' },
@@ -227,6 +244,7 @@
 						type="button"
 						onclick={() => {
 							buyKind = b.kind;
+							buyParent = null;
 							buyOpen = true;
 						}}
 					>
@@ -234,6 +252,31 @@
 					</Button>
 				{/each}
 			</div>
+			{#if fittable.length}
+				<section class="mt-6 space-y-2">
+					<h3 class="font-semibold">Accessories and mods</h3>
+					<ul class="divide-y text-sm">
+						{#each fittable as f (f.id)}
+							<li class="flex items-center justify-between gap-2 py-1.5">
+								<span class="min-w-0 flex-1">{f.name}</span>
+								<Button
+									size="sm"
+									variant="outline"
+									type="button"
+									aria-label="Buy {f.label} for {f.name}"
+									onclick={() => {
+										buyKind = f.kind;
+										buyParent = { id: f.id, name: f.name };
+										buyOpen = true;
+									}}
+								>
+									+ {f.label}
+								</Button>
+							</li>
+						{/each}
+					</ul>
+				</section>
+			{/if}
 		{:else if tab === 'Log'}
 			<div class="space-y-4">
 				<form
@@ -324,12 +367,21 @@
 {#if buyKind}
 	<RecordPicker
 		bind:open={buyOpen}
-		title="Buy {buyKind}"
+		title={buyParent ? `Buy for ${buyParent.name}` : `Buy ${buyKind}`}
 		characterId={editor.id}
 		kind={buyKind}
 		onpick={(r: PickedRecord) =>
 			void editor.send([
-				{ type: 'buy', item: { type: 'addItem', kind: buyKind!, name: r.name, sourceId: r.id } }
+				{
+					type: 'buy',
+					item: {
+						type: 'addItem',
+						kind: buyKind!,
+						name: r.name,
+						sourceId: r.id,
+						...(buyParent ? { parentId: buyParent.id } : {})
+					}
+				}
 			])}
 	/>
 {/if}

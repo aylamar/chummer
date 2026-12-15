@@ -333,4 +333,31 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 		expect(bound.spirits).toHaveLength(1);
 		expect(balances(bound).karma).toBe(5);
 	});
+
+	it('buys an accessory for a weapon and undoes it', () => {
+		let doc = applyCareerCommand(
+			mage(),
+			{ type: 'buy', item: { type: 'addItem', kind: 'weapon', name: 'Ares Predator V' } },
+			ctx
+		);
+		const w = doc.weapons.at(-1)!;
+		const before = balances(doc).nuyen;
+		doc = applyCareerCommand(
+			doc,
+			{
+				type: 'buy',
+				item: { type: 'addItem', kind: 'accessory', name: 'Imaging Scope', parentId: w.id }
+			},
+			ctx
+		);
+		expect(balances(doc).nuyen).toBeLessThan(before);
+		expect(doc.expenses.at(-1)?.undo?.kind).toBe('AddWeaponAccessory');
+		const undone = applyCareerCommand(
+			doc,
+			{ type: 'undoExpense', index: doc.expenses.length - 1 },
+			ctx
+		);
+		expect(balances(undone).nuyen).toBe(before);
+		expect(undone.weapons.at(-1)!.accessories.some((a) => a.name === 'Imaging Scope')).toBe(false);
+	});
 });
