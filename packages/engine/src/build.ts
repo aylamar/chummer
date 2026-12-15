@@ -51,6 +51,8 @@ export interface KarmaCosts {
 	technique: number;
 	metamagic: number;
 	mysticAdeptPowerPoint: number;
+	/** Per point of Connection plus Loyalty of an enemy, when enemies are tracked. */
+	enemy: number;
 	/** Per point of Force to bond a focus, by focus type. */
 	foci: Record<string, number>;
 }
@@ -61,6 +63,18 @@ export interface BuildSettings {
 	/** Karma to build with (Chummer's BuildPoints). */
 	buildKarma: number;
 	qualityKarmaLimit: number;
+	/** May go over the positive quality limit (ExceedPositiveQualities). */
+	exceedPositiveQualities: boolean;
+	/** Positive quality karma over the limit costs double (ExceedPositiveQualitiesCostDoubled). */
+	exceedPositiveQualitiesCostDoubled: boolean;
+	/** May go over the negative quality limit (ExceedNegativeQualities). */
+	exceedNegativeQualities: boolean;
+	/** Negative quality karma over the limit gives nothing (ExceedNegativeQualitiesNoBonus). */
+	exceedNegativeQualitiesNoBonus: boolean;
+	/** Enemies cost karma (EnableEnemyTracking). */
+	enableEnemyTracking: boolean;
+	/** Enemy karma counts against the negative quality limit (EnemyKarmaQualityLimit). */
+	enemyKarmaQualityLimit: boolean;
 	priorityTable: string;
 	sumToTen: number;
 	availability: number;
@@ -97,6 +111,7 @@ const DEFAULT_KARMA: KarmaCosts = {
 	technique: 5,
 	metamagic: 15,
 	mysticAdeptPowerPoint: 5,
+	enemy: 1,
 	foci: {}
 };
 
@@ -126,6 +141,12 @@ export function buildSettings(doc: Character, rules: RulesIndex): BuildSettings 
 		buildMethod,
 		buildKarma: numberOf(n, 'buildpoints', doc.buildMethod === 'Karma' ? 800 : 25),
 		qualityKarmaLimit: numberOf(n, 'qualitykarmalimit', 25),
+		exceedPositiveQualities: textOf(n, 'exceedpositivequalities') === 'True',
+		exceedPositiveQualitiesCostDoubled: textOf(n, 'exceedpositivequalitiescostdoubled') === 'True',
+		exceedNegativeQualities: textOf(n, 'exceednegativequalities') === 'True',
+		exceedNegativeQualitiesNoBonus: textOf(n, 'exceednegativequalitiesnobonus') === 'True',
+		enableEnemyTracking: textOf(n, 'enableenemytracking') === 'True',
+		enemyKarmaQualityLimit: textOf(n, 'enemykarmaqualitylimit') !== 'False',
 		priorityTable: textOf(n, 'prioritytable') ?? 'Standard',
 		sumToTen: numberOf(n, 'sumtoten', 10),
 		availability: numberOf(n, 'availability', 12),
@@ -158,6 +179,7 @@ export function buildSettings(doc: Character, rules: RulesIndex): BuildSettings 
 			technique: kc('karmatechnique', DEFAULT_KARMA.technique),
 			metamagic: kc('karmametamagic', DEFAULT_KARMA.metamagic),
 			mysticAdeptPowerPoint: kc('karmamysadpp', DEFAULT_KARMA.mysticAdeptPowerPoint),
+			enemy: kc('karmaenemy', DEFAULT_KARMA.enemy),
 			foci: Object.fromEntries(
 				Object.entries(FOCUS_KARMA_KEYS).map(([name, key]) => [name, kc(key, 1)])
 			)
@@ -178,6 +200,25 @@ export function initiationCost(
 	if (opts.ordeal) multiplier -= opts.technomancer ? 0.2 : 0.1;
 	if (opts.schooling) multiplier -= 0.1;
 	return Math.round(cost * multiplier);
+}
+
+/**
+ * Contact points a contact costs: Connection plus Loyalty, one more for family, two more for
+ * blackmail, changed by ContactKarmaDiscount and at least 2 plus ContactKarmaMinimum.
+ */
+// Port of Chummer/Backend/Characters/Contact.cs: ContactPoints
+export function contactPoints(
+	c: Pick<
+		Character['contacts'][number],
+		'free' | 'connection' | 'loyalty' | 'family' | 'blackmail'
+	>,
+	improvements: readonly Improvement[]
+): number {
+	if (c.free) return 0;
+	let n = c.connection + c.loyalty + (c.family ? 1 : 0) + (c.blackmail ? 2 : 0);
+	n += valueOf(improvements, 'ContactKarmaDiscount').value;
+	n = Math.max(n, 2 + valueOf(improvements, 'ContactKarmaMinimum').value);
+	return roundAwayFromZero(n, 0);
 }
 
 /**
@@ -552,6 +593,37 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 		if (karma >= 0) positiveLimit += karma;
 		else negativeLimit -= karma;
 	}
+	// Port of Character.cs: PositiveQualityKarma, PositiveQualityLimitKarma, NegativeQualityKarma
+	// and NegativeQualityLimitKarma. Group contacts count as positive qualities and enemies as
+	// negative ones; FreePositiveQualities and FreeNegativeQualities (life modules) come off.
+	const positiveUncapped = positive - positiveLimit;
+	const negativeUncapped = negative - negativeLimit;
+	const groupContactKarma =
+		doc.contacts
+			.filter((c) => c.type === 'Contact' && c.group && !c.free)
+			.reduce((n, c) => n + contactPoints(c, list), 0) * k.contact;
+	const enemyKarma =
+		settings.enableEnemyTracking && k.enemy > 0
+			? doc.contacts
+					.filter((c) => c.type === 'Enemy' && !c.free)
+					.reduce((n, c) => n + c.connection + c.loyalty, 0) * k.enemy
+			: 0;
+	const freePositive = roundAwayFromZero(
+		valueOf(list, 'FreePositiveQualities').value * k.quality,
+		0
+	);
+	const freeNegative = roundAwayFromZero(valueOf(list, 'FreeNegativeQualities').value, 0);
+	positiveLimit += groupContactKarma - freePositive;
+	positive = positiveLimit;
+	if (settings.exceedPositiveQualitiesCostDoubled && positive > settings.qualityKarmaLimit)
+		positive += positive - settings.qualityKarmaLimit;
+	positive += positiveUncapped;
+	const noBonus = (n: number) =>
+		settings.exceedNegativeQualitiesNoBonus ? Math.min(n, settings.qualityKarmaLimit) : n;
+	negative = noBonus(negativeLimit - enemyKarma + freeNegative) + negativeUncapped;
+	negativeLimit = noBonus(
+		negativeLimit - (settings.enemyKarmaQualityLimit ? enemyKarma : 0) + freeNegative
+	);
 	if (metagenicPositive > metagenicLimit)
 		problems.push(
 			`Positive metagenic qualities cost ${metagenicPositive} karma, more than ${metagenicLimit}.`
@@ -560,11 +632,11 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 		problems.push(
 			`Negative metagenic qualities give ${metagenicNegative} karma, more than ${metagenicLimit}.`
 		);
-	if (positiveLimit > settings.qualityKarmaLimit)
+	if (positiveLimit > settings.qualityKarmaLimit && !settings.exceedPositiveQualities)
 		problems.push(
 			`Positive qualities cost ${positiveLimit} karma, more than ${settings.qualityKarmaLimit}.`
 		);
-	if (negativeLimit > settings.qualityKarmaLimit)
+	if (negativeLimit > settings.qualityKarmaLimit && !settings.exceedNegativeQualities)
 		problems.push(
 			`Negative qualities give ${negativeLimit} karma, more than ${settings.qualityKarmaLimit}.`
 		);
@@ -679,10 +751,39 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 
 	// Contacts.
 	const contactFree = fill(settings.contactPointsExpression);
-	const contactUsed = doc.contacts
-		.filter((c) => !c.free && c.type === 'Contact')
-		.reduce((n, c) => n + c.connection + c.loyalty, 0);
-	spend('Contacts', Math.max(0, contactUsed - contactFree) * k.contact);
+	// Port of Character.cs: ContactPointsUsed and CharacterCreate.CalculateBP. Group contacts are
+	// paid as positive qualities; with Friends in High Places, contacts of Connection 8 or more
+	// come from their own pool of CHA x 4. CHUMMER: points over the pool cost a karma each,
+	// whatever KarmaContact is.
+	const highPlaces = list.some((i) => i.type === 'FriendsInHighPlaces' && i.enabled !== false);
+	const highPlacesFree = highPlaces ? natural('CHA') * 4 : 0;
+	let contactUsed = 0;
+	let highPlacesUsed = 0;
+	for (const c of doc.contacts) {
+		if (c.type !== 'Contact' || c.group) continue;
+		const cost = contactPoints(c, list);
+		if (highPlaces && c.connection >= 8) highPlacesUsed += cost;
+		else contactUsed += cost;
+	}
+	spend(
+		'Contacts',
+		Math.max(0, contactUsed - contactFree) + Math.max(0, highPlacesUsed - highPlacesFree)
+	);
+	// Port of CharacterCreate.ValidateCharacter: Message_HighContact.
+	const tooHigh = doc.contacts.filter(
+		(c) => c.type === 'Contact' && contactPoints(c, list) > 7 && !(highPlaces && c.connection >= 8)
+	);
+	for (const c of tooHigh)
+		problems.push(`${c.name || 'A contact'} costs ${contactPoints(c, list)} points, more than 7.`);
+	const highOver = doc.contacts
+		.filter((c) => highPlaces && c.type === 'Contact' && c.connection >= 8)
+		.map((c) => contactPoints(c, list))
+		.filter((n) => n > 7)
+		.reduce((a, b) => a + b, 0);
+	if (highOver > highPlacesFree)
+		problems.push(
+			`Friends in High Places contacts over 7 points cost ${highOver}, more than ${highPlacesFree}.`
+		);
 
 	// Nuyen.
 	if (doc.nuyenBP > settings.nuyenMaxKarma)

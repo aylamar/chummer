@@ -82,6 +82,25 @@ export const ITEM_LISTS = {
 } as const satisfies Partial<Record<ItemKind, keyof Character>>;
 export type ListKind = keyof typeof ITEM_LISTS;
 
+/** Port of Contact.cs: EntityType, IsGroup, Family and Blackmail. */
+export interface ContactFlags {
+	/** An enemy instead of a contact; enemies cost karma when the settings track them. */
+	enemy?: boolean;
+	/** A group contact, paid for as a positive quality. */
+	group?: boolean;
+	family?: boolean;
+	blackmail?: boolean;
+}
+
+function contactFlags(cmd: ContactFlags): Partial<Character['contacts'][number]> {
+	const out: Partial<Character['contacts'][number]> = {};
+	if (cmd.enemy !== undefined) out.type = cmd.enemy ? 'Enemy' : 'Contact';
+	if (cmd.group !== undefined) out.group = !!cmd.group;
+	if (cmd.family !== undefined) out.family = !!cmd.family;
+	if (cmd.blackmail !== undefined) out.blackmail = !!cmd.blackmail;
+	return out;
+}
+
 export type Command =
 	| { type: 'setIdentity'; field: IdentityField; value: string }
 	| { type: 'setMetatype'; name: string; metavariant?: string }
@@ -146,8 +165,14 @@ export type Command =
 	| { type: 'setPowerPoints'; value: number }
 	/** Life module build: add a module or one of its versions by id. `choice` answers its prompt. */
 	| { type: 'addLifeModule'; id: string; choice?: string }
-	| { type: 'addContact'; name: string; role?: string; connection?: number; loyalty?: number }
-	| {
+	| ({
+			type: 'addContact';
+			name: string;
+			role?: string;
+			connection?: number;
+			loyalty?: number;
+	  } & ContactFlags)
+	| ({
 			type: 'updateContact';
 			id: string;
 			name?: string;
@@ -155,7 +180,7 @@ export type Command =
 			location?: string;
 			connection?: number;
 			loyalty?: number;
-	  }
+	  } & ContactFlags)
 	| { type: 'removeContact'; id: string }
 	/** Bind a spirit (magicians) or register a sprite (technomancers). */
 	| { type: 'addSpirit'; name: string; force: number; services: number; fettered?: boolean }
@@ -625,7 +650,8 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 				group: false,
 				family: false,
 				blackmail: false,
-				free: false
+				free: false,
+				...contactFlags(cmd)
 			});
 			break;
 		case 'updateContact': {
@@ -636,6 +662,7 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			if (cmd.location !== undefined) c.location = String(cmd.location).slice(0, 200);
 			if (cmd.connection !== undefined) c.connection = int(cmd.connection, 'Connection', 1, 12);
 			if (cmd.loyalty !== undefined) c.loyalty = int(cmd.loyalty, 'Loyalty', 1, 6);
+			Object.assign(c, contactFlags(cmd));
 			break;
 		}
 		case 'removeContact':

@@ -4,6 +4,7 @@ import { RulesIndex } from '@chummer/data';
 import { buildSettings, checkBuild, priorityRow } from './build.ts';
 import { newCharacter, type Character } from './character.ts';
 import { collectImprovements } from './collect.ts';
+import { improvement, type Improvement } from './improvement.ts';
 import { applyCommands, spellAllowed, wareGrades, type Command } from './commands.ts';
 import { buildSheet } from './sheet.ts';
 import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
@@ -598,5 +599,130 @@ describe.skipIf(!haveCharacters)('checkBuild', () => {
 		expect(spellAllowed(node('Combat', 'Direct'), [imp('LimitSpellDescriptor', 'Direct')])).toBe(
 			true
 		);
+	});
+
+	it('prices contacts: family, blackmail, groups, enemies and Friends in High Places', () => {
+		const d = newCharacter({ buildMethod: 'Karma', metatype: human });
+		const spentOf = (r: ReturnType<typeof check>) =>
+			Object.fromEntries(r.karmaSpent.map((s) => [s.label, s.karma]));
+		// CHA 1: 3 free contact points.
+		const family = check(d, [
+			{ type: 'addContact', name: 'Mom', connection: 3, loyalty: 2, family: true, blackmail: true }
+		]);
+		expect(spentOf(family).Contacts).toBe(8 - 3);
+		expect(family.problems).toContain('Mom costs 8 points, more than 7.');
+		// A group contact is paid like a positive quality and counts towards its limit.
+		const before = spentOf(check(d))['Positive qualities'] ?? 0;
+		const group = check(d, [
+			{ type: 'addContact', name: 'Gang', connection: 2, loyalty: 2, group: true }
+		]);
+		expect(spentOf(group).Contacts).toBeUndefined();
+		expect(spentOf(group)['Positive qualities']).toBe(before + 4);
+		// Enemies cost nothing unless the settings track them.
+		const enemy: Command = {
+			type: 'addContact',
+			name: 'Rival',
+			connection: 4,
+			loyalty: 3,
+			enemy: true
+		};
+		expect(spentOf(check(d, [enemy]))['Negative qualities']).toBeUndefined();
+		// Networker: contacts cost a point less, down to 1.
+		const networker = check(d, [
+			{ type: 'addItem', kind: 'quality', name: 'Networker' },
+			{ type: 'addContact', name: 'A', connection: 1, loyalty: 1 },
+			{ type: 'addContact', name: 'B', connection: 2, loyalty: 2 }
+		]);
+		expect(networker.pools.contacts.used).toBe(1 + 3);
+		// Friends in High Places: Connection 8+ contacts come from CHA x 4.
+		const fihp = check(d, [
+			{ type: 'addItem', kind: 'quality', name: 'Friends in High Places' },
+			{ type: 'addContact', name: 'Exec', connection: 8, loyalty: 2 }
+		]);
+		expect(spentOf(fihp).Contacts).toBe(10 - 4);
+		expect(fihp.problems).toContain(
+			'Friends in High Places contacts over 7 points cost 10, more than 4.'
+		);
+		const updated = applyCommands(d, [{ type: 'addContact', name: 'X', enemy: true }], ctx);
+		const c = applyCommands(
+			updated,
+			[{ type: 'updateContact', id: updated.contacts[0]!.id, enemy: false, group: true }],
+			ctx
+		).contacts[0]!;
+		expect(c).toMatchObject({ type: 'Contact', group: true });
+	});
+
+	it('applies enemy karma, free quality allowances and the exceed settings', () => {
+		const tweak = (o: Record<string, string>) => {
+			const b = dataBundle();
+			const file = b.files['settings.xml']!;
+			const settings = file.settings!.map((r) =>
+				r.name === 'Point Buy'
+					? {
+							...r,
+							node: {
+								...r.node,
+								c: [
+									...(r.node.c ?? []).filter((x) => !(x.n in o)),
+									...Object.entries(o).map(([n, t]) => ({ n, t }))
+								]
+							}
+						}
+					: r
+			);
+			return new RulesIndex({ ...b, files: { ...b.files, 'settings.xml': { ...file, settings } } });
+		};
+		const run = (r: RulesIndex, cmds: Command[], extra: Improvement[] = []) => {
+			const c2 = { rules: r, newId: ctx.newId };
+			const d = applyCommands(newCharacter({ buildMethod: 'Karma', metatype: human }), cmds, c2);
+			const improvements = [...collectImprovements(d, r).improvements, ...extra];
+			const out = checkBuild(d, {
+				rules: r,
+				improvements,
+				sheet: buildSheet(d, { rules: r, improvements })
+			});
+			return { ...out, spent: Object.fromEntries(out.karmaSpent.map((s) => [s.label, s.karma])) };
+		};
+		const enemy: Command = {
+			type: 'addContact',
+			name: 'Rival',
+			connection: 4,
+			loyalty: 3,
+			enemy: true
+		};
+		const tracked = tweak({ enableenemytracking: 'True' });
+		expect(run(tracked, [enemy]).spent['Negative qualities']).toBe(7);
+		// Free allowances come off the quality karma (life modules give these).
+		const free = (type: 'FreePositiveQualities' | 'FreeNegativeQualities', value: number) =>
+			improvement({ type, source: 'Quality', sourceName: 'lm', value });
+		const ambi: Command = { type: 'addItem', kind: 'quality', name: 'Ambidextrous' };
+		expect(
+			run(rules, [ambi], [free('FreePositiveQualities', 4)]).spent['Positive qualities'] ?? 0
+		).toBe(0);
+		const neg: Command = {
+			type: 'addItem',
+			kind: 'quality',
+			name: 'Allergy (Uncommon, Mild)',
+			extra: 'Grass'
+		};
+		const base = run(rules, [neg]).spent['Negative qualities']!;
+		expect(
+			run(rules, [neg], [free('FreeNegativeQualities', -5)]).spent['Negative qualities'] ?? 0
+		).toBe(base + 5);
+		// Over the limit: refused, doubled, or allowed with no bonus.
+		const over = (r: RulesIndex) => run(r, [], [free('FreePositiveQualities', -30)]);
+		expect(over(rules).problems).toContain('Positive qualities cost 30 karma, more than 25.');
+		const doubled = over(
+			tweak({ exceedpositivequalities: 'True', exceedpositivequalitiescostdoubled: 'True' })
+		);
+		expect(doubled.problems.join()).not.toContain('Positive qualities cost');
+		expect(doubled.spent['Positive qualities']).toBe(35);
+		const nobonus = run(
+			tweak({ exceednegativequalities: 'True', exceednegativequalitiesnobonus: 'True' }),
+			[],
+			[free('FreeNegativeQualities', 30)]
+		);
+		expect(nobonus.problems.join()).not.toContain('Negative qualities give');
+		expect(nobonus.spent['Negative qualities']).toBe(-25);
 	});
 });
