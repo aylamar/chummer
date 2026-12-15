@@ -1,0 +1,1579 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`sample custom data packs > applies every pack and snapshots changes and unmatched operations > packs with no changes 1`] = `[]`;
+
+exports[`sample custom data packs > applies every pack and snapshots changes and unmatched operations 1`] = `
+{
+  "4e Critters Conversion": {
+    "changed": {
+      "books.xml": {
+        "added": 8,
+        "modified": 0,
+        "removed": 0,
+      },
+      "critters.xml": {
+        "added": 388,
+        "modified": 0,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "custom_books.xml",
+      "custom_critters.xml",
+    ],
+    "issues": [],
+  },
+  "Adapsin Applied as Multiplier, Not Grade": {
+    "changed": {
+      "bioware.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_AdapsinMultiplier_bioware.xml",
+    ],
+    "issues": [],
+  },
+  "Add Schattenload Items": {
+    "changed": {
+      "books.xml": {
+        "added": 3,
+        "modified": 0,
+        "removed": 0,
+      },
+      "vehicles.xml": {
+        "added": 7,
+        "modified": 0,
+        "removed": 0,
+      },
+      "weapons.xml": {
+        "added": 6,
+        "modified": 0,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "custom_books.xml",
+      "custom_vehicles.xml",
+      "custom_weapons.xml",
+    ],
+    "issues": [],
+  },
+  "Ammo Skip Internal Mount": {
+    "changed": {
+      "weapons.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_weapons.xml",
+    ],
+    "issues": [],
+  },
+  "Bone Lacing Adds to Body": {
+    "changed": {
+      "cyberware.xml": {
+        "added": 0,
+        "modified": 3,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_cyberware.xml",
+    ],
+    "issues": [],
+  },
+  "Chrome Flesh Stealth Errata": {
+    "changed": {
+      "cyberware.xml": {
+        "added": 0,
+        "modified": 2,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_cyberware.xml",
+    ],
+    "issues": [],
+  },
+  "College Education Qualities Stack": {
+    "changed": {
+      "qualities.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_qualities.xml",
+    ],
+    "issues": [],
+  },
+  "Critter Prices": {
+    "changed": {
+      "gear.xml": {
+        "added": 116,
+        "modified": 0,
+        "removed": 0,
+      },
+      "lifestyles.xml": {
+        "added": 15,
+        "modified": 0,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_gear.xml",
+      "amend_lifestyles.xml",
+    ],
+    "issues": [],
+  },
+  "Custom Fit (Stack) Does Not Encumber": {
+    "changed": {
+      "armor.xml": {
+        "added": 0,
+        "modified": 9,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_encumbrance_armor.xml",
+    ],
+    "issues": [],
+  },
+  "Cyberlimb Customisation Does Not Incur Grade Costs": {
+    "changed": {
+      "cyberware.xml": {
+        "added": 0,
+        "modified": 2,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_cyberware.xml",
+    ],
+    "issues": [],
+  },
+  "Cyberlimbs Cannot Add Headware": {
+    "changed": {
+      "cyberware.xml": {
+        "added": 0,
+        "modified": 37,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_cyberlimbheadware_cyberware.xml",
+    ],
+    "issues": [],
+  },
+  "Dark Terrors Stealth Errata": {
+    "changed": {
+      "qualities.xml": {
+        "added": 0,
+        "modified": 3,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_qualities.xml",
+    ],
+    "issues": [],
+  },
+  "Delnar Skills Remake": {
+    "changed": {
+      "armor.xml": {
+        "added": 0,
+        "modified": 202,
+        "removed": 0,
+      },
+      "bioware.xml": {
+        "added": 0,
+        "modified": 13,
+        "removed": 0,
+      },
+      "critterpowers.xml": {
+        "added": 0,
+        "modified": 86,
+        "removed": 0,
+      },
+      "critters.xml": {
+        "added": 0,
+        "modified": 347,
+        "removed": 0,
+      },
+      "cyberware.xml": {
+        "added": 0,
+        "modified": 122,
+        "removed": 0,
+      },
+      "gear.xml": {
+        "added": 0,
+        "modified": 24,
+        "removed": 0,
+      },
+      "lifemodules.xml": {
+        "added": 0,
+        "modified": 165,
+        "removed": 0,
+      },
+      "martialarts.xml": {
+        "added": 0,
+        "modified": 18,
+        "removed": 0,
+      },
+      "mentors.xml": {
+        "added": 5,
+        "modified": 43,
+        "removed": 0,
+      },
+      "metatypes.xml": {
+        "added": 0,
+        "modified": 21,
+        "removed": 0,
+      },
+      "paragons.xml": {
+        "added": 0,
+        "modified": 5,
+        "removed": 0,
+      },
+      "powers.xml": {
+        "added": 0,
+        "modified": 52,
+        "removed": 0,
+      },
+      "priorities.xml": {
+        "added": 0,
+        "modified": 4,
+        "removed": 0,
+      },
+      "qualities.xml": {
+        "added": 1,
+        "modified": 803,
+        "removed": 0,
+      },
+      "skills.xml": {
+        "added": 9,
+        "modified": 69,
+        "removed": 32,
+      },
+      "spells.xml": {
+        "added": 0,
+        "modified": 2,
+        "removed": 0,
+      },
+      "streams.xml": {
+        "added": 0,
+        "modified": 7,
+        "removed": 0,
+      },
+      "traditions.xml": {
+        "added": 0,
+        "modified": 71,
+        "removed": 0,
+      },
+      "weapons.xml": {
+        "added": 12,
+        "modified": 610,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_armor.xml",
+      "amend_bioware.xml",
+      "amend_critterpowers.xml",
+      "amend_critters.xml",
+      "amend_cyberware.xml",
+      "amend_gear.xml",
+      "amend_lifemodules.xml",
+      "amend_martialarts.xml",
+      "amend_mentors.xml",
+      "amend_metatypes.xml",
+      "amend_paragons.xml",
+      "amend_powers.xml",
+      "amend_priorities.xml",
+      "amend_qualities.xml",
+      "amend_skills.xml",
+      "amend_spells.xml",
+      "amend_streams.xml",
+      "amend_traditions.xml",
+      "amend_weapons.xml",
+    ],
+    "issues": [
+      "amend_armor.xml: unmatched /chummer/armors/armor/armor[name = 'Rockblood Signature Armored Shirt']",
+      "amend_bioware.xml: unmatched /chummer/biowares/bioware/bonus/specificskill[name = 'Navigation']/condition",
+      "amend_bioware.xml: unmatched /chummer/biowares/bioware/bonus/specificskill[name = 'Escape Artist']/condition",
+      "amend_critterpowers.xml: unmatched /chummer/powers/power/bonus/specificskill[@name = 'Swimming']",
+      "amend_critters.xml: unmatched /chummer/metatypes/metatype[skills/skill[. = 'Perception' and not(@rating)] and (powers[power = 'Search'] or optionalpowers[power = 'Search'])]",
+      "amend_cyberware.xml: unmatched /chummer/cyberwares/cyberware/bonus/specificskill[name = 'Disguise']/condition",
+      "amend_cyberware.xml: unmatched /chummer/cyberwares/cyberware/bonus/specificskill[name = 'Intimidation']/condition",
+      "amend_cyberware.xml: unmatched /chummer/cyberwares/cyberware/bonus/specificskill[name = 'Swimming']",
+      "amend_cyberware.xml: unmatched /chummer/cyberwares/cyberware/bonus/specificskill[name = 'Palming']",
+      "amend_cyberware.xml: unmatched /chummer/cyberwares/cyberware/bonus/specificskill[name = 'Navigation']",
+      "amend_cyberware.xml: unmatched /chummer/cyberwares/cyberware/pairbonus/specificskill[name = 'Impersonation']",
+      "amend_cyberware.xml: unmatched /chummer/cyberwares/cyberware/pairbonus/specificskill[name = 'Disguise']",
+      "amend_cyberware.xml: unmatched /chummer/cyberwares/cyberware/pairbonus/specificskill[name = 'Intimidation']",
+      "amend_cyberware.xml: unmatched /chummer/cyberwares/cyberware/pairbonus/specificskill[name = 'Navigation']",
+      "amend_gear.xml: unmatched /chummer/gears/gear[name = 'Disenchanting Focus']/bonus",
+      "amend_gear.xml: unmatched /chummer/gears/gear[name = 'Disenchanting Focus, Individualized, Partial']/bonus",
+      "amend_gear.xml: unmatched /chummer/gears/gear[name = 'Disenchanting Focus, Individualized, Complete']/bonus",
+      "amend_gear.xml: unmatched /chummer/gears/gear[name = 'Disenchanting Focus Formula']/bonus",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus[skillgroupdisable = 'Enchanting' and not(skilldisable = 'Alchemy')]",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus[skilldisable = 'Ritual Spellcasting' and skilldisable = 'Counterspelling']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus[specificskill/name = 'Escape Artist' and not(specificskill/name = 'Gymnastics')]",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus[specificskill/name = 'Free-Fall' and not(specificskill/name = 'Gymnastics')]",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus[specificskill/name = 'Diving' and not(specificskill/name = 'Swimming')]",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus[specificskill/name = 'Tracking' and not(specificskill/name = 'Navigation')]",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus[specificskill/name = 'Artificing' and not(specificskill/name = 'Arcana')]",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus[specificskill/name = 'Disenchanting' and not(specificskill/name = 'Arcana')]",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus/specificskill[name = 'Escape Artist' or name = 'Free-Fall' or name = 'Perception' or name = 'Diving' or name = 'Tracking' or name = 'Artificing' or name = 'Disenchanting' or name = 'Exotic Melee Weapon']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus/specificskill[name = 'Assensing']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus/specificskill[name = 'Astral Combat']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus/specificskill[name = 'Running']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus/specificskill[name = 'Gymnastics']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus/specificskill[name = 'Swimming']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus/specificskill[name = 'Navigation']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus/specificskill[name = 'Etiquette']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus/specificskill[name = 'Intimidation']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus/specificskill[name = 'Leadership']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus/specificskill[name = 'Negotiation' or name = 'Con']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus/specificskill[name = 'Ritual Spellcasting']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus/focusbindingkarmacost[name = 'Qi Focus' and extracontains = 'Improved Ability (skill) (Artisan)']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus/unlockskills[@name = 'Assensing']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus/skillgroup[name = 'Electronics']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus/skillcategory[exclude]",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus/weaponcategorydv",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus/skilldisable[. = 'Ritual Spellcasting' or . = 'Artificing' or . = 'Disenchanting']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus/skillgroupdisable[. = 'Enchanting']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus[unlockskills = 'Adept' or unlockskills = 'Aware' or unlockskills = 'Explorer']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus[unlockskills = 'Sorcery,Conjuring,Enchanting']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/bonus[not(unlockskills = 'Magician') and unlockskills = 'Sorcery' and unlockskills = 'Conjuring']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus[skillgroupdisable = 'Enchanting' and not(skilldisable = 'Alchemy')]",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus[skilldisable = 'Ritual Spellcasting' and skilldisable = 'Counterspelling']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus[specificskill/name = 'Navigation' and specificskill/name = 'Tracking']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus/specificskill[name = 'Escape Artist' or name = 'Perception' or name = 'Diving' or name = 'Intimidation' or name = 'Assensing' or name = 'Exotic Melee Weapon']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus/specificskill[name = 'Running']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus/specificskill[name = 'Gymnastics']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus/specificskill[name = 'Swimming']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus/specificskill[name = 'Tracking']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus/specificskill[name = 'Navigation']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus/focusbindingkarmacost[name = 'Qi Focus' and extracontains = 'Improved Ability (skill) (Artisan)']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus/unlockskills[@name = 'Assensing']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus/skillgroup[name = 'Electronics']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus/skillcategory[exclude]",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus/specificskill[name = 'Etiquette']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus/specificskill[name = 'Leadership']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus/specificskill[name = 'Negotiation' or name = 'Con']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus/specificskill[name = 'Ritual Spellcasting']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus/weaponcategorydv",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus/skilldisable[. = 'Ritual Spellcasting']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus/skilldisable[. = 'Artificing']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus/specificskill[name = 'Artificing']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus/skilldisable[. = 'Disenchanting']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus/specificskill[name = 'Disenchanting']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus/skillgroupdisable[. = 'Enchanting']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus[unlockskills = 'Adept' or unlockskills = 'Aware' or unlockskills = 'Explorer']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus[unlockskills = 'Sorcery,Conjuring,Enchanting']",
+      "amend_lifemodules.xml: unmatched /chummer/modules/module/versions/version/bonus[not(unlockskills = 'Magician') and unlockskills = 'Sorcery' and unlockskills = 'Conjuring']",
+      "amend_mentors.xml: unmatched /chummer/mentors/mentor[name = 'Cat']/choices/choice[name = '+2 dice on Gymnastics Tests']/bonus",
+      "amend_mentors.xml: unmatched /chummer/mentors/mentor[name = 'Fire-Bringer']/choices/choice[name = '+2 dice on Artisan Tests']/bonus",
+      "amend_mentors.xml: unmatched /chummer/mentors/mentor[name = 'Seducer']/choices/choice[name = 'Adept: 1 free level of Improved Ability for a skill in the Acting or Influence skill group']/bonus",
+      "amend_mentors.xml: unmatched /chummer/mentors/mentor[name = 'Wise Warrior']/choices/choice[name = '+2 dice for Leadership skill tests']/bonus",
+      "amend_mentors.xml: unmatched /chummer/mentors/mentor[name = 'Wise Warrior']/choices/choice[name = '+2 dice for Instruction skill tests']/bonus",
+      "amend_mentors.xml: unmatched /chummer/mentors/mentor[name = 'Blacksmith']",
+      "amend_mentors.xml: unmatched /chummer/mentors/mentor[name = 'Dachshund']",
+      "amend_mentors.xml: unmatched /chummer/mentors/mentor[name = 'Electro Marten']",
+      "amend_mentors.xml: unmatched /chummer/mentors/mentor[name = 'Klabautermann']",
+      "amend_mentors.xml: unmatched /chummer/mentors/mentor[name = 'Luna']",
+      "amend_mentors.xml: unmatched /chummer/mentors/mentor[name = 'Giraffe']/choices/choice[name = '+2 dice on Astral Tests']",
+      "amend_mentors.xml: unmatched /chummer/mentors/mentor[name = 'Dolphin']/choices/choice[name = '+2 dice on Artisan tests']/bonus",
+      "amend_mentors.xml: unmatched /chummer/mentors/mentor[name = 'Whale']/choices/choice[name = '+2 dice on Swimming tests']/bonus",
+      "amend_mentors.xml: unmatched /chummer/mentors/mentor[name = 'Horse']/choices/choice[name = '+2 dice on Running tests']/bonus",
+      "amend_mentors.xml: unmatched /chummer/mentors/mentor[name = 'Horse']/choices/choice[name = '+2 on Pilot Ground Craft Tests']/bonus",
+      "amend_mentors.xml: unmatched /chummer/mentors/mentor[name = 'Goddess']/choices/choice[name = 'Magician: +2 dice for Ritual Spellcasting Tests']/bonus",
+      "amend_mentors.xml: unmatched /chummer/mentors/mentor[name = 'Tide']/bonus/specificskill[name = 'Ritual Spellcasting']",
+      "amend_mentors.xml: unmatched /chummer/mentors/mentor[name = 'Heinzelmännchen']/choices/choice[name = 'Adept: Gain 1 free level of Improved Ability (Artisan or a skill from the Engineering group).']/bonus",
+      "amend_mentors.xml: unmatched /chummer/mentors/mentor[name = 'Pig']/choices/choice[name = 'Adept: Gain 1 free level of Improved Ability for a skill from the Influence or Acting group.']/bonus",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype/bonus/unlockskills[@name = 'Assensing']",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype/bonus/skillgroup[name = 'Athletics']",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype/bonus/specificskill[name = 'Perception']",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype/bonus/specificskill[name = 'Assensing']",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype/bonus/specificskill[name = 'Disguise']",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype/bonus/specificskill[name = 'Intimidation']",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype/bonus/specificskill[name = 'Instruction']",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype/bonus/specificskill[name = 'Palming']",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype/bonus/specificskill[name = 'Etiquette']",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype/bonus/specificskill[name = 'Leadership']",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype/bonus/specificskill[name = 'Negotiation' or name = 'Con']",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype/bonus/weaponcategorydv",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype/metavariants/metavariant/bonus/unlockskills[@name = 'Assensing']",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype/metavariants/metavariant/bonus/skillgroup[name = 'Athletics']",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype/metavariants/metavariant/bonus/specificskill[name = 'Perception']",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype/metavariants/metavariant/bonus/specificskill[name = 'Assensing']",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype/metavariants/metavariant/bonus/specificskill[name = 'Disguise']",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype/metavariants/metavariant/bonus/specificskill[name = 'Intimidation']",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype/metavariants/metavariant/bonus/specificskill[name = 'Instruction']",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype/metavariants/metavariant/bonus/specificskill[name = 'Palming']",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype/metavariants/metavariant/bonus/specificskill[name = 'Etiquette']",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype/metavariants/metavariant/bonus/specificskill[name = 'Leadership']",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype/metavariants/metavariant/bonus/specificskill[name = 'Negotiation' or name = 'Con']",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype/metavariants/metavariant/bonus/weaponcategorydv",
+      "amend_powers.xml: unmatched /chummer/powers/power/bonus[specificskill/name = 'Navigation' and specificskill/name = 'Tracking']",
+      "amend_powers.xml: unmatched /chummer/powers/power/bonus/specificskill[name = 'Running']",
+      "amend_powers.xml: unmatched /chummer/powers/power/bonus/specificskill[name = 'Gymnastics']",
+      "amend_powers.xml: unmatched /chummer/powers/power/bonus/specificskill[name = 'Swimming']",
+      "amend_powers.xml: unmatched /chummer/powers/power/bonus/specificskill[name = 'Tracking']",
+      "amend_powers.xml: unmatched /chummer/powers/power/bonus/specificskill[name = 'Navigation']",
+      "amend_powers.xml: unmatched /chummer/powers/power/bonus/specificskill[name = 'Assensing']/bonus",
+      "amend_powers.xml: unmatched /chummer/powers/power/bonus/specificskill[name = 'Disguise']/condition",
+      "amend_powers.xml: unmatched /chummer/powers/power/bonus/specificskill[name = 'Intimidation']/condition",
+      "amend_powers.xml: unmatched /chummer/powers/power/bonus/specificskill[name = 'Instruction']/condition",
+      "amend_powers.xml: unmatched /chummer/powers/power/bonus/specificskill[name = 'Leadership']/condition",
+      "amend_powers.xml: unmatched /chummer/powers/power/bonus/weaponcategorydv/selectskill[@limittoskill='Astral Combat,Blades,Clubs,Exotic Melee Weapon,Unarmed Combat']",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality/bonus[skilldisable = 'Ritual Spellcasting' and skilldisable = 'Counterspelling']",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality/bonus[specificskill/name = 'Escape Artist' and not(specificskill/name = 'Gymnastics')]/specificskill[name = 'Escape Artist']/condition",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality/bonus[specificskill/name = 'Free-Fall' and not(specificskill/name = 'Gymnastics')]",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality/bonus[specificskill/name = 'Diving' and not(specificskill/name = 'Swimming')]",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality/bonus[specificskill/name = 'Tracking' and not(specificskill/name = 'Navigation')]",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality/bonus[specificskill/name = 'Artificing' and not(specificskill/name = 'Arcana')]",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality/bonus[specificskill/name = 'Disenchanting' and not(specificskill/name = 'Arcana')]",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality/bonus/specificskill[name = 'Assensing']/condition",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality/bonus/specificskill[name = 'Astral Combat']",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality/bonus/specificskill[name = 'Intimidation']/condition",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality/bonus/specificskill[name = 'Leadership']/condition",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality/bonus/specificskill[name = 'Ritual Spellcasting']",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality/bonus/selectskill[@limittoskill='Compiling, Computer, Cybercombat, Decompiling, Electronic Warfare, Hacking, Registering, Software']",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality/bonus[not(unlockskills = 'Magician') and unlockskills = 'Sorcery' and unlockskills = 'Conjuring']/unlockskills[. = 'Sorcery' or . = 'Conjuring']",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality/required/allof/skill[name = 'Assensing']/spec[. = 'Aura Reading']",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality/required/oneof/skill[name = 'Assensing']/spec[. = 'Aura Reading']",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality/required/oneof/skill[name = 'Astral Combat']/spec[. = 'Astral Barriers' or . = 'Spirits']",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality/required/oneof/group/skill[name = 'Assensing']/spec[. = 'Aura Reading']",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality[id = '60dcf3b1-8b34-4c4f-a2f5-0131bd5dc13b']",
+      "amend_traditions.xml: unmatched /chummer/traditions/tradition/bonus[skilldisable = 'Ritual Spellcasting' and skilldisable = 'Counterspelling']",
+      "amend_traditions.xml: unmatched /chummer/traditions/tradition/bonus/specificskill[name = 'Artificing']/condition",
+      "amend_traditions.xml: unmatched /chummer/traditions/tradition/bonus/specificskill[name = 'Disenchanting']/condition",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[name = 'Chakram' and category = 'Exotic Melee Weapons']/useskill",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[name = 'Chakram' and category = 'Exotic Melee Weapons']/spec",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[name = 'SA Retarius Net Gun']",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[name = 'Hand Razor, Fixed (2050)']",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[name = 'Elektro-Angel']",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[name = 'Elektro-Netz']",
+    ],
+  },
+  "Delnar's One Karma Qualities": {
+    "changed": {
+      "books.xml": {
+        "added": 1,
+        "modified": 0,
+        "removed": 0,
+      },
+      "qualities.xml": {
+        "added": 11,
+        "modified": 2,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_qualities.xml",
+      "custom_books.xml",
+      "custom_qualities.xml",
+    ],
+    "issues": [],
+  },
+  "Disable Street Grimoire's Commanding Voice Errata": {
+    "changed": {
+      "powers.xml": {
+        "added": 1,
+        "modified": 1,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_powers.xml",
+    ],
+    "issues": [],
+  },
+  "Education Qualities Apply Karma Discount in Create Mode": {
+    "changed": {
+      "qualities.xml": {
+        "added": 0,
+        "modified": 4,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_qualities.xml",
+    ],
+    "issues": [],
+  },
+  "Exclude German sourcebooks": {
+    "changed": {
+      "books.xml": {
+        "added": 0,
+        "modified": 18,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_german_books.xml",
+    ],
+    "issues": [],
+  },
+  "Fixed Nitama Sporter Stats": {
+    "changed": {
+      "weapons.xml": {
+        "added": 1,
+        "modified": 0,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_weapons.xml",
+    ],
+    "issues": [
+      "amend_weapons.xml: unmatched /chummer/accessories/accessory[id = '8a6d3d73-2091-4bc1-9a16-b42aa9b159e6']",
+    ],
+  },
+  "Flashback System Enables Cyberzombies": {
+    "changed": {
+      "cyberware.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_cyberware.xml",
+    ],
+    "issues": [],
+  },
+  "Forbidden Arcana Stealth Errata": {
+    "changed": {
+      "qualities.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_qualities.xml",
+    ],
+    "issues": [],
+  },
+  "German Data Changes": {
+    "changed": {
+      "armor.xml": {
+        "added": 1,
+        "modified": 1,
+        "removed": 0,
+      },
+      "cyberware.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+      "gear.xml": {
+        "added": 6,
+        "modified": 9,
+        "removed": 0,
+      },
+      "lifemodules.xml": {
+        "added": 4,
+        "modified": 0,
+        "removed": 0,
+      },
+      "lifestyles.xml": {
+        "added": 4,
+        "modified": 4,
+        "removed": 0,
+      },
+      "martialarts.xml": {
+        "added": 0,
+        "modified": 0,
+        "removed": 0,
+      },
+      "mentors.xml": {
+        "added": 7,
+        "modified": 3,
+        "removed": 0,
+      },
+      "powers.xml": {
+        "added": 0,
+        "modified": 8,
+        "removed": 0,
+      },
+      "qualities.xml": {
+        "added": 0,
+        "modified": 4,
+        "removed": 0,
+      },
+      "spells.xml": {
+        "added": 1,
+        "modified": 1,
+        "removed": 0,
+      },
+      "traditions.xml": {
+        "added": 4,
+        "modified": 0,
+        "removed": 0,
+      },
+      "vehicles.xml": {
+        "added": 21,
+        "modified": 18,
+        "removed": 0,
+      },
+      "weapons.xml": {
+        "added": 3,
+        "modified": 11,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_armor.xml",
+      "amend_cyberware.xml",
+      "amend_gear.xml",
+      "amend_lifestyles.xml",
+      "amend_martialarts.xml",
+      "amend_mentors.xml",
+      "amend_powers.xml",
+      "amend_qualities.xml",
+      "amend_spells.xml",
+      "amend_vehicles.xml",
+      "amend_weapons.xml",
+      "custom_gear.xml",
+      "custom_lifemodules.xml",
+      "custom_lifestyles.xml",
+      "custom_mentors.xml",
+      "custom_spells.xml",
+      "custom_traditions.xml",
+      "custom_vehicles.xml",
+      "custom_weapons.xml",
+    ],
+    "issues": [
+      "amend_armor.xml: unmatched /chummer/armors/armor[id = '69423033-a7f8-4b80-96c6-0c4a91cd32aa']",
+      "amend_martialarts.xml: unmatched /chummer/martialart[id = '21bc338f-7b28-49df-9d11-e4db076404be']",
+      "amend_vehicles.xml: unmatched /chummer/vehicles/vehicle[id = 'f0b4963e-d709-47a2-a290-5528c79d2cd8']/mods",
+    ],
+  },
+  "Hand-Based Cyberware Can Go Anywhere": {
+    "changed": {
+      "cyberware.xml": {
+        "added": 0,
+        "modified": 3,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_cyberware.xml",
+    ],
+    "issues": [],
+  },
+  "Helmets Are Mods, SWAT and MilSpec Are FBA": {
+    "changed": {
+      "armor.xml": {
+        "added": 5,
+        "modified": 16,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_armor.xml",
+    ],
+    "issues": [],
+  },
+  "Herolab Vehicle Ram Plate Stats": {
+    "changed": {
+      "vehicles.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_ramplate_vehicles.xml",
+    ],
+    "issues": [],
+  },
+  "In Debt Does Not Contribute to BP": {
+    "changed": {
+      "qualities.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_qualities.xml",
+    ],
+    "issues": [],
+  },
+  "Item Weights from Classic Shadowrun Editions": {
+    "changed": {
+      "armor.xml": {
+        "added": 0,
+        "modified": 180,
+        "removed": 0,
+      },
+      "gear.xml": {
+        "added": 3,
+        "modified": 355,
+        "removed": 0,
+      },
+      "weapons.xml": {
+        "added": 19,
+        "modified": 611,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_armor.xml",
+      "amend_gear.xml",
+      "amend_weapons.xml",
+    ],
+    "issues": [
+      "amend_gear.xml: unmatched /chummer/gears/gear[name = 'Ammo: Exposive Rounds']",
+      "amend_gear.xml: unmatched /chummer/gears/gear[name = 'Ammo: Exposive Rounds (2050)']",
+      "amend_gear.xml: unmatched /chummer/gears/gear[name = 'MTC Sarari-Man, Terminal (2050)']",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[(category = 'Blades' or sizecategory = 'Blades') and spec = 'Knives' and not(weight)]",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[(category = 'Blades' or sizecategory = 'Blades') and spec = 'Axes' and not(weight)]",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[(category = 'Clubs' or sizecategory = 'Clubs') and spec = 'Saps' and not(weight)]",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[(category = 'Clubs' or sizecategory = 'Clubs') and spec = 'Hammers' and not(weight)]",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[(category = 'Clubs' or sizecategory = 'Clubs') and spec = 'Staves' and not(weight)]",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[sizecategory = 'Medium Crossbows' and not(weight)]",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[sizecategory = 'Heavy Crossbows' and not(weight)]",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[(category = 'Heavy Pistols' or sizecategory = 'Heavy Pistols') and not(weight) and contains(damage, '(f)')]",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[(category = 'Sporting Rifles' or sizecategory = 'Sporting Rifles') and not(weight) and accessories/accessory[name = 'Vintage']/name = 'Vintage']",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[(category = 'Shotguns' or sizecategory = 'Shotguns') and not(weight) and (contains(mode, 'BF') or contains(mode, 'FA'))]",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[weapontype = 'dartgun' and conceal > 6 and not(weight)]",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[weapontype = 'harpoongun' and not(weight)]",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[weapontype = 'flaregun' and not(weight)]",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[name = 'Bow']",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[name = 'Steyr TMP (2050)']",
+      "amend_weapons.xml: unmatched /chummer/weapons/accessory[name = 'Underbarrel Grapple Gun']",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[name = 'SA Retiarius Net Gun XL']",
+      "amend_weapons.xml: unmatched /chummer/accessories/accessory[name = 'Gyro Mount, Default (2050)']",
+      "amend_weapons.xml: unmatched /chummer/accessories/accessory[name = 'Gyro Mount, Deluxe (2050)']",
+    ],
+  },
+  "Jack of All Trades Applies Karma Modifiers in Create Mode": {
+    "changed": {
+      "qualities.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_qualities.xml",
+    ],
+    "issues": [],
+  },
+  "Kill Code Sprite Optional Powers": {
+    "changed": {
+      "critters.xml": {
+        "added": 0,
+        "modified": 7,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_sprite_critters.xml",
+    ],
+    "issues": [],
+  },
+  "Krime Stopper Shotgun Weapon Category": {
+    "changed": {
+      "weapons.xml": {
+        "added": 0,
+        "modified": 3,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_weapons.xml",
+    ],
+    "issues": [],
+  },
+  "Legal SIN and Licenses": {
+    "changed": {
+      "gear.xml": {
+        "added": 2,
+        "modified": 1,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_gear.xml",
+    ],
+    "issues": [],
+  },
+  "Liminal Centaur Legs Prevent Digigrade": {
+    "changed": {
+      "cyberware.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_digigradeleg_cyberware.xml",
+    ],
+    "issues": [
+      "amend_digigradeleg_cyberware.xml: unmatched /chummer/cyberwares/cyberware[id = '87475df7-b371-4a89-8623-2582137b5906']/forbidden",
+    ],
+  },
+  "Morrissey Alta Availability": {
+    "changed": {
+      "weapons.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_weapons.xml",
+    ],
+    "issues": [],
+  },
+  "Neon Anarchy Energy Weapon Standardization": {
+    "changed": {
+      "weapons.xml": {
+        "added": 1,
+        "modified": 7,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_energy_weapons.xml",
+      "custom_energy_weapons.xml",
+    ],
+    "issues": [],
+  },
+  "Neon Anarchy House Rules": {
+    "changed": {
+      "armor.xml": {
+        "added": 0,
+        "modified": 6,
+        "removed": 0,
+      },
+      "bioware.xml": {
+        "added": 0,
+        "modified": 3,
+        "removed": 0,
+      },
+      "books.xml": {
+        "added": 1,
+        "modified": 0,
+        "removed": 0,
+      },
+      "contacts.xml": {
+        "added": 21,
+        "modified": 19,
+        "removed": 62,
+      },
+      "critterpowers.xml": {
+        "added": 35,
+        "modified": 0,
+        "removed": 0,
+      },
+      "cyberware.xml": {
+        "added": 0,
+        "modified": 8,
+        "removed": 0,
+      },
+      "drugcomponents.xml": {
+        "added": 0,
+        "modified": 0,
+        "removed": 0,
+      },
+      "echoes.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+      "gear.xml": {
+        "added": 79,
+        "modified": 20,
+        "removed": 0,
+      },
+      "licenses.xml": {
+        "added": 0,
+        "modified": 17,
+        "removed": 20,
+      },
+      "lifestyles.xml": {
+        "added": 5,
+        "modified": 2,
+        "removed": 0,
+      },
+      "martialarts.xml": {
+        "added": 0,
+        "modified": 3,
+        "removed": 0,
+      },
+      "mentors.xml": {
+        "added": 0,
+        "modified": 10,
+        "removed": 0,
+      },
+      "metamagic.xml": {
+        "added": 1,
+        "modified": 3,
+        "removed": 0,
+      },
+      "metatypes.xml": {
+        "added": 1,
+        "modified": 8,
+        "removed": 0,
+      },
+      "powers.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+      "qualities.xml": {
+        "added": 2,
+        "modified": 105,
+        "removed": 0,
+      },
+      "ranges.xml": {
+        "added": 0,
+        "modified": 0,
+        "removed": 0,
+      },
+      "skills.xml": {
+        "added": 7,
+        "modified": 17,
+        "removed": 7,
+      },
+      "spells.xml": {
+        "added": 0,
+        "modified": 10,
+        "removed": 0,
+      },
+      "traditions.xml": {
+        "added": 0,
+        "modified": 5,
+        "removed": 0,
+      },
+      "vehicles.xml": {
+        "added": 0,
+        "modified": 27,
+        "removed": 0,
+      },
+      "weapons.xml": {
+        "added": 6,
+        "modified": 87,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_armor.xml",
+      "amend_bioware.xml",
+      "amend_contacts.xml",
+      "amend_cyberware.xml",
+      "amend_drugcomponents.xml",
+      "amend_echoes.xml",
+      "amend_gear.xml",
+      "amend_licenses.xml",
+      "amend_lifestyles.xml",
+      "amend_martialarts.xml",
+      "amend_mentors.xml",
+      "amend_metamagic.xml",
+      "amend_metatypes.xml",
+      "amend_powers.xml",
+      "amend_qualities.xml",
+      "amend_skills.xml",
+      "amend_spells.xml",
+      "amend_traditions.xml",
+      "amend_vehicles.xml",
+      "amend_weapons.xml",
+      "custom_animals_gear.xml",
+      "custom_books.xml",
+      "custom_critterpowers.xml",
+      "custom_gear.xml",
+      "custom_lifestyles.xml",
+      "custom_metamagic.xml",
+      "custom_qualities.xml",
+      "custom_ranges.xml",
+      "custom_skills.xml",
+      "custom_weapons.xml",
+    ],
+    "issues": [
+      "amend_gear.xml: unmatched /chummer/gears/gear[name = 'Ammo: Krime Penetrator Buckshot Shells']/flechetteweaponbonus",
+      "amend_gear.xml: unmatched /chummer/gears/gear[name = 'Arrow: Seeker Shaft']",
+      "amend_metatypes.xml: unmatched /chummer/metatypes/metatype[name = 'Human']/metavariants/metavariant[name = 'Narataki']",
+      "amend_vehicles.xml: unmatched /chummer/vehicles/vehicle[name = 'Medusa Extensions (Mini)']/weaponmounts",
+      "amend_vehicles.xml: unmatched /chummer/vehicles/vehicle[name = 'Medusa Extensions (Mini)']/weapons",
+      "amend_vehicles.xml: error /chummer/vehicles/vehicle[name = 'Medusa Extensions (Mini)']/weapons/weapon[] (Expected a node test in XPath "/chummer/vehicles/vehicle[name = 'Medusa Extensions (Mini)']/weapons/weapon[]")",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[name = 'SA Retarius Net Gun']",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[name = 'Heavy Crossbow']/accessorymounts",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[name = 'Light Crossbow']/accessorymounts",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[name = 'Medium Crossbow']/accessorymounts",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[name = 'Ranger Sliver Pistol Crossbow']/accessorymounts",
+    ],
+  },
+  "No Future Stealth Errata": {
+    "changed": {
+      "cyberware.xml": {
+        "added": 0,
+        "modified": 4,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_cyberware.xml",
+    ],
+    "issues": [],
+  },
+  "Only Allow Basic Metatypes at Character Creation": {
+    "changed": {
+      "metatypes.xml": {
+        "added": 0,
+        "modified": 21,
+        "removed": 0,
+      },
+      "qualities.xml": {
+        "added": 0,
+        "modified": 32,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_metatypes.xml",
+      "amend_qualities.xml",
+    ],
+    "issues": [],
+  },
+  "Optical Imaging Scopes": {
+    "changed": {
+      "weapons.xml": {
+        "added": 1,
+        "modified": 0,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "custom_weapons.xml",
+    ],
+    "issues": [],
+  },
+  "Orks Have Natural Weapon Tusks": {
+    "changed": {
+      "metatypes.xml": {
+        "added": 0,
+        "modified": 12,
+        "removed": 0,
+      },
+      "qualities.xml": {
+        "added": 1,
+        "modified": 0,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_orktusk_metatypes.xml",
+      "custom_orktusk_qualities.xml",
+    ],
+    "issues": [],
+  },
+  "Point Priority Chargen": {
+    "changed": {
+      "bioware.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+      "echoes.xml": {
+        "added": 3,
+        "modified": 0,
+        "removed": 0,
+      },
+      "gear.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+      "mentors.xml": {
+        "added": 0,
+        "modified": 2,
+        "removed": 0,
+      },
+      "metatypes.xml": {
+        "added": 0,
+        "modified": 9,
+        "removed": 11,
+      },
+      "powers.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+      "priorities.xml": {
+        "added": 50,
+        "modified": 27,
+        "removed": 10,
+      },
+      "qualities.xml": {
+        "added": 5,
+        "modified": 198,
+        "removed": 0,
+      },
+      "skills.xml": {
+        "added": 0,
+        "modified": 4,
+        "removed": 1,
+      },
+    },
+    "files": [
+      "amend_bioware.xml",
+      "amend_echoes.xml",
+      "amend_gear.xml",
+      "amend_mentors.xml",
+      "amend_metatypes.xml",
+      "amend_powers.xml",
+      "amend_priorities.xml",
+      "amend_qualities.xml",
+      "amend_skills.xml",
+    ],
+    "issues": [
+      "amend_qualities.xml: unmatched /chummer/qualities/quality[name = 'Uneducated']/forbidden",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality[name = 'College Education' and source = 'RF']/forbidden",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality[name = 'Linguist']/forbidden",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality[name = 'School of Hard Knocks']/forbidden",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality[name = 'Technical School Education']/forbidden",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality[id = '60dcf3b1-8b34-4c4f-a2f5-0131bd5dc13b']",
+    ],
+  },
+  "Purchasable X-Ray Sensor Function": {
+    "changed": {
+      "gear.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_purchasablexraysensorfunction_gear.xml",
+    ],
+    "issues": [],
+  },
+  "Radar Sensor as Sensor Function": {
+    "changed": {
+      "gear.xml": {
+        "added": 1,
+        "modified": 0,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "custom_radarsensorfunction_gear.xml",
+    ],
+    "issues": [],
+  },
+  "Rainforest Carbine Missions Errata": {
+    "changed": {
+      "weapons.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_weapons.xml",
+    ],
+    "issues": [],
+  },
+  "Ranger Sliver Has Standard Crossbow Ammo Capacity": {
+    "changed": {
+      "weapons.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_weapons.xml",
+    ],
+    "issues": [],
+  },
+  "Remove Automatics as a Skill": {
+    "changed": {
+      "critters.xml": {
+        "added": 0,
+        "modified": 3,
+        "removed": 0,
+      },
+      "cyberware.xml": {
+        "added": 0,
+        "modified": 36,
+        "removed": 0,
+      },
+      "lifemodules.xml": {
+        "added": 0,
+        "modified": 3,
+        "removed": 0,
+      },
+      "martialarts.xml": {
+        "added": 0,
+        "modified": 5,
+        "removed": 1,
+      },
+      "mentors.xml": {
+        "added": 0,
+        "modified": 0,
+        "removed": 0,
+      },
+      "skills.xml": {
+        "added": 0,
+        "modified": 3,
+        "removed": 1,
+      },
+      "weapons.xml": {
+        "added": 2,
+        "modified": 82,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_critters.xml",
+      "amend_cyberware.xml",
+      "amend_lifemodules.xml",
+      "amend_martialarts.xml",
+      "amend_mentors.xml",
+      "amend_skills.xml",
+      "amend_weapons.xml",
+    ],
+    "issues": [
+      "amend_critters.xml: unmatched /chummer/metatypes/metatype/metavariants/metavariant/skills[count(skill[. = 'Automatics']) > 0 and count(skill[. = 'Longarms']) = 0]",
+      "amend_critters.xml: unmatched /chummer/metatypes/metatype/metavariants/metavariant/skills/skill[. = 'Automatics']",
+      "amend_cyberware.xml: unmatched /chummer/cyberwares/cyberware/subsystems/cyberware[forced = 'Automatics']",
+      "amend_mentors.xml: unmatched /chummer/mentors/mentor/choices/choice[count(bonus/*/name[. = 'Automatics']) > 0]",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[(spec = 'Machine Pistols' or spec2 = 'Machine Pistols') and (useskill = 'Automatics' or (not(useskill) and (category = 'Assault Rifles' or category = 'Carbines' or category = 'Submachine Guns' or category = 'Machine Pistols')))]",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[category = 'Assault Rifles' and (not(useskill) or useskill = 'Automatics')]/spec",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[category = 'Carbines' and (not(useskill) or useskill = 'Automatics')]/spec",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[category = 'Submachine Guns' and (not(useskill) or useskill = 'Automatics')]/spec",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[category = 'Machine Pistols' and (not(useskill) or useskill = 'Automatics')]/spec",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[useskill = 'Automatics']",
+    ],
+  },
+  "Rigger 5 Weapon Mounts - Allow Sporting Rifles": {
+    "changed": {
+      "vehicles.xml": {
+        "added": 3,
+        "modified": 1,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_r5_vehicles.xml",
+    ],
+    "issues": [
+      "amend_r5_vehicles.xml: unmatched /chummer/mods/mod[id = '4eecb2ee-ad33-4bc2-b8b3-d35e0df40836']",
+      "amend_r5_vehicles.xml: unmatched /chummer/mods/mod[id = '86741661-11c2-4781-b365-b02dbb9fd7c0']",
+      "amend_r5_vehicles.xml: unmatched /chummer/weaponmounts/mod[id = '73f6f721-9732-4773-8ce6-0e3f5222a49f']",
+    ],
+  },
+  "Shadowrun Missions Animal Prices": {
+    "changed": {
+      "gear.xml": {
+        "added": 43,
+        "modified": 0,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "custom_gear.xml",
+    ],
+    "issues": [],
+  },
+  "Shadowrun Missions Neotokyo Rules": {
+    "changed": {
+      "gear.xml": {
+        "added": 0,
+        "modified": 56,
+        "removed": 0,
+      },
+      "qualities.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+      "weapons.xml": {
+        "added": 0,
+        "modified": 313,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_gear.xml",
+      "amend_qualities.xml",
+      "amend_weapons.xml",
+    ],
+    "issues": [],
+  },
+  "Shadowrun Missions Rules": {
+    "changed": {
+      "armor.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+      "bioware.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+      "books.xml": {
+        "added": 0,
+        "modified": 23,
+        "removed": 0,
+      },
+      "cyberware.xml": {
+        "added": 0,
+        "modified": 6,
+        "removed": 0,
+      },
+      "gear.xml": {
+        "added": 43,
+        "modified": 2,
+        "removed": 0,
+      },
+      "lifestyles.xml": {
+        "added": 4,
+        "modified": 8,
+        "removed": 0,
+      },
+      "mentors.xml": {
+        "added": 0,
+        "modified": 8,
+        "removed": 0,
+      },
+      "metamagic.xml": {
+        "added": 0,
+        "modified": 10,
+        "removed": 0,
+      },
+      "metatypes.xml": {
+        "added": 0,
+        "modified": 5,
+        "removed": 0,
+      },
+      "qualities.xml": {
+        "added": 0,
+        "modified": 140,
+        "removed": 0,
+      },
+      "skills.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+      "spells.xml": {
+        "added": 0,
+        "modified": 26,
+        "removed": 0,
+      },
+      "traditions.xml": {
+        "added": 0,
+        "modified": 30,
+        "removed": 0,
+      },
+      "vehicles.xml": {
+        "added": 0,
+        "modified": 369,
+        "removed": 0,
+      },
+      "weapons.xml": {
+        "added": 1,
+        "modified": 7,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_armor.xml",
+      "amend_bioware.xml",
+      "amend_books.xml",
+      "amend_cyberware.xml",
+      "amend_gear.xml",
+      "amend_lifestyles.xml",
+      "amend_mentors.xml",
+      "amend_metamagic.xml",
+      "amend_metatypes.xml",
+      "amend_qualities.xml",
+      "amend_skills.xml",
+      "amend_spells.xml",
+      "amend_traditions.xml",
+      "amend_vehicles.xml",
+      "amend_weapons.xml",
+      "custom_gear.xml",
+      "custom_weapons.xml",
+    ],
+    "issues": [
+      "amend_cyberware.xml: unmatched /chummer/cyberwares/cyberware[name = 'Hand Blade']/pairbonus",
+      "amend_cyberware.xml: unmatched /chummer/cyberwares/cyberware[name = 'Hand Razors']/pairbonus",
+      "amend_cyberware.xml: unmatched /chummer/cyberwares/cyberware[name = 'Shock Hand']/pairbonus",
+      "amend_cyberware.xml: unmatched /chummer/cyberwares/cyberware[name = 'Spurs']/pairbonus",
+      "amend_lifestyles.xml: unmatched /chummer/qualities/quality[name = 'Subsistance Hunting/Gathering I']",
+      "amend_lifestyles.xml: unmatched /chummer/qualities/quality[name = 'Subsistance Hunting/Gathering II']",
+      "amend_lifestyles.xml: unmatched /chummer/qualities/quality[name = 'Subsistance Hunting/Gathering III']",
+      "amend_lifestyles.xml: unmatched /chummer/qualities/quality[name = 'Subsistance Hunting/Gathering IV']",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality[name = 'Otaku to Technomancer']/required/allof",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality[name = 'Stolen Gear']/firstlevelbonus",
+      "amend_vehicles.xml: unmatched /chummer/vehicles/vehicle[gears/gear[name = 'Sensor Array' and rating = '1' and not(gears)]]/gears/gear[name = 'Sensor Array' and rating = '1']/gears",
+      "amend_vehicles.xml: unmatched /chummer/vehicles/vehicle[gears/gear[name = 'Sensor Array' and rating = '2' and not(gears)]]/gears/gear[name = 'Sensor Array' and rating = '2']/gears",
+      "amend_vehicles.xml: unmatched /chummer/vehicles/vehicle[gears/gear[name = 'Sensor Array' and rating = '3' and not(gears)]]/gears/gear[name = 'Sensor Array' and rating = '3']/gears",
+      "amend_vehicles.xml: unmatched /chummer/vehicles/vehicle[gears/gear[name = 'Sensor Array' and rating = '4' and not(gears)]]/gears/gear[name = 'Sensor Array' and rating = '4']/gears",
+      "amend_vehicles.xml: unmatched /chummer/vehicles/vehicle[gears/gear[name = 'Sensor Array' and rating = '5' and not(gears)]]/gears/gear[name = 'Sensor Array' and rating = '5']/gears",
+      "amend_vehicles.xml: unmatched /chummer/vehicles/vehicle[gears/gear[name = 'Sensor Array' and rating = '6' and not(gears)]]/gears/gear[name = 'Sensor Array' and rating = '6']/gears",
+      "amend_weapons.xml: unmatched /chummer/weapons/weapon[id = '754f701a-4363-480d-8008-7ba6be5226aa']/underbarrels",
+    ],
+  },
+  "Shapeshifter Initiative Bonus": {
+    "changed": {
+      "metatypes.xml": {
+        "added": 0,
+        "modified": 11,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_shapeshifter_metatypes.xml",
+    ],
+    "issues": [
+      "amend_shapeshifter_metatypes.xml: unmatched /chummer/metatypes/metatype[starts-with(name, 'Shapeshifter')]/metavariants/metavariant[contains(initiativedice, '1')]/bonus",
+      "amend_shapeshifter_metatypes.xml: unmatched /chummer/metatypes/metatype[starts-with(name, 'Shapeshifter')]/metavariants/metavariant[contains(initiativedice, '2')]/bonus",
+      "amend_shapeshifter_metatypes.xml: unmatched /chummer/metatypes/metatype[starts-with(name, 'Shapeshifter')]/metavariants/metavariant[contains(initiativedice, '3')]",
+    ],
+  },
+  "Shapeshifter Provisional Run Faster Errata": {
+    "changed": {
+      "metatypes.xml": {
+        "added": 0,
+        "modified": 11,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_shapeshifter_metatypes.xml",
+    ],
+    "issues": [],
+  },
+  "Stolen Gear Contributes to BP": {
+    "changed": {
+      "qualities.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_qualities.xml",
+    ],
+    "issues": [],
+  },
+  "Sum-to-Ten Improved": {
+    "changed": {
+      "priorities.xml": {
+        "added": 0,
+        "modified": 2,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_priorities.xml",
+    ],
+    "issues": [],
+  },
+  "Toxic Mentors Only Require Toxic Tradition": {
+    "changed": {
+      "mentors.xml": {
+        "added": 0,
+        "modified": 4,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_mentors.xml",
+    ],
+    "issues": [],
+  },
+  "Toxic Tradition Has No Requirement": {
+    "changed": {
+      "traditions.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_traditions.xml",
+    ],
+    "issues": [],
+  },
+  "Trolls Have Natural Weapon Horns": {
+    "changed": {
+      "metatypes.xml": {
+        "added": 0,
+        "modified": 12,
+        "removed": 0,
+      },
+      "qualities.xml": {
+        "added": 1,
+        "modified": 0,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_trollhorn_metatypes.xml",
+      "custom_trollhorn_qualities.xml",
+    ],
+    "issues": [],
+  },
+  "Unrestricted Kill Code Qualities": {
+    "changed": {
+      "qualities.xml": {
+        "added": 0,
+        "modified": 13,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_qualities.xml",
+    ],
+    "issues": [
+      "amend_qualities.xml: unmatched /chummer/qualities/quality[name = 'Brilliant Heuristics']/required/allof[quality = 'Technomancer']",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality[name = 'Hold the Door']/required/allof[quality = 'Technomancer']",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality[name = 'Fractal Punch']/required/allof[quality = 'Technomancer']",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality[name = 'Lone Wolf']/required/allof[quality = 'Technomancer']",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality[name = 'Team Player']/required/allof[quality = 'Technomancer']",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality[name = 'Trust Data, Not Lore']/required/allof[quality = 'Technomancer']",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality[name = 'Trust Lore, Not Data']/required/allof[quality = 'Technomancer']",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality[name = 'Unique Avatar']/required/allof[quality = 'Technomancer']",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality[name = 'Code of Honor: Black Hat']/required/allof[quality = 'Technomancer']",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality[name = 'Data Hog']/required/allof[quality = 'Technomancer']",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality[name = 'Escaped Custody']/required/oneof[quality = 'Technomancer']",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality[name = 'On the Wagon']/required/allof[quality = 'Technomancer']",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality[name = "'Ware Intolerance"]/required",
+      "amend_qualities.xml: unmatched /chummer/qualities/quality[name = 'Wired User']/required/oneof[quality = 'Technomancer']",
+    ],
+  },
+  "Visible Rigid Stock": {
+    "changed": {
+      "weapons.xml": {
+        "added": 0,
+        "modified": 1,
+        "removed": 0,
+      },
+    },
+    "files": [
+      "amend_weapons.xml",
+    ],
+    "issues": [],
+  },
+}
+`;
