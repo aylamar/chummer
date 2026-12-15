@@ -188,7 +188,7 @@ describe.skipIf(!haveCharacters)('less common edit commands', () => {
 				{ type: 'addSpecialization', skill: 'Seattle', name: 'Redmond' },
 				{ type: 'addItem', kind: 'metamagic', name: 'Centering' },
 				{ type: 'addItem', kind: 'vehicle', name: 'Dodge Scoot (Scooter)' },
-				{ type: 'addItem', kind: 'gear', name: 'Fake SIN', rating: 3, qty: 2 },
+				{ type: 'addItem', kind: 'gear', name: 'Fake SIN', rating: 3, qty: 2, extra: 'Jane Roe' },
 				{ type: 'addItem', kind: 'cyberware', name: 'Obvious Full Arm', extra: 'Left' },
 				{ type: 'addContact', name: 'Fixer' }
 			],

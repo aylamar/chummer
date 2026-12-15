@@ -245,3 +245,20 @@ test('a mentor spirit with a bonus choice', async ({ page }) => {
 	await expect(page.getByTestId('mentor')).toContainText('Bear');
 	await expect(page.getByTestId('mentor')).toContainText('Rapid Healing');
 });
+
+test('a quality that asks for a skill', async ({ page }) => {
+	await start(page, 'Ace', 'Point buy (karma)');
+	await tab(page, 'Qualities');
+	await page.getByRole('button', { name: 'Add quality' }).click();
+	const picker = page.getByRole('dialog');
+	await picker.getByRole('textbox').fill('Aptitude');
+	await picker
+		.getByRole('button', { name: /^Aptitude/ })
+		.first()
+		.click();
+	const ask = page.getByRole('dialog', { name: 'Choose for Aptitude' });
+	await ask.getByLabel('Skill').selectOption('Pistols');
+	await ask.getByRole('button', { name: 'Add Aptitude' }).click();
+	await settled(page);
+	await expect(page.getByTestId('items-quality')).toContainText('Aptitude (Pistols)');
+});

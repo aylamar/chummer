@@ -1,7 +1,7 @@
 <!-- A list of items of one kind with an add picker, ratings and remove buttons. -->
 <script lang="ts">
 	import type { Command, ListKind } from '@chummer/engine';
-	import { Button } from '#lib/components/ui/index.ts';
+	import { Button, Input, Sheet } from '#lib/components/ui/index.ts';
 	import type { Editor, PickedRecord } from './editor.svelte.ts';
 	import RecordPicker from './record-picker.svelte';
 	import Stepper from './stepper.svelte';
@@ -31,6 +31,27 @@
 	} = $props();
 	let open = $state(false);
 	const testid = $derived(`items-${kind}`);
+	// A picked record whose bonus asks for a choice (a skill, an attribute or a text), and the answer.
+	let asking = $state<PickedRecord | null>(null);
+	let answer = $state('');
+	function add(r: PickedRecord, choice?: string) {
+		void editor.send([
+			{
+				type: 'addItem',
+				kind,
+				name: r.name,
+				sourceId: r.id,
+				...(choice ? { extra: choice } : {}),
+				...(extra?.() ?? {})
+			}
+		]);
+	}
+	function picked(r: PickedRecord) {
+		const p = r.prompt;
+		if (!p || (p.kind === 'choice' && p.options.length === 1)) return add(r);
+		asking = r;
+		answer = p.kind === 'choice' ? (p.options[0] ?? '') : '';
+	}
 </script>
 
 <section class="space-y-2">
@@ -73,13 +94,38 @@
 	</ul>
 </section>
 
-<RecordPicker
-	bind:open
-	{title}
-	characterId={editor.id}
-	{kind}
-	onpick={(r: PickedRecord) =>
-		void editor.send([
-			{ type: 'addItem', kind, name: r.name, sourceId: r.id, ...(extra?.() ?? {}) }
-		])}
-/>
+<RecordPicker bind:open {title} characterId={editor.id} {kind} onpick={picked} />
+
+<Sheet
+	open={!!asking}
+	onOpenChange={(o) => !o && (asking = null)}
+	title="Choose for {asking?.name ?? ''}"
+>
+	{#if asking?.prompt}
+		{@const p = asking.prompt}
+		<form
+			class="space-y-3"
+			onsubmit={(e) => {
+				e.preventDefault();
+				if (!answer.trim()) return;
+				add(asking!, answer.trim());
+				asking = null;
+			}}
+		>
+			<label class="block space-y-1 text-sm">
+				<span>{p.label}</span>
+				{#if p.kind === 'choice'}
+					<select bind:value={answer} class="h-10 w-full rounded-md border bg-background px-2">
+						{#each p.options as o (o)}<option value={o}>{o}</option>{/each}
+					</select>
+				{:else}
+					<Input bind:value={answer} maxlength={200} list="prompt-suggestions" required />
+					<datalist id="prompt-suggestions">
+						{#each p.suggestions as o (o)}<option value={o}></option>{/each}
+					</datalist>
+				{/if}
+			</label>
+			<Button type="submit" class="w-full" disabled={!answer.trim()}>Add {asking.name}</Button>
+		</form>
+	{/if}
+</Sheet>

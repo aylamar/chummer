@@ -2,10 +2,13 @@
 // Rules records for the pickers: a short summary of each record of one kind, searchable.
 import { ITEM_SOURCES, textOf, type ItemKind, type RulesIndex } from '@chummer/data';
 import {
+	itemPrompt,
 	lifeModuleChoices,
 	lifeModuleNode,
 	lifeModulePrompts,
-	mentorPrompts
+	mentorPrompts,
+	type Character,
+	type ItemPrompt
 } from '@chummer/engine';
 
 export interface RecordSummary {
@@ -21,6 +24,8 @@ export interface RecordSummary {
 	rating?: string;
 	/** Life modules and mentor spirits: what the player chooses when adding it. */
 	prompts?: { label: string; options: string[] }[];
+	/** What the item's bonus asks for when it is added (needs the character). */
+	prompt?: ItemPrompt;
 }
 
 export const PICKER_KINDS = [
@@ -52,8 +57,8 @@ export function listRecords(
 		q?: string;
 		category?: string;
 		limit?: number;
-		/** The character's talents, for the mentor choices it can take. */
-		flags?: { adept?: boolean; magician?: boolean };
+		/** The character, for the choices it can take (mentor bonuses, attributes, skills). */
+		doc?: Character;
 	} = {}
 ): RecordSummary[] {
 	const q = opts.q?.trim().toLowerCase() ?? '';
@@ -95,7 +100,9 @@ export function listRecords(
 				karma: textOf(r.node, 'karma'),
 				avail: textOf(r.node, 'avail'),
 				rating: textOf(r.node, 'rating'),
-				prompts: kind === 'mentorSpirit' ? mentorPrompts(r.node, opts.flags ?? {}) : undefined
+				prompts: kind === 'mentorSpirit' ? mentorPrompts(r.node, opts.doc ?? {}) : undefined,
+				prompt:
+					opts.doc && kind !== 'mentorSpirit' ? itemPrompt(r.node, opts.doc, rules) : undefined
 			});
 		}
 		// A metatype in metatypes.xml hides critters with the same name.

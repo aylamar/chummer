@@ -21,6 +21,7 @@ import {
 import type { Improvement } from './improvement.ts';
 import { lifeModuleChoices, lifeModuleNode, lifeModulePrompts } from './lifemodules.ts';
 import { resolveMentorChoices } from './mentors.ts';
+import { answerPrompt, itemPrompt } from './prompts.ts';
 import { buildSheet, type Sheet } from './sheet.ts';
 
 export class CommandError extends Error {
@@ -548,6 +549,12 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 		page: rec.page || undefined,
 		extra: cmd.extra ? String(cmd.extra).slice(0, 200) : undefined
 	};
+	// The bonus's selection (selectskill, selectattribute, selecttext) is answered by the extra.
+	if (cmd.kind !== 'mentorSpirit') {
+		const answer = answerPrompt(itemPrompt(node, doc, ctx.rules), rec.name, base.extra);
+		if (typeof answer === 'string') throw new CommandError(answer);
+		base.extra = answer.extra;
+	}
 	const location = cmd.location ? String(cmd.location).slice(0, 100) : undefined;
 	switch (cmd.kind) {
 		case 'quality': {

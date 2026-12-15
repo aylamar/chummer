@@ -70,7 +70,7 @@ describe.skipIf(!haveCharacters)('checkBuild', () => {
 			{ type: 'addItem', kind: 'quality', name: 'Combat Paralysis' },
 			{ type: 'addItem', kind: 'quality', name: 'Uncouth' },
 			{ type: 'addItem', kind: 'quality', name: 'Uneducated' },
-			{ type: 'addItem', kind: 'gear', name: 'Fake SIN', rating: 6 }
+			{ type: 'addItem', kind: 'gear', name: 'Fake SIN', rating: 6, extra: 'John Doe' }
 		]);
 		expect(t).toContain('attributes with karma only');
 		expect(t).toContain('skills with karma only');

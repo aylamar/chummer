@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Records of the character's ruleset for the pickers: ?kind=quality&q=ambi&category=Positive
 import { error, json } from '@sveltejs/kit';
+import { parseCharacter } from '@chummer/engine';
 import { getCharacter } from '#lib/server/characters.ts';
 import { db } from '#lib/server/db/index.ts';
 import { listRecords, PICKER_KINDS, type PickerKind } from '#lib/server/records.ts';
@@ -20,7 +21,7 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 			q: url.searchParams.get('q') ?? '',
 			category: url.searchParams.get('category') ?? undefined,
 			limit: 300,
-			flags: row.doc as { adept?: boolean; magician?: boolean }
+			doc: parseCharacter(row.doc)
 		})
 	);
 };

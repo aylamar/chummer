@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Client state of the character builder: sends edit commands to the server, which applies and
 // checks them, and keeps the returned document, sheet and build check.
-import type { AnyCommand, BuildCheck, Character, Sheet, UpgradeCosts } from '@chummer/engine';
+import type {
+	AnyCommand,
+	BuildCheck,
+	Character,
+	ItemPrompt,
+	Sheet,
+	UpgradeCosts
+} from '@chummer/engine';
 
 /** A record from the picker API. */
 export interface PickedRecord {
@@ -15,6 +22,8 @@ export interface PickedRecord {
 	avail?: string;
 	rating?: string;
 	prompts?: { label: string; options: string[] }[];
+	/** What the item's bonus asks for when it is added. */
+	prompt?: ItemPrompt;
 }
 
 export interface EditorState {
