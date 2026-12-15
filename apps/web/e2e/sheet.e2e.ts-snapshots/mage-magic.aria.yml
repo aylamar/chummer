@@ -11,13 +11,13 @@
   - term: Mentor spirit
   - definition: Dolphin
   - heading /Spells\(\d+\)/ [level=3]
-  - group: /Manabolt Combat · M · LOS · I · DV F-3 \d+/
-  - group: /Stunbolt Combat · M · LOS · I · DV F-3 \d+/
-  - group: /Clout Combat · P · LOS · I · DV F-3 \d+/
-  - group: /Improved Invisibility Illusion · P · LOS · S · DV F-1 \d+/
-  - group: /Calm Animal Manipulation · M · LOS · S · DV F-3 \d+/
-  - group: /Animal Sense Detection · M · T · S · DV F-5 \d+/
-  - group: /Mindnet Extended Detection · M · T \(A\) · S · DV F\+1 \d+/
-  - group: /Cure Disease Health · M · T · P · DV F-4 \d+/
-  - group: /Heal Health · M · T · P · DV F-4 \d+/
-  - group: /Fashion Manipulation · P · T \(A\) · P · DV F-1 \d+/
+  - group: /Manabolt Combat · M · LOS · I · DV F-4 \d+/
+  - group: /Stunbolt Combat · M · LOS · I · DV F-4 \d+/
+  - group: /Clout Combat · P · LOS · I · DV F-4 \d+/
+  - group: /Improved Invisibility Illusion · P · LOS · S · DV F-2 \d+/
+  - group: /Calm Animal Manipulation · M · LOS · S · DV F-4 \d+/
+  - group: /Animal Sense Detection · M · T · S · DV F-6 \d+/
+  - group: /Mindnet Extended Detection · M · T \(A\) · S · DV F \d+/
+  - group: /Cure Disease Health · M · T · P · DV F-5 \d+/
+  - group: /Heal Health · M · T · P · DV F-5 \d+/
+  - group: /Fashion Manipulation · P · T \(A\) · P · DV F-2 \d+/
