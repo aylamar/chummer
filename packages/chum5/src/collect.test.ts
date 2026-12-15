@@ -54,7 +54,9 @@ describe.skipIf(!have)('improvements collected from imported documents', () => {
 			};
 			walk(character);
 			const saved = savedImprovements.filter(
-				(i) => ids.has(i.sourceName) && !['Metatype', 'Heritage'].includes(i.source)
+				(i) =>
+					(ids.has(i.sourceName) && !['Metatype', 'Heritage'].includes(i.source)) ||
+					['Initiation', 'Submersion'].includes(i.source)
 			);
 			// Chummer saves limit conditions translated ("Only for Perception (Visual)"); the data has
 			// the language key. Compare them without the condition.

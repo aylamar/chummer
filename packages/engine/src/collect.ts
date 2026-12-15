@@ -6,7 +6,7 @@
 import { childNode, type ItemKind, type RulesIndex, type XmlNodeJson } from '@chummer/data';
 import { createImprovements, type BonusInput } from './bonus.ts';
 import type { Character, Cyberware, Gear } from './character.ts';
-import type { Improvement } from './improvement.ts';
+import { improvement, type Improvement } from './improvement.ts';
 import { lifeModuleNode } from './lifemodules.ts';
 import type { ImprovementSource } from './improvement-types.ts';
 import './handlers/index.ts';
@@ -118,5 +118,36 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 		for (const a of w.accessories)
 			if (a.equipped) run('accessory', 'WeaponAccessory', a, a.rating || 1, a.wirelessOn);
 	for (const g of doc.gear) gear(g);
+	// Port of Character.InitiateGrade and SubmersionGrade setters: each grade raises the MAG (and
+	// MAGAdept) or RES maximum by one.
+	const grade = (techno: boolean) =>
+		Math.max(
+			0,
+			...doc.initiationGrades.filter((g) => g.technomancer === techno).map((g) => g.grade)
+		);
+	const initiate = grade(false);
+	for (const name of initiate ? ['MAG', 'MAGAdept'] : [])
+		improvements.push(
+			improvement({
+				type: 'Attribute',
+				source: 'Initiation',
+				sourceName: '',
+				improvedName: name,
+				max: 1,
+				rating: initiate
+			})
+		);
+	const submersion = grade(true);
+	if (submersion)
+		improvements.push(
+			improvement({
+				type: 'Attribute',
+				source: 'Submersion',
+				sourceName: '',
+				improvedName: 'RES',
+				max: 1,
+				rating: submersion
+			})
+		);
 	return { improvements, warnings };
 }

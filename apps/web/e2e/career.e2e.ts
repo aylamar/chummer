@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// M8 career mode: log karma, spend it, undo it, and buy gear with nuyen on a phone.
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test } from '@playwright/test';
+import { ADMIN, CHARACTERS_DIR, login } from './helpers.ts';
+
+test.skip(!existsSync(CHARACTERS_DIR), 'Run pnpm fixtures to get the sample characters');
+test.skip(({ isMobile }) => !isMobile, 'Career mode is tested on the phone');
+
+test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	await page.goto('/characters');
+	await page
+		.getByLabel('.chum5 or .chum5lz files')
+		.setInputFiles(join(CHARACTERS_DIR, 'Glessner.chum5'));
+	await page.getByRole('button', { name: 'Import' }).click();
+	const results = page.getByTestId('import-results');
+	await expect(results).toContainText('from Glessner.chum5', { timeout: 60_000 });
+	await results.getByRole('link').first().click();
+	await page.getByRole('link', { name: 'Karma, nuyen and advancement' }).click();
+	await expect(page).toHaveURL(/\/career$/);
+
+	const karma = page.getByTestId('karma');
+	const nuyen = page.getByTestId('nuyen');
+	await expect(karma).toHaveText('11');
+	await expect(nuyen).toHaveText('8,855¥');
+
+	await page.getByRole('tab', { name: 'Log' }).click();
+	await page.getByLabel('Amount').fill('40');
+	await page.getByLabel('Reason').fill('Milk run');
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(karma).toHaveText('51');
+
+	await page.getByRole('tab', { name: 'Advance' }).click();
+	const raise = page.getByRole('button', { name: 'Raise WIL' });
+	const cost = Number((await raise.textContent())!.match(/for (\d+)/)![1]);
+	await raise.click();
+	expect(cost).toBe(30);
+	await expect(karma).toHaveText(String(51 - cost));
+
+	await page.getByRole('tab', { name: 'Log' }).click();
+	await page.getByRole('button', { name: 'Undo Improve WIL' }).click();
+	await expect(karma).toHaveText('51');
+
+	await page.getByRole('tab', { name: 'Buy' }).click();
+	await page.getByRole('button', { name: 'Buy armor' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('textbox').fill('Armor Vest');
+	await dialog
+		.getByRole('button', { name: /^Armor Vest/ })
+		.first()
+		.click();
+	await expect(nuyen).toHaveText('8,355¥');
+	await page.getByRole('tab', { name: 'Log' }).click();
+	await expect(page.getByTestId('expense-log')).toContainText('Purchased Armor Vest');
+});

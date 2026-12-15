@@ -1,0 +1,331 @@
+<!-- Career mode: spend karma and nuyen, initiate, and keep the expense log with undo. -->
+<script lang="ts">
+	import type { ListKind } from '@chummer/engine';
+	import { Alert, Button, Input } from '#lib/components/ui/index.ts';
+	import { cn } from '#lib/utils.ts';
+	import { Editor, type EditorState, type PickedRecord } from '../build/editor.svelte.ts';
+	import RecordPicker from '../build/record-picker.svelte';
+
+	let { initial }: { initial: EditorState } = $props();
+	// svelte-ignore state_referenced_locally
+	const editor = new Editor(initial);
+	const doc = $derived(editor.doc);
+	const sheet = $derived(editor.sheet);
+	const career = $derived(editor.career);
+	const costs = $derived(career?.costs);
+	const awakened = $derived(doc.magEnabled || doc.resEnabled);
+	const tabs = $derived(['Advance', ...(awakened ? ['Magic'] : []), 'Buy', 'Log']);
+	let tab = $state('Advance');
+	const nuyen = (n: number) => `${n.toLocaleString('en-US')}¥`;
+
+	let pickSkill = $state(false);
+	let pickSpell = $state(false);
+	let buyKind = $state<ListKind | null>(null);
+	let buyOpen = $state(false);
+	const BUY: { kind: ListKind; label: string }[] = [
+		{ kind: 'weapon', label: 'Weapon' },
+		{ kind: 'armor', label: 'Armor' },
+		{ kind: 'gear', label: 'Gear' },
+		{ kind: 'cyberware', label: 'Cyberware' },
+		{ kind: 'bioware', label: 'Bioware' },
+		{ kind: 'vehicle', label: 'Vehicle' },
+		{ kind: 'lifestyle', label: 'Lifestyle' }
+	];
+
+	let initiation = $state({ group: false, ordeal: false, schooling: false });
+	let amount = $state('');
+	let reason = $state('');
+	let kind = $state<'Karma' | 'Nuyen'>('Karma');
+	const log = $derived(doc.expenses.map((e, index) => ({ ...e, index })).reverse());
+	const technomancer = $derived(doc.resEnabled && !doc.magEnabled);
+</script>
+
+<div class="space-y-4" aria-busy={editor.busy}>
+	{#if career}
+		<div
+			class="sticky top-0 z-20 -mx-4 flex gap-4 border-b bg-background/95 px-4 py-2 backdrop-blur"
+			data-testid="balances"
+		>
+			<span>
+				<span class="text-xs text-muted-foreground">Karma</span>
+				<span class="font-semibold tabular-nums" data-testid="karma">{career.balances.karma}</span>
+			</span>
+			<span>
+				<span class="text-xs text-muted-foreground">Nuyen</span>
+				<span class="font-semibold tabular-nums" data-testid="nuyen">
+					{nuyen(career.balances.nuyen)}
+				</span>
+			</span>
+			<span class="self-center text-xs text-muted-foreground">
+				{career.balances.karmaEarned} karma earned
+			</span>
+		</div>
+	{/if}
+
+	<div role="tablist" aria-label="Career" class="-mx-4 flex gap-1 overflow-x-auto px-4">
+		{#each tabs as t (t)}
+			<button
+				role="tab"
+				type="button"
+				aria-selected={tab === t}
+				class={cn(
+					'h-9 shrink-0 rounded-md px-3 text-sm font-medium',
+					tab === t ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'
+				)}
+				onclick={() => (tab = t)}
+			>
+				{t}
+			</button>
+		{/each}
+	</div>
+
+	{#if editor.error}
+		<Alert>
+			<p>{editor.error}</p>
+			{#if editor.conflict}
+				<Button size="sm" variant="outline" class="mt-2" onclick={() => location.reload()}>
+					Reload
+				</Button>
+			{/if}
+		</Alert>
+	{/if}
+
+	<div role="tabpanel" aria-label={tab}>
+		{#if tab === 'Advance' && costs}
+			<div class="space-y-6">
+				<section>
+					<h3 class="mb-1 font-semibold">Attributes</h3>
+					<ul class="divide-y">
+						{#each [...sheet.attributes, ...sheet.specialAttributes] as a (a.abbrev)}
+							{@const cost = costs.attributes[a.abbrev] ?? -1}
+							<li class="flex items-center justify-between gap-2 py-1.5">
+								<span>
+									<span class="font-medium">{a.abbrev}</span>
+									<span class="text-sm text-muted-foreground">{a.value} of {a.totalMaximum}</span>
+								</span>
+								<Button
+									size="sm"
+									variant="outline"
+									type="button"
+									aria-label="Raise {a.abbrev}"
+									disabled={cost < 0 || cost > (career?.balances.karma ?? 0) || editor.busy}
+									onclick={() =>
+										void editor.send([{ type: 'improveAttribute', abbrev: a.abbrev as never }])}
+								>
+									{cost < 0 ? 'Max' : `+1 for ${cost}`}
+								</Button>
+							</li>
+						{/each}
+					</ul>
+				</section>
+				<section>
+					<div class="mb-1 flex items-center justify-between">
+						<h3 class="font-semibold">Skills</h3>
+						<Button size="sm" variant="outline" type="button" onclick={() => (pickSkill = true)}>
+							Learn skill
+						</Button>
+					</div>
+					<ul class="divide-y">
+						{#each sheet.skills.filter((s) => s.rating > 0) as s (s.id)}
+							{@const cost = costs.skills[s.name] ?? -1}
+							<li class="flex items-center justify-between gap-2 py-1.5">
+								<span>
+									<span class="font-medium">{s.name}</span>
+									<span class="text-sm text-muted-foreground">{s.rating}</span>
+								</span>
+								<Button
+									size="sm"
+									variant="outline"
+									type="button"
+									aria-label="Raise {s.name}"
+									disabled={cost < 0 || cost > (career?.balances.karma ?? 0) || editor.busy}
+									onclick={() => void editor.send([{ type: 'improveSkill', name: s.name }])}
+								>
+									{cost < 0 ? 'Max' : `+1 for ${cost}`}
+								</Button>
+							</li>
+						{/each}
+						{#each sheet.knowledgeSkills as s (s.id)}
+							{@const cost = costs.knowledgeSkills[s.id] ?? -1}
+							<li class="flex items-center justify-between gap-2 py-1.5">
+								<span>
+									<span class="font-medium">{s.name}</span>
+									<span class="text-sm text-muted-foreground">
+										{s.native ? 'Native' : s.rating}
+									</span>
+								</span>
+								{#if !s.native}
+									<Button
+										size="sm"
+										variant="outline"
+										type="button"
+										aria-label="Raise {s.name}"
+										disabled={cost < 0 || cost > (career?.balances.karma ?? 0) || editor.busy}
+										onclick={() => void editor.send([{ type: 'improveKnowledgeSkill', id: s.id }])}
+									>
+										{cost < 0 ? 'Max' : `+1 for ${cost}`}
+									</Button>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+				</section>
+			</div>
+		{:else if tab === 'Magic' && costs}
+			<div class="space-y-6">
+				<section class="space-y-2">
+					<h3 class="font-semibold">{technomancer ? 'Submersion' : 'Initiation'}</h3>
+					<p class="text-sm" data-testid="grade">
+						Grade {doc.initiationGrades.length}
+					</p>
+					<div class="flex flex-wrap gap-4 text-sm">
+						<label class="flex items-center gap-2">
+							<input type="checkbox" bind:checked={initiation.group} /> Group
+						</label>
+						<label class="flex items-center gap-2">
+							<input type="checkbox" bind:checked={initiation.ordeal} /> Ordeal
+						</label>
+						<label class="flex items-center gap-2">
+							<input type="checkbox" bind:checked={initiation.schooling} /> Schooling
+						</label>
+					</div>
+					<Button
+						type="button"
+						disabled={editor.busy}
+						onclick={() => void editor.send([{ type: 'initiate', ...initiation }])}
+					>
+						{technomancer ? 'Submerge' : 'Initiate'} (about {costs.initiation} karma before discounts)
+					</Button>
+				</section>
+				{#if doc.magician || doc.technomancer}
+					<section class="space-y-2">
+						<div class="flex items-center justify-between">
+							<h3 class="font-semibold">{doc.magician ? 'Spells' : 'Complex forms'}</h3>
+							<Button size="sm" variant="outline" type="button" onclick={() => (pickSpell = true)}>
+								{doc.magician
+									? `Learn spell (${costs.spell})`
+									: `Learn form (${costs.complexForm})`}
+							</Button>
+						</div>
+						<ul class="divide-y text-sm" data-testid="known-spells">
+							{#each doc.magician ? doc.spells : doc.complexForms as s (s.id)}
+								<li class="py-1.5">{s.name}</li>
+							{/each}
+						</ul>
+					</section>
+				{/if}
+			</div>
+		{:else if tab === 'Buy'}
+			<div class="grid grid-cols-2 gap-2">
+				{#each BUY as b (b.kind)}
+					<Button
+						variant="outline"
+						type="button"
+						onclick={() => {
+							buyKind = b.kind;
+							buyOpen = true;
+						}}
+					>
+						Buy {b.label.toLowerCase()}
+					</Button>
+				{/each}
+			</div>
+		{:else if tab === 'Log'}
+			<div class="space-y-4">
+				<form
+					class="flex flex-wrap items-end gap-2"
+					onsubmit={(e) => {
+						e.preventDefault();
+						void editor
+							.send([{ type: 'addExpense', kind, amount: Number(amount), reason }])
+							.then((ok) => {
+								if (ok) amount = reason = '';
+							});
+					}}
+				>
+					<select
+						bind:value={kind}
+						aria-label="Kind"
+						class="h-10 rounded-md border bg-background px-2"
+					>
+						<option value="Karma">Karma</option>
+						<option value="Nuyen">Nuyen</option>
+					</select>
+					<Input
+						bind:value={amount}
+						inputmode="decimal"
+						placeholder="Amount, e.g. 5 or -200"
+						aria-label="Amount"
+						class="w-32"
+					/>
+					<Input
+						bind:value={reason}
+						placeholder="Reason"
+						aria-label="Reason"
+						class="min-w-32 flex-1"
+					/>
+					<Button type="submit" disabled={editor.busy}>Add</Button>
+				</form>
+				<ul class="divide-y" data-testid="expense-log">
+					{#each log as e (e.index)}
+						<li class="flex items-center justify-between gap-2 py-1.5 text-sm">
+							<span class="min-w-0 flex-1">
+								<span class="block">{e.reason || (e.amount > 0 ? 'Gain' : 'Spend')}</span>
+								<span class="block text-xs text-muted-foreground">{e.date.slice(0, 10)}</span>
+							</span>
+							<span class={cn('tabular-nums', e.amount < 0 && 'text-destructive')}>
+								{e.amount > 0 ? '+' : ''}{e.type === 'Nuyen'
+									? nuyen(e.amount)
+									: `${e.amount} karma`}
+							</span>
+							{#if e.undo}
+								<Button
+									size="sm"
+									variant="ghost"
+									type="button"
+									aria-label="Undo {e.reason}"
+									disabled={editor.busy}
+									onclick={() => void editor.send([{ type: 'undoExpense', index: e.index }])}
+								>
+									Undo
+								</Button>
+							{/if}
+						</li>
+					{:else}
+						<li class="py-2 text-sm text-muted-foreground">No entries yet.</li>
+					{/each}
+				</ul>
+			</div>
+		{/if}
+	</div>
+</div>
+
+<RecordPicker
+	bind:open={pickSkill}
+	title="Skill"
+	characterId={editor.id}
+	kind="skill"
+	onpick={(r: PickedRecord) => void editor.send([{ type: 'improveSkill', name: r.name }])}
+/>
+<RecordPicker
+	bind:open={pickSpell}
+	title={doc.magician ? 'Spell' : 'Complex form'}
+	characterId={editor.id}
+	kind={doc.magician ? 'spell' : 'complexForm'}
+	onpick={(r: PickedRecord) =>
+		void editor.send([
+			{ type: doc.magician ? 'learnSpell' : 'learnComplexForm', name: r.name, sourceId: r.id }
+		])}
+/>
+{#if buyKind}
+	<RecordPicker
+		bind:open={buyOpen}
+		title="Buy {buyKind}"
+		characterId={editor.id}
+		kind={buyKind}
+		onpick={(r: PickedRecord) =>
+			void editor.send([
+				{ type: 'buy', item: { type: 'addItem', kind: buyKind!, name: r.name, sourceId: r.id } }
+			])}
+	/>
+{/if}

@@ -16,5 +16,6 @@ export * from './essence.ts';
 export * from './sheet.ts';
 export * from './collect.ts';
 export * from './lifemodules.ts';
+export * from './career.ts';
 export * from './build.ts';
 export * from './commands.ts';

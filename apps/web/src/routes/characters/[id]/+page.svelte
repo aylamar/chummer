@@ -27,6 +27,13 @@
 			· {c.buildMethod}
 			{#if s.alias && s.alias !== c.name}· “{s.alias}”{/if}
 		</p>
+		{#if c.career && c.mine}
+			<p class="mt-2">
+				<a href="/characters/{c.id}/career" class="text-primary underline">
+					Karma, nuyen and advancement
+				</a>
+			</p>
+		{/if}
 		{#if !c.career && c.mine}
 			<p class="mt-2">
 				<a href="/characters/{c.id}/build" class="text-primary underline">Continue building</a>

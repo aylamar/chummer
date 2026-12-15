@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
-import type { Command } from '@chummer/engine';
+import type { Character, Command, Improvement } from '@chummer/engine';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as schema from './db/schema.ts';
 import { createTestDb, type TestDb } from './db/test-db.ts';
@@ -12,7 +12,7 @@ import { listRecords } from './records.ts';
 import { importPackUpload } from './rules/packs.ts';
 import { createRuleset } from './rules/rulesets.ts';
 import { PackStorage } from './rules/storage.ts';
-import { rulesFor } from './sheets.ts';
+import { mergeImprovements, rulesFor } from './sheets.ts';
 import { getCharacter } from './characters.ts';
 
 const limits = (min: number, max: number) =>
@@ -172,6 +172,42 @@ describe('creating and editing characters', () => {
 			}),
 			400
 		);
+		// Career mode: the leftover karma (up to 7) starts the log, and karma buys attributes.
+		expect(done.career?.balances.karma).toBe(7);
+		const run = await editCharacter(t.db, storage, alice, id, {
+			version: 2,
+			commands: [
+				{ type: 'addExpense', kind: 'Karma', amount: 20, reason: 'Run' },
+				{ type: 'improveAttribute', abbrev: 'BOD' }
+			]
+		});
+		expect(run.career?.balances.karma).toBe(27 - 10);
+		expect(run.doc.attributes.BOD?.karma).toBe(1);
+		await fails(
+			editCharacter(t.db, storage, alice, id, { version: 3, commands: [], finish: true }),
+			400
+		);
+	});
+
+	it('merges saved improvements with those of items added after an import', () => {
+		const doc = { gear: [{ id: 'aaaaaaaa-0000-4000-8000-000000000001' }, { id: 'new-item' }] };
+		const imp = (sourceName: string) =>
+			({ sourceName, type: 'Text', improvedName: sourceName }) as unknown as Improvement;
+		const gone = 'bbbbbbbb-0000-4000-8000-000000000002';
+		const merged = mergeImprovements(
+			[imp('aaaaaaaa-0000-4000-8000-000000000001'), imp(gone), imp('Metatype')],
+			[imp('aaaaaaaa-0000-4000-8000-000000000001'), imp('new-item')],
+			doc as unknown as Character,
+			new Set(['aaaaaaaa-0000-4000-8000-000000000001', gone])
+		);
+		expect(merged.map((i) => i.sourceName)).toEqual([
+			'aaaaaaaa-0000-4000-8000-000000000001',
+			'Metatype',
+			'new-item'
+		]);
+		expect(
+			mergeImprovements([], [imp('new-item')], doc as unknown as Character, new Set())
+		).toEqual([]);
 	});
 
 	it('lists records for pickers, hiding hidden ones', async () => {

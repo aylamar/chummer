@@ -1,0 +1,18 @@
+<script lang="ts">
+	import CareerView from '#lib/components/career/career-view.svelte';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+</script>
+
+<svelte:head><title>Career · {data.state.doc.identity.name} · Chummer Web</title></svelte:head>
+
+<div class="space-y-4">
+	<div class="flex items-center justify-between gap-3">
+		<h1 class="truncate text-2xl font-semibold">{data.state.doc.identity.name || 'Runner'}</h1>
+		<a class="text-sm underline" href="/characters/{data.state.id}">Sheet</a>
+	</div>
+	{#key data.state.id}
+		<CareerView initial={data.state} />
+	{/key}
+</div>

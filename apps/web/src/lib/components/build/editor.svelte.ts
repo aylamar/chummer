@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Client state of the character builder: sends edit commands to the server, which applies and
 // checks them, and keeps the returned document, sheet and build check.
-import type { BuildCheck, Character, Command, Sheet } from '@chummer/engine';
+import type { AnyCommand, BuildCheck, Character, Sheet, UpgradeCosts } from '@chummer/engine';
 
 /** A record from the picker API. */
 export interface PickedRecord {
@@ -22,6 +22,10 @@ export interface EditorState {
 	doc: Character;
 	sheet: Sheet;
 	build: BuildCheck | null;
+	career: {
+		balances: { karma: number; nuyen: number; karmaEarned: number };
+		costs: UpgradeCosts;
+	} | null;
 }
 
 export class Editor {
@@ -30,6 +34,7 @@ export class Editor {
 	doc = $state() as Character;
 	sheet = $state() as Sheet;
 	build = $state<BuildCheck | null>(null);
+	career = $state<EditorState['career']>(null);
 	busy = $state(false);
 	error = $state('');
 	problems = $state<string[]>([]);
@@ -42,10 +47,11 @@ export class Editor {
 		this.doc = initial.doc;
 		this.sheet = initial.sheet;
 		this.build = initial.build;
+		this.career = initial.career;
 	}
 
 	/** Send commands; resolves true when saved. Calls are queued so versions stay in order. */
-	send(commands: Command[], finish = false): Promise<boolean> {
+	send(commands: AnyCommand[], finish = false): Promise<boolean> {
 		const run = async () => {
 			this.busy = true;
 			this.error = '';
@@ -70,6 +76,7 @@ export class Editor {
 				this.doc = body.doc!;
 				this.sheet = body.sheet!;
 				this.build = body.build ?? null;
+				this.career = body.career ?? null;
 				return true;
 			} catch {
 				this.error = 'The server could not be reached. Check your connection and try again.';

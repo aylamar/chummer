@@ -87,7 +87,8 @@ export async function importCharacters(
 				fileName: file.name,
 				file: Buffer.from(file.bytes),
 				appVersion: result.report.appVersion || null,
-				report: result.report,
+				// The item ids at import tell later edits which items are new (see improvementsFor).
+				report: { ...result.report, itemIds: [...itemIds(c)] },
 				savedImprovements: result.savedImprovements
 			});
 			await tx.insert(schema.auditLog).values({
@@ -101,6 +102,21 @@ export async function importCharacters(
 		out.push({ ok: true, fileName: file.name, id, name, report: result.report });
 	}
 	return out;
+}
+
+/** Every instance id in a character document, lower case. */
+export function itemIds(doc: unknown): Set<string> {
+	const ids = new Set<string>();
+	const walk = (v: unknown) => {
+		if (Array.isArray(v)) for (const x of v) walk(x);
+		else if (v && typeof v === 'object') {
+			const id = (v as { id?: unknown }).id;
+			if (typeof id === 'string') ids.add(id.toLowerCase());
+			for (const x of Object.values(v)) walk(x);
+		}
+	};
+	walk(doc);
+	return ids;
 }
 
 export interface CharacterListItem {

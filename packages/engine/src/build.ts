@@ -33,6 +33,10 @@ export interface KarmaCosts {
 	newComplexForm: number;
 	contact: number;
 	nuyenPerKarma: number;
+	initiation: number;
+	initiationFlat: number;
+	/** Most karma left over at creation that carries into career mode. */
+	carryover: number;
 }
 
 export interface BuildSettings {
@@ -66,7 +70,10 @@ const DEFAULT_KARMA: KarmaCosts = {
 	spell: 5,
 	newComplexForm: 4,
 	contact: 1,
-	nuyenPerKarma: 2000
+	nuyenPerKarma: 2000,
+	initiation: 3,
+	initiationFlat: 10,
+	carryover: 7
 };
 
 const SETTINGS_FOR_METHOD: Record<Character['buildMethod'], string> = {
@@ -117,7 +124,10 @@ export function buildSettings(doc: Character, rules: RulesIndex): BuildSettings 
 			spell: kc('karmaspell', DEFAULT_KARMA.spell),
 			newComplexForm: kc('karmanewcomplexform', DEFAULT_KARMA.newComplexForm),
 			contact: kc('karmacontact', DEFAULT_KARMA.contact),
-			nuyenPerKarma: numberOf(n, 'nuyenperbpwftm', DEFAULT_KARMA.nuyenPerKarma)
+			nuyenPerKarma: numberOf(n, 'nuyenperbpwftm', DEFAULT_KARMA.nuyenPerKarma),
+			initiation: kc('karmainitiation', DEFAULT_KARMA.initiation),
+			initiationFlat: kc('karmainitiationflat', DEFAULT_KARMA.initiationFlat),
+			carryover: kc('karmacarryover', DEFAULT_KARMA.carryover)
 		}
 	};
 }
@@ -455,57 +465,13 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 			/* unreadable availability: not checked */
 		}
 	};
-	const cost = (
-		kind: ItemKind,
-		it: { name: string; sourceId?: string; snapshot?: unknown },
-		rating: number
-	) => {
-		const node = record(kind, it);
-		checkAvail(it.name, node, rating);
-		return num(textOf(node, 'cost'), rating);
-	};
-	let nuyen = 0;
-	const gear = (g: Gear) => {
-		// <costfor> is how many units the cost buys (ammunition comes in boxes of 10).
-		const per = numberOf(record('gear', g), 'costfor', 1) || 1;
-		if (!g.includedInParent) nuyen += (cost('gear', g, g.rating) * g.qty) / per;
-		for (const c of g.children) gear(c);
-	};
-	const gradeCost = (w: Cyberware) => {
-		const g = rules.find(w.kind === 'Bioware' ? 'biowareGrade' : 'cyberwareGrade', '', w.grade);
-		if (settings.bannedGrades.includes(w.grade))
-			problems.push(`${w.grade} is not allowed at creation (${w.name}).`);
-		return g ? numberOf(g.node, 'cost', 1) : 1;
-	};
-	const ware = (w: Cyberware, multiplier = gradeCost(w)) => {
-		if (!w.includedInParent)
-			nuyen += cost(w.kind === 'Bioware' ? 'bioware' : 'cyberware', w, w.rating) * multiplier;
-		for (const c of w.children) ware(c, multiplier);
-		for (const g of w.gear) gear(g);
-	};
-	const weapon = (w: Weapon) => {
-		if (!w.includedInParent) nuyen += cost('weapon', w, 0);
-		for (const a of w.accessories) if (!a.includedInParent) nuyen += cost('accessory', a, a.rating);
-		for (const u of w.underbarrel) weapon(u);
-	};
-	for (const g of doc.gear) gear(g);
-	for (const w of doc.cyberware) ware(w);
-	for (const w of doc.weapons) weapon(w);
-	for (const a of doc.armor) {
-		nuyen += cost('armor', a, a.rating);
-		for (const m of a.mods) if (!m.includedInParent) nuyen += cost('armorMod', m, m.rating);
-		for (const g of a.gear) gear(g);
-	}
-	for (const v of doc.vehicles) {
-		nuyen += cost('vehicle', v, 0);
-		for (const m of v.mods) if (!m.includedInParent) nuyen += cost('vehicleMod', m, m.rating);
-		for (const w of v.weapons) weapon(w);
-		for (const g of v.gear) gear(g);
-	}
-	for (const l of doc.lifestyles) {
-		const node = record('lifestyle', { name: l.baseLifestyle || l.name });
-		nuyen += num(textOf(node, 'cost')) * l.months;
-	}
+	const nuyen = nuyenOfItems(doc, rules, {
+		onRecord: checkAvail,
+		onGrade: (w) => {
+			if (settings.bannedGrades.includes(w.grade))
+				problems.push(`${w.grade} is not allowed at creation (${w.name}).`);
+		}
+	});
 	if (tooRare.length)
 		problems.push(
 			`Availability above ${settings.availability} at creation: ${[...new Set(tooRare)].join(', ')}.`
@@ -557,4 +523,73 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 			problems.push(`Karma: ${pools.karma.used} used of ${pools.karma.available}.`);
 	}
 	return { settings, pools, karmaSpent, problems };
+}
+
+/**
+ * Nuyen cost of every item the character owns: gear (by <costfor> units), ware times its grade's
+ * cost multiplier, weapons and accessories, armor and mods, vehicles and mods, and lifestyle months.
+ * Items included in their parent cost nothing.
+ */
+export function nuyenOfItems(
+	doc: Character,
+	rules: RulesIndex,
+	hooks: {
+		onRecord?: (name: string, node: XmlNodeJson | undefined, rating: number) => void;
+		onGrade?: (w: Cyberware) => void;
+	} = {}
+): number {
+	const record = (kind: ItemKind, it: { sourceId?: string; name: string; snapshot?: unknown }) =>
+		(rules.find(kind, it.sourceId ?? '', it.name)?.node ??
+			(it.snapshot as XmlNodeJson | undefined)) as XmlNodeJson | undefined;
+	const cost = (
+		kind: ItemKind,
+		it: { name: string; sourceId?: string; snapshot?: unknown },
+		rating: number
+	) => {
+		const node = record(kind, it);
+		hooks.onRecord?.(it.name, node, rating);
+		return num(textOf(node, 'cost'), rating);
+	};
+	let nuyen = 0;
+	const gear = (g: Gear) => {
+		// <costfor> is how many units the cost buys (ammunition comes in boxes of 10).
+		const per = numberOf(record('gear', g), 'costfor', 1) || 1;
+		if (!g.includedInParent) nuyen += (cost('gear', g, g.rating) * g.qty) / per;
+		for (const c of g.children) gear(c);
+	};
+	const gradeCost = (w: Cyberware) => {
+		const g = rules.find(w.kind === 'Bioware' ? 'biowareGrade' : 'cyberwareGrade', '', w.grade);
+		hooks.onGrade?.(w);
+		return g ? numberOf(g.node, 'cost', 1) : 1;
+	};
+	const ware = (w: Cyberware, multiplier = gradeCost(w)) => {
+		if (!w.includedInParent)
+			nuyen += cost(w.kind === 'Bioware' ? 'bioware' : 'cyberware', w, w.rating) * multiplier;
+		for (const c of w.children) ware(c, multiplier);
+		for (const g of w.gear) gear(g);
+	};
+	const weapon = (w: Weapon) => {
+		if (!w.includedInParent) nuyen += cost('weapon', w, 0);
+		for (const a of w.accessories) if (!a.includedInParent) nuyen += cost('accessory', a, a.rating);
+		for (const u of w.underbarrel) weapon(u);
+	};
+	for (const g of doc.gear) gear(g);
+	for (const w of doc.cyberware) ware(w);
+	for (const w of doc.weapons) weapon(w);
+	for (const a of doc.armor) {
+		nuyen += cost('armor', a, a.rating);
+		for (const m of a.mods) if (!m.includedInParent) nuyen += cost('armorMod', m, m.rating);
+		for (const g of a.gear) gear(g);
+	}
+	for (const v of doc.vehicles) {
+		nuyen += cost('vehicle', v, 0);
+		for (const m of v.mods) if (!m.includedInParent) nuyen += cost('vehicleMod', m, m.rating);
+		for (const w of v.weapons) weapon(w);
+		for (const g of v.gear) gear(g);
+	}
+	for (const l of doc.lifestyles) {
+		const node = record('lifestyle', { name: l.baseLifestyle || l.name });
+		nuyen += num(textOf(node, 'cost')) * l.months;
+	}
+	return nuyen;
 }

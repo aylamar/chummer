@@ -11,7 +11,7 @@ import {
 	type Improvement,
 	type Sheet
 } from '@chummer/engine';
-import { getCharacter, type CharacterRow, type Viewer } from './characters.ts';
+import { getCharacter, itemIds, type CharacterRow, type Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import { compileRulesetById, loadBundle } from './rules/rulesets.ts';
 import type { PackStorage } from './rules/storage.ts';
@@ -36,7 +36,9 @@ export async function rulesFor(
 
 /**
  * Improvements for the sheet. Imported characters use the ones Chummer saved, the record of
- * truth until the engine collects every bonus itself; characters made here collect them.
+ * truth until the engine collects every bonus itself; characters made here collect them. After
+ * an imported character is edited, saved improvements of items that are gone are dropped and items
+ * added since the import get the engine's improvements.
  */
 export async function improvementsFor(
 	db: AppDb,
@@ -45,13 +47,38 @@ export async function improvementsFor(
 	rules: RulesIndex
 ): Promise<Improvement[]> {
 	const [row] = await db
-		.select({ saved: schema.characterImports.savedImprovements })
+		.select({
+			saved: schema.characterImports.savedImprovements,
+			report: schema.characterImports.report
+		})
 		.from(schema.characterImports)
 		.where(eq(schema.characterImports.characterId, characterId))
 		.orderBy(desc(schema.characterImports.importedAt))
 		.limit(1);
-	if (row) return row.saved as Improvement[];
-	return collectImprovements(doc, rules).improvements;
+	const collected = collectImprovements(doc, rules).improvements;
+	if (!row) return collected;
+	const imported = (row.report as { itemIds?: string[] }).itemIds;
+	return mergeImprovements(row.saved as Improvement[], collected, doc, new Set(imported ?? []));
+}
+
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Saved improvements of items still owned, plus the engine's improvements of items added since the
+ * import (ids not in `imported`). Without the import's ids, nothing is added.
+ */
+export function mergeImprovements(
+	saved: Improvement[],
+	collected: Improvement[],
+	doc: Character,
+	imported: Set<string>
+): Improvement[] {
+	const ids = itemIds(doc);
+	const added = (id: string) => imported.size > 0 && ids.has(id) && !imported.has(id);
+	return [
+		...saved.filter((i) => !GUID.test(i.sourceName) || ids.has(i.sourceName.toLowerCase())),
+		...collected.filter((i) => added(i.sourceName.toLowerCase()))
+	];
 }
 
 /** Build the sheet of a character row. The caller checks access. */

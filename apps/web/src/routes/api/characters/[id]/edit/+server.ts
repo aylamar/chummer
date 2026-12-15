@@ -21,7 +21,13 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 			commands: (body.commands ?? []) as never,
 			finish: body.finish === true
 		});
-		return json({ version: r.version, doc: r.doc, sheet: r.sheet, build: r.build });
+		return json({
+			version: r.version,
+			doc: r.doc,
+			sheet: r.sheet,
+			build: r.build,
+			career: r.career
+		});
 	} catch (e) {
 		if (e instanceof EditError)
 			return json({ message: e.message, problems: e.problems }, { status: e.status });

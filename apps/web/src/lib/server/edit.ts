@@ -4,8 +4,15 @@
 // that break hard rules, and saves only if nobody saved in between (optimistic locking).
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
+import type { RulesIndex } from '@chummer/data';
 import {
+	applyCareerCommands,
 	applyCommands,
+	balances,
+	startCareer,
+	upgradeCosts,
+	type AnyCommand,
+	type UpgradeCosts,
 	BUILD_METHODS,
 	buildSheet,
 	checkBuild,
@@ -35,13 +42,23 @@ export class EditError extends Error {
 	}
 }
 
+export interface CareerState {
+	balances: ReturnType<typeof balances>;
+	costs: UpgradeCosts;
+}
+
 export interface EditResult {
 	id: string;
 	version: number;
 	doc: Character;
 	sheet: Sheet;
 	build: BuildCheck | null;
+	/** Karma and nuyen left and upgrade costs, once the character is in career mode. */
+	career: CareerState | null;
 }
+
+const careerState = (doc: Character, sheet: Sheet, rules: RulesIndex): CareerState | null =>
+	doc.created ? { balances: balances(doc), costs: upgradeCosts(doc, sheet, rules) } : null;
 
 /** Start a new character in creation mode. */
 export async function createCharacter(
@@ -100,7 +117,8 @@ export async function loadForEdit(
 		version: row.version,
 		doc,
 		sheet,
-		build: doc.created ? null : checkBuild(doc, { rules, improvements, sheet })
+		build: doc.created ? null : checkBuild(doc, { rules, improvements, sheet }),
+		career: careerState(doc, sheet, rules)
 	};
 }
 
@@ -113,7 +131,7 @@ export async function editCharacter(
 	storage: PackStorage,
 	viewer: Viewer,
 	id: string,
-	opts: { version: number; commands: Command[]; finish?: boolean }
+	opts: { version: number; commands: AnyCommand[]; finish?: boolean }
 ): Promise<EditResult> {
 	const row = await getCharacter(db, viewer, id);
 	if (!row) throw new EditError('Character not found.', 404);
@@ -122,12 +140,14 @@ export async function editCharacter(
 	if (!Array.isArray(opts.commands) || opts.commands.length > 200)
 		throw new EditError('Send up to 200 commands at a time.', 400);
 	const before = parseCharacter(row.doc);
-	if (before.created && opts.commands.length)
-		throw new EditError('Career mode editing is not available yet.', 400);
+	if (before.created && opts.finish) throw new EditError('The character is already finished.', 400);
 	const rules = await rulesFor(db, storage, row);
 	let doc: Character;
 	try {
-		doc = applyCommands(before, opts.commands, { rules, newId: randomUUID });
+		const ctx = { rules, newId: randomUUID };
+		doc = before.created
+			? applyCareerCommands(before, opts.commands, ctx)
+			: applyCommands(before, opts.commands as Command[], ctx);
 	} catch (e) {
 		if (e instanceof CommandError) throw new EditError(e.message, 400);
 		throw e;
@@ -136,11 +156,13 @@ export async function editCharacter(
 	const sheet = buildSheet(doc, { rules, improvements });
 	const hard = hardProblems(doc, { rules, improvements, sheet });
 	if (hard.length) throw new EditError('That change breaks the rules.', 422, hard);
-	let build: BuildCheck | null = checkBuild(doc, { rules, improvements, sheet });
-	if (opts.finish) {
+	let build: BuildCheck | null = doc.created
+		? null
+		: checkBuild(doc, { rules, improvements, sheet });
+	if (opts.finish && build) {
 		if (build.problems.length)
 			throw new EditError('The build is not finished yet.', 422, build.problems);
-		doc = { ...doc, created: true };
+		doc = startCareer(doc, build);
 		build = null;
 	}
 	const name = doc.identity.name || doc.identity.alias || row.name;
@@ -166,5 +188,12 @@ export async function editCharacter(
 			targetId: id,
 			details: { name }
 		});
-	return { id, version: updated[0].version, doc, sheet, build };
+	return {
+		id,
+		version: updated[0].version,
+		doc,
+		sheet,
+		build,
+		career: careerState(doc, sheet, rules)
+	};
 }

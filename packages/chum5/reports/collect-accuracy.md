@@ -5,7 +5,7 @@ its improvements collected from the document and the ruleset, then compared with
 improvements Chummer saved for the same items. Unlike the engine accuracy report, the bonuses
 come from the current data, so items whose data changed since the file was saved differ too.
 
-**849 of 993 improvements match (85.5%).**
+**852 of 996 improvements match (85.5%).**
 
 ## Apex Predator.chum5
 
@@ -244,7 +244,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Munin_Career.chum5
 
-28 of 33 matched.
+30 of 35 matched.
 
 - missing: Skill "Summoning" from MentorSpirit value=2
 - missing: SkillCategoryKarmaCost "Academic" from Quality value=-1
@@ -317,7 +317,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Serpent.chum5
 
-40 of 42 matched.
+41 of 43 matched.
 
 - missing: Text "Stoner-Ares M202" from Gear (item ran no bonus)
 - missing: LimitModifier "e523d9ae-5235-4408-949b-ebbfef5cc7ca" from Gear value=1 (item ran no bonus)

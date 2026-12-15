@@ -52,6 +52,9 @@ export interface SheetSkill {
 	category: string;
 	group?: string;
 	rating: number;
+	/** Learned rating plus rating improvements; what karma upgrades start from. */
+	totalBaseRating: number;
+	ratingMaximum: number;
 	pool: number;
 	/** Pool with the best specialization, when the skill has one. */
 	specializations: { name: string; pool: number; expertise: boolean }[];
@@ -553,6 +556,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			category,
 			group: extra.group,
 			rating: v.rating,
+			totalBaseRating: v.totalBaseRating,
+			ratingMaximum: v.ratingMaximum,
 			pool,
 			specializations: specs.map((s) => ({
 				name: s.name,

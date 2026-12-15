@@ -1,0 +1,444 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Career mode: karma and nuyen are spent from the expense log, and every purchase records how to
+// undo it. Ports the career-mode parts of Chummer/Backend: the UpgradeKarmaCost properties of
+// Attributes/Attribute.Core.cs, Skills/Skill.cs, Skills/KnowledgeSkill.cs and Skills/SkillGroup.cs,
+// Uniques/InitiationGrade.cs: KarmaCost, and the ExpenseLogEntry undo records.
+import type { RulesIndex } from '@chummer/data';
+import { textOf } from '@chummer/data';
+import { buildSettings, nuyenOfItems, type BuildCheck, type BuildSettings } from './build.ts';
+import type { AttributeName, Character } from './character.ts';
+import { collectImprovements } from './collect.ts';
+import { applyCommand, CommandError, type Command, type CommandContext } from './commands.ts';
+import { buildSheet, type Sheet } from './sheet.ts';
+
+export type CareerCommand =
+	| { type: 'addExpense'; kind: 'Karma' | 'Nuyen'; amount: number; reason: string }
+	| { type: 'improveAttribute'; abbrev: AttributeName }
+	| { type: 'improveSkill'; name: string }
+	| { type: 'improveKnowledgeSkill'; id: string }
+	| { type: 'improveSkillGroup'; name: string }
+	| { type: 'learnSpell'; name: string; sourceId?: string }
+	| { type: 'learnComplexForm'; name: string; sourceId?: string }
+	/** Buy an item with nuyen; the item is an addItem command. */
+	| { type: 'buy'; item: Extract<Command, { type: 'addItem' }> }
+	| { type: 'initiate'; group?: boolean; ordeal?: boolean; schooling?: boolean }
+	| { type: 'undoExpense'; index: number };
+
+/** Edit commands that cost nothing and may be used in career mode as they are. */
+export const FREE_CAREER_COMMANDS = [
+	'setIdentity',
+	'updateItem',
+	'removeItem',
+	'addContact',
+	'updateContact',
+	'removeContact',
+	'addKnowledgeSkill',
+	'setTradition'
+] as const satisfies readonly Command['type'][];
+
+export type AnyCommand = Command | CareerCommand;
+
+export interface CareerContext extends CommandContext {
+	/** Today's date for expense entries, ISO 8601. */
+	now?: () => string;
+}
+
+/** Karma and nuyen left, and karma earned (gains that are not refunds). */
+export function balances(doc: Character): { karma: number; nuyen: number; karmaEarned: number } {
+	let karma = 0;
+	let nuyen = 0;
+	let karmaEarned = 0;
+	for (const e of doc.expenses) {
+		if (e.type === 'Karma') {
+			karma += e.amount;
+			if (e.amount > 0 && !e.refund) karmaEarned += e.amount;
+		} else nuyen += e.amount;
+	}
+	return { karma, nuyen: Math.round(nuyen * 100) / 100, karmaEarned };
+}
+
+/** Port of InitiationGrade.KarmaCost, with Chummer's default discounts. */
+export function initiationCost(
+	grade: number,
+	opts: { technomancer: boolean; group?: boolean; ordeal?: boolean; schooling?: boolean },
+	settings: BuildSettings
+): number {
+	const cost = settings.karma.initiationFlat + grade * settings.karma.initiation;
+	let multiplier = 1;
+	// CHUMMER: CharacterSettings defaults; settings.xml does not carry these percentages.
+	if (opts.group) multiplier -= 0.1;
+	if (opts.ordeal) multiplier -= opts.technomancer ? 0.2 : 0.1;
+	if (opts.schooling) multiplier -= 0.1;
+	return Math.round(cost * multiplier);
+}
+
+/** Upgrade costs of the character's attributes and skills, or -1 at the maximum. */
+export interface UpgradeCosts {
+	attributes: Record<string, number>;
+	skills: Record<string, number>;
+	knowledgeSkills: Record<string, number>;
+	skillGroups: Record<string, number>;
+	spell: number;
+	complexForm: number;
+	initiation: number;
+}
+
+export function upgradeCosts(doc: Character, sheet: Sheet, rules: RulesIndex): UpgradeCosts {
+	const k = buildSettings(doc, rules).karma;
+	const attributes: Record<string, number> = {};
+	// Port of CharacterAttrib.UpgradeKarmaCost (without karma cost improvements).
+	for (const a of [...sheet.attributes, ...sheet.specialAttributes])
+		attributes[a.abbrev] =
+			a.value >= a.totalMaximum ? -1 : a.value === 0 ? k.attribute : (a.value + 1) * k.attribute;
+	// Port of Skill.UpgradeKarmaCost and KnowledgeSkill.UpgradeKarmaCost.
+	const skillCost = (s: Sheet['skills'][number], create: number, improve: number) =>
+		s.totalBaseRating >= s.ratingMaximum
+			? -1
+			: s.totalBaseRating === 0
+				? create
+				: (s.totalBaseRating + 1) * improve;
+	const skills: Record<string, number> = {};
+	for (const s of sheet.skills)
+		skills[s.name] = skillCost(s, k.newActiveSkill, k.improveActiveSkill);
+	const knowledgeSkills: Record<string, number> = {};
+	for (const s of sheet.knowledgeSkills)
+		knowledgeSkills[s.id] = skillCost(s, k.newKnowledgeSkill, k.improveKnowledgeSkill);
+	// Port of SkillGroup.UpgradeKarmaCost: the group's rating is its lowest member's.
+	const skillGroups: Record<string, number> = {};
+	for (const g of rules.bundle.files['skills.xml']?.skillgroups ?? []) {
+		const members = (rules.bundle.files['skills.xml']?.skills ?? []).filter(
+			(r) => textOf(r.node, 'skillgroup') === g.name
+		);
+		if (!members.length) continue;
+		const ratings = members.map(
+			(m) => sheet.skills.find((s) => s.name === m.name)?.totalBaseRating ?? 0
+		);
+		const rating = Math.min(...ratings);
+		const max = Math.min(
+			...members.map((m) => sheet.skills.find((s) => s.name === m.name)?.ratingMaximum ?? 12)
+		);
+		skillGroups[g.name] =
+			rating === 0 ? k.newSkillGroup : rating < max ? (rating + 1) * k.improveSkillGroup : -1;
+	}
+	const grade = doc.initiationGrades.length;
+	return {
+		attributes,
+		skills,
+		knowledgeSkills,
+		skillGroups,
+		spell: k.spell,
+		complexForm: k.newComplexForm,
+		initiation: initiationCost(
+			grade + 1,
+			{ technomancer: doc.resEnabled && !doc.magEnabled },
+			buildSettings(doc, rules)
+		)
+	};
+}
+
+/** The character's sheet, from scratch. */
+function sheetOf(doc: Character, rules: RulesIndex): Sheet {
+	return buildSheet(doc, { rules, improvements: collectImprovements(doc, rules).improvements });
+}
+
+const today = () => new Date().toISOString();
+
+function spend(
+	doc: Character,
+	ctx: CareerContext,
+	entry: {
+		type: 'Karma' | 'Nuyen';
+		cost: number;
+		reason: string;
+		undo?: Character['expenses'][number]['undo'];
+	}
+) {
+	const left = balances(doc)[entry.type === 'Karma' ? 'karma' : 'nuyen'];
+	if (entry.cost > left)
+		throw new CommandError(
+			`Not enough ${entry.type.toLowerCase()}: ${entry.cost} needed, ${left} left.`
+		);
+	doc.expenses.push({
+		date: (ctx.now ?? today)(),
+		amount: -entry.cost,
+		reason: entry.reason,
+		type: entry.type,
+		refund: false,
+		undo: entry.undo
+	});
+}
+
+const NUYEN_UNDO: Partial<Record<string, string>> = {
+	gear: 'AddGear',
+	weapon: 'AddWeapon',
+	armor: 'AddArmor',
+	cyberware: 'AddCyberware',
+	bioware: 'AddBioware',
+	vehicle: 'AddVehicle',
+	lifestyle: 'AddLifestyle'
+};
+const UNDO_KIND: Record<string, Extract<Command, { type: 'removeItem' }>['kind']> = {
+	AddGear: 'gear',
+	AddWeapon: 'weapon',
+	AddArmor: 'armor',
+	AddCyberware: 'cyberware',
+	AddBioware: 'bioware',
+	AddVehicle: 'vehicle',
+	AddLifestyle: 'lifestyle',
+	AddSpell: 'spell',
+	AddComplexForm: 'complexForm'
+};
+
+/** Apply one career-mode command. Creation-only commands are refused. */
+export function applyCareerCommand(
+	input: Character,
+	cmd: AnyCommand,
+	ctx: CareerContext
+): Character {
+	if (!input.created) throw new CommandError('The character is still being built.');
+	if ((FREE_CAREER_COMMANDS as readonly string[]).includes(cmd.type))
+		return applyCommand(input, cmd as Command, ctx);
+	const { rules } = ctx;
+	let doc = structuredClone(input);
+	const career = cmd as CareerCommand;
+	switch (career.type) {
+		case 'addExpense': {
+			if (!Number.isFinite(career.amount) || career.amount === 0)
+				throw new CommandError('Enter an amount.');
+			if (career.kind !== 'Karma' && career.kind !== 'Nuyen')
+				throw new CommandError('Unknown kind of expense.');
+			const amount = career.kind === 'Karma' ? Math.trunc(career.amount) : career.amount;
+			doc.expenses.push({
+				date: (ctx.now ?? today)(),
+				amount,
+				reason: String(career.reason ?? '').slice(0, 500),
+				type: career.kind,
+				refund: false,
+				undo: { kind: amount > 0 ? 'ManualAdd' : 'ManualSubtract', objectId: '' }
+			});
+			return doc;
+		}
+		case 'improveAttribute': {
+			const costs = upgradeCosts(doc, sheetOf(doc, rules), rules);
+			const cost = costs.attributes[career.abbrev];
+			if (cost === undefined) throw new CommandError('Unknown attribute.');
+			if (cost < 0) throw new CommandError(`${career.abbrev} is at its maximum.`);
+			const cur = doc.attributes[career.abbrev] ?? { base: 0, karma: 0 };
+			spend(doc, ctx, {
+				type: 'Karma',
+				cost,
+				reason: `Improve ${career.abbrev}`,
+				undo: { kind: 'ImproveAttribute', objectId: career.abbrev }
+			});
+			return applyCommand(
+				doc,
+				{ type: 'setAttribute', abbrev: career.abbrev, karma: cur.karma + 1 },
+				ctx
+			);
+		}
+		case 'improveSkill': {
+			const rec = rules.find('skill', '', career.name);
+			if (!rec) throw new CommandError(`Unknown skill ${career.name}.`);
+			const sheet = sheetOf(doc, rules);
+			const unlisted = !sheet.skills.some((s) => s.name === rec.name);
+			const costs = upgradeCosts(doc, sheet, rules);
+			const k = buildSettings(doc, rules).karma;
+			const cost = unlisted ? k.newActiveSkill : costs.skills[rec.name]!;
+			if (cost < 0) throw new CommandError(`${rec.name} is at its maximum.`);
+			spend(doc, ctx, {
+				type: 'Karma',
+				cost,
+				reason: `Improve ${rec.name}`,
+				undo: { kind: 'ImproveSkill', objectId: rec.name }
+			});
+			const cur = doc.skills.find((s) => s.name === rec.name);
+			return applyCommand(
+				doc,
+				{ type: 'setSkill', name: rec.name, karma: (cur?.karma ?? 0) + 1 },
+				ctx
+			);
+		}
+		case 'improveKnowledgeSkill': {
+			const skill = doc.knowledgeSkills.find((s) => s.id === career.id);
+			if (!skill) throw new CommandError('Unknown knowledge skill.');
+			const cost = upgradeCosts(doc, sheetOf(doc, rules), rules).knowledgeSkills[skill.id]!;
+			if (cost < 0) throw new CommandError(`${skill.name} is at its maximum.`);
+			spend(doc, ctx, {
+				type: 'Karma',
+				cost,
+				reason: `Improve ${skill.name}`,
+				undo: { kind: 'ImproveSkill', objectId: skill.id }
+			});
+			return applyCommand(
+				doc,
+				{ type: 'setKnowledgeSkill', id: skill.id, karma: skill.karma + 1 },
+				ctx
+			);
+		}
+		case 'improveSkillGroup': {
+			const cost = upgradeCosts(doc, sheetOf(doc, rules), rules).skillGroups[career.name];
+			if (cost === undefined) throw new CommandError(`Unknown skill group ${career.name}.`);
+			if (cost < 0) throw new CommandError(`${career.name} is at its maximum.`);
+			spend(doc, ctx, {
+				type: 'Karma',
+				cost,
+				reason: `Improve ${career.name} group`,
+				undo: { kind: 'ImproveSkillGroup', objectId: career.name }
+			});
+			const cur = doc.skillGroups.find((g) => g.name === career.name);
+			return applyCommand(
+				doc,
+				{ type: 'setSkillGroup', name: career.name, karma: (cur?.karma ?? 0) + 1 },
+				ctx
+			);
+		}
+		case 'learnSpell':
+		case 'learnComplexForm': {
+			const spell = career.type === 'learnSpell';
+			if (spell ? !doc.magician : !doc.technomancer)
+				throw new CommandError(
+					spell ? 'Only magicians learn spells.' : 'Only technomancers learn complex forms.'
+				);
+			const ids: string[] = [];
+			const next = applyCommand(
+				doc,
+				{
+					type: 'addItem',
+					kind: spell ? 'spell' : 'complexForm',
+					name: career.name,
+					sourceId: career.sourceId
+				},
+				{ ...ctx, newId: () => (ids[ids.length] = ctx.newId()) }
+			);
+			const k = buildSettings(doc, rules).karma;
+			spend(next, ctx, {
+				type: 'Karma',
+				cost: spell ? k.spell : k.newComplexForm,
+				reason: `Learn ${career.name}`,
+				undo: { kind: spell ? 'AddSpell' : 'AddComplexForm', objectId: ids[0]! }
+			});
+			return next;
+		}
+		case 'buy': {
+			const kind = career.item.kind;
+			const undoKind = NUYEN_UNDO[kind];
+			if (!undoKind) throw new CommandError('That cannot be bought with nuyen.');
+			const before = nuyenOfItems(doc, rules);
+			const ids: string[] = [];
+			const next = applyCommand(
+				doc,
+				{ ...career.item, type: 'addItem' },
+				{ ...ctx, newId: () => (ids[ids.length] = ctx.newId()) }
+			);
+			const cost = Math.round((nuyenOfItems(next, rules) - before) * 100) / 100;
+			spend(next, ctx, {
+				type: 'Nuyen',
+				cost,
+				reason: `Purchased ${career.item.name}`,
+				undo: { kind: undoKind, objectId: ids[0]! }
+			});
+			return next;
+		}
+		case 'initiate': {
+			if (!doc.magEnabled && !doc.resEnabled)
+				throw new CommandError('Only awakened or emerged characters can initiate.');
+			const technomancer = doc.resEnabled && !doc.magEnabled;
+			const grade = doc.initiationGrades.filter((g) => g.technomancer === technomancer).length + 1;
+			const cost = initiationCost(grade, { technomancer, ...career }, buildSettings(doc, rules));
+			const id = ctx.newId();
+			spend(doc, ctx, {
+				type: 'Karma',
+				cost,
+				reason: `${technomancer ? 'Submersion' : 'Initiation'} grade ${grade}`,
+				undo: { kind: 'ImproveInitiateGrade', objectId: id }
+			});
+			doc.initiationGrades.push({
+				id,
+				grade,
+				technomancer,
+				group: !!career.group,
+				ordeal: !!career.ordeal,
+				schooling: !!career.schooling
+			});
+			return doc;
+		}
+		case 'undoExpense': {
+			const entry = doc.expenses[career.index];
+			if (!entry?.undo) throw new CommandError('That entry cannot be undone.');
+			const { kind, objectId } = entry.undo;
+			doc.expenses.splice(career.index, 1);
+			const lower = (n: number) => Math.max(0, n - 1);
+			switch (kind) {
+				case 'ManualAdd':
+				case 'ManualSubtract':
+					break;
+				case 'ImproveAttribute': {
+					const a = doc.attributes[objectId as AttributeName];
+					if (a) a.karma = lower(a.karma);
+					break;
+				}
+				case 'ImproveSkill': {
+					const s =
+						doc.skills.find((x) => x.name === objectId) ??
+						doc.knowledgeSkills.find((x) => x.id === objectId);
+					if (s) s.karma = lower(s.karma);
+					break;
+				}
+				case 'ImproveSkillGroup': {
+					const g = doc.skillGroups.find((x) => x.name === objectId);
+					if (g) g.karma = lower(g.karma);
+					break;
+				}
+				case 'ImproveInitiateGrade':
+					doc.initiationGrades = doc.initiationGrades.filter((g) => g.id !== objectId);
+					break;
+				default: {
+					const list = UNDO_KIND[kind];
+					if (!list) throw new CommandError(`Undo of ${kind} is not supported yet.`);
+					try {
+						doc = applyCommand(doc, { type: 'removeItem', kind: list, id: objectId }, ctx);
+					} catch {
+						/* the item was already removed: undo only the expense */
+					}
+				}
+			}
+			return doc;
+		}
+		default:
+			throw new CommandError('That change is only possible while building the character.');
+	}
+}
+
+export function applyCareerCommands(
+	doc: Character,
+	commands: readonly AnyCommand[],
+	ctx: CareerContext
+): Character {
+	return commands.reduce((d, c) => applyCareerCommand(d, c, ctx), doc);
+}
+
+/**
+ * Finish creation: the character enters career mode with its leftover karma (up to the setting's
+ * carryover) and leftover nuyen as the first expense entries.
+ * CHUMMER: Chummer asks for a starting nuyen roll from the lifestyle; until that is ported, the
+ * leftover nuyen carries over, up to 5,000 (SR5 core rules).
+ */
+export function startCareer(
+	input: Character,
+	build: BuildCheck,
+	ctx: { now?: () => string } = {}
+): Character {
+	const doc = structuredClone(input);
+	const date = (ctx.now ?? today)();
+	const karma = Math.max(
+		0,
+		Math.min(build.pools.karma.available - build.pools.karma.used, build.settings.karma.carryover)
+	);
+	const nuyen = Math.max(0, Math.min(build.pools.nuyen.available - build.pools.nuyen.used, 5000));
+	doc.expenses.push(
+		{ date, amount: karma, reason: 'Starting Karma', type: 'Karma', refund: false },
+		{ date, amount: nuyen, reason: 'Starting Nuyen', type: 'Nuyen', refund: false }
+	);
+	doc.created = true;
+	return doc;
+}
