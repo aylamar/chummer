@@ -9,6 +9,8 @@ import { createImprovements } from '../bonus.ts';
 import { improvement, type Improvement } from '../improvement.ts';
 import type { ImprovementSource, ImprovementType } from '../improvement-types.ts';
 import type { LimbWare } from '../limbs.ts';
+import { computeAttribute } from '../attributes.ts';
+import type { RequirementView, SkillView, WareItem } from '../requirements.ts';
 import '../handlers/index.ts';
 
 export const CHARACTERS_DIR = resolve(import.meta.dirname, '../../../../.fixtures/characters');
@@ -221,3 +223,120 @@ export function limbWare(ch: XmlNodeJson): LimbWare[] {
 }
 
 export const characterText = text;
+
+const childList = (n: XmlNodeJson, section: string, item: string): XmlNodeJson[] =>
+	n.c?.find((c) => c.n === section)?.c?.filter((c) => c.n === item) ?? [];
+const named = (n: XmlNodeJson) => ({
+	name: text(n, 'name') ?? '',
+	sourceId: text(n, 'sourceid') ?? text(n, 'id'),
+	rating: num(n, 'rating'),
+	extra: text(n, 'extra') ?? ''
+});
+
+/** What the requirement checks need, read from a saved character. */
+export function requirementView(ch: XmlNodeJson): RequirementView {
+	const improvements = savedImprovements(ch);
+	const created = isTrue(text(ch, 'created'));
+	const attrs = new Map(
+		savedAttributes(ch).map((a) => {
+			const v = computeAttribute(a, { improvements, created });
+			return [a.abbrev, { value: v.value, totalValue: a.totalValue }];
+		})
+	);
+	const ware = (n: XmlNodeJson): WareItem => ({
+		...named(n),
+		kind: text(n, 'improvementsource') === 'Bioware' ? 'Bioware' : 'Cyberware',
+		category: text(n, 'category') ?? '',
+		plugsIntoModularMount: text(n, 'plugsintomodularmount') ?? '',
+		location: text(n, 'location') ?? '',
+		grade: text(n, 'grade') ?? '',
+		children: childList(n, 'children', 'cyberware').map(ware)
+	});
+	const skillNodes = (ch.c?.find((c) => c.n === 'newskills')?.c ?? []).flatMap((s) =>
+		s.n === 'skills' || s.n === 'knoskills' ? (s.c ?? []) : []
+	);
+	const skills: SkillView[] = [];
+	const knowledgeSkills: SkillView[] = [];
+	for (const s of skillNodes) {
+		const knowledge = isTrue(text(s, 'isknowledge'));
+		const suid = text(s, 'suid');
+		const name =
+			text(s, 'name') ??
+			(suid ? (lookup('skills.xml', suid)?.c?.find((c) => c.n === 'name')?.t ?? '') : '');
+		const rating = num(s, 'base') + num(s, 'karma');
+		const row: SkillView = {
+			name,
+			sourceId: suid,
+			rating,
+			totalBaseRating: rating,
+			specializations: childList(s, 'specs', 'spec').map((p) => text(p, 'name') ?? '')
+		};
+		(knowledge ? knowledgeSkills : skills).push(row);
+	}
+	return {
+		created,
+		improvements,
+		attribute: (a) => attrs.get(a),
+		essence: num(ch, 'totaless', 6),
+		nuyen: num(ch, 'nuyen'),
+		initiateGrade: num(ch, 'initiategrade'),
+		submersionGrade: num(ch, 'submersiongrade'),
+		streetCred: num(ch, 'streetcred'),
+		notoriety: num(ch, 'notoriety'),
+		magEnabled: isTrue(text(ch, 'magenabled')),
+		resEnabled: isTrue(text(ch, 'resenabled')),
+		depEnabled: isTrue(text(ch, 'depenabled')),
+		critterEnabled: isTrue(text(ch, 'critter')),
+		usesPriorityTables: ['Priority', 'SumtoTen'].includes(text(ch, 'buildmethod') ?? ''),
+		metatype: text(ch, 'metatype'),
+		metatypeCategory: text(ch, 'metatypecategory'),
+		metavariant: text(ch, 'metavariant'),
+		gameplayOption: text(ch, 'gameplayoption'),
+		qualities: childList(ch, 'qualities', 'quality').map(named),
+		powers: childList(ch, 'powers', 'power').map(named),
+		metamagics: childList(ch, 'metamagics', 'metamagic').map((m) => ({
+			...named(m),
+			source: text(m, 'improvementsource') === 'Echo' ? 'Echo' : 'Metamagic'
+		})),
+		arts: childList(ch, 'arts', 'art').map(named),
+		critterPowers: childList(ch, 'critterpowers', 'critterpower').map(named),
+		martialArts: childList(ch, 'martialarts', 'martialart').map((m) => ({
+			...named(m),
+			techniques: childList(m, 'martialarttechniques', 'martialarttechnique').map(named)
+		})),
+		spells: childList(ch, 'spells', 'spell').map((s) => ({
+			...named(s),
+			category: text(s, 'category') ?? '',
+			descriptors: (text(s, 'descriptors') ?? '').split(',').map((d) => d.trim())
+		})),
+		gear: childList(ch, 'gears', 'gear').map(named),
+		armor: childList(ch, 'armors', 'armor').map((a) => ({
+			...named(a),
+			mods: childList(a, 'armormods', 'armormod').map(named)
+		})),
+		vehicles: childList(ch, 'vehicles', 'vehicle').map((v) => ({
+			...named(v),
+			mods: childList(v, 'mods', 'mod').map(named)
+		})),
+		cyberware: childList(ch, 'cyberwares', 'cyberware').map(ware),
+		lifestyles: childList(ch, 'lifestyles', 'lifestyle').map((l) => ({
+			baseLifestyle: text(l, 'baselifestyle') ?? '',
+			qualities: childList(l, 'lifestylequalities', 'lifestylequality').map(named)
+		})),
+		skills,
+		knowledgeSkills,
+		skillGroups: (
+			ch.c?.find((c) => c.n === 'newskills')?.c?.find((c) => c.n === 'groups')?.c ?? []
+		).map((g) => ({ name: text(g, 'name') ?? '', rating: num(g, 'base') + num(g, 'karma') })),
+		tradition: (() => {
+			const t = ch.c?.find((c) => c.n === 'tradition');
+			return t
+				? {
+						name: text(t, 'name') ?? '',
+						sourceId: text(t, 'id'),
+						spiritForm: text(t, 'spiritform')
+					}
+				: undefined;
+		})()
+	};
+}

@@ -11,3 +11,4 @@ export * from './attributes.ts';
 export * from './limbs.ts';
 export * from './skills.ts';
 export * from './derived.ts';
+export * from './requirements.ts';
