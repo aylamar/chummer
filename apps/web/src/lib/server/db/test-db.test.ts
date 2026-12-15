@@ -21,4 +21,18 @@ describe('createTestDb', () => {
 		const res = await t.db.execute<{ schema: string }>(sql`select current_schema() as schema`);
 		expect(res[0]?.schema).toBe(t.schemaName);
 	});
+
+	it('creates auth tables and foreign keys inside the test schema', async () => {
+		const res = await t.db.execute<{ table_schema: string }>(
+			sql`select table_schema from information_schema.tables where table_name = 'user' and table_schema = current_schema()`
+		);
+		expect(res).toHaveLength(1);
+		const fks = await t.db.execute<{ schema: string }>(
+			sql`select ccu.table_schema as schema from information_schema.constraint_column_usage ccu
+				join information_schema.table_constraints tc on tc.constraint_name = ccu.constraint_name
+				where tc.constraint_type = 'FOREIGN KEY' and tc.table_schema = current_schema()`
+		);
+		expect(fks.length).toBeGreaterThan(0);
+		expect(new Set(fks.map((r) => r.schema))).toEqual(new Set([t.schemaName]));
+	});
 });

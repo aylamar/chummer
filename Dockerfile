@@ -16,7 +16,9 @@ COPY packages/expr/package.json packages/expr/
 COPY packages/xml/package.json packages/xml/
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 COPY . .
-RUN pnpm --filter @chummer/web build
+# Env vars are validated at build time but read at runtime, so placeholders are fine here.
+RUN DATABASE_URL=postgres://build/build ORIGIN=http://build BETTER_AUTH_SECRET=build-placeholder \
+	pnpm --filter @chummer/web build
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
 	pnpm --filter @chummer/web deploy --prod --legacy /out
 
