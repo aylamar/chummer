@@ -11,6 +11,7 @@ come from the current data, so items whose data changed since the file was saved
 
 23 of 23 matched.
 
+- extra: BlockSpellDescriptor "Spell" from Quality
 - extra: LimitSpellCategory "Rituals" from Quality
 - extra: Skill "Perception" from Bioware value=2
 - extra: Skill "Perception" from Bioware value=3
@@ -179,6 +180,7 @@ come from the current data, so items whose data changed since the file was saved
 - missing: Skill "Impersonation" from Power value=1 (item ran no bonus)
 - missing: SocialLimit "Social" from Power value=1 (item ran no bonus)
 - missing: AdeptPowerFreePoints "Astral Perception" from Gear
+- extra: BlockSpellDescriptor "Spell" from Quality
 - extra: LimitSpellCategory "Rituals" from Quality
 - extra: Skill "Con" from Quality value=2
 - extra: Smartlink from Cyberware value=2
@@ -207,6 +209,7 @@ come from the current data, so items whose data changed since the file was saved
 - missing: DrainValue from MentorSpirit value=-1
 - missing: UnarmedReach from MartialArtTechnique value=1
 - missing: Dodge from Power value=1 (item ran no bonus)
+- extra: BlockSpellDescriptor "Spell" from Quality
 - extra: LimitSpellCategory "Rituals" from Quality
 - extra: DisableQuality "3564b678-7721-4a8d-ac79-1600cf92dc14" from Power
 - extra: UnarmedReach from MartialArtTechnique value=1
@@ -310,6 +313,7 @@ come from the current data, so items whose data changed since the file was saved
 - missing: AdeptPowerPoints from MentorSpirit value=1
 - missing: DrainValue from MentorSpirit value=-1
 - missing: NativeLanguageLimit from Power value=1 (item ran no bonus)
+- extra: BlockSpellDescriptor "Spell" from Quality
 - extra: LimitSpellCategory "Rituals" from Quality
 
 ## Pañcama.chum5
@@ -318,6 +322,7 @@ come from the current data, so items whose data changed since the file was saved
 
 - missing: CMThresholdOffset from Power value=2 (item ran no bonus)
 - missing: Text "Puget Sound ORCA" from Quality (item ran no bonus)
+- extra: BlockSpellDescriptor "Spell" from Quality
 - extra: LimitSpellCategory "Rituals" from Quality
 - extra: SkillCategory "Social Active" from Quality value=-2
 - extra: SpecialSkills "Name" from Power
@@ -331,6 +336,7 @@ come from the current data, so items whose data changed since the file was saved
 - missing: AdeptPowerFreeLevels "Enhanced Accuracy (skill)" from MentorSpirit
 - missing: SoftWeave from ArmorMod (item ran no bonus)
 - missing: Smartlink from Gear
+- extra: BlockSpellDescriptor "Spell" from Quality
 - extra: LimitSpellCategory "Rituals" from Quality
 - extra: SpecialSkills "Name" from Power
 - extra: AdeptPowerFreeLevels "Enhanced Accuracy (skill)" from MentorSpirit
@@ -407,6 +413,7 @@ come from the current data, so items whose data changed since the file was saved
 - missing: UnarmedDVPhysical from Power (item ran no bonus)
 - extra: SkillCategory "Social Active" from Quality value=-2
 - extra: Skill "Perception" from Quality value=-2
+- extra: BlockSpellDescriptor "Spell" from Quality
 - extra: LimitSpellCategory "Rituals" from Quality
 - extra: DisableQuality "3564b678-7721-4a8d-ac79-1600cf92dc14" from Power
 
@@ -489,6 +496,7 @@ come from the current data, so items whose data changed since the file was saved
 - missing: ContactForceGroup "2221a6f9-5601-44d7-b1be-c0f11b65ece5" from Quality
 - missing: ThrowRange from Power value=6
 - extra: Skill "Animal Handling" from Quality value=-2
+- extra: BlockSpellDescriptor "Spell" from Quality
 - extra: LimitSpellCategory "Rituals" from Quality
 - extra: ThrowRangeSTR from Power value=6
 - extra: Text "Disguise" from Gear
@@ -498,6 +506,7 @@ come from the current data, so items whose data changed since the file was saved
 16 of 17 matched.
 
 - missing: Smartlink from Gear
+- extra: BlockSpellDescriptor "Spell" from Quality
 - extra: LimitSpellCategory "Rituals" from Quality
 - extra: Smartlink from Gear value=1
 
@@ -521,6 +530,7 @@ come from the current data, so items whose data changed since the file was saved
 - missing: Text "Spurs" from Gear (item ran no bonus)
 - missing: SoftWeave from ArmorMod (item ran no bonus)
 - extra: SkillCategory "Social Active" from Quality value=-2
+- extra: BlockSpellDescriptor "Spell" from Quality
 - extra: LimitSpellCategory "Rituals" from Quality
 - extra: Surprise from Power value=1
 - extra: DisableQuality "3564b678-7721-4a8d-ac79-1600cf92dc14" from Power

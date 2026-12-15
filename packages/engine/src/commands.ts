@@ -262,6 +262,32 @@ export function wareGrades(
 	);
 }
 
+/**
+ * Whether the character may learn a spell: an AllowSpellCategory or AllowSpellRange improvement
+ * lets it in, LimitSpellDescriptor and BlockSpellDescriptor narrow by descriptor, and
+ * LimitSpellCategory improvements name the only categories allowed. Port of
+ * SelectSpell.RefreshList.
+ */
+export function spellAllowed(
+	node: XmlNodeJson | undefined,
+	improvements: readonly Improvement[]
+): boolean {
+	const of = (type: string) =>
+		improvements.filter((i) => i.type === type && i.enabled !== false).map((i) => i.improvedName);
+	const category = textOf(node, 'category') ?? '';
+	if (of('AllowSpellCategory').includes(category)) return true;
+	if (of('AllowSpellRange').includes(textOf(node, 'range') ?? '')) return true;
+	const descriptor = textOf(node, 'descriptor') ?? '';
+	const limits = of('LimitSpellDescriptor');
+	if (limits.length && !limits.some((l) => descriptor.includes(l))) return false;
+	if (of('BlockSpellDescriptor').some((b) => descriptor.includes(b))) return false;
+	// CHUMMER: SelectSpell drops a spell when any LimitSpellCategory names another category, so a
+	// tradition with two (Christian Theurgy [Westphalian]: Combat and Health) can learn nothing.
+	// Here the limits list the categories allowed.
+	const categories = of('LimitSpellCategory');
+	return !categories.length || categories.includes(category);
+}
+
 /** Talent picks and the switches they turn on. */
 const TALENT_FLAGS: Record<string, Partial<Character>> = {
 	Magician: { magEnabled: true, magician: true },
@@ -896,6 +922,8 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 			return;
 		}
 		case 'spell':
+			if (!spellAllowed(node, collectImprovements(doc, ctx.rules).improvements))
+				throw new CommandError(`${rec.name} is not a spell this character can learn.`);
 			doc.spells.push({
 				...base,
 				limited: false,

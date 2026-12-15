@@ -165,12 +165,15 @@ for (const [name, type] of [
 registerHandler('adapsin', (_node, ctx) => ctx.add('Adapsin', '', { uniqueName: 'adapsin' }));
 
 /**
- * Port of AddImprovementCollection.limitspellcategory and allowspellcategory, for a named
- * category. CHUMMER: with no text Chummer asks for a category; that prompt is not ported.
+ * Port of AddImprovementCollection.limitspellcategory, allowspellcategory, limitspelldescriptor
+ * and blockspelldescriptor, for a named category or descriptor. CHUMMER: with no text Chummer
+ * asks for one; that prompt is not ported.
  */
 for (const [name, type] of [
 	['limitspellcategory', 'LimitSpellCategory'],
-	['allowspellcategory', 'AllowSpellCategory']
+	['allowspellcategory', 'AllowSpellCategory'],
+	['limitspelldescriptor', 'LimitSpellDescriptor'],
+	['blockspelldescriptor', 'BlockSpellDescriptor']
 ] as const)
 	registerHandler(name, (node, ctx) => {
 		const text = innerText(node);

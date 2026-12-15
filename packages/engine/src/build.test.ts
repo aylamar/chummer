@@ -4,7 +4,7 @@ import { RulesIndex } from '@chummer/data';
 import { buildSettings, checkBuild, priorityRow } from './build.ts';
 import { newCharacter, type Character } from './character.ts';
 import { collectImprovements } from './collect.ts';
-import { applyCommands, wareGrades, type Command } from './commands.ts';
+import { applyCommands, spellAllowed, wareGrades, type Command } from './commands.ts';
 import { buildSheet } from './sheet.ts';
 import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
 
@@ -550,5 +550,53 @@ describe.skipIf(!haveCharacters)('checkBuild', () => {
 				ctx
 			)
 		).toThrow('Standard is not available to this character.');
+	});
+
+	it('limits spells to the categories a tradition allows', () => {
+		const mage = applyCommands(
+			newCharacter({ buildMethod: 'Priority', metatype: human }),
+			[
+				{ type: 'setPriority', category: 'special', value: 'A' },
+				{ type: 'setTalent', talent: 'Magician' },
+				{ type: 'setTradition', name: 'Christian Theurgy [Westphalian]' }
+			],
+			ctx
+		);
+		const spell = (name: string): Command => ({ type: 'addItem', kind: 'spell', name });
+		expect(applyCommands(mage, [spell('Manabolt'), spell('Heal')], ctx).spells).toHaveLength(2);
+		expect(() => applyCommands(mage, [spell('Invisibility')], ctx)).toThrow(
+			'Invisibility is not a spell this character can learn.'
+		);
+		const imp = (type: string, improvedName: string) =>
+			({ type, improvedName, enabled: true }) as never;
+		const node = (category: string, descriptor = '', range = 'LOS') => ({
+			n: 'spell',
+			c: [
+				{ n: 'category', t: category },
+				{ n: 'descriptor', t: descriptor },
+				{ n: 'range', t: range }
+			]
+		});
+		expect(
+			spellAllowed(node('Rituals'), [
+				imp('LimitSpellCategory', 'Combat'),
+				imp('AllowSpellCategory', 'Rituals')
+			])
+		).toBe(true);
+		expect(
+			spellAllowed(node('Combat', '', 'T'), [
+				imp('LimitSpellCategory', 'Health'),
+				imp('AllowSpellRange', 'T')
+			])
+		).toBe(true);
+		expect(spellAllowed(node('Combat', 'Spell'), [imp('BlockSpellDescriptor', 'Spell')])).toBe(
+			false
+		);
+		expect(spellAllowed(node('Combat', 'Indirect'), [imp('LimitSpellDescriptor', 'Direct')])).toBe(
+			false
+		);
+		expect(spellAllowed(node('Combat', 'Direct'), [imp('LimitSpellDescriptor', 'Direct')])).toBe(
+			true
+		);
 	});
 });
