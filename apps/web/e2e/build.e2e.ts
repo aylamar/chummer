@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// M7 acceptance: a street samurai (Priority) and a mage (Sum to Ten) are built from scratch on a
-// phone and finished, and the server refuses a tampered save.
+// M7 acceptance: a street samurai and a mage are built from scratch on a phone with each of the four
+// build methods and finished, and the server refuses a tampered save.
 import { existsSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { ADMIN, DATA_DIR, login } from './helpers.ts';
@@ -63,84 +63,118 @@ async function finish(page: Page) {
 	await expect(page.getByText('Career ·')).toBeVisible();
 }
 
-test('build a street samurai with priorities', async ({ page }) => {
-	await start(page, 'Razor', 'Priority');
-	await priorities(page, {
-		metatype: 'C',
-		attributes: 'A',
-		special: 'E',
-		skills: 'D',
-		resources: 'B'
+const METHODS = [
+	{ method: 'Priority', label: 'Priority' },
+	{ method: 'SumtoTen', label: 'Sum to Ten' },
+	{ method: 'Karma', label: 'Point buy (karma)' },
+	{ method: 'LifeModule', label: 'Life modules' }
+] as const;
+type Method = (typeof METHODS)[number]['method'];
+const usesPriorities = (m: Method) => m === 'Priority' || m === 'SumtoTen';
+
+/** Attribute or skill steppers: points in priority builds, karma otherwise. */
+const levels = (m: Method, name: string) => `${name} ${usesPriorities(m) ? 'points' : 'karma'}`;
+
+async function skill(page: Page, m: Method, name: string, rating: number) {
+	await pick(page, 'Add skill', name);
+	await raise(page, levels(m, name), rating - 1);
+}
+
+async function nationality(page: Page, m: Method) {
+	if (m !== 'LifeModule') return;
+	await tab(page, 'Life modules');
+	await pick(page, 'Add Nationality module', 'General UCAS');
+	await expect(page.getByTestId('life-modules')).toContainText('General UCAS');
+}
+
+for (const { method, label } of METHODS) {
+	test(`build a street samurai (${label})`, async ({ page }) => {
+		await start(page, `Razor ${method}`, label);
+		if (usesPriorities(method))
+			await priorities(page, {
+				metatype: 'C',
+				attributes: 'A',
+				special: 'E',
+				skills: 'D',
+				resources: 'B'
+			});
+		else await raise(page, 'Karma for nuyen', 25);
+		await pick(page, 'Change', 'Ork');
+		await expect(page.getByTestId('metatype')).toHaveText('Ork');
+		await nationality(page, method);
+
+		await tab(page, 'Attributes');
+		await raise(page, levels(method, 'BOD'), 3);
+		await raise(page, levels(method, 'AGI'), 4);
+		await raise(page, levels(method, 'REA'), 3);
+		await raise(page, levels(method, 'STR'), 2);
+
+		await tab(page, 'Skills');
+		await skill(page, method, 'Automatics', 5);
+		await skill(page, method, 'Pistols', 4);
+
+		await tab(page, 'Gear');
+		await pick(page, 'Add weapon', 'Ares Alpha');
+		await pick(page, 'Add armor', 'Armor Jacket');
+		await pick(page, 'Add cyberware', 'Wired Reflexes');
+		await expect(page.getByTestId('items-cyberware')).toContainText('Wired Reflexes');
+		await expect(page.getByTestId('items-weapon')).toContainText('Ares Alpha');
+
+		await tab(page, 'Contacts');
+		await page.getByLabel('Contact name').fill('Mister Johnson');
+		await page.getByLabel('Contact role').fill('Fixer');
+		await page.getByRole('button', { name: 'Add contact' }).click();
+		await expect(page.getByTestId('contact-editor')).toContainText('Mister Johnson');
+
+		await finish(page);
+		await expect(page.getByTestId('character-name')).toHaveText(`Razor ${method}`);
 	});
-	await pick(page, 'Change', 'Ork');
-	await expect(page.getByTestId('metatype')).toHaveText('Ork');
 
-	await tab(page, 'Attributes');
-	await raise(page, 'BOD points', 3);
-	await raise(page, 'AGI points', 4);
-	await raise(page, 'REA points', 3);
-	await raise(page, 'STR points', 2);
+	test(`build a mage (${label})`, async ({ page }) => {
+		await start(page, `Hex ${method}`, label);
+		if (usesPriorities(method)) {
+			await priorities(page, {
+				metatype: 'D',
+				attributes: 'B',
+				special: 'A',
+				skills: 'C',
+				resources: 'E'
+			});
+			await page.locator('#talent').selectOption('Magician');
+			await settled(page);
+		} else await raise(page, 'Karma for nuyen', 2);
+		await pick(page, 'Change', 'Elf');
+		await nationality(page, method);
+		if (!usesPriorities(method)) {
+			await tab(page, 'Qualities');
+			await pick(page, 'Add quality', 'Magician');
+			await expect(page.getByTestId('items-quality')).toContainText('Magician');
+		}
 
-	await tab(page, 'Skills');
-	await pick(page, 'Add skill', 'Automatics');
-	await raise(page, 'Automatics points', 4);
-	await pick(page, 'Add skill', 'Pistols');
-	await raise(page, 'Pistols points', 3);
+		await tab(page, 'Attributes');
+		await raise(page, levels(method, 'WIL'), 4);
+		await raise(page, levels(method, 'LOG'), 3);
+		if (!usesPriorities(method)) await raise(page, 'MAG karma', 4);
 
-	await tab(page, 'Gear');
-	await pick(page, 'Add weapon', 'Ares Alpha');
-	await pick(page, 'Add armor', 'Armor Jacket');
-	await pick(page, 'Add cyberware', 'Wired Reflexes');
-	await expect(page.getByTestId('items-cyberware')).toContainText('Wired Reflexes');
-	await expect(page.getByTestId('items-weapon')).toContainText('Ares Alpha');
+		await tab(page, 'Skills');
+		await skill(page, method, 'Spellcasting', 6);
+		await skill(page, method, 'Summoning', 4);
 
-	await tab(page, 'Contacts');
-	await page.getByLabel('Contact name').fill('Mister Johnson');
-	await page.getByLabel('Contact role').fill('Fixer');
-	await page.getByRole('button', { name: 'Add contact' }).click();
-	await expect(page.getByTestId('contact-editor')).toContainText('Mister Johnson');
+		await tab(page, 'Magic');
+		await pick(page, 'Choose tradition', 'Hermetic');
+		await expect(page.getByTestId('tradition')).toHaveText('Hermetic');
+		await pick(page, 'Add spell', 'Manabolt');
+		await pick(page, 'Add spell', 'Heal');
+		await expect(page.getByTestId('items-spell')).toContainText('Manabolt');
 
-	await finish(page);
-	await expect(page.getByTestId('character-name')).toHaveText('Razor');
-});
+		await tab(page, 'Gear');
+		await pick(page, 'Add lifestyle', 'Low');
 
-test('build a mage with Sum to Ten', async ({ page }) => {
-	await start(page, 'Hex', 'Sum to Ten');
-	await priorities(page, {
-		metatype: 'D',
-		attributes: 'B',
-		special: 'A',
-		skills: 'C',
-		resources: 'E'
+		await finish(page);
+		await page.getByRole('tab', { name: 'Magic' }).click();
+		await expect(page.getByRole('tabpanel')).toContainText('Manabolt');
 	});
-	await page.locator('#talent').selectOption('Magician');
-	await settled(page);
-	await pick(page, 'Change', 'Elf');
-
-	await tab(page, 'Attributes');
-	await raise(page, 'WIL points', 4);
-	await raise(page, 'LOG points', 3);
-
-	await tab(page, 'Skills');
-	await pick(page, 'Add skill', 'Spellcasting');
-	await raise(page, 'Spellcasting points', 5);
-	await pick(page, 'Add skill', 'Summoning');
-	await raise(page, 'Summoning points', 3);
-
-	await tab(page, 'Magic');
-	await pick(page, 'Choose tradition', 'Hermetic');
-	await expect(page.getByTestId('tradition')).toHaveText('Hermetic');
-	await pick(page, 'Add spell', 'Manabolt');
-	await pick(page, 'Add spell', 'Heal');
-	await expect(page.getByTestId('items-spell')).toContainText('Manabolt');
-
-	await tab(page, 'Gear');
-	await pick(page, 'Add lifestyle', 'Low');
-
-	await finish(page);
-	await page.getByRole('tab', { name: 'Magic' }).click();
-	await expect(page.getByRole('tabpanel')).toContainText('Manabolt');
-});
+}
 
 test('the server refuses a tampered save', async ({ page }) => {
 	await start(page, 'Cheater', 'Priority');

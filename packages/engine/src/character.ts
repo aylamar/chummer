@@ -54,7 +54,11 @@ export const quality = z.object({
 	/** Leveled qualities are stored once per level, like Chummer does. */
 	contributesToLimit: z.boolean().default(true),
 	contributesToBP: z.boolean().default(true),
-	free: z.boolean().default(false)
+	free: z.boolean().default(false),
+	/** Life modules: the stage, e.g. Nationality. */
+	stage: optStr,
+	/** Instance id of the item (a life module) whose bonus added this quality. */
+	addedBy: optStr
 });
 
 export interface Gear {

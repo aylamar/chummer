@@ -2,7 +2,14 @@
 // Edit commands: pure functions from one character document to the next. The browser sends
 // commands; the server applies them to the stored document, checks the result and saves it, so a
 // client cannot save what the commands do not allow.
-import { childNode, numberOf, textOf, type ItemKind, type RulesIndex } from '@chummer/data';
+import {
+	childNode,
+	childNodes,
+	numberOf,
+	textOf,
+	type ItemKind,
+	type RulesIndex
+} from '@chummer/data';
 import {
 	ATTRIBUTE_NAMES,
 	parseCharacter,
@@ -12,6 +19,7 @@ import {
 	type Gear
 } from './character.ts';
 import type { Improvement } from './improvement.ts';
+import { lifeModuleChoices, lifeModuleNode } from './lifemodules.ts';
 import { buildSheet, type Sheet } from './sheet.ts';
 
 export class CommandError extends Error {
@@ -100,6 +108,8 @@ export type Command =
 	  }
 	| { type: 'removeItem'; kind: ListKind; id: string }
 	| { type: 'setTradition'; name: string }
+	/** Life module build: add a module or one of its versions by id. `choice` answers its prompt. */
+	| { type: 'addLifeModule'; id: string; choice?: string }
 	| { type: 'addContact'; name: string; role?: string; connection?: number; loyalty?: number }
 	| {
 			type: 'updateContact';
@@ -340,10 +350,15 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			if (cmd.notes !== undefined) it.notes = String(cmd.notes).slice(0, 20_000);
 			break;
 		}
+		case 'addLifeModule':
+			addLifeModule(doc, cmd, ctx);
+			break;
 		case 'removeItem': {
 			const found = findItem(doc, cmd.kind, cmd.id);
 			if (!found) throw new CommandError('Unknown item.');
 			found.parent.splice(found.parent.indexOf(found.item), 1);
+			// Qualities a life module added go with it.
+			if (cmd.kind === 'quality') doc.qualities = doc.qualities.filter((q) => q.addedBy !== cmd.id);
 			if (cmd.kind === 'quality') syncQualityFlags(doc);
 			break;
 		}
@@ -431,6 +446,61 @@ function syncQualityFlags(doc: Character) {
 	Object.assign(doc, NO_TALENT);
 	for (const [name, flags] of Object.entries(TALENT_FLAGS))
 		if (has(name)) Object.assign(doc, flags);
+}
+
+/**
+ * Port of the life module part of Chummer's frmCreate (add a LifeModule quality from
+ * SelectLifeModule.SelectedNode) and of AddImprovementCollection.addqualities, which adds the
+ * module's qualities as children that do not cost karma unless contributetobp is True.
+ */
+function addLifeModule(
+	doc: Character,
+	cmd: Extract<Command, { type: 'addLifeModule' }>,
+	ctx: CommandContext
+) {
+	if (doc.buildMethod !== 'LifeModule')
+		throw new CommandError('Life modules are only for the Life Modules build method.');
+	const choice = lifeModuleChoices(ctx.rules).find((c) => c.id === cmd.id.toLowerCase());
+	const node = choice && lifeModuleNode(ctx.rules, choice.id);
+	if (!choice || !node) throw new CommandError('That life module is not in the ruleset.');
+	const id = ctx.newId();
+	doc.qualities.push({
+		id,
+		sourceId: choice.id,
+		name: choice.name,
+		category: 'LifeModule',
+		extra: cmd.choice ? String(cmd.choice).slice(0, 200) : undefined,
+		source: choice.source || undefined,
+		page: choice.page || undefined,
+		type: 'LifeModule',
+		origin: 'LifeModule',
+		contributesToLimit: false,
+		contributesToBP: true,
+		free: false,
+		stage: choice.stage
+	});
+	for (const add of childNodes(childNode(childNode(node, 'bonus'), 'addqualities'), 'addquality')) {
+		const rec = ctx.rules.find('quality', add.t ?? '', add.t ?? '');
+		if (!rec) continue;
+		const count = Math.max(1, Number(add.a?.rating ?? 1) || 1);
+		for (let i = 0; i < count; i++)
+			doc.qualities.push({
+				id: ctx.newId(),
+				sourceId: rec.id.toLowerCase(),
+				name: rec.name,
+				category: rec.category || undefined,
+				extra: add.a?.select || undefined,
+				source: rec.source || undefined,
+				page: rec.page || undefined,
+				type: textOf(rec.node, 'category') === 'Negative' ? 'Negative' : 'Positive',
+				origin: 'LifeModule',
+				contributesToLimit: false,
+				contributesToBP: add.a?.contributetobp?.toLowerCase() === 'true',
+				free: add.a?.contributetobp?.toLowerCase() !== 'true',
+				addedBy: id
+			});
+	}
+	syncQualityFlags(doc);
 }
 
 function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx: CommandContext) {

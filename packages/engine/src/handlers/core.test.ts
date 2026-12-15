@@ -361,3 +361,63 @@ describe.skipIf(!haveCharacters)('adept power handlers with real data', () => {
 		expect(imps(el('selectpowers', []), { flags: { adept: false } })).toEqual([]);
 	});
 });
+
+describe('life module handlers', () => {
+	const kinds = (r: ReturnType<typeof run>) => r.improvements.map(brief);
+
+	it('attributelevel takes a name, the only option, or the stored choice', () => {
+		expect(kinds(run(el('attributelevel', [el('name', 'LOG')])))).toEqual([
+			{ type: 'Attributelevel', name: 'LOG', value: 1 }
+		]);
+		const options = el('options', [el('a', 'ESS'), el('b', 'BOD')]);
+		expect(kinds(run(el('attributelevel', [options, el('val', '2')])))).toEqual([
+			{ type: 'Attributelevel', name: 'BOD', value: 2 }
+		]);
+		const two = el('options', [el('a', 'STR'), el('b', 'BOD')]);
+		expect(run(el('attributelevel', [two])).warnings).toEqual(['attributelevel needs a choice']);
+		const picked = run(el('attributelevel', [two]), { forcedValue: 'STR' });
+		expect(kinds(picked)).toEqual([{ type: 'Attributelevel', name: 'STR', value: 1 }]);
+		expect(picked.selectedValue).toBe('STR');
+	});
+
+	it('skilllevel and skillgrouplevel take a name or a choice', () => {
+		expect(kinds(run(el('skilllevel', [el('name', 'Etiquette'), el('val', '2')])))).toEqual([
+			{ type: 'SkillLevel', name: 'Etiquette', value: 2 }
+		]);
+		const select = el('selectskill', []);
+		expect(run(el('skilllevel', [select])).warnings).toEqual(['skilllevel needs a choice']);
+		expect(kinds(run(el('skilllevel', [select]), { forcedValue: 'Pistols' }))).toEqual([
+			{ type: 'SkillLevel', name: 'Pistols', value: 1 }
+		]);
+		expect(run(el('skilllevel', [])).warnings).toEqual(['skilllevel without a skill']);
+
+		expect(kinds(run(el('skillgrouplevel', [el('name', 'Athletics')])))).toEqual([
+			{ type: 'SkillGroupLevel', name: 'Athletics', value: 1 }
+		]);
+		const group = el('selectskillgroup', []);
+		expect(run(el('skillgrouplevel', [group])).warnings).toEqual([
+			'skillgrouplevel needs a choice'
+		]);
+		expect(kinds(run(el('skillgrouplevel', [group]), { forcedValue: 'Stealth' }))).toEqual([
+			{ type: 'SkillGroupLevel', name: 'Stealth', value: 1 }
+		]);
+	});
+
+	it('knowledgeskilllevel gives free points, or levels in a chosen skill', () => {
+		expect(kinds(run(el('knowledgeskilllevel', [el('group', 'Street'), el('val', '2')])))).toEqual([
+			{ type: 'FreeKnowledgeSkills', name: '', value: 2 }
+		]);
+		const select = el('selectskill', []);
+		expect(run(el('knowledgeskilllevel', [select])).warnings).toEqual([
+			'knowledgeskilllevel needs a choice'
+		]);
+		expect(kinds(run(el('knowledgeskilllevel', [select]), { forcedValue: 'Seattle' }))).toEqual([
+			{ type: 'SkillLevel', name: 'Seattle', value: 1 }
+		]);
+		expect(kinds(run(el('knowledgeskillpoints', '3')))).toEqual([
+			{ type: 'FreeKnowledgeSkills', name: '', value: 3 }
+		]);
+		expect(run(el('pushtext', 'x')).improvements).toEqual([]);
+		expect(run(el('pushtextforqualitygroup', 'x', { group: 'SINner' })).warnings).toEqual([]);
+	});
+});

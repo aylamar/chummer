@@ -15,6 +15,7 @@ import {
 } from '@chummer/data';
 import type { Character, Cyberware, Gear, Weapon } from './character.ts';
 import { valueOf, type Improvement } from './improvement.ts';
+import { lifeModuleNode } from './lifemodules.ts';
 import type { Sheet } from './sheet.ts';
 
 export interface KarmaCosts {
@@ -317,14 +318,18 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	let skillPoints = 0;
 	let skillKarma = 0;
 	let specKarma = 0;
+	// Port of Skill.CurrentKarmaCost: karma levels start above the free levels (SkillLevel).
+	const freeLevels = (name: string) =>
+		Math.round(valueOf(list, 'SkillLevel', { ...o, improvedName: name }).value);
 	for (const s of doc.skills) {
 		const free = talentSkills.has(s.name) ? talentSkillValue : 0;
 		skillPoints += Math.max(0, s.base - free);
+		const from = s.base + freeLevels(s.name);
 		skillKarma += karmaForLevels(
-			s.base,
-			s.base + s.karma,
+			from,
+			from + s.karma,
 			k.improveActiveSkill,
-			s.base === 0 ? k.newActiveSkill : 0
+			from === 0 ? k.newActiveSkill : 0
 		);
 		for (const sp of s.specializations)
 			if (!sp.free) {
@@ -376,10 +381,19 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 				else specKarma += k.knowledgeSpecialization;
 			}
 	}
-	const knowledgeFree = fill(settings.knowledgePointsExpression);
+	const knowledgeFree =
+		fill(settings.knowledgePointsExpression) + valueOf(list, 'FreeKnowledgeSkills', o).value;
 	// Knowledge points over the free amount are bought with karma at the new-skill cost.
 	spend('Knowledge skills', knowledgeKarma);
 	spend('Specializations', specKarma);
+
+	// Life modules. CHUMMER: their karma is spent like a quality's but not limited.
+	spend(
+		'Life modules',
+		doc.qualities
+			.filter((q) => q.type === 'LifeModule')
+			.reduce((n, q) => n + numberOf(lifeModuleNode(rules, q.sourceId || q.name), 'karma'), 0)
+	);
 
 	// Qualities.
 	let positive = 0;
@@ -387,7 +401,8 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	let positiveLimit = 0;
 	let negativeLimit = 0;
 	for (const q of doc.qualities) {
-		if (q.free || !q.contributesToBP || q.origin !== 'Selected') continue;
+		if (q.free || !q.contributesToBP || q.type === 'LifeModule') continue;
+		if (q.origin !== 'Selected' && q.origin !== 'LifeModule') continue;
 		const karma = num(textOf(record('quality', q), 'karma')) * k.quality;
 		if (karma >= 0) positive += karma;
 		else negative -= karma;

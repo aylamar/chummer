@@ -509,7 +509,19 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 
 	// Skills.
 	const specBonus = settings.specializationBonus ?? 2;
-	const groupRating = new Map(doc.skillGroups.map((g) => [g.name, g]));
+	// Port of SkillGroup.FreeLevels: SkillGroupLevel improvements (life modules) add karma levels.
+	const groupRating = new Map(
+		doc.skillGroups.map((g) => [g.name, { base: g.base, karma: g.karma }])
+	);
+	for (const name of new Set(
+		list.filter((i) => i.type === 'SkillGroupLevel').map((i) => i.improvedName)
+	)) {
+		const free = Math.round(
+			valueOf(list, 'SkillGroupLevel', { created, improvedName: name }).value
+		);
+		const g = groupRating.get(name) ?? { base: 0, karma: 0 };
+		groupRating.set(name, { base: g.base, karma: g.karma + free });
+	}
 	const skillCtx = {
 		improvements: list,
 		attributeTotal: attrTotal,
@@ -582,6 +594,23 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		});
 	};
 	const skills = doc.skills.map(activeSkill);
+	// Skills the document does not list but improvements give levels to (life modules) or whose
+	// group has a rating are shown too, as Chummer lists every skill with a rating.
+	{
+		const listed = new Set(doc.skills.map((s) => s.name));
+		const extra = new Set(list.filter((i) => i.type === 'SkillLevel').map((i) => i.improvedName));
+		const groups = new Set(
+			[...groupRating].filter(([, g]) => g.base + g.karma > 0).map(([n]) => n)
+		);
+		if (groups.size)
+			for (const r of rules.bundle.files['skills.xml']?.skills ?? [])
+				if (groups.has(textOf(r.node, 'skillgroup') ?? '')) extra.add(r.name);
+		for (const name of extra) {
+			if (listed.has(name) || !rules.find('skill', '', name)) continue;
+			const s = activeSkill({ sourceId: '', name, base: 0, karma: 0, specializations: [] });
+			if (s.rating > 0) skills.push(s);
+		}
+	}
 	const knowledgeSkills = doc.knowledgeSkills.map((k) => {
 		const attribute = KNOWLEDGE_ATTRIBUTE[k.type] ?? 'LOG';
 		const v = computeSkill(

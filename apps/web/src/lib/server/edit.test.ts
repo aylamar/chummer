@@ -182,5 +182,6 @@ describe('creating and editing characters', () => {
 		expect(listRecords(rules, 'quality', { q: 'zzz' })).toEqual([]);
 		expect(listRecords(rules, 'quality', { category: 'Negative' })).toEqual([]);
 		expect(listRecords(rules, 'metatype').map((r) => r.name)).toEqual(['Human']);
+		expect(listRecords(rules, 'lifeModule', { q: 'ucas', category: 'Nationality' })).toEqual([]);
 	});
 });

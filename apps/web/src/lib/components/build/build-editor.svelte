@@ -8,6 +8,7 @@
 	import ContactsSection from './contacts-section.svelte';
 	import { Editor, type EditorState, type PickedRecord } from './editor.svelte.ts';
 	import ItemListSection from './item-list-section.svelte';
+	import LifeModulesSection from './life-modules-section.svelte';
 	import PointsBar from './points-bar.svelte';
 	import RecordPicker from './record-picker.svelte';
 	import SkillsSection from './skills-section.svelte';
@@ -20,6 +21,7 @@
 	const magic = $derived(doc.magEnabled || doc.resEnabled);
 	const tabs = $derived([
 		'Basics',
+		...(doc.buildMethod === 'LifeModule' ? ['Life modules'] : []),
 		'Attributes',
 		'Skills',
 		'Qualities',
@@ -87,6 +89,8 @@
 	<div role="tabpanel" aria-label={tab}>
 		{#if tab === 'Basics'}
 			<BasicsSection {editor} />
+		{:else if tab === 'Life modules'}
+			<LifeModulesSection {editor} />
 		{:else if tab === 'Attributes'}
 			<AttributesSection {editor} />
 		{:else if tab === 'Skills'}
@@ -97,11 +101,13 @@
 				title="Qualities"
 				kind="quality"
 				addLabel="Add quality"
-				rows={doc.qualities.map((q) => ({
-					id: q.id,
-					name: q.extra ? `${q.name} (${q.extra})` : q.name,
-					detail: q.type
-				}))}
+				rows={doc.qualities
+					.filter((q) => q.type !== 'LifeModule' && !q.addedBy)
+					.map((q) => ({
+						id: q.id,
+						name: q.extra ? `${q.name} (${q.extra})` : q.name,
+						detail: q.type
+					}))}
 			/>
 		{:else if tab === 'Magic' || tab === 'Resonance'}
 			<div class="space-y-6">

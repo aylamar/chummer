@@ -498,3 +498,84 @@ registerHandler('livingpersona', (node, ctx) => {
 		ctx.add(type, v);
 	}
 });
+
+// Life module bonuses (Run Faster).
+
+/**
+ * Port of AddImprovementCollection.attributelevel. With options the choice is the item's stored
+ * choice (or the only option).
+ */
+registerHandler('attributelevel', (node, ctx) => {
+	const value = ctx.dec(textIn(node, 'val') ?? '1');
+	let name = textIn(node, 'name') ?? '';
+	if (!name) {
+		const options = (childOf(node, 'options')?.c ?? [])
+			.map((o) => o.t ?? '')
+			.filter((o) => o !== 'ESS');
+		name = chosen(ctx, options.length === 1 ? options[0] : '');
+		if (!name) {
+			ctx.warn('attributelevel needs a choice');
+			return;
+		}
+		ctx.select(name);
+	}
+	ctx.add('Attributelevel', name, { value });
+});
+
+/** Port of AddImprovementCollection.skilllevel. */
+registerHandler('skilllevel', (node, ctx) => {
+	const value = ctx.dec(textIn(node, 'val') ?? '1');
+	let name = textIn(node, 'name') ?? '';
+	if (!name && childOf(node, 'selectskill')) {
+		name = chosen(ctx);
+		if (!name) {
+			ctx.warn('skilllevel needs a choice');
+			return;
+		}
+		ctx.select(name);
+	}
+	if (name) ctx.add('SkillLevel', name, { value });
+	else ctx.warn('skilllevel without a skill');
+});
+
+/**
+ * Port of AddImprovementCollection.knowledgeskilllevel: without selectskill it grants free
+ * knowledge skill points.
+ */
+registerHandler('knowledgeskilllevel', (node, ctx) => {
+	const value = ctx.dec(textIn(node, 'val') ?? '1');
+	if (childOf(node, 'selectskill')) {
+		const name = chosen(ctx);
+		if (!name) {
+			ctx.warn('knowledgeskilllevel needs a choice');
+			return;
+		}
+		ctx.select(name);
+		ctx.add('SkillLevel', name, { value });
+	} else ctx.add('FreeKnowledgeSkills', '', { value });
+});
+
+/** Port of AddImprovementCollection.knowledgeskillpoints. */
+registerHandler('knowledgeskillpoints', (node, ctx) =>
+	ctx.add('FreeKnowledgeSkills', '', { value: ctx.dec(innerText(node)) })
+);
+
+/** Port of AddImprovementCollection.skillgrouplevel. */
+registerHandler('skillgrouplevel', (node, ctx) => {
+	const value = ctx.dec(textIn(node, 'val') ?? '1');
+	let name = textIn(node, 'name') ?? '';
+	if (!name && childOf(node, 'selectskillgroup')) {
+		name = chosen(ctx);
+		if (!name) {
+			ctx.warn('skillgrouplevel needs a choice');
+			return;
+		}
+		ctx.select(name);
+	}
+	if (name) ctx.add('SkillGroupLevel', name, { value });
+});
+
+// Port of AddImprovementCollection.pushtext and pushtextforqualitygroup: they queue a forced
+// choice for the next prompt; stored choices answer prompts here, so they do nothing.
+registerHandler('pushtext', () => undefined);
+registerHandler('pushtextforqualitygroup', () => undefined);

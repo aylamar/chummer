@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rules records for the pickers: a short summary of each record of one kind, searchable.
 import { ITEM_SOURCES, textOf, type ItemKind, type RulesIndex } from '@chummer/data';
+import { lifeModuleChoices } from '@chummer/engine';
 
 export interface RecordSummary {
 	id: string;
@@ -31,8 +32,9 @@ export const PICKER_KINDS = [
 	'mentorSpirit',
 	'skill',
 	'metatype',
-	'tradition'
-] as const satisfies readonly ItemKind[];
+	'tradition',
+	'lifeModule'
+] as const satisfies readonly (ItemKind | 'lifeModule')[];
 export type PickerKind = (typeof PICKER_KINDS)[number];
 
 /** Records of a kind, filtered by a search string and the ruleset's books. */
@@ -43,6 +45,18 @@ export function listRecords(
 ): RecordSummary[] {
 	const q = opts.q?.trim().toLowerCase() ?? '';
 	const books = new Set(rules.bundle.enabledBooks);
+	if (kind === 'lifeModule')
+		return lifeModuleChoices(rules, opts.category || undefined)
+			.filter((c) => !q || `${c.module ?? ''} ${c.name}`.toLowerCase().includes(q))
+			.map((c) => ({
+				id: c.id,
+				name: c.name,
+				category: c.module ?? c.stage,
+				source: c.source,
+				page: c.page,
+				karma: String(c.karma)
+			}))
+			.slice(0, opts.limit ?? 200);
 	const out: RecordSummary[] = [];
 	for (const [file, section] of ITEM_SOURCES[kind]) {
 		for (const r of rules.bundle.files[file]?.[section] ?? []) {

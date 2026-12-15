@@ -7,6 +7,7 @@ import { childNode, type ItemKind, type RulesIndex, type XmlNodeJson } from '@ch
 import { createImprovements, type BonusInput } from './bonus.ts';
 import type { Character, Cyberware, Gear } from './character.ts';
 import type { Improvement } from './improvement.ts';
+import { lifeModuleNode } from './lifemodules.ts';
 import type { ImprovementSource } from './improvement-types.ts';
 import './handlers/index.ts';
 
@@ -47,9 +48,9 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 		it: Item,
 		rating = 1,
 		wireless = false,
-		blocks: string[] = ['bonus']
+		blocks: string[] = ['bonus'],
+		node = recordOf(kind, it)
 	) => {
-		const node = recordOf(kind, it);
 		if (!node) return;
 		for (const b of wireless ? [...blocks, 'wirelessbonus'] : blocks) {
 			const bonus = childNode(node, b);
@@ -71,6 +72,11 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 	// Port of Quality.Create: the first instance of a quality also gets its <firstlevelbonus>.
 	const seen = new Set<string>();
 	for (const q of doc.qualities) {
+		if (q.type === 'LifeModule') {
+			const node = lifeModuleNode(rules, q.sourceId || q.name);
+			run('quality', 'Quality', q, 1, false, ['bonus'], node);
+			continue;
+		}
 		const first = !seen.has(q.name);
 		seen.add(q.name);
 		run('quality', 'Quality', q, 1, false, first ? ['firstlevelbonus', 'bonus'] : ['bonus']);
