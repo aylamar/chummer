@@ -134,6 +134,10 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	await expect(nuyen).toHaveText('8,105¥');
 	await page.getByRole('tab', { name: 'Buy' }).click();
 
+	// Selling the vest at half price brings back half of it and its mod: (500 + 250) / 2.
+	await page.getByRole('button', { name: 'Sell Armor Vest' }).first().click();
+	await expect(nuyen).toHaveText('8,480¥');
+
 	// Gear whose bonus needs a text asks for it before buying.
 	await page.getByRole('button', { name: 'Buy gear' }).click();
 	await dialog.getByRole('textbox').fill('Fake SIN');

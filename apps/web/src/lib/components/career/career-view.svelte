@@ -83,6 +83,18 @@
 		}))
 	]);
 	let buyOpen = $state(false);
+	let sellPercent = $state<number | string>(50);
+	const sellable = $derived([
+		...doc.weapons.map((x) => ({ kind: 'weapon' as const, id: x.id, name: x.name })),
+		...doc.armor.map((x) => ({ kind: 'armor' as const, id: x.id, name: x.name })),
+		...doc.gear.map((x) => ({ kind: 'gear' as const, id: x.id, name: x.name })),
+		...doc.cyberware.map((x) => ({
+			kind: x.kind === 'Bioware' ? ('bioware' as const) : ('cyberware' as const),
+			id: x.id,
+			name: x.name
+		})),
+		...doc.vehicles.map((x) => ({ kind: 'vehicle' as const, id: x.id, name: x.name }))
+	]);
 	const BUY: { kind: ListKind; label: string }[] = [
 		{ kind: 'weapon', label: 'Weapon' },
 		{ kind: 'armor', label: 'Armor' },
@@ -475,6 +487,45 @@
 					</ul>
 				</section>
 			{/if}
+			<section class="mt-6 space-y-2">
+				<div class="flex items-center justify-between gap-2">
+					<h3 class="font-semibold">Sell</h3>
+					<label class="flex items-center gap-2 text-sm">
+						For
+						<Input
+							class="h-8 w-20"
+							type="number"
+							min="0"
+							step="1"
+							bind:value={sellPercent}
+							aria-label="Sell for percent"
+						/>
+						%
+					</label>
+				</div>
+				<ul class="divide-y text-sm" data-testid="sellable">
+					{#each sellable as it (it.id)}
+						<li class="flex items-center justify-between gap-2 py-1.5">
+							<span class="min-w-0 flex-1">{it.name}</span>
+							<Button
+								size="sm"
+								variant="ghost"
+								type="button"
+								aria-label="Sell {it.name}"
+								disabled={editor.busy}
+								onclick={() =>
+									void editor.send([
+										{ type: 'sell', kind: it.kind, id: it.id, percent: Number(sellPercent) || 0 }
+									])}
+							>
+								Sell
+							</Button>
+						</li>
+					{:else}
+						<li class="py-1.5 text-muted-foreground">Nothing to sell.</li>
+					{/each}
+				</ul>
+			</section>
 		{:else if tab === 'Log'}
 			<div class="space-y-4">
 				<form
