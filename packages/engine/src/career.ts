@@ -11,6 +11,7 @@ import {
 	initiationCost,
 	nuyenOfItems,
 	specializationKarma,
+	qualityBP,
 	type BuildCheck,
 	type BuildSettings
 } from './build.ts';
@@ -19,6 +20,8 @@ import type { AttributeName, Character } from './character.ts';
 import { collectImprovements } from './collect.ts';
 import { valueOf } from './improvement.ts';
 import { lifestyleMonthlyCost } from './lifestyles.ts';
+import { requirementView } from './requirement-view.ts';
+import type { RequirementView } from './requirements.ts';
 import {
 	applyCommand,
 	CommandError,
@@ -183,7 +186,12 @@ export function upgradeCosts(doc: Character, sheet: Sheet, rules: RulesIndex): U
 		buyOff: Object.fromEntries(
 			doc.qualities
 				.filter((q) => q.type === 'Negative')
-				.map((q) => [q.id, careerQualityKarma(rules.find('quality', q.sourceId, q.name)?.node, k)])
+				.map((q) => [
+					q.id,
+					careerQualityKarma(rules.find('quality', q.sourceId, q.name)?.node, k, () =>
+						requirementView(doc, rules, { improvements, sheet })
+					)
+				])
 		),
 		initiation: initiationCost(
 			grade + 1,
@@ -257,14 +265,17 @@ const UNDO_KIND: Record<string, Extract<Command, { type: 'removeItem' }>['kind']
 };
 
 /**
- * Karma to take a quality in play, or to buy off a negative one: its karma times KarmaQuality,
- * doubled unless the quality says <doublecareer>False</doublecareer>. Port of
- * CharacterCareer.AddQuality and RemoveQuality (DontDoubleQualityPurchases and
+ * Karma to take a quality in play, or to buy off a negative one: its karma (with its cost
+ * discount) times KarmaQuality, doubled unless the quality says <doublecareer>False</doublecareer>.
+ * Port of CharacterCareer.AddQuality and RemoveQuality (DontDoubleQualityPurchases and
  * DontDoubleQualityRefunds are off in every stock setting).
- * CHUMMER: costdiscount is not applied yet.
  */
-function careerQualityKarma(node: Parameters<typeof textOf>[0], k: BuildSettings['karma']) {
-	const karma = Math.abs(numberOf(node, 'karma')) * k.quality;
+function careerQualityKarma(
+	node: Parameters<typeof textOf>[0],
+	k: BuildSettings['karma'],
+	view: () => RequirementView
+) {
+	const karma = Math.abs(qualityBP(node, view)) * k.quality;
 	return textOf(node, 'doublecareer') === 'False' ? karma : karma * 2;
 }
 
@@ -513,7 +524,9 @@ export function applyCareerCommand(
 				type: 'Karma',
 				cost:
 					positive && !free && textOf(node, 'contributetobp') !== 'False'
-						? careerQualityKarma(node, buildSettings(doc, rules).karma)
+						? careerQualityKarma(node, buildSettings(doc, rules).karma, () =>
+								requirementView(doc, rules)
+							)
 						: 0,
 				reason: `Add ${positive ? 'positive' : 'negative'} quality ${q.name}`,
 				undo: { kind: 'AddQuality', objectId: q.id }
@@ -532,14 +545,14 @@ export function applyCareerCommand(
 			if (q.type === 'Negative') {
 				spend(next, ctx, {
 					type: 'Karma',
-					cost: careerQualityKarma(node, k),
+					cost: careerQualityKarma(node, k, () => requirementView(doc, rules)),
 					reason: `Buy off ${q.name}`,
 					undo
 				});
 			} else if (childNode(node, 'refundkarmaonremove')) {
 				next.expenses.push({
 					date: (ctx.now ?? today)(),
-					amount: careerQualityKarma(node, k),
+					amount: careerQualityKarma(node, k, () => requirementView(doc, rules)),
 					reason: `Swap ${q.name}`,
 					type: 'Karma',
 					refund: true,

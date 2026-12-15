@@ -700,4 +700,10 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 			applyCareerCommand(undo, { type: 'undoExpense', index: undo.expenses.length - 1 }, ctx)
 		).toThrow(CommandError);
 	});
+
+	it('buys off a discounted quality at its discounted karma', () => {
+		const doc = applyCommand(mage(), { type: 'addItem', kind: 'quality', name: 'Blind' }, ctx);
+		const blind = doc.qualities.find((q) => q.name === 'Blind')!;
+		expect(upgradeCosts(doc, sheetOf(doc), rules).buyOff[blind.id]).toBe(10);
+	});
 });

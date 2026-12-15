@@ -419,4 +419,23 @@ describe.skipIf(!haveCharacters)('checkBuild', () => {
 			)
 		).toThrow('Only mystic adepts buy power points.');
 	});
+
+	it('applies a quality cost discount when its requirements are met', () => {
+		const blind: Command = { type: 'addItem', kind: 'quality', name: 'Blind' };
+		const negative = (doc: Character) =>
+			check(doc).karmaSpent.find((i) => i.label === 'Negative qualities')?.karma ?? 0;
+		const start = newCharacter({ buildMethod: 'Priority', metatype: human });
+		expect(negative(applyCommands(start, [blind], ctx))).toBe(-15);
+		// Magicians can still see astrally: Blind gives 10 karma less.
+		const mage = applyCommands(
+			start,
+			[
+				{ type: 'setPriority', category: 'special', value: 'A' },
+				{ type: 'setTalent', talent: 'Magician' },
+				blind
+			],
+			ctx
+		);
+		expect(negative(mage)).toBe(-5);
+	});
 });

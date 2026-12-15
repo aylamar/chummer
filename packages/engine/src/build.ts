@@ -21,6 +21,8 @@ import { allGear, FOCUS_KARMA_KEYS, focusBindingKarma, spiritKarma } from './foc
 import type { Sheet } from './sheet.ts';
 import { roundAwayFromZero } from './essence.ts';
 import { lifestyleMonthlyCost } from './lifestyles.ts';
+import { requirementsMet, type RequirementView } from './requirements.ts';
+import { requirementView } from './requirement-view.ts';
 
 export interface KarmaCosts {
 	attribute: number;
@@ -176,6 +178,19 @@ export function initiationCost(
 	if (opts.ordeal) multiplier -= opts.technomancer ? 0.2 : 0.1;
 	if (opts.schooling) multiplier -= 0.1;
 	return Math.round(cost * multiplier);
+}
+
+/**
+ * A quality's karma: its <karma>, changed by its <costdiscount> when the discount's requirements
+ * are met (added for positive qualities, taken away for negative ones). Port of
+ * Uniques/Quality.cs: BP.
+ */
+export function qualityBP(node: XmlNodeJson | undefined, view: () => RequirementView): number {
+	const bp = numberOf(node, 'karma');
+	const discount = childNode(node, 'costdiscount');
+	const value = discount && textOf(discount, 'value');
+	if (!discount || !value || !requirementsMet(discount, view()).met) return bp;
+	return textOf(node, 'category') === 'Negative' ? bp - Number(value) : bp + Number(value);
 }
 
 export interface SpecializedSkill {
@@ -497,6 +512,9 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	);
 
 	// Qualities.
+	let cachedView: RequirementView | undefined;
+	const view = () =>
+		(cachedView ??= requirementView(doc, rules, { improvements: ctx.improvements, sheet }));
 	let positive = 0;
 	let negative = 0;
 	let positiveLimit = 0;
@@ -510,7 +528,7 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 		if (q.free || !q.contributesToBP || q.type === 'LifeModule') continue;
 		if (!['Selected', 'LifeModule', 'Improvement'].includes(q.origin)) continue;
 		const node = record('quality', q);
-		const karma = num(textOf(node, 'karma')) * k.quality;
+		const karma = qualityBP(node, view) * k.quality;
 		if (karma >= 0) positive += karma;
 		else negative -= karma;
 		if (metagenicLimit > 0 && textOf(node, 'metagenic') === 'True') {
