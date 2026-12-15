@@ -5,10 +5,11 @@
 // Uniques/InitiationGrade.cs: KarmaCost, and the ExpenseLogEntry undo records.
 import { allGear, focusBindingKarma } from './foci.ts';
 import type { RulesIndex } from '@chummer/data';
-import { numberOf, textOf } from '@chummer/data';
+import { childNode, numberOf, textOf } from '@chummer/data';
 import { buildSettings, nuyenOfItems, type BuildCheck, type BuildSettings } from './build.ts';
 import type { AttributeName, Character } from './character.ts';
 import { collectImprovements } from './collect.ts';
+import { valueOf } from './improvement.ts';
 import { applyCommand, CommandError, type Command, type CommandContext } from './commands.ts';
 import { buildSheet, type Sheet } from './sheet.ts';
 
@@ -29,6 +30,10 @@ export type CareerCommand =
 	  }
 	/** Buy an item with nuyen; the item is an addItem command. */
 	| { type: 'buy'; item: Extract<Command, { type: 'addItem' }> }
+	/** Take a quality: positive ones cost karma, negative ones give none in play. */
+	| { type: 'takeQuality'; name: string; sourceId?: string; extra?: string }
+	/** Remove a quality: buying off a negative one costs karma. */
+	| { type: 'removeQuality'; id: string }
 	| { type: 'initiate'; group?: boolean; ordeal?: boolean; schooling?: boolean }
 	| { type: 'bondFocus'; gearId: string }
 	| { type: 'undoExpense'; index: number };
@@ -96,6 +101,8 @@ export interface UpgradeCosts {
 	complexForm: number;
 	/** KarmaTechnique: a martial art technique after the style's first. */
 	technique: number;
+	/** Karma to buy off each negative quality, by id. */
+	buyOff: Record<string, number>;
 	initiation: number;
 }
 
@@ -145,6 +152,11 @@ export function upgradeCosts(doc: Character, sheet: Sheet, rules: RulesIndex): U
 		spell: k.spell,
 		complexForm: k.newComplexForm,
 		technique: k.technique,
+		buyOff: Object.fromEntries(
+			doc.qualities
+				.filter((q) => q.type === 'Negative')
+				.map((q) => [q.id, careerQualityKarma(rules.find('quality', q.sourceId, q.name)?.node, k)])
+		),
 		initiation: initiationCost(
 			grade + 1,
 			{ technomancer: doc.resEnabled && !doc.magEnabled },
@@ -211,8 +223,21 @@ const UNDO_KIND: Record<string, Extract<Command, { type: 'removeItem' }>['kind']
 	AddSpell: 'spell',
 	AddComplexForm: 'complexForm',
 	AddMartialArt: 'martialArt',
-	AddMartialArtTechnique: 'technique'
+	AddMartialArtTechnique: 'technique',
+	AddQuality: 'quality'
 };
+
+/**
+ * Karma to take a quality in play, or to buy off a negative one: its karma times KarmaQuality,
+ * doubled unless the quality says <doublecareer>False</doublecareer>. Port of
+ * CharacterCareer.AddQuality and RemoveQuality (DontDoubleQualityPurchases and
+ * DontDoubleQualityRefunds are off in every stock setting).
+ * CHUMMER: costdiscount is not applied yet.
+ */
+function careerQualityKarma(node: Parameters<typeof textOf>[0], k: BuildSettings['karma']) {
+	const karma = Math.abs(numberOf(node, 'karma')) * k.quality;
+	return textOf(node, 'doublecareer') === 'False' ? karma : karma * 2;
+}
 
 /** Apply one career-mode command. Creation-only commands are refused. */
 export function applyCareerCommand(
@@ -221,6 +246,9 @@ export function applyCareerCommand(
 	ctx: CareerContext
 ): Character {
 	if (!input.created) throw new CommandError('The character is still being built.');
+	// Removing a quality in play may cost or refund karma.
+	if (cmd.type === 'removeItem' && cmd.kind === 'quality')
+		return applyCareerCommand(input, { type: 'removeQuality', id: cmd.id }, ctx);
 	if ((FREE_CAREER_COMMANDS as readonly string[]).includes(cmd.type))
 		return applyCommand(input, cmd as Command, ctx);
 	const { rules } = ctx;
@@ -383,6 +411,72 @@ export function applyCareerCommand(
 			});
 			return next;
 		}
+		case 'takeQuality': {
+			const rec = rules.find('quality', career.sourceId ?? '', career.name);
+			const node = rec?.node;
+			const ids: string[] = [];
+			const next = applyCommand(
+				doc,
+				{
+					type: 'addItem',
+					kind: 'quality',
+					name: career.name,
+					sourceId: career.sourceId,
+					...(career.extra ? { extra: career.extra } : {})
+				},
+				{ ...ctx, newId: () => (ids[ids.length] = ctx.newId()) }
+			);
+			const q = next.qualities.find((x) => x.id === ids[0])!;
+			// Positive metagenic qualities are free for changelings, and the Mentor Spirit for those on
+			// the Beast's Way or the Spiritual Way.
+			const improvements = collectImprovements(doc, rules).improvements;
+			const free =
+				(valueOf(improvements, 'MetageneticLimit').value > 0 &&
+					textOf(node, 'metagenic') === 'True') ||
+				(q.name === 'Mentor Spirit' &&
+					doc.qualities.some(
+						(x) => x.name === "The Beast's Way" || x.name === 'The Spiritual Way'
+					));
+			const positive = q.type === 'Positive';
+			spend(next, ctx, {
+				type: 'Karma',
+				cost:
+					positive && !free && textOf(node, 'contributetobp') !== 'False'
+						? careerQualityKarma(node, buildSettings(doc, rules).karma)
+						: 0,
+				reason: `Add ${positive ? 'positive' : 'negative'} quality ${q.name}`,
+				undo: { kind: 'AddQuality', objectId: q.id }
+			});
+			return next;
+		}
+		case 'removeQuality': {
+			const q = doc.qualities.find((x) => x.id === career.id);
+			if (!q) throw new CommandError('That quality is not on the character.');
+			if (q.origin === 'Metatype' || q.origin === 'Improvement')
+				throw new CommandError(`${q.name} comes with something else and cannot be removed.`);
+			const node = rules.find('quality', q.sourceId, q.name)?.node;
+			const k = buildSettings(doc, rules).karma;
+			const next = applyCommand(doc, { type: 'removeItem', kind: 'quality', id: q.id }, ctx);
+			const undo = { kind: 'RemoveQuality', objectId: q.sourceId, extra: q.extra };
+			if (q.type === 'Negative') {
+				spend(next, ctx, {
+					type: 'Karma',
+					cost: careerQualityKarma(node, k),
+					reason: `Buy off ${q.name}`,
+					undo
+				});
+			} else if (childNode(node, 'refundkarmaonremove')) {
+				next.expenses.push({
+					date: (ctx.now ?? today)(),
+					amount: careerQualityKarma(node, k),
+					reason: `Swap ${q.name}`,
+					type: 'Karma',
+					refund: true,
+					undo
+				});
+			}
+			return next;
+		}
 		case 'buy': {
 			const kind = career.item.kind;
 			const undoKind = NUYEN_UNDO[kind];
@@ -483,6 +577,25 @@ export function applyCareerCommand(
 				case 'BindFocus': {
 					if (!doc.foci.some((f) => f.gearId === objectId)) throw cannot();
 					doc = applyCommand(doc, { type: 'unbondFocus', gearId: objectId }, ctx);
+					break;
+				}
+				case 'RemoveQuality': {
+					// Port of CharacterCareer's undo of RemoveQuality: the quality comes back.
+					try {
+						doc = applyCommand(
+							doc,
+							{
+								type: 'addItem',
+								kind: 'quality',
+								name: objectId,
+								sourceId: objectId,
+								...(entry.undo.extra ? { extra: entry.undo.extra } : {})
+							},
+							ctx
+						);
+					} catch {
+						throw cannot();
+					}
 					break;
 				}
 				case 'ImproveInitiateGrade': {

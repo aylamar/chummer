@@ -235,6 +235,7 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 			{ type: 'improveKnowledgeSkill', id: 'missing' },
 			{ type: 'improveSkillGroup', name: 'Nope' },
 			{ type: 'buy', item: { type: 'addItem', kind: 'quality', name: 'Lucky' } },
+			{ type: 'removeQuality', id: 'missing' },
 			{ type: 'undoExpense', index: 99 }
 		];
 		for (const cmd of bad) expect(() => applyCareerCommand(doc, cmd, ctx)).toThrow(CommandError);
@@ -398,5 +399,67 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 		const artEntry = doc.expenses.findIndex((e) => e.undo?.kind === 'AddMartialArt');
 		doc = applyCareerCommand(doc, { type: 'undoExpense', index: artEntry }, ctx);
 		expect(doc.martialArts).toHaveLength(0);
+	});
+
+	it('takes and buys off qualities with karma, doubled in play', () => {
+		let doc = applyCareerCommand(
+			mage(),
+			{ type: 'addExpense', kind: 'Karma', amount: 60, reason: 'Run' },
+			ctx
+		);
+		const start = balances(doc).karma;
+		doc = applyCareerCommand(doc, { type: 'takeQuality', name: 'Toughness' }, ctx);
+		expect(balances(doc).karma).toBe(start - 18);
+		expect(doc.expenses.at(-1)).toMatchObject({
+			reason: 'Add positive quality Toughness',
+			undo: { kind: 'AddQuality' }
+		});
+		// A negative quality gives no karma in play.
+		doc = applyCareerCommand(doc, { type: 'takeQuality', name: 'Bad Luck' }, ctx);
+		expect(balances(doc).karma).toBe(start - 18);
+		const bad = doc.qualities.find((q) => q.name === 'Bad Luck')!;
+		expect(upgradeCosts(doc, sheetOf(doc), rules).buyOff).toEqual({ [bad.id]: 24 });
+		// Buying it off costs twice its karma; removing goes through removeItem too.
+		doc = applyCareerCommand(doc, { type: 'removeItem', kind: 'quality', id: bad.id }, ctx);
+		expect(balances(doc).karma).toBe(start - 42);
+		expect(doc.expenses.at(-1)).toMatchObject({
+			reason: 'Buy off Bad Luck',
+			undo: { kind: 'RemoveQuality', objectId: bad.sourceId }
+		});
+		// Undoing the buy-off brings the quality back and the karma with it.
+		doc = applyCareerCommand(doc, { type: 'undoExpense', index: doc.expenses.length - 1 }, ctx);
+		expect(doc.qualities.some((q) => q.name === 'Bad Luck')).toBe(true);
+		expect(balances(doc).karma).toBe(start - 18);
+		// Removing a positive quality refunds nothing unless it says so.
+		const tough = doc.qualities.find((q) => q.name === 'Toughness')!;
+		const before = doc.expenses.length;
+		doc = applyCareerCommand(doc, { type: 'removeQuality', id: tough.id }, ctx);
+		expect(doc.expenses).toHaveLength(before);
+		// Latent Dracomorphosis refunds its karma when it is swapped out.
+		doc = applyCareerCommand(doc, { type: 'takeQuality', name: 'Latent Dracomorphosis' }, ctx);
+		expect(balances(doc).karma).toBe(start - 28);
+		const latent = doc.qualities.find((q) => q.name === 'Latent Dracomorphosis')!;
+		doc = applyCareerCommand(doc, { type: 'removeQuality', id: latent.id }, ctx);
+		expect(balances(doc).karma).toBe(start - 18);
+		expect(doc.expenses.at(-1)).toMatchObject({
+			reason: 'Swap Latent Dracomorphosis',
+			refund: true
+		});
+		// Metatype qualities stay.
+		const meta = { ...doc, qualities: [{ ...bad, origin: 'Metatype' }] };
+		expect(() => applyCareerCommand(meta, { type: 'removeQuality', id: bad.id }, ctx)).toThrow(
+			'Bad Luck comes with something else and cannot be removed.'
+		);
+		// Undo of an entry whose quality is gone from the rules is refused.
+		const gone = {
+			...doc,
+			expenses: [
+				...doc.expenses,
+				{ ...doc.expenses.at(-1)!, undo: { kind: 'RemoveQuality', objectId: 'nope' } }
+			]
+		};
+		expect(() =>
+			applyCareerCommand(gone, { type: 'undoExpense', index: gone.expenses.length - 1 }, ctx)
+		).toThrow(CommandError);
 	});
 });
