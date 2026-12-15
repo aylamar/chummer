@@ -65,6 +65,19 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 		.click();
 	await expect(nuyen).toHaveText('8,105¥');
 
+	// Gear whose bonus needs a text asks for it before buying.
+	await page.getByRole('button', { name: 'Buy gear' }).click();
+	await dialog.getByRole('textbox').fill('Fake SIN');
+	await dialog
+		.getByRole('button', { name: /^Fake SIN/ })
+		.first()
+		.click();
+	const ask = page.getByRole('dialog', { name: 'Choose for Fake SIN' });
+	await ask.getByLabel('Text').fill('Jane Roe');
+	await ask.getByRole('button', { name: 'Buy Fake SIN' }).click();
+	await page.getByRole('tab', { name: 'Log' }).click();
+	await expect(page.getByTestId('expense-log')).toContainText('Purchased Fake SIN');
+
 	// Spirits bind for free in play.
 	await page.getByRole('tab', { name: 'Magic' }).click();
 	const spirits = page.getByTestId('spirits');

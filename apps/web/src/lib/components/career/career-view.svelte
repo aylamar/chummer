@@ -4,6 +4,7 @@
 	import { Alert, Button, Input } from '#lib/components/ui/index.ts';
 	import { cn } from '#lib/utils.ts';
 	import { Editor, type EditorState, type PickedRecord } from '../build/editor.svelte.ts';
+	import PromptSheet from '../build/prompt-sheet.svelte';
 	import RecordPicker from '../build/record-picker.svelte';
 	import FociSection from '../build/foci-section.svelte';
 	import SpiritsSection from '../build/spirits-section.svelte';
@@ -25,6 +26,24 @@
 	let buyKind = $state<ListKind | null>(null);
 	// The weapon, armor or vehicle a bought accessory or mod is fitted to.
 	let buyParent = $state<{ id: string; name: string } | null>(null);
+	// A picked record whose bonus asks for a choice before it is bought.
+	let asking = $state<PickedRecord | null>(null);
+	function buy(r: PickedRecord, extra?: string) {
+		if (!buyKind) return;
+		void editor.send([
+			{
+				type: 'buy',
+				item: {
+					type: 'addItem',
+					kind: buyKind,
+					name: r.name,
+					sourceId: r.id,
+					...(extra ? { extra } : {}),
+					...(buyParent ? { parentId: buyParent.id } : {})
+				}
+			}
+		]);
+	}
 	const fittable = $derived([
 		...doc.weapons.map((w) => ({
 			kind: 'accessory' as const,
@@ -370,18 +389,12 @@
 		title={buyParent ? `Buy for ${buyParent.name}` : `Buy ${buyKind}`}
 		characterId={editor.id}
 		kind={buyKind}
-		onpick={(r: PickedRecord) =>
-			void editor.send([
-				{
-					type: 'buy',
-					item: {
-						type: 'addItem',
-						kind: buyKind!,
-						name: r.name,
-						sourceId: r.id,
-						...(buyParent ? { parentId: buyParent.id } : {})
-					}
-				}
-			])}
+		parentId={buyParent?.id}
+		onpick={(r: PickedRecord) => {
+			const p = r.prompt;
+			if (p && !(p.kind === 'choice' && p.options.length === 1)) asking = r;
+			else buy(r);
+		}}
 	/>
 {/if}
+<PromptSheet bind:record={asking} verb="Buy" onanswer={(r: PickedRecord, a: string) => buy(r, a)} />
