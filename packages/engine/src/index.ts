@@ -22,3 +22,4 @@ export * from './commands.ts';
 export * from './mentors.ts';
 export * from './prompts.ts';
 export * from './foci.ts';
+export * from './capacity.ts';

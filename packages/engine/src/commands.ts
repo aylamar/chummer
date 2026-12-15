@@ -794,7 +794,7 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 			return;
 		}
 		case 'armorMod': {
-			// CHUMMER: armor capacity is not checked yet.
+			// Capacity is checked with the build (overCapacity).
 			const a = doc.armor.find((x) => x.id === cmd.parentId);
 			if (!a) throw new CommandError('Pick the armor to fit it to.');
 			a.mods.push({
@@ -808,7 +808,7 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 			return;
 		}
 		case 'vehicleMod': {
-			// CHUMMER: vehicle mod slots are not checked yet.
+			// Slots are checked with the build (overCapacity).
 			const v = doc.vehicles.find((x) => x.id === cmd.parentId);
 			if (!v) throw new CommandError('Pick the vehicle to fit it to.');
 			v.mods.push({

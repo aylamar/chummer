@@ -2,6 +2,7 @@
 // The character sheet: every value the sheet shows, computed from the character's choices, the
 // rules records and the improvements. Ties together computeAttribute, computeSkill,
 // computeDerived and wareEssence the way Chummer's Character class does.
+import { armorCapacityRemaining } from './capacity.ts';
 import { evaluate, needsEvaluation, processFixedValues } from '@chummer/expr';
 import {
 	childNode,
@@ -124,6 +125,8 @@ export interface SheetArmor extends SheetItem {
 	equipped: boolean;
 	location?: string;
 	mods: string[];
+	/** Armor capacity left, when the armor has a capacity. */
+	capacityLeft?: number;
 }
 
 export interface SheetWare extends SheetItem {
@@ -729,7 +732,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		rating: armorInputs[i]!.totalArmor,
 		equipped: a.equipped,
 		location: a.location,
-		mods: a.mods.map((m) => m.name)
+		mods: a.mods.map((m) => m.name),
+		capacityLeft: armorCapacityRemaining(a, rules)
 	}));
 
 	// Gear.

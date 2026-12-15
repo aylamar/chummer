@@ -298,6 +298,7 @@ test('fit an accessory, an armor mod and a vehicle mod', async ({ page }) => {
 	await expect(page.getByRole('list', { name: 'Mods on Armor Jacket' })).toContainText(
 		'Fire Resistance'
 	);
+	await expect(page.getByTestId('items-armor')).toContainText('capacity left 11');
 	await pick(page, 'Add vehicle', 'Dodge Scoot', 'Dodge Scoot (Scooter)');
 	await pick(page, 'Add mod to Dodge Scoot (Scooter)', 'Signature Dampening');
 	await expect(page.getByRole('list', { name: 'Mods on Dodge Scoot (Scooter)' })).toContainText(

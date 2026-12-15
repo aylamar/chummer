@@ -225,7 +225,10 @@
 					rows={sheet.armor.map((a) => ({
 						id: a.id,
 						name: a.name,
-						detail: `Armor ${a.rating}`,
+						detail:
+							a.capacityLeft === undefined
+								? `Armor ${a.rating}`
+								: `Armor ${a.rating} · capacity left ${a.capacityLeft}`,
 						children: doc.armor
 							.find((x) => x.id === a.id)
 							?.mods.filter((m) => !m.includedInParent)

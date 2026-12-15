@@ -16,6 +16,7 @@ import {
 import type { Character, Cyberware, Gear, Weapon } from './character.ts';
 import { valueOf, type Improvement } from './improvement.ts';
 import { lifeModuleNode } from './lifemodules.ts';
+import { overCapacity } from './capacity.ts';
 import { allGear, FOCUS_KARMA_KEYS, focusBindingKarma, spiritKarma } from './foci.ts';
 import type { Sheet } from './sheet.ts';
 
@@ -58,6 +59,8 @@ export interface BuildSettings {
 	/** Most karma that may be turned into nuyen. */
 	nuyenMaxKarma: number;
 	bannedGrades: string[];
+	/** Check armor capacity and vehicle slots (EnforceCapacity). */
+	enforceCapacity: boolean;
 	contactPointsExpression: string;
 	knowledgePointsExpression: string;
 	karma: KarmaCosts;
@@ -117,6 +120,7 @@ export function buildSettings(doc: Character, rules: RulesIndex): BuildSettings 
 		availability: numberOf(n, 'availability', 12),
 		nuyenMaxKarma: numberOf(n, 'nuyenmaxbp', 10),
 		bannedGrades: childNodes(childNode(n, 'bannedwaregrades'), 'grade').map((g) => g.t ?? ''),
+		enforceCapacity: textOf(n, 'enforcecapacity') !== 'False',
 		contactPointsExpression: textOf(n, 'contactpointsexpression') ?? '{CHAUnaug} * 3',
 		knowledgePointsExpression:
 			textOf(n, 'knowledgepointsexpression') ?? '({INTUnaug} + {LOGUnaug}) * 2',
@@ -480,6 +484,10 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	for (const s of doc.spirits)
 		if (s.kind === 'Spirit' && s.force > mag)
 			problems.push(`${s.name} has Force ${s.force}, more than MAG ${mag}.`);
+	if (settings.enforceCapacity) {
+		const over = overCapacity(doc, rules);
+		if (over.length) problems.push(`Over capacity: ${over.join(', ')}.`);
+	}
 	const pp = sheet.magic?.powerPoints;
 	if (pp && pp.used > pp.available)
 		problems.push(`Adept powers use ${pp.used} power points, more than ${pp.available}.`);
