@@ -1,2 +1,143 @@
-<h1 class="text-2xl font-semibold capitalize">characters</h1>
-<p class="mt-2 text-muted-foreground">Coming soon.</p>
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import { Alert, Button, Card, Input } from '#lib/components/ui/index.ts';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+	let importing = $state(false);
+	const defaultRuleset = () => (data.rulesets.find((r) => r.isDefault) ?? data.rulesets[0])?.id;
+	const when = (d: Date) => d.toLocaleDateString(undefined, { dateStyle: 'medium' });
+</script>
+
+<svelte:head><title>Characters · Chummer Web</title></svelte:head>
+
+<div class="space-y-6">
+	<div class="flex items-center justify-between gap-3">
+		<h1 class="text-2xl font-semibold">Characters</h1>
+	</div>
+
+	<Card>
+		<h2 class="mb-2 font-semibold">Import from Chummer</h2>
+		{#if data.rulesets.length === 0}
+			<p class="text-sm text-muted-foreground">
+				No rules data has been set up yet. An admin needs to upload Chummer's data and create a
+				ruleset first.
+			</p>
+		{:else}
+			<form
+				method="POST"
+				action="?/import"
+				enctype="multipart/form-data"
+				class="space-y-3"
+				use:enhance={() => {
+					importing = true;
+					return async ({ update }) => {
+						await update();
+						importing = false;
+					};
+				}}
+			>
+				<label class="block space-y-1.5 text-sm font-medium">
+					<span>.chum5 or .chum5lz files</span>
+					<input
+						type="file"
+						name="files"
+						multiple
+						accept=".chum5,.chum5lz"
+						required
+						class="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-2 file:text-foreground"
+					/>
+				</label>
+				<div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+					<label class="flex-1 space-y-1.5 text-sm font-medium">
+						<span>Ruleset</span>
+						<select
+							name="rulesetId"
+							class="block h-10 w-full rounded-md border bg-background px-3 text-sm"
+							value={defaultRuleset()}
+						>
+							{#each data.rulesets as r (r.id)}
+								<option value={r.id}>{r.name}</option>
+							{/each}
+						</select>
+					</label>
+					<Button type="submit" disabled={importing}>
+						{importing ? 'Importing…' : 'Import'}
+					</Button>
+				</div>
+			</form>
+		{/if}
+		{#if form?.message}
+			<div class="mt-3"><Alert>{form.message}</Alert></div>
+		{/if}
+		{#if form?.results}
+			<ul class="mt-3 space-y-2" data-testid="import-results">
+				{#each form.results as r (r.fileName)}
+					<li>
+						{#if r.ok}
+							<Alert variant="success">
+								Imported <a class="font-medium underline" href="/characters/{r.id}">{r.name}</a>
+								from {r.fileName}.
+								{#if r.unmatched}
+									{r.unmatched} item{r.unmatched === 1 ? ' is' : 's are'} not in the ruleset and
+									{r.unmatched === 1 ? 'was' : 'were'} kept as saved.
+								{/if}
+								{#if r.missingBooks.length}
+									Books not in the ruleset: {r.missingBooks.join(', ')}.
+								{/if}
+							</Alert>
+						{:else}
+							<Alert>{r.fileName}: {r.error}</Alert>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</Card>
+
+	<div class="space-y-3">
+		<form method="GET" class="flex gap-2" role="search">
+			<Input
+				name="q"
+				type="search"
+				placeholder="Search by name or metatype"
+				value={data.search}
+				aria-label="Search characters"
+			/>
+			{#if data.allUsers}<input type="hidden" name="all" value="1" />{/if}
+			<Button type="submit" variant="secondary">Search</Button>
+		</form>
+		{#if data.isAdmin}
+			<p class="text-sm">
+				{#if data.allUsers}
+					Showing every user's characters. <a class="underline" href="/characters">Show mine</a>
+				{:else}
+					<a class="underline" href="/characters?all=1">Show every user's characters</a>
+				{/if}
+			</p>
+		{/if}
+
+		<ul class="divide-y rounded-xl border bg-card" data-testid="character-list">
+			{#each data.characters as c (c.id)}
+				<li>
+					<a href="/characters/{c.id}" class="flex items-center gap-3 p-3 hover:bg-muted/50">
+						<div class="min-w-0 flex-1">
+							<p class="truncate font-medium">{c.name}</p>
+							<p class="truncate text-sm text-muted-foreground">
+								{c.metatype} · {c.career ? 'Career' : 'Creation'} · {c.buildMethod}
+								{#if data.allUsers && c.ownerName}· {c.ownerName}{/if}
+							</p>
+						</div>
+						<span class="shrink-0 text-xs text-muted-foreground">{when(c.updatedAt)}</span>
+					</a>
+				</li>
+			{:else}
+				<li class="p-4 text-sm text-muted-foreground">
+					{data.search
+						? 'No characters match that search.'
+						: 'No characters yet. Import one above.'}
+				</li>
+			{/each}
+		</ul>
+	</div>
+</div>

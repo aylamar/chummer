@@ -97,4 +97,48 @@ export const compiledRulesets = pgTable('compiled_rulesets', {
 	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 });
 
+/**
+ * Characters. The document stores choices only; the engine recomputes every total. The columns
+ * beside it are copies for listing and searching.
+ */
+export const characters = pgTable(
+	'characters',
+	{
+		id: text('id').primaryKey(),
+		ownerId: text('owner_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		rulesetId: text('ruleset_id').references(() => rulesets.id, { onDelete: 'set null' }),
+		name: text('name').notNull(),
+		metatype: text('metatype').notNull(),
+		buildMethod: text('build_method').notNull(),
+		career: boolean('career').notNull().default(false),
+		doc: jsonb('doc').notNull(),
+		schemaVersion: integer('schema_version').notNull(),
+		/** Raised on every save, for optimistic locking. */
+		version: integer('version').notNull().default(1),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [
+		index('characters_owner_idx').on(t.ownerId),
+		index('characters_updated_idx').on(t.updatedAt)
+	]
+);
+
+/** The original file of an imported character and its import report, kept for a future exporter. */
+export const characterImports = pgTable('character_imports', {
+	id: text('id').primaryKey(),
+	characterId: text('character_id')
+		.notNull()
+		.references(() => characters.id, { onDelete: 'cascade' }),
+	fileName: text('file_name').notNull(),
+	file: bytea('file').notNull(),
+	appVersion: text('app_version'),
+	report: jsonb('report').notNull(),
+	/** Improvements Chummer saved, kept as the record of truth until the engine covers every bonus. */
+	savedImprovements: jsonb('saved_improvements').notNull(),
+	importedAt: timestamp('imported_at', { withTimezone: true }).notNull().defaultNow()
+});
+
 export * from './auth.schema';

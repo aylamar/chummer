@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { fail } from '@sveltejs/kit';
+import { importCharacters, listCharacters, type ImportOutcome } from '#lib/server/characters.ts';
+import { db } from '#lib/server/db/index.ts';
+import { requireUser } from '#lib/server/guards.ts';
+import { packStorage } from '#lib/server/rules/index.ts';
+import { listRulesets } from '#lib/server/rules/rulesets.ts';
+import type { Actions, PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async ({ locals, url }) => {
+	const me = requireUser(locals.user);
+	const search = url.searchParams.get('q') ?? '';
+	const allUsers = me.role === 'admin' && url.searchParams.get('all') === '1';
+	const rulesets = await listRulesets(db);
+	return {
+		search,
+		allUsers,
+		isAdmin: me.role === 'admin',
+		characters: await listCharacters(db, me, { search, allUsers }),
+		rulesets: rulesets.map((r) => ({ id: r.id, name: r.name, isDefault: r.isDefault }))
+	};
+};
+
+/** What the page shows after an import: one line per file. */
+const summary = (o: ImportOutcome) =>
+	o.ok
+		? {
+				ok: true as const,
+				fileName: o.fileName,
+				id: o.id,
+				name: o.name,
+				unmatched: o.report.unmatched.length,
+				missingBooks: o.report.missingBooks
+			}
+		: { ok: false as const, fileName: o.fileName, error: o.error };
+
+export const actions: Actions = {
+	import: async ({ request, locals }) => {
+		const me = requireUser(locals.user);
+		const form = await request.formData();
+		const rulesetId = form.get('rulesetId');
+		const files = form.getAll('files').filter((f): f is File => f instanceof File && f.size > 0);
+		if (!files.length) return fail(400, { message: 'Choose one or more .chum5 files.' });
+		if (typeof rulesetId !== 'string' || !rulesetId)
+			return fail(400, { message: 'Pick a ruleset.' });
+		try {
+			const results = await importCharacters(db, packStorage, {
+				owner: me,
+				rulesetId,
+				files: await Promise.all(
+					files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))
+				)
+			});
+			return { results: results.map(summary) };
+		} catch (e) {
+			return fail(400, { message: (e as Error).message });
+		}
+	}
+};

@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test } from '@playwright/test';
+import { ADMIN, CHARACTERS_DIR, login } from './helpers.ts';
+
+test.skip(!existsSync(CHARACTERS_DIR), 'Run pnpm fixtures to get the sample characters');
+
+test('import several characters, find them, and read the import report', async ({ page }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	await page.goto('/characters');
+	await page
+		.getByLabel('.chum5 or .chum5lz files')
+		.setInputFiles([
+			join(CHARACTERS_DIR, 'Barrett.chum5'),
+			join(CHARACTERS_DIR, 'Davis Jones.chum5')
+		]);
+	await page.getByRole('button', { name: 'Import' }).click();
+	const results = page.getByTestId('import-results');
+	await expect(results).toContainText('Imported Barrett from Barrett.chum5', { timeout: 60_000 });
+	await expect(results).toContainText('from Davis Jones.chum5');
+
+	await page.getByLabel('Search characters').fill('barrett');
+	await page.getByRole('button', { name: 'Search' }).click();
+	await expect(page).toHaveURL(/q=barrett/);
+	const list = page.getByTestId('character-list');
+	await expect(list.getByRole('link', { name: /Barrett/ }).first()).toBeVisible();
+	await expect(list).not.toContainText('Davis');
+
+	await list
+		.getByRole('link', { name: /Barrett/ })
+		.first()
+		.click();
+	await expect(page.getByRole('heading', { name: 'Barrett', level: 1 })).toBeVisible();
+	const report = page.getByTestId('import-report');
+	await expect(report).toContainText('Imported from Barrett.chum5 (saved by Chummer 5.202.29)');
+	await expect(report).toContainText('Rules engine check');
+});

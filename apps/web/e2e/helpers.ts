@@ -19,3 +19,6 @@ export async function logout(page: Page) {
 	await page.getByRole('button', { name: 'Log out' }).click();
 	await expect(page).toHaveURL(/\/login/);
 }
+
+/** Chummer's sample characters from pnpm fixtures. */
+export const CHARACTERS_DIR = resolve(import.meta.dirname, '../../../.fixtures/characters');
