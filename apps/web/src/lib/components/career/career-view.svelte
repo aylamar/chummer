@@ -8,6 +8,7 @@
 	import PromptSheet from '../build/prompt-sheet.svelte';
 	import RecordPicker from '../build/record-picker.svelte';
 	import FociSection from '../build/foci-section.svelte';
+	import CalendarSection from './calendar-section.svelte';
 	import PowersProgramsSection from '../build/powers-programs-section.svelte';
 	import InitiationSection from '../build/initiation-section.svelte';
 	import SpiritsSection from '../build/spirits-section.svelte';
@@ -36,6 +37,7 @@
 		'Contacts',
 		'Profile',
 		'Effects',
+		'Calendar',
 		'Log'
 	]);
 	let tab = $state<string>('Advance');
@@ -698,6 +700,8 @@
 			<ContactsSection {editor} />
 		{:else if tab === 'Effects'}
 			<EffectsSection {editor} />
+		{:else if tab === 'Calendar'}
+			<CalendarSection {editor} />
 		{:else if tab === 'Profile'}
 			<div class="space-y-6">
 				<ReputationSection {editor} />

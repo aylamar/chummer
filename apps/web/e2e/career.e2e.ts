@@ -254,6 +254,23 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	await builder.getByRole('button', { name: 'Buy the drug' }).click();
 	await expect(page.getByTestId('drug-Red Line')).toContainText('Tank, Crush');
 
+	// Calendar: start it, add a week and write notes.
+	await page.getByRole('tab', { name: 'Calendar' }).click();
+	const calendar = page.getByTestId('calendar');
+	await calendar.getByLabel('Start year').fill('2080');
+	await calendar.getByLabel('Start week').fill('52');
+	await calendar.getByRole('button', { name: 'Start the calendar' }).click();
+	await expect(calendar.getByTestId('calendar-week')).toHaveCount(1);
+	await calendar.getByRole('button', { name: 'Add a week' }).click();
+	await expect(calendar.getByTestId('calendar-week').first()).toContainText('2081, week 1');
+	await calendar.getByLabel('Notes for 2081, week 1').fill('Ran the Ares job');
+	const noted = page.waitForResponse((r) => r.url().endsWith('/edit') && r.ok());
+	await calendar.getByLabel('Notes for 2081, week 1').blur();
+	await noted;
+	await page.reload();
+	await page.getByRole('tab', { name: 'Calendar' }).click();
+	await expect(calendar.getByLabel('Notes for 2081, week 1')).toHaveValue('Ran the Ares job');
+
 	// Effects: a limit modifier and a custom improvement that can be switched off.
 	await page.getByRole('tab', { name: 'Effects' }).click();
 	const effects = page.getByTestId('effects');
