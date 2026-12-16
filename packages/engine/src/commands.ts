@@ -31,6 +31,7 @@ import { processFilterOperation } from './filter.ts';
 import { innerText } from './bonus.ts';
 import { allGear, createStackedFocus, StackError } from './foci.ts';
 import { buildSettings } from './build.ts';
+import { CalendarError, applyCalendarCommand, type CalendarCommand } from './calendar.ts';
 import { buildSheet, type Sheet } from './sheet.ts';
 import { AmmoError, applyAmmoCommand, type AmmoCommand } from './ammo.ts';
 import { MatrixError, applyMatrixCommand, type MatrixCommand } from './matrix.ts';
@@ -225,6 +226,7 @@ export type Command =
 	| EffectCommand
 	| DrugCommand
 	| LifestyleCommand
+	| CalendarCommand
 	/** Add or remove a named location that gear, armor, weapons or vehicles can be filed under. */
 	| { type: 'addLocation' | 'removeLocation'; list: LocationList; name: string }
 	/** Manual adjustments to street cred, notoriety and public awareness, and burnt street cred. */
@@ -546,6 +548,17 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 				applyEffectCommand(doc, cmd, ctx);
 			} catch (e) {
 				if (e instanceof EffectError) throw new CommandError(e.message);
+				throw e;
+			}
+			break;
+		case 'addCalendarWeek':
+		case 'updateCalendarWeek':
+		case 'removeCalendarWeek':
+		case 'changeCalendarStart':
+			try {
+				applyCalendarCommand(doc, cmd, ctx.newId);
+			} catch (e) {
+				if (e instanceof CalendarError) throw new CommandError(e.message);
 				throw e;
 			}
 			break;
