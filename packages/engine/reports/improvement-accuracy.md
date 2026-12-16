@@ -47,8 +47,8 @@ saved. "missing" means Chummer has it and the engine does not; "extra" the rever
 
 - missing: LimitModifier "Social" from Armor unique=Ballistic Mask value=1 rating=0 (Ballistic Mask)
 - missing: LimitModifier "Mental" from Gear unique=Medkit value=4 rating=0 (Medkit)
-- extra: LimitModifier from Armor value=1 rating=0 condition="Only for intimidation, Must be visible" (Ballistic Mask)
-- extra: LimitModifier from Gear value=4 rating=0 condition="Only for First Aid and Medicine" (Medkit)
+- extra: LimitModifier "Social" from Armor value=1 rating=0 condition="Only for intimidation, Must be visible" (Ballistic Mask)
+- extra: LimitModifier "Mental" from Gear value=4 rating=0 condition="Only for First Aid and Medicine" (Medkit)
 
 ## Draught.chum5
 

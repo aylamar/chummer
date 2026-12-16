@@ -78,6 +78,8 @@ export interface BuildSettings {
 	moreLethalGameplay: boolean;
 	unarmedImprovementsApplyToWeapons: boolean;
 	restrictRecoil: boolean;
+	/** Dice lost for each spell the character sustains (DicePenaltySustaining). */
+	dicePenaltySustaining: number;
 	/** Enemy karma counts against the negative quality limit (EnemyKarmaQualityLimit). */
 	enemyKarmaQualityLimit: boolean;
 	priorityTable: string;
@@ -155,6 +157,7 @@ export function buildSettings(doc: Character, rules: RulesIndex): BuildSettings 
 		moreLethalGameplay: textOf(n, 'morelethalgameplay') === 'True',
 		unarmedImprovementsApplyToWeapons: textOf(n, 'unarmedimprovementsapplytoweapons') === 'True',
 		restrictRecoil: textOf(n, 'restrictrecoil') !== 'False',
+		dicePenaltySustaining: Number(textOf(n, 'dicepenaltysustaining') ?? 2) || 0,
 		enemyKarmaQualityLimit: textOf(n, 'enemykarmaqualitylimit') !== 'False',
 		priorityTable: textOf(n, 'prioritytable') ?? 'Standard',
 		sumToTen: numberOf(n, 'sumtoten', 10),

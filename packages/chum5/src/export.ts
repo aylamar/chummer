@@ -827,6 +827,32 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 		),
 		box('improvements', improvementEls),
 		box(
+			'limitmodifiers',
+			doc.limitModifiers.map((m) =>
+				box('limitmodifier', [
+					el('guid', GUID.test(m.id) ? m.id : newId()),
+					el('name', m.name),
+					el('limit', m.limit),
+					el('bonus', m.bonus),
+					el('condition', m.condition),
+					el('candelete', true),
+					el('notes', m.notes)
+				])
+			)
+		),
+		box(
+			'sustainedobjects',
+			doc.sustained.map((o) =>
+				box('sustainedobject', [
+					el('linkedobject', o.objectId),
+					el('linkedobjecttype', o.kind),
+					el('force', o.force),
+					el('nethits', o.netHits),
+					el('self', o.self)
+				])
+			)
+		),
+		box(
 			'sources',
 			doc.sources.filter((s) => !s.startsWith('custom:')).map((s) => el('source', s))
 		),

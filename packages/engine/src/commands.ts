@@ -33,6 +33,7 @@ import { allGear } from './foci.ts';
 import { buildSheet, type Sheet } from './sheet.ts';
 import { AmmoError, applyAmmoCommand, type AmmoCommand } from './ammo.ts';
 import { MatrixError, applyMatrixCommand, type MatrixCommand } from './matrix.ts';
+import { EffectError, applyEffectCommand, type EffectCommand } from './effects.ts';
 
 export class CommandError extends Error {
 	override name = 'CommandError';
@@ -198,6 +199,8 @@ export type Command =
 	| AmmoCommand
 	/** Cyberdeck attributes, overclocking, the active commlink and matrix damage (see matrix.ts). */
 	| MatrixCommand
+	/** Custom improvements, custom limit modifiers and sustained spells (see effects.ts). */
+	| EffectCommand
 	/** Add or remove a named location that gear, armor, weapons or vehicles can be filed under. */
 	| { type: 'addLocation' | 'removeLocation'; list: LocationList; name: string }
 	/** Manual adjustments to street cred, notoriety and public awareness, and burnt street cred. */
@@ -497,6 +500,21 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			for (const it of items) if (it.location === name) it.location = undefined;
 			break;
 		}
+		case 'addCustomImprovement':
+		case 'updateCustomImprovement':
+		case 'removeCustomImprovement':
+		case 'addLimitModifier':
+		case 'removeLimitModifier':
+		case 'sustain':
+		case 'updateSustained':
+		case 'dropSustained':
+			try {
+				applyEffectCommand(doc, cmd, ctx);
+			} catch (e) {
+				if (e instanceof EffectError) throw new CommandError(e.message);
+				throw e;
+			}
+			break;
 		case 'setVehicleDamage': {
 			const v = doc.vehicles.find((x) => x.id === cmd.id);
 			if (!v) throw new CommandError('Unknown vehicle.');
@@ -653,6 +671,7 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			// Qualities and gear an item or life module added go with it.
 			doc.qualities = doc.qualities.filter((q) => q.addedBy !== cmd.id);
 			doc.gear = doc.gear.filter((g) => g.addedBy !== cmd.id);
+			doc.sustained = doc.sustained.filter((x) => x.objectId !== cmd.id);
 			if (cmd.kind === 'quality') {
 				syncQualityFlags(doc);
 				// The mentor spirit or paragon goes with the quality that chose it.

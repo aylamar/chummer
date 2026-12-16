@@ -684,7 +684,41 @@ function life(ch: Node, ctx: MapContext) {
 				: bool(i, 'enabled', true),
 			notes: opt(i, 'notes')
 		}));
-	return { contacts, lifestyles, expenses, calendar, customImprovements };
+	// Port of LimitModifier.cs: Load: the ones the user added can be deleted (candelete); the rest
+	// come from item bonuses, which the engine recreates.
+	const limitModifiers = list(ch, 'limitmodifiers', 'limitmodifier')
+		.filter((m) => bool(m, 'candelete'))
+		.filter((m) => ['Physical', 'Mental', 'Social', 'Astral'].includes(text(m, 'limit') ?? ''))
+		.map((m) => ({
+			id: instanceId(text(m, 'guid'), ctx),
+			name: text(m, 'name') ?? '',
+			limit: text(m, 'limit') as 'Physical' | 'Mental' | 'Social' | 'Astral',
+			bonus: int(m, 'bonus'),
+			condition: text(m, 'condition') ?? '',
+			notes: opt(m, 'notes')
+		}));
+	// Port of SustainedObject.cs: Load.
+	const sustained = list(ch, 'sustainedobjects', 'sustainedobject')
+		.filter((o) =>
+			['Spell', 'ComplexForm', 'CritterPower'].includes(text(o, 'linkedobjecttype') ?? '')
+		)
+		.map((o) => ({
+			id: ctx.newId(),
+			kind: text(o, 'linkedobjecttype') as 'Spell' | 'ComplexForm' | 'CritterPower',
+			objectId: (text(o, 'linkedobject') ?? '').trim().toLowerCase(),
+			force: int(o, 'force', 1),
+			netHits: int(o, 'nethits'),
+			self: bool(o, 'self', true)
+		}));
+	return {
+		contacts,
+		lifestyles,
+		expenses,
+		calendar,
+		customImprovements,
+		limitModifiers,
+		sustained
+	};
 }
 
 /** The whole character document, before linking to a ruleset. */

@@ -309,7 +309,9 @@ describe('combat and other handlers', () => {
 			imps(
 				el('limitmodifier', [el('limit', 'Social'), el('value', '1'), el('condition', 'Visible')])
 			)
-		).toEqual([{ type: 'LimitModifier', name: '', value: 1, condition: 'Visible', rating: 0 }]);
+		).toEqual([
+			{ type: 'LimitModifier', name: 'Social', value: 1, condition: 'Visible', rating: 0 }
+		]);
 		expect(imps(el('weaponcategorydice', [el('name', 'Bows'), el('bonus', '1')]))).toEqual([
 			{ type: 'WeaponCategoryDice', name: 'Bows', value: 1 }
 		]);

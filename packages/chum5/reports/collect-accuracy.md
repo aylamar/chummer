@@ -5,7 +5,7 @@ its improvements collected from the document and the ruleset, then compared with
 improvements Chummer saved for the same items. Unlike the engine accuracy report, the bonuses
 come from the current data, so items whose data changed since the file was saved differ too.
 
-**870 of 996 improvements match (87.3%).**
+**871 of 996 improvements match (87.4%).**
 
 ## Apex Predator.chum5
 
@@ -33,7 +33,7 @@ come from the current data, so items whose data changed since the file was saved
 - extra: DisableQuality "4390735f-54fa-44a5-bce7-d23a67427f25" from Cyberware
 - extra: Skill "Perception" from Cyberware value=4
 - extra: Smartlink from Cyberware value=2
-- extra: LimitModifier from ArmorMod value=-2
+- extra: LimitModifier "Physical" from ArmorMod value=-2
 
 ## Barrett.chum5
 
@@ -61,7 +61,7 @@ come from the current data, so items whose data changed since the file was saved
 - extra: WeaponSkillAccuracy "Longarms" from Cyberware value=1
 - extra: Smartlink from Cyberware value=2
 - extra: Skill "Perception" from Bioware value=3
-- extra: LimitModifier from ArmorMod value=-2
+- extra: LimitModifier "Physical" from ArmorMod value=-2
 - extra: Text "Vashon Island: Sleeping Tiger" from ArmorMod
 - extra: Text "Armorer" from Gear
 
@@ -127,9 +127,9 @@ come from the current data, so items whose data changed since the file was saved
 - extra: SkillCategory "Social Active" from Quality value=2
 - extra: ElectricityArmor from ArmorMod value=6
 - extra: FireArmor from ArmorMod value=6
-- extra: LimitModifier from Armor value=1
+- extra: LimitModifier "Social" from Armor value=1
 - extra: Tradition from Gear
-- extra: LimitModifier from Gear value=4
+- extra: LimitModifier "Mental" from Gear value=4
 
 ## Draught.chum5
 
@@ -224,7 +224,7 @@ come from the current data, so items whose data changed since the file was saved
 - extra: DisableQuality "Celerity" from Cyberware
 - extra: DisableQuality "Celerity" from Cyberware
 - extra: DisableQuality "Celerity" from Cyberware
-- extra: LimitModifier from ArmorMod value=-2
+- extra: LimitModifier "Physical" from ArmorMod value=-2
 
 ## Glessner.chum5
 
@@ -280,7 +280,7 @@ come from the current data, so items whose data changed since the file was saved
 - extra: Skill "Animal Handling" from Quality value=2
 - extra: SkillCategory "Social Active" from Quality value=-2
 - extra: SkillCategory "Social Active" from Quality value=-2
-- extra: LimitModifier from ArmorMod value=-2
+- extra: LimitModifier "Physical" from ArmorMod value=-2
 - extra: Text "Ares Victory: Big Game Hunter" from ArmorMod
 - extra: Text "Armorer" from Gear
 
@@ -301,12 +301,11 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Munin_Career.chum5
 
-31 of 35 matched.
+32 of 35 matched.
 
 - missing: SkillCategoryKarmaCost "Academic" from Quality value=-1
 - missing: SkillCategoryKarmaCostMultiplier "Academic" from Quality value=50
 - missing: SkillCategorySpecializationKarmaCostMultiplier "Academic" from Quality value=50
-- missing: Attributelevel "INT" from Custom value=-1 (item ran no bonus)
 - extra: SkillCategoryKarmaCost "Academic" from Quality value=-1
 - extra: SkillCategoryKarmaCostMultiplier "Academic" from Quality value=50
 - extra: SkillCategorySpecializationKarmaCostMultiplier "Academic" from Quality value=50
@@ -408,7 +407,7 @@ come from the current data, so items whose data changed since the file was saved
 - extra: Skill "Decompiling" from Quality value=2
 - extra: Skill "Decompiling" from Quality value=2
 - extra: Skill "Computer" from Quality value=2
-- extra: LimitModifier from Gear value=1
+- extra: LimitModifier "Mental" from Gear value=1
 - extra: Text "Hardware" from Gear
 - extra: Text "Armorer" from Gear
 - extra: Text "Armorer" from Gear

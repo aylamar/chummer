@@ -20,6 +20,7 @@ import {
 import { computeAttribute, type AttributeValues } from './attributes.ts';
 import type { Character, Cyberware, Gear, Weapon } from './character.ts';
 import { matrixDevices, type MatrixDevice } from './matrix.ts';
+import { sustainingPenalty } from './effects.ts';
 import { vehicleStats, type VehicleStats } from './vehicles.ts';
 import { computeDerived, type ArmorInput, type DerivedValues } from './derived.ts';
 import {
@@ -268,6 +269,28 @@ export interface Sheet {
 	matrixDevices: MatrixDevice[];
 	/** The Overclocker quality: one device attribute can be raised by 1. */
 	overclocker: boolean;
+	/** Named limit modifiers: the user's own and those from items. They only show; Chummer adds
+	 * none of them to the limit, as most hold only under a condition. */
+	limitModifiers: {
+		id: string;
+		name: string;
+		limit: string;
+		bonus: number;
+		condition: string;
+		custom: boolean;
+	}[];
+	sustained: {
+		id: string;
+		kind: Character['sustained'][number]['kind'];
+		objectId: string;
+		name: string;
+		force: number;
+		netHits: number;
+		self: boolean;
+	}[];
+	/** Dice lost to sustaining (negative or 0). */
+	sustainingPenalty: number;
+	customImprovements: Character['customImprovements'];
 	vehicles: SheetVehicle[];
 	lifestyles: SheetLifestyle[];
 	contacts: Character['contacts'];
@@ -568,6 +591,12 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		};
 	});
 
+	// Port of Character.cs: RefreshSustainingPenaltiesAsync.
+	const sustainPenalty = sustainingPenalty(
+		doc.sustained,
+		list,
+		buildSettings(doc, rules).dicePenaltySustaining
+	);
 	const matrixInput = {
 		node: (g: Gear) => record('gear', g),
 		attr: attrTotal,
@@ -578,6 +607,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	const homeDevice = doc.ai ? devices.find((d) => d.homeNode) : undefined;
 	const derived = computeDerived({
 		improvements: list,
+		sustainingPenalty: sustainPenalty,
 		...(activeDevice ? { activeCommlinkDataProcessing: activeDevice.dataProcessing } : {}),
 		...(homeDevice
 			? { homeNode: { dataProcessing: homeDevice.dataProcessing, matrixCM: homeDevice.matrixCM } }
@@ -618,7 +648,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		attributeTotal: attrTotal,
 		created,
 		critter: doc.critter,
-		woundModifier: derived.woundModifier
+		// Port of Skill.cs: PoolOtherAttribute: wounds and sustaining both cost dice.
+		woundModifier: derived.woundModifier + sustainPenalty
 	};
 	const toSheetSkill = (
 		id: string,
@@ -636,6 +667,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		if (v.poolModifiers) breakdown.push({ label: 'Modifiers', value: v.poolModifiers });
 		if (derived.woundModifier && Number.isFinite(v.pool) && v.pool > 0)
 			breakdown.push({ label: 'Wounds', value: derived.woundModifier });
+		if (sustainPenalty && Number.isFinite(v.pool) && v.pool > 0)
+			breakdown.push({ label: 'Sustaining', value: sustainPenalty });
 		const pool = Number.isFinite(v.pool) ? v.pool : 0;
 		return {
 			id,
@@ -1184,6 +1217,37 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		gear,
 		matrixDevices: devices,
 		overclocker: list.some((i) => i.type === 'Overclocker' && i.enabled),
+		limitModifiers: [
+			...doc.limitModifiers.map((m) => ({
+				id: m.id,
+				name: m.name,
+				limit: m.limit,
+				bonus: m.bonus,
+				condition: m.condition,
+				custom: true
+			})),
+			...list
+				.filter((i) => i.type === 'LimitModifier' && i.enabled && !i.custom)
+				.map((i, n) => ({
+					id: `${i.sourceName}-${n}`,
+					name: itemName(doc, i.sourceName) ?? i.source,
+					limit: i.improvedName,
+					bonus: i.value,
+					condition: i.condition ?? '',
+					custom: false
+				}))
+		],
+		sustained: doc.sustained.map((x) => {
+			const from =
+				x.kind === 'Spell'
+					? doc.spells
+					: x.kind === 'ComplexForm'
+						? doc.complexForms
+						: doc.critterPowers;
+			return { ...x, name: from.find((o) => o.id === x.objectId)?.name ?? '' };
+		}),
+		sustainingPenalty: sustainPenalty,
+		customImprovements: doc.customImprovements,
 		vehicles,
 		lifestyles,
 		contacts: doc.contacts,

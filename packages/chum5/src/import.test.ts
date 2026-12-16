@@ -103,6 +103,13 @@ const CHARACTER = `\uFEFF<?xml version="1.0" encoding="utf-8"?>
     <improvement><improvedname>BOD</improvedname><sourcename>custom-1</sourcename><val>1</val><aug>1</aug><rating>1</rating><improvementttype>Attribute</improvementttype><improvementsource>Custom</improvementsource><custom>True</custom><customname>Lucky charm</customname><enabled>True</enabled><unique>charm</unique></improvement>
     <improvement><improvedname /><sourcename>c0000000-0000-0000-0000-000000000001</sourcename><val>1</val><rating>1</rating><improvementttype>NativeLanguageLimit</improvementttype><improvementsource>Power</improvementsource><custom>False</custom><enabled>True</enabled></improvement>
   </improvements>
+  <limitmodifiers>
+    <limitmodifier><guid>f0000000-0000-0000-0000-000000000006</guid><name>Formal wear</name><limit>Social</limit><bonus>1</bonus><condition>Parties</condition><candelete>True</candelete></limitmodifier>
+    <limitmodifier><guid>f0000000-0000-0000-0000-000000000007</guid><name>Medkit</name><limit>Mental</limit><bonus>4</bonus><candelete>False</candelete></limitmodifier>
+  </limitmodifiers>
+  <sustainedobjects>
+    <sustainedobject><linkedobject>C0000000-0000-0000-0000-000000000002</linkedobject><linkedobjecttype>Spell</linkedobjecttype><force>3</force><nethits>2</nethits><self>True</self></sustainedobject>
+  </sustainedobjects>
 </character>`;
 
 const rec = (id: string, name: string, extra: DataRecord['node']['c'] = []): DataRecord => ({
@@ -358,6 +365,25 @@ describe('importChum5', () => {
 			})
 		]);
 		expect(savedImprovements).toHaveLength(2);
+		expect(c.limitModifiers).toEqual([
+			{
+				id: 'f0000000-0000-0000-0000-000000000006',
+				name: 'Formal wear',
+				limit: 'Social',
+				bonus: 1,
+				condition: 'Parties',
+				notes: undefined
+			}
+		]);
+		expect(c.sustained).toMatchObject([
+			{
+				kind: 'Spell',
+				objectId: 'c0000000-0000-0000-0000-000000000002',
+				force: 3,
+				netHits: 2,
+				self: true
+			}
+		]);
 	});
 
 	it('links what the ruleset has and keeps the rest as snapshots', () => {

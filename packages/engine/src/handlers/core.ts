@@ -75,8 +75,10 @@ registerHandler('selectattribute', (node, ctx) => {
 });
 
 /** Port of AddImprovementCollection.limitmodifier. */
+// CHUMMER: Chummer names the improvement after a LimitModifier object it creates; the limit's name
+// stands in for it here, so the sheet can list the modifier under its limit.
 registerHandler('limitmodifier', (node, ctx) => {
-	ctx.add('LimitModifier', '', {
+	ctx.add('LimitModifier', textIn(node, 'limit') ?? '', {
 		value: ctx.dec(textIn(node, 'value')),
 		rating: 0,
 		condition: textIn(node, 'condition') ?? ''

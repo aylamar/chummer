@@ -491,6 +491,30 @@ export const customImprovement = z.object({
 	notes: optStr
 });
 
+/** Port of Uniques/LimitModifier.cs: a named, often conditional, bonus to one limit. */
+export const LIMITS = ['Physical', 'Mental', 'Social', 'Astral'] as const;
+export const limitModifier = z.object({
+	id: str,
+	name: str,
+	limit: z.enum(LIMITS),
+	bonus: int.default(0),
+	condition: z.string().default(''),
+	notes: optStr
+});
+
+/** Port of Uniques/SustainedObject.cs: something the character keeps running. */
+export const SUSTAINED_KINDS = ['Spell', 'ComplexForm', 'CritterPower'] as const;
+export const sustainedObject = z.object({
+	id: str,
+	kind: z.enum(SUSTAINED_KINDS),
+	/** Instance id of the spell, complex form or critter power. */
+	objectId: str,
+	force: int.default(1),
+	netHits: int.default(0),
+	/** Sustained by the character, not a focus or spirit: costs dice. */
+	self: z.boolean().default(true)
+});
+
 export const BUILD_METHODS = ['Priority', 'SumtoTen', 'Karma', 'LifeModule'] as const;
 export const ATTRIBUTE_NAMES = [
 	'BOD',
@@ -639,6 +663,10 @@ export const character = z.object({
 		.default({ gear: [], armor: [], weapons: [], vehicles: [] }),
 
 	customImprovements: z.array(customImprovement).default([]),
+	/** Limit modifiers the user added by hand (Chummer's LimitModifier with candelete). */
+	limitModifiers: z.array(limitModifier).default([]),
+	/** Spells, complex forms and critter powers being sustained. */
+	sustained: z.array(sustainedObject).default([]),
 	expenses: z.array(expense).default([]),
 	calendar: z
 		.array(z.object({ id: str, year: int, month: int, week: int, notes: z.string().default('') }))
