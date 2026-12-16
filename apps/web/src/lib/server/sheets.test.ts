@@ -106,11 +106,28 @@ describe('sheetFor', () => {
 
 describe('setDamage', () => {
 	it('lets the owner fill boxes, clamped to the monitor', async () => {
-		expect(await setDamage(t.db, alice, id, 'physical', 3, 11)).toEqual({ physical: 3, stun: 0 });
-		expect(await setDamage(t.db, alice, id, 'stun', 99, 10)).toEqual({ physical: 3, stun: 10 });
-		expect(await setDamage(t.db, alice, id, 'stun', -2, 10)).toEqual({ physical: 3, stun: 0 });
+		expect(await setDamage(t.db, alice, id, 'physical', 3, 11)).toEqual({
+			physical: 3,
+			stun: 0,
+			edge: 0
+		});
+		expect(await setDamage(t.db, alice, id, 'stun', 99, 10)).toEqual({
+			physical: 3,
+			stun: 10,
+			edge: 0
+		});
+		expect(await setDamage(t.db, alice, id, 'stun', -2, 10)).toEqual({
+			physical: 3,
+			stun: 0,
+			edge: 0
+		});
+		expect(await setDamage(t.db, alice, id, 'edge', 9, 2)).toEqual({
+			physical: 3,
+			stun: 0,
+			edge: 2
+		});
 		const row = (await getCharacter(t.db, alice, id))!;
-		expect(row.version).toBe(4);
+		expect(row.version).toBe(5);
 		const sheet = await sheetFor(t.db, storage, row);
 		expect(sheet.condition.physical).toBe(3);
 		expect(sheet.derived.woundModifier).toBe(-1);

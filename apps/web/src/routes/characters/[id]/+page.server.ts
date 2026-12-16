@@ -43,14 +43,17 @@ export const actions: Actions = {
 		const me = requireUser(locals.user);
 		const form = await request.formData();
 		const track = form.get('track');
-		if (track !== 'physical' && track !== 'stun') return fail(400, { message: 'Unknown monitor.' });
+		if (track !== 'physical' && track !== 'stun' && track !== 'edge')
+			return fail(400, { message: 'Unknown monitor.' });
 		const row = await getCharacter(db, me, params.id);
 		if (!row) error(404, 'Character not found');
 		const sheet = await sheetFor(db, packStorage, row);
 		const max =
 			track === 'physical'
 				? sheet.derived.physicalCM + sheet.derived.cmOverflow
-				: sheet.derived.stunCM;
+				: track === 'stun'
+					? sheet.derived.stunCM
+					: (sheet.attributes.find((a) => a.abbrev === 'EDG')?.totalValue ?? 0);
 		const value = Number(form.get('value'));
 		await setDamage(db, me, row.id, track satisfies DamageTrack, value, max);
 		return { ok: true };

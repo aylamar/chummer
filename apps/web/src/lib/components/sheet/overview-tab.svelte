@@ -1,61 +1,58 @@
 <script lang="ts">
 	import type { Sheet } from '@chummer/engine';
+	import { cn } from '#lib/utils.ts';
+	import AttributeBlock from './attribute-block.svelte';
 	import ConditionMonitor from './condition-monitor.svelte';
+	import EdgeTracker from './edge-tracker.svelte';
 	import Section from './section.svelte';
 
 	let { sheet, editable = false }: { sheet: Sheet; editable?: boolean } = $props();
 	const d = $derived(sheet.derived);
 	const init = (value: number, dice: number) => `${value} + ${dice}d6`;
-	const ess = $derived(Number(sheet.essence.toFixed(2)));
+	const edge = $derived(sheet.attributes.find((a) => a.abbrev === 'EDG'));
 </script>
 
 <div class="grid gap-4 md:grid-cols-2">
 	<Section title="Attributes">
-		<dl class="grid grid-cols-3 gap-2 sm:grid-cols-5" data-testid="attributes">
-			{#each [...sheet.attributes, ...sheet.specialAttributes] as a (a.abbrev)}
-				<div class="rounded-md bg-muted px-2 py-1.5 text-center">
-					<dt class="text-xs text-muted-foreground">{a.abbrev}</dt>
-					<dd class="text-lg font-semibold tabular-nums">
-						{a.totalValue}{#if a.totalValue !== a.value}<span
-								class="ml-1 text-xs font-normal text-muted-foreground"
-							>
-								({a.value})
-							</span>{/if}
-					</dd>
-				</div>
-			{/each}
-			<div class="rounded-md bg-muted px-2 py-1.5 text-center">
-				<dt class="text-xs text-muted-foreground">ESS</dt>
-				<dd class="text-lg font-semibold tabular-nums">{ess}</dd>
-			</div>
-		</dl>
+		<AttributeBlock {sheet} />
 	</Section>
 
 	<Section title="Condition">
 		<div class="space-y-4">
-			<ConditionMonitor
-				label="Physical"
-				track="physical"
-				boxes={d.physicalCM}
-				overflow={d.cmOverflow}
-				filled={sheet.condition.physical}
-				threshold={d.cmThreshold}
-				offset={d.physicalCMThresholdOffset}
-				{editable}
-			/>
-			<ConditionMonitor
-				label="Stun"
-				track="stun"
-				boxes={d.stunCM}
-				filled={sheet.condition.stun}
-				threshold={d.cmThreshold}
-				offset={d.stunCMThresholdOffset}
-				{editable}
-			/>
-			{#if d.woundModifier}
-				<p class="text-sm text-destructive" data-testid="wound-modifier">
-					Wound modifier {d.woundModifier}
-				</p>
+			<div class="grid grid-cols-2 gap-4">
+				<ConditionMonitor
+					label="Physical"
+					track="physical"
+					boxes={d.physicalCM}
+					overflow={d.cmOverflow}
+					filled={sheet.condition.physical}
+					threshold={d.cmThreshold}
+					offset={d.physicalCMThresholdOffset}
+					{editable}
+				/>
+				<ConditionMonitor
+					label="Stun"
+					track="stun"
+					boxes={d.stunCM}
+					filled={sheet.condition.stun}
+					threshold={d.cmThreshold}
+					offset={d.stunCMThresholdOffset}
+					{editable}
+				/>
+			</div>
+			<p
+				class={cn(
+					'rounded-md px-3 py-2 text-sm',
+					d.woundModifier
+						? 'bg-destructive/10 font-medium text-destructive'
+						: 'bg-muted text-muted-foreground'
+				)}
+				data-testid="wound-modifier"
+			>
+				{d.woundModifier ? `Wound modifier ${d.woundModifier}` : 'No wound modifier'}
+			</p>
+			{#if edge}
+				<EdgeTracker edge={edge.totalValue} spent={sheet.condition.edge ?? 0} {editable} />
 			{/if}
 		</div>
 	</Section>

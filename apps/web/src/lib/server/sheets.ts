@@ -89,7 +89,7 @@ export async function sheetFor(db: AppDb, storage: PackStorage, row: CharacterRo
 	return buildSheet(doc, { rules, improvements });
 }
 
-export type DamageTrack = 'physical' | 'stun';
+export type DamageTrack = 'physical' | 'stun' | 'edge';
 
 /**
  * Set the boxes filled on a condition monitor. Only the owner (or an admin) may; the value is
@@ -102,7 +102,7 @@ export async function setDamage(
 	track: DamageTrack,
 	value: number,
 	max: number
-): Promise<{ physical: number; stun: number } | undefined> {
+): Promise<{ physical: number; stun: number; edge: number } | undefined> {
 	const row = await getCharacter(db, viewer, id);
 	if (!row) return undefined;
 	const doc = parseCharacter(row.doc);

@@ -12,6 +12,7 @@ import {
 	startCareer,
 	startingNuyenOptions,
 	spiritOptions,
+	skillGroupList,
 	upgradeCosts,
 	wareGrades,
 	buildSettings,
@@ -65,6 +66,8 @@ export interface EditResult {
 	spiritOptions: ReturnType<typeof spiritOptions> | null;
 	/** Grades the character may pick for new cyberware and bioware. */
 	wareGrades: WareGrades;
+	/** Every skill group in the rules, with its member skills. */
+	skillGroupOptions: { name: string; skills: string[] }[];
 }
 
 export interface WareGrades {
@@ -157,7 +160,8 @@ export async function loadForEdit(
 		career: careerState(doc, sheet, rules),
 		startingNuyen: nuyenState(doc, rules),
 		spiritOptions: spiritOptions(doc, rules, improvements),
-		wareGrades: wareGradeOptions(doc, rules, improvements)
+		wareGrades: wareGradeOptions(doc, rules, improvements),
+		skillGroupOptions: skillGroupList(rules)
 	};
 }
 
@@ -241,6 +245,7 @@ export async function editCharacter(
 		career: careerState(doc, sheet, rules),
 		startingNuyen: nuyenState(doc, rules),
 		spiritOptions: spiritOptions(doc, rules, improvements),
-		wareGrades: wareGradeOptions(doc, rules, improvements)
+		wareGrades: wareGradeOptions(doc, rules, improvements),
+		skillGroupOptions: skillGroupList(rules)
 	};
 }
