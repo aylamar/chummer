@@ -7,3 +7,4 @@ export { default as Card } from './card.svelte';
 export { default as Sheet } from './sheet.svelte';
 export { default as Field } from './field.svelte';
 export { default as Alert } from './alert.svelte';
+export { default as TabList } from './tab-list.svelte';

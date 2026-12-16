@@ -1,8 +1,7 @@
 <!-- The character builder: sections as tabs, the points bar, and the finish step. -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { Alert, Button, Input } from '#lib/components/ui/index.ts';
-	import { cn } from '#lib/utils.ts';
+	import { Alert, Button, Input, TabList } from '#lib/components/ui/index.ts';
 	import AttributesSection from './attributes-section.svelte';
 	import BasicsSection from './basics-section.svelte';
 	import ContactsSection from './contacts-section.svelte';
@@ -48,7 +47,7 @@
 		'Contacts',
 		'Finish'
 	]);
-	let tab = $state('Basics');
+	let tab = $state<string>('Basics');
 	let grade = $state('Standard');
 	let pickTradition = $state(false);
 	const GRADES = $derived(
@@ -100,22 +99,7 @@
 <div class="space-y-4" aria-busy={editor.busy}>
 	{#if editor.build}<PointsBar build={editor.build} />{/if}
 
-	<div role="tablist" aria-label="Build steps" class="-mx-4 flex gap-1 overflow-x-auto px-4">
-		{#each tabs as t (t)}
-			<button
-				role="tab"
-				type="button"
-				aria-selected={tab === t}
-				class={cn(
-					'h-9 shrink-0 rounded-md px-3 text-sm font-medium',
-					tab === t ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'
-				)}
-				onclick={() => (tab = t)}
-			>
-				{t}
-			</button>
-		{/each}
-	</div>
+	<TabList tabs={tabs.map((t) => ({ id: t, label: t }))} bind:value={tab} label="Build steps" />
 
 	{#if editor.error}
 		<Alert>

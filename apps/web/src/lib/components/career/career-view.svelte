@@ -1,7 +1,7 @@
 <!-- Career mode: spend karma and nuyen, initiate, and keep the expense log with undo. -->
 <script lang="ts">
 	import type { ListKind } from '@chummer/engine';
-	import { Alert, Button, Input } from '#lib/components/ui/index.ts';
+	import { Alert, Button, Input, TabList } from '#lib/components/ui/index.ts';
 	import { cn } from '#lib/utils.ts';
 	import { Editor, type EditorState, type PickedRecord } from '../build/editor.svelte.ts';
 	import PromptSheet from '../build/prompt-sheet.svelte';
@@ -19,7 +19,7 @@
 	const costs = $derived(career?.costs);
 	const awakened = $derived(doc.magEnabled || doc.resEnabled);
 	const tabs = $derived(['Advance', ...(awakened ? ['Magic'] : []), 'Buy', 'Log']);
-	let tab = $state('Advance');
+	let tab = $state<string>('Advance');
 	const nuyen = (n: number) => `${n.toLocaleString('en-US')}¥`;
 
 	let pickSkill = $state(false);
@@ -147,22 +147,7 @@
 		</div>
 	{/if}
 
-	<div role="tablist" aria-label="Career" class="-mx-4 flex gap-1 overflow-x-auto px-4">
-		{#each tabs as t (t)}
-			<button
-				role="tab"
-				type="button"
-				aria-selected={tab === t}
-				class={cn(
-					'h-9 shrink-0 rounded-md px-3 text-sm font-medium',
-					tab === t ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'
-				)}
-				onclick={() => (tab = t)}
-			>
-				{t}
-			</button>
-		{/each}
-	</div>
+	<TabList tabs={tabs.map((t) => ({ id: t, label: t }))} bind:value={tab} label="Career" />
 
 	{#if editor.error}
 		<Alert>
