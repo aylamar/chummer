@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Button } from '#lib/components/ui/index.ts';
 	import CareerView from '#lib/components/career/career-view.svelte';
 	import type { PageProps } from './$types';
 
@@ -10,7 +11,7 @@
 <div class="space-y-4">
 	<div class="flex items-center justify-between gap-3">
 		<h1 class="truncate text-2xl font-semibold">{data.state.doc.identity.name || 'Runner'}</h1>
-		<a class="text-sm underline" href="/characters/{data.state.id}">Sheet</a>
+		<Button size="sm" variant="outline" href="/characters/{data.state.id}">Sheet</Button>
 	</div>
 	{#key data.state.id}
 		<CareerView initial={data.state} />

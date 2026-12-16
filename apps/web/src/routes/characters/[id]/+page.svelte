@@ -27,32 +27,26 @@
 			· {c.buildMethod}
 			{#if s.alias && s.alias !== c.name}· “{s.alias}”{/if}
 		</p>
-		{#if c.career && c.mine}
-			<p class="mt-2">
-				<a href="/characters/{c.id}/career" class="text-primary underline">
-					Karma, nuyen and advancement
-				</a>
-			</p>
-		{/if}
-		{#if !c.career && c.mine}
-			<p class="mt-2">
-				<a href="/characters/{c.id}/build" class="text-primary underline">Continue building</a>
-			</p>
-		{/if}
-		{#if data.imported}
-			<p class="mt-1 text-sm">
-				<a href="/characters/{c.id}/import" class="text-primary hover:underline">
+		<div class="mt-3 flex flex-wrap gap-2">
+			{#if c.career && c.mine}
+				<Button href="/characters/{c.id}/career">Karma, nuyen and advancement</Button>
+			{/if}
+			{#if !c.career && c.mine}
+				<Button href="/characters/{c.id}/build">Continue building</Button>
+			{/if}
+			{#if data.imported}
+				<Button variant="outline" href="/characters/{c.id}/import">
 					Import report{data.imported.unmatched
 						? ` (${data.imported.unmatched} items not in the ruleset)`
 						: ''}
-				</a>
-			</p>
-		{/if}
+				</Button>
+			{/if}
+		</div>
 	</div>
 
 	<SheetView sheet={s} editable />
 
-	<details class="rounded-xl border p-4">
+	<details class="rounded-xl border bg-card p-4">
 		<summary class="cursor-pointer font-medium">Share and manage</summary>
 		<div class="mt-4 space-y-4">
 			<div class="space-y-2">
