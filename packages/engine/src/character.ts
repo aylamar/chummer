@@ -608,8 +608,13 @@ export const character = z.object({
 
 	/** Damage taken, so the sheet can track it. */
 	condition: z
-		.object({ physical: int.default(0), stun: int.default(0) })
-		.default({ physical: 0, stun: 0 }),
+		.object({
+			physical: int.default(0),
+			stun: int.default(0),
+			/** Edge points spent; they come back at the end of a session or with a long rest. */
+			edge: int.default(0)
+		})
+		.default({ physical: 0, stun: 0, edge: 0 }),
 	streetCred: int.default(0),
 	notoriety: int.default(0),
 	publicAwareness: int.default(0),

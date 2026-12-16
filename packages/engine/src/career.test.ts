@@ -16,7 +16,7 @@ import {
 } from './career.ts';
 import { collectImprovements } from './collect.ts';
 import { applyCommand, applyCommands, CommandError, type Command } from './commands.ts';
-import { buildSheet } from './sheet.ts';
+import { buildSheet, skillGroupState } from './sheet.ts';
 import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
 
 describe.skipIf(!haveCharacters)('career mode', () => {
@@ -94,6 +94,43 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 		expect(
 			startingNuyenDice(newCharacter({ buildMethod: 'Karma', metatype: human }), rules)
 		).toBeUndefined();
+	});
+
+	it('tracks skill group state and refuses to raise a broken group', () => {
+		let doc = mage();
+		const created = applyCommands(
+			doc,
+			[{ type: 'setSkillGroup', name: 'Conjuring', karma: 1 }],
+			ctx
+		);
+		// In creation the group has no own-rank members, so points and karma are both allowed.
+		const createState = skillGroupState(
+			{ ...created, created: false },
+			rules,
+			sheetOf(created).skills,
+			'Conjuring'
+		);
+		expect(createState.skills).toEqual(['Banishing', 'Binding', 'Summoning']);
+		expect(createState).toMatchObject({ canUsePoints: true, canUseKarma: true, broken: false });
+		const withPoints = applyCommand(created, { type: 'setSkill', name: 'Summoning', base: 2 }, ctx);
+		expect(
+			skillGroupState({ ...withPoints, created: false }, rules, [], 'Conjuring')
+		).toMatchObject({ canUsePoints: false, canUseKarma: false });
+
+		doc = applyCareerCommands(
+			doc,
+			[
+				{ type: 'addExpense', kind: 'Karma', amount: 100, reason: 'Run' },
+				{ type: 'improveSkillGroup', name: 'Conjuring' },
+				{ type: 'improveSkill', name: 'Summoning' }
+			],
+			ctx
+		);
+		const group = sheetOf(doc).skillGroups.find((g) => g.name === 'Conjuring')!;
+		expect(group.broken).toBe(true);
+		expect(() =>
+			applyCareerCommand(doc, { type: 'improveSkillGroup', name: 'Conjuring' }, ctx)
+		).toThrow(/broken/);
 	});
 
 	it('spends karma on attributes and skills at Chummer costs, and undoes it', () => {

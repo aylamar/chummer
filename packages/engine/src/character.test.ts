@@ -9,7 +9,7 @@ describe('character document', () => {
 		expect(c.identity.primaryArm).toBe('Right');
 		expect(c.skills).toEqual([]);
 		expect(c.metatype).toEqual({ sourceId: '', name: 'Human', category: 'Metahuman' });
-		expect(c.condition).toEqual({ physical: 0, stun: 0 });
+		expect(c.condition).toEqual({ physical: 0, stun: 0, edge: 0 });
 	});
 
 	it('parses nested items with defaults', () => {

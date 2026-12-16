@@ -199,10 +199,14 @@ export interface Sheet {
 	attributes: SheetAttribute[];
 	specialAttributes: SheetAttribute[];
 	derived: DerivedValues;
-	condition: { physical: number; stun: number };
+	condition: { physical: number; stun: number; edge: number };
 	skills: SheetSkill[];
 	knowledgeSkills: SheetSkill[];
-	skillGroups: { name: string; rating: number }[];
+	/**
+	 * Skill groups with a rating: their member skills, and `broken` when a member has ranks of its
+	 * own (Chummer's SkillGroup.IsBroken: the group can no longer be raised as a whole).
+	 */
+	skillGroups: ({ name: string; rating: number } & SkillGroupState)[];
 	qualities: SheetQuality[];
 	/** Critter powers: bought or from the metatype, and `free` ones items give (critterpowers). */
 	critterPowers: (SheetItem & { rating: number; free?: boolean })[];
@@ -1054,7 +1058,11 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		condition: { ...doc.condition },
 		skills,
 		knowledgeSkills,
-		skillGroups: doc.skillGroups.map((g) => ({ name: g.name, rating: g.base + g.karma })),
+		skillGroups: doc.skillGroups.map((g) => ({
+			name: g.name,
+			rating: g.base + g.karma,
+			...skillGroupState(doc, rules, skills, g.name)
+		})),
 		qualities,
 		critterPowers,
 		magic,
@@ -1204,4 +1212,65 @@ export function weaponAccuracy(
 	bonus = roundAwayFromZero(bonus, 0);
 	if (!bonus || !/^-?\d+$/.test(accuracy.trim())) return accuracy;
 	return String(Number(accuracy) + bonus);
+}
+
+/** Whether a skill group can still be raised, and its member skills. */
+export interface SkillGroupState {
+	skills: string[];
+	/** In play: the members no longer share one rating, so the group can't be raised. */
+	broken: boolean;
+	/** In creation: the group can take skill group points (priority builds only). */
+	canUsePoints: boolean;
+	/** In creation: the group can take karma. */
+	canUseKarma: boolean;
+}
+
+/**
+ * Port of Chummer/Backend/Skills/SkillGroup.cs: BaseUnbroken, KarmaUnbroken, HasAnyBreakingSkills and
+ * UpdateIsBroken, with Chummer's default settings (AllowSkillRegrouping and
+ * SpecializationsBreakSkillGroups on; StrictSkillGroupsInCreateMode and UsePointsOnBrokenGroups off).
+ */
+export function skillGroupState(
+	doc: Character,
+	rules: RulesIndex,
+	sheetSkills: Pick<SheetSkill, 'name' | 'totalBaseRating' | 'specializations'>[],
+	group: string
+): SkillGroupState {
+	const skills = skillGroupSkills(rules, group);
+	const own = skills.map((n) => doc.skills.find((s) => s.name === n));
+	const priority = doc.buildMethod === 'Priority' || doc.buildMethod === 'SumtoTen';
+	const high = Math.max(0, ...own.map((s) => s?.base ?? 0));
+	const canUseKarma =
+		skills.length > 0 && own.every((s) => (s?.base ?? 0) + (s?.karma ?? 0) >= high);
+	const canUsePoints = skills.length > 0 && priority && own.every((s) => !s?.base);
+	let broken = false;
+	if (doc.created && skills.length > 1) {
+		const members = skills.map((n) => sheetSkills.find((s) => s.name === n));
+		// CHUMMER: SpecializationsBreakSkillGroups counts only bought specializations here.
+		broken =
+			members.some((m) => m?.specializations.some((x) => !x.free)) ||
+			members.some((m) => (m?.totalBaseRating ?? 0) !== (members[0]?.totalBaseRating ?? 0));
+	}
+	return { skills, broken, canUsePoints, canUseKarma };
+}
+
+/** The active skills in a skill group, from skills.xml. */
+export function skillGroupSkills(rules: RulesIndex, group: string): string[] {
+	return (rules.bundle.files['skills.xml']?.skills ?? [])
+		.filter((r) => textOf(r.node, 'skillgroup') === group)
+		.map((r) => r.name);
+}
+
+/** Every skill group in skills.xml with its member skills, for pickers. */
+export function skillGroupList(rules: RulesIndex): { name: string; skills: string[] }[] {
+	const names = new Set<string>();
+	for (const r of rules.bundle.files['skills.xml']?.skillgroups ?? []) names.add(r.name);
+	for (const r of rules.bundle.files['skills.xml']?.skills ?? []) {
+		const g = textOf(r.node, 'skillgroup');
+		if (g) names.add(g);
+	}
+	return [...names]
+		.sort((a, b) => a.localeCompare(b))
+		.map((name) => ({ name, skills: skillGroupSkills(rules, name) }))
+		.filter((g) => g.skills.length);
 }

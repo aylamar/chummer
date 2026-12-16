@@ -29,7 +29,7 @@ import {
 	type Command,
 	type CommandContext
 } from './commands.ts';
-import { buildSheet, type Sheet } from './sheet.ts';
+import { buildSheet, skillGroupState, type Sheet } from './sheet.ts';
 
 export type CareerCommand =
 	| { type: 'addExpense'; kind: 'Karma' | 'Nuyen'; amount: number; reason: string }
@@ -390,9 +390,15 @@ export function applyCareerCommand(
 			);
 		}
 		case 'improveSkillGroup': {
-			const cost = upgradeCosts(doc, sheetOf(doc, rules), rules).skillGroups[career.name];
+			const groupSheet = sheetOf(doc, rules);
+			const cost = upgradeCosts(doc, groupSheet, rules).skillGroups[career.name];
 			if (cost === undefined) throw new CommandError(`Unknown skill group ${career.name}.`);
 			if (cost < 0) throw new CommandError(`${career.name} is at its maximum.`);
+			// Port of SkillGroup.CanUpgradeCareer: a broken group can't be raised as a whole.
+			if (skillGroupState(doc, rules, groupSheet.skills, career.name).broken)
+				throw new CommandError(
+					`${career.name} is broken: raise its skills one at a time until they match again.`
+				);
 			spend(doc, ctx, {
 				type: 'Karma',
 				cost,
