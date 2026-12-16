@@ -174,6 +174,18 @@ export interface Weapon {
 	wirelessOn: boolean;
 	accessories: z.infer<typeof weaponAccessory>[];
 	underbarrel: Weapon[];
+	/**
+	 * Port of Clip.cs: the weapon's clips. Loaded rounds are a gear item taken out of the
+	 * character's ammunition; `rounds` is how many are left.
+	 */
+	clips: WeaponClip[];
+	/** Index of the clip in use. */
+	activeClip: number;
+}
+
+export interface WeaponClip {
+	ammo?: Gear;
+	rounds: number;
 }
 export const weapon: z.ZodType<Weapon, unknown> = z.lazy(() =>
 	z.object({
@@ -184,7 +196,9 @@ export const weapon: z.ZodType<Weapon, unknown> = z.lazy(() =>
 		includedInParent: z.boolean().default(false),
 		wirelessOn: z.boolean().default(false),
 		accessories: z.array(weaponAccessory).default([]),
-		underbarrel: z.array(weapon).default([])
+		underbarrel: z.array(weapon).default([]),
+		clips: z.array(z.object({ ammo: gear.optional(), rounds: int.default(0) })).default([]),
+		activeClip: int.default(0)
 	})
 ) as unknown as z.ZodType<Weapon, unknown>;
 

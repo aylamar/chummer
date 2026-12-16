@@ -31,6 +31,7 @@ import { processFilterOperation } from './filter.ts';
 import { innerText } from './bonus.ts';
 import { allGear } from './foci.ts';
 import { buildSheet, type Sheet } from './sheet.ts';
+import { AmmoError, applyAmmoCommand, type AmmoCommand } from './ammo.ts';
 
 export class CommandError extends Error {
 	override name = 'CommandError';
@@ -192,6 +193,8 @@ export type Command =
 	| { type: 'bondFocus'; gearId: string; target?: string }
 	| { type: 'unbondFocus'; gearId: string }
 	| { type: 'setNuyenKarma'; karma: number }
+	/** Load, fire and unload weapons (see ammo.ts). */
+	| AmmoCommand
 	/** Add or remove a named location that gear, armor, weapons or vehicles can be filed under. */
 	| { type: 'addLocation' | 'removeLocation'; list: LocationList; name: string }
 	/** Manual adjustments to street cred, notoriety and public awareness, and burnt street cred. */
@@ -442,6 +445,17 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 				doc.skills = doc.skills.filter((x) => x !== s);
 			break;
 		}
+		case 'reloadWeapon':
+		case 'unloadWeapon':
+		case 'fireWeapon':
+		case 'setActiveClip':
+			try {
+				applyAmmoCommand(doc, cmd, ctx);
+			} catch (e) {
+				if (e instanceof AmmoError) throw new CommandError(e.message);
+				throw e;
+			}
+			break;
 		case 'addLocation':
 		case 'removeLocation': {
 			if (!['gear', 'armor', 'weapons', 'vehicles'].includes(cmd.list))
@@ -1091,7 +1105,11 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 			const g: Gear = {
 				...base,
 				rating,
-				qty: cmd.qty === undefined ? 1 : int(cmd.qty, 'Quantity', 1, 10_000),
+				// Port of Gear.cs: Create: a new item comes in its <costfor> quantity (boxes of 10 rounds).
+				qty:
+					cmd.qty === undefined
+						? Math.max(1, numberOf(node, 'costfor', 1))
+						: int(cmd.qty, 'Quantity', 1, 10_000),
 				equipped: true,
 				wirelessOn: false,
 				location,
@@ -1114,7 +1132,9 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 				includedInParent: false,
 				wirelessOn: false,
 				accessories: [],
-				underbarrel: []
+				underbarrel: [],
+				clips: [],
+				activeClip: 0
 			});
 			return;
 		case 'armor':

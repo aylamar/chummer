@@ -292,6 +292,34 @@ describe('importChum5', () => {
 		expect(c.locations.gear).toEqual(['Safehouse']);
 	});
 
+	it('puts loaded rounds into weapon clips, new and old style', () => {
+		const gear = (id: string, name: string, qty: number) =>
+			`<gear><guid>${id}</guid><name>${name}</name><qty>${qty}</qty></gear>`;
+		const xml = `<character><buildmethod>Karma</buildmethod>
+			<gears>${gear('aaaaaaaa-0000-0000-0000-000000000001', 'Ammo: APDS', 12)}${gear('aaaaaaaa-0000-0000-0000-000000000002', 'Ammo: Regular Ammo', 30)}</gears>
+			<weapons>
+				<weapon><guid>bbbbbbbb-0000-0000-0000-000000000001</guid><name>Ares Predator V</name><activeammoslot>1</activeammoslot>
+					<clips><clip><count>12</count><location>loaded</location><id>aaaaaaaa-0000-0000-0000-000000000001</id></clip></clips></weapon>
+				<weapon><guid>bbbbbbbb-0000-0000-0000-000000000002</guid><name>Ares Alpha</name>
+					<ammoremaining>20</ammoremaining><ammoloaded>aaaaaaaa-0000-0000-0000-000000000002</ammoloaded></weapon>
+			</weapons></character>`;
+		const c = importChum5(xml).character;
+		// New style: the loaded gear moves out of the gear list into the clip.
+		expect(c.weapons[0]!.clips).toEqual([
+			expect.objectContaining({
+				rounds: 12,
+				ammo: expect.objectContaining({ name: 'Ammo: APDS', qty: 12 })
+			})
+		]);
+		expect(c.gear.map((g) => g.name)).toEqual(['Ammo: Regular Ammo']);
+		// Old style: the clip copies the stock it was loaded from.
+		expect(c.weapons[1]!.clips[0]).toMatchObject({
+			rounds: 20,
+			ammo: { name: 'Ammo: Regular Ammo', qty: 20 }
+		});
+		expect(c.gear[0]!.qty).toBe(30);
+	});
+
 	it('reads contacts, lifestyles, expenses, the calendar and custom improvements', () => {
 		expect(c.contacts[0]).toMatchObject({
 			name: 'Fixer',

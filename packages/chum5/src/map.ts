@@ -8,7 +8,8 @@ import {
 	type CharacterInput,
 	type Cyberware,
 	type Gear,
-	type Weapon
+	type Weapon,
+	type WeaponClip
 } from '@chummer/engine';
 import {
 	bool,
@@ -33,6 +34,8 @@ export interface MapContext {
 	newId: () => string;
 	/** Filled in with each item's saved XML, by item id. */
 	nodes?: Map<string, Node>;
+	/** Clips whose loaded rounds are a gear item, resolved once all gear is read. */
+	clips?: { clip: WeaponClip; gearId: string; moved: boolean }[];
 }
 
 type Input = CharacterInput;
@@ -423,8 +426,57 @@ function weapon(n: Node, ctx: MapContext): WeaponInput {
 			wirelessOn: bool(a, 'wirelesson'),
 			gear: gears(a, ctx)
 		})),
-		underbarrel: list(n, 'underbarrel', 'weapon').map((w) => weapon(w, ctx))
+		underbarrel: list(n, 'underbarrel', 'weapon').map((w) => weapon(w, ctx)),
+		...clips(n, ctx)
 	};
+}
+
+const OLD_CLIPS = ['', '2', '3', '4', '5', '6', '7', '8'];
+
+/**
+ * Port of Chummer/Backend/Equipment/Weapon.cs: Load (clips) and Clip.Load. Newer files save
+ * <clips> with the id of the loaded gear, which stays in the character's gear list; older files
+ * save ammoremaining and ammoloaded per clip, pointing at a stock of ammunition.
+ */
+function clips(n: Node, ctx: MapContext): Pick<WeaponInput, 'clips' | 'activeClip'> {
+	const out: WeaponClip[] = [];
+	const saved = list(n, 'clips', 'clip');
+	if (saved.length) {
+		for (const c of saved) {
+			const clip: WeaponClip = { rounds: int(c, 'count') };
+			const id = text(c, 'id')?.trim();
+			if (id && !/^0{8}-/.test(id)) ctx.clips?.push({ clip, gearId: id, moved: true });
+			out.push(clip);
+		}
+		return { clips: out, activeClip: Math.max(0, int(n, 'activeammoslot', 1) - 1) };
+	}
+	for (const k of OLD_CLIPS) {
+		const rounds = int(n, `ammoremaining${k}`);
+		const id = text(n, `ammoloaded${k}`)?.trim();
+		if (rounds <= 0 || !id || /^0{8}-/.test(id)) continue;
+		const clip: WeaponClip = { rounds };
+		ctx.clips?.push({ clip, gearId: id, moved: false });
+		out.push(clip);
+	}
+	return { clips: out, activeClip: 0 };
+}
+
+/** Put each clip's loaded gear into the clip: moved out of the gear list, or copied from stock. */
+function resolveClips(lists: GearInput[][], pending: NonNullable<MapContext['clips']>) {
+	const find = (list: GearInput[], id: string): { list: GearInput[]; g: GearInput } | undefined => {
+		for (const g of list) {
+			if (g.id === id) return { list, g };
+			const inner = find(g.children, id);
+			if (inner) return inner;
+		}
+		return undefined;
+	};
+	for (const p of pending) {
+		const hit = lists.map((l) => find(l, p.gearId)).find(Boolean);
+		if (!hit) continue;
+		if (p.moved) hit.list.splice(hit.list.indexOf(hit.g), 1);
+		p.clip.ammo = { ...structuredClone(hit.g), qty: p.clip.rounds };
+	}
 }
 
 const weapons = (n: Node, ctx: MapContext) =>
@@ -603,7 +655,18 @@ function life(ch: Node, ctx: MapContext) {
 }
 
 /** The whole character document, before linking to a ruleset. */
-export function mapCharacter(ch: Node, ctx: MapContext): Input {
+export function mapCharacter(ch: Node, outer: MapContext): Input {
+	const ctx: MapContext = { ...outer, clips: [] };
+	const out = mapCharacterFields(ch, ctx);
+	const lists = [
+		(out.gear ?? []) as GearInput[],
+		...((out.vehicles ?? []) as { gear?: GearInput[] }[]).map((v) => v.gear ?? [])
+	];
+	resolveClips(lists, ctx.clips!);
+	return out;
+}
+
+function mapCharacterFields(ch: Node, ctx: MapContext): Input {
 	const sources = list(ch, 'sources', 'source')
 		.map((s) => s.t ?? '')
 		.filter(Boolean);
