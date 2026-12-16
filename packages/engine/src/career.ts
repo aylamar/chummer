@@ -85,7 +85,10 @@ export const FREE_CAREER_COMMANDS = [
 	'addSpirit',
 	'updateSpirit',
 	'removeSpirit',
-	'unbondFocus'
+	'unbondFocus',
+	'setReputation',
+	'addLocation',
+	'removeLocation'
 ] as const satisfies readonly Command['type'][];
 
 export type AnyCommand = Command | CareerCommand;

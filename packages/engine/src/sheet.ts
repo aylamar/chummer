@@ -4,6 +4,7 @@
 // computeDerived and wareEssence the way Chummer's Character class does.
 import { armorCapacityRemaining } from './capacity.ts';
 import { valueToDec } from './bonus.ts';
+import { buildSettings } from './build.ts';
 import { lifestyleMonthlyCost } from './lifestyles.ts';
 import { evaluate, needsEvaluation, processFixedValues } from '@chummer/expr';
 import {
@@ -26,6 +27,7 @@ import {
 	type EssenceSettings
 } from './essence.ts';
 import { valueOf, type Improvement } from './improvement.ts';
+import type { ImprovementType } from './improvement-types.ts';
 import { cyberlimbTotals, type LimbWare } from './limbs.ts';
 import { computeSkill, type SkillValues } from './skills.ts';
 
@@ -191,9 +193,15 @@ export interface Sheet {
 	karma: number;
 	nuyen: number;
 	essence: number;
+	/** Totals, as Chummer's TotalStreetCred, TotalNotoriety and TotalPublicAwareness. */
 	streetCred: number;
 	notoriety: number;
 	publicAwareness: number;
+	/** The parts each total is made of, for the career screen. */
+	reputation: {
+		manual: Record<'streetCred' | 'notoriety' | 'publicAwareness', number>;
+		burnt: number;
+	};
 	/** Prototype transhuman essence: the most the character may have, and what its ware uses. */
 	prototypeTranshuman?: { max: number; used: number };
 	attributes: SheetAttribute[];
@@ -1049,9 +1057,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		nuyen: sum('Nuyen'),
 		essence: derived.essence,
 		prototypeTranshuman,
-		streetCred: doc.streetCred,
-		notoriety: doc.notoriety,
-		publicAwareness: doc.publicAwareness,
+		...reputation(doc, rules, list),
 		attributes,
 		specialAttributes,
 		derived,
@@ -1273,4 +1279,44 @@ export function skillGroupList(rules: RulesIndex): { name: string; skills: strin
 		.sort((a, b) => a.localeCompare(b))
 		.map((name) => ({ name, skills: skillGroupSkills(rules, name) }))
 		.filter((g) => g.skills.length);
+}
+
+/**
+ * Port of Chummer/Backend/Characters/Character.cs: CareerKarma, CalculatedStreetCred,
+ * TotalStreetCred, CalculatedNotoriety, TotalNotoriety, CalculatedPublicAwareness and
+ * TotalPublicAwareness. The document's values are the player's manual adjustments.
+ */
+export function reputation(
+	doc: Character,
+	rules: RulesIndex,
+	list: readonly Improvement[]
+): Pick<Sheet, 'streetCred' | 'notoriety' | 'publicAwareness' | 'reputation'> {
+	const o = { created: doc.created };
+	const v = (type: ImprovementType) => roundAwayFromZero(valueOf(list, type, o).value, 0);
+	let careerKarma = 0;
+	for (const e of doc.expenses)
+		if (e.type === 'Karma' && e.amount > 0 && !e.refund) careerKarma += Math.round(e.amount);
+	const divisor = 10 + v('StreetCredMultiplier');
+	const calculatedStreetCred =
+		(divisor > 0 ? Math.floor(careerKarma / divisor) : 0) - doc.burntStreetCred;
+	const streetCred = Math.max(calculatedStreetCred + doc.streetCred + v('StreetCred'), 0);
+	const notoriety = v('Notoriety') - Math.floor(doc.burntStreetCred / 2) + doc.notoriety;
+	let calculatedAwareness = v('PublicAwareness');
+	if (buildSettings(doc, rules).useCalculatedPublicAwareness)
+		calculatedAwareness += Math.floor((streetCred + notoriety) / 3);
+	// CHUMMER: the Erased quality's cap of 1 is not modelled.
+	const publicAwareness = doc.publicAwareness + calculatedAwareness;
+	return {
+		streetCred,
+		notoriety,
+		publicAwareness,
+		reputation: {
+			manual: {
+				streetCred: doc.streetCred,
+				notoriety: doc.notoriety,
+				publicAwareness: doc.publicAwareness
+			},
+			burnt: doc.burntStreetCred
+		}
+	};
 }

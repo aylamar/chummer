@@ -96,6 +96,74 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 		).toBeUndefined();
 	});
 
+	it('files gear under locations, free in play, and clears them when removed', () => {
+		let doc = mage();
+		doc = applyCareerCommands(
+			doc,
+			[
+				{ type: 'addLocation', list: 'armor', name: ' Safehouse ' },
+				{ type: 'addLocation', list: 'armor', name: 'Safehouse' }
+			],
+			ctx
+		);
+		expect(doc.locations.armor).toEqual(['Safehouse']);
+		const armor = doc.armor[0];
+		if (armor) {
+			doc = applyCareerCommand(
+				doc,
+				{ type: 'updateItem', kind: 'armor', id: armor.id, location: 'Safehouse', equipped: false },
+				ctx
+			);
+			expect(doc.armor[0]).toMatchObject({ location: 'Safehouse', equipped: false });
+		}
+		doc = applyCareerCommand(
+			doc,
+			{ type: 'removeLocation', list: 'armor', name: 'Safehouse' },
+			ctx
+		);
+		expect(doc.locations.armor).toEqual([]);
+		expect(doc.armor.every((a) => a.location === undefined)).toBe(true);
+		for (const bad of [
+			{ type: 'addLocation', list: 'drones' as 'gear', name: 'x' },
+			{ type: 'addLocation', list: 'gear', name: '  ' }
+		] as const)
+			expect(() => applyCareerCommand(doc, bad, ctx)).toThrow(CommandError);
+	});
+
+	it('totals street cred, notoriety and public awareness as Chummer does', () => {
+		let doc = applyCareerCommand(
+			mage(),
+			{ type: 'addExpense', kind: 'Karma', amount: 47, reason: 'Run' },
+			ctx
+		);
+		const earned = balances(doc).karmaEarned;
+		const base = sheetOf(doc);
+		expect(base.streetCred).toBe(Math.floor(earned / 10));
+		doc = applyCareerCommand(
+			doc,
+			{
+				type: 'setReputation',
+				streetCred: 2,
+				notoriety: 1,
+				publicAwareness: 1,
+				burntStreetCred: 3
+			},
+			ctx
+		);
+		const s = sheetOf(doc);
+		expect(s.streetCred).toBe(Math.max(0, Math.floor(earned / 10) - 3 + 2));
+		// Burnt street cred also lowers notoriety by half, rounded down.
+		expect(s.notoriety).toBe(base.notoriety + 1 - 1);
+		expect(s.publicAwareness).toBe(base.publicAwareness + 1);
+		expect(s.reputation).toEqual({
+			manual: { streetCred: 2, notoriety: 1, publicAwareness: 1 },
+			burnt: 3
+		});
+		expect(() =>
+			applyCareerCommand(doc, { type: 'setReputation', burntStreetCred: -1 }, ctx)
+		).toThrow(CommandError);
+	});
+
 	it('tracks skill group state and refuses to raise a broken group', () => {
 		let doc = mage();
 		const created = applyCommands(

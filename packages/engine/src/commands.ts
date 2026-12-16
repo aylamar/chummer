@@ -101,6 +101,8 @@ function contactFlags(cmd: ContactFlags): Partial<Character['contacts'][number]>
 	return out;
 }
 
+export type LocationList = keyof Character['locations'];
+
 export type Command =
 	| { type: 'setIdentity'; field: IdentityField; value: string }
 	| { type: 'setMetatype'; name: string; metavariant?: string }
@@ -189,7 +191,17 @@ export type Command =
 	/** Bond a focus: a gear item of the Foci category. */
 	| { type: 'bondFocus'; gearId: string; target?: string }
 	| { type: 'unbondFocus'; gearId: string }
-	| { type: 'setNuyenKarma'; karma: number };
+	| { type: 'setNuyenKarma'; karma: number }
+	/** Add or remove a named location that gear, armor, weapons or vehicles can be filed under. */
+	| { type: 'addLocation' | 'removeLocation'; list: LocationList; name: string }
+	/** Manual adjustments to street cred, notoriety and public awareness, and burnt street cred. */
+	| {
+			type: 'setReputation';
+			streetCred?: number;
+			notoriety?: number;
+			publicAwareness?: number;
+			burntStreetCred?: number;
+	  };
 
 export interface CommandContext {
 	rules: RulesIndex;
@@ -428,6 +440,35 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			if (cmd.karma !== undefined) s.karma = int(cmd.karma, cmd.name, 0, 13);
 			if (!s.base && !s.karma && !s.specializations.length)
 				doc.skills = doc.skills.filter((x) => x !== s);
+			break;
+		}
+		case 'addLocation':
+		case 'removeLocation': {
+			if (!['gear', 'armor', 'weapons', 'vehicles'].includes(cmd.list))
+				throw new CommandError('Unknown kind of location.');
+			const name = String(cmd.name ?? '')
+				.trim()
+				.slice(0, 100);
+			if (!name) throw new CommandError('Name the location.');
+			const names = doc.locations[cmd.list];
+			if (cmd.type === 'addLocation') {
+				if (!names.includes(name)) names.push(name);
+				break;
+			}
+			doc.locations[cmd.list] = names.filter((n) => n !== name);
+			// Port of Location.cs: Remove: items in a removed location go back to no location.
+			const items: { location?: string }[] = doc[cmd.list];
+			for (const it of items) if (it.location === name) it.location = undefined;
+			break;
+		}
+		case 'setReputation': {
+			if (cmd.streetCred !== undefined)
+				doc.streetCred = int(cmd.streetCred, 'Street cred', -100, 100);
+			if (cmd.notoriety !== undefined) doc.notoriety = int(cmd.notoriety, 'Notoriety', -100, 100);
+			if (cmd.publicAwareness !== undefined)
+				doc.publicAwareness = int(cmd.publicAwareness, 'Public awareness', -100, 100);
+			if (cmd.burntStreetCred !== undefined)
+				doc.burntStreetCred = int(cmd.burntStreetCred, 'Burnt street cred', 0, 100);
 			break;
 		}
 		case 'setSkillGroup': {

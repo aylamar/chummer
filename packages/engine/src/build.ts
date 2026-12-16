@@ -73,6 +73,8 @@ export interface BuildSettings {
 	exceedNegativeQualitiesNoBonus: boolean;
 	/** Enemies cost karma (EnableEnemyTracking). */
 	enableEnemyTracking: boolean;
+	/** Public awareness adds (street cred + notoriety) / 3. */
+	useCalculatedPublicAwareness: boolean;
 	/** Enemy karma counts against the negative quality limit (EnemyKarmaQualityLimit). */
 	enemyKarmaQualityLimit: boolean;
 	priorityTable: string;
@@ -146,6 +148,7 @@ export function buildSettings(doc: Character, rules: RulesIndex): BuildSettings 
 		exceedNegativeQualities: textOf(n, 'exceednegativequalities') === 'True',
 		exceedNegativeQualitiesNoBonus: textOf(n, 'exceednegativequalitiesnobonus') === 'True',
 		enableEnemyTracking: textOf(n, 'enableenemytracking') === 'True',
+		useCalculatedPublicAwareness: textOf(n, 'usecalculatedpublicawareness') === 'True',
 		enemyKarmaQualityLimit: textOf(n, 'enemykarmaqualitylimit') !== 'False',
 		priorityTable: textOf(n, 'prioritytable') ?? 'Standard',
 		sumToTen: numberOf(n, 'sumtoten', 10),
