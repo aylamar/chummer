@@ -26,3 +26,24 @@ test('health check reports the database is reachable', async ({ request }) => {
 	expect(res.ok()).toBe(true);
 	expect(await res.json()).toEqual({ ok: true });
 });
+
+test('the theme follows the system and the toggle overrides it', async ({ page }) => {
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await page.goto('/');
+	const html = page.locator('html');
+	await expect(html).toHaveClass(/dark/);
+	const toggle = page.getByTestId('theme-toggle');
+	await expect(toggle).toHaveAccessibleName(/Theme: System/);
+	await toggle.click();
+	await expect(toggle).toHaveAccessibleName(/Theme: Light/);
+	await expect(html).not.toHaveClass(/dark/);
+	await page.reload();
+	await expect(html).not.toHaveClass(/dark/);
+	await page.getByTestId('theme-toggle').click();
+	await expect(html).toHaveClass(/dark/);
+	await page.emulateMedia({ colorScheme: 'light' });
+	await expect(html).toHaveClass(/dark/);
+	await page.getByTestId('theme-toggle').click();
+	await expect(page.getByTestId('theme-toggle')).toHaveAccessibleName(/Theme: System/);
+	await expect(html).not.toHaveClass(/dark/);
+});

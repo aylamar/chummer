@@ -7,6 +7,7 @@
 	import { page } from '$app/state';
 	import { cn } from '#lib/utils.ts';
 	import { navFor, isActive } from './nav.ts';
+	import ThemeToggle from './theme-toggle.svelte';
 
 	let { user, children }: { user: { username: string; role: string } | null; children: Snippet } =
 		$props();
@@ -14,9 +15,24 @@
 </script>
 
 <div class="flex min-h-dvh flex-col">
-	<header class="sticky top-0 z-30 border-b bg-background/90 backdrop-blur">
+	<a
+		href="#main"
+		class="sr-only z-50 rounded-md bg-primary px-3 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+	>
+		Skip to content
+	</a>
+	<header class="sticky top-0 z-30 border-b bg-background/85 backdrop-blur-md">
+		<div class="h-0.5 w-full brand-gradient" aria-hidden="true"></div>
 		<div class="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4">
-			<a href="/" class="font-semibold tracking-tight">Chummer Web</a>
+			<a href="/" class="flex items-center gap-2 font-semibold tracking-tight">
+				<span
+					class="grid size-7 place-items-center rounded-md brand-gradient text-xs font-bold text-white shadow-sm"
+					aria-hidden="true"
+				>
+					CW
+				</span>
+				<span>Chummer <span class="text-primary">Web</span></span>
+			</a>
 			<nav class="hidden gap-1 md:flex" aria-label="Main">
 				{#each nav as item (item.href)}
 					<a
@@ -31,7 +47,8 @@
 					</a>
 				{/each}
 			</nav>
-			<div class="ml-auto flex items-center gap-2 text-sm">
+			<div class="ml-auto flex items-center gap-1 text-sm">
+				<ThemeToggle />
 				{#if user}
 					<span class="hidden text-muted-foreground sm:inline" data-testid="current-user">
 						{user.username}
@@ -46,7 +63,11 @@
 		</div>
 	</header>
 
-	<main class="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-24 md:pb-8">
+	<main
+		id="main"
+		tabindex="-1"
+		class="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-24 outline-none md:pb-8"
+	>
 		{@render children()}
 	</main>
 
@@ -62,12 +83,13 @@
 					<a
 						href={item.href}
 						class={cn(
-							'flex flex-col items-center gap-1 py-2 text-xs text-muted-foreground',
-							active && 'text-primary'
+							'relative flex min-h-14 flex-col items-center justify-center gap-1 py-2 text-xs text-muted-foreground',
+							active &&
+								'font-medium text-primary before:absolute before:inset-x-6 before:top-0 before:h-0.5 before:rounded-full before:bg-primary'
 						)}
 						aria-current={active ? 'page' : undefined}
 					>
-						<item.icon class="size-5" />
+						<item.icon class="size-5" aria-hidden="true" />
 						{item.label}
 					</a>
 				</li>

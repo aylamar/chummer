@@ -70,7 +70,7 @@
 					class={cn(
 						'relative flex h-10 items-center justify-center rounded-md border text-xs transition-colors',
 						on
-							? 'border-destructive bg-destructive/80 text-white'
+							? 'border-destructive bg-destructive text-background'
 							: 'bg-background hover:bg-accent',
 						isOverflow && !on && 'border-dashed'
 					)}
@@ -85,7 +85,7 @@
 						: ''}"
 					class={cn(
 						'flex h-10 items-center justify-center rounded-md border text-xs',
-						on ? 'border-destructive bg-destructive/80 text-white' : 'bg-background',
+						on ? 'border-destructive bg-destructive text-background' : 'bg-background',
 						isOverflow && !on && 'border-dashed'
 					)}
 				>
