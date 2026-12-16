@@ -71,6 +71,7 @@ const CHARACTER = `\uFEFF<?xml version="1.0" encoding="utf-8"?>
   <armors><armor><guid>d0000000-0000-0000-0000-000000000001</guid><name>Armor Jacket</name><armor>12</armor><equipped>True</equipped>
     <armormods><armormod><guid>d0000000-0000-0000-0000-000000000002</guid><name>Fire Resistance</name><rating>2</rating></armormod></armormods></armor></armors>
   <gears><gear><guid>d0000000-0000-0000-0000-000000000003</guid><name>Commlink</name><rating>3</rating><qty>1</qty>
+    <attributearray>4,3,2,1</attributearray><attack>2</attack><sleaze>3</sleaze><dataprocessing>4</dataprocessing><firewall>1</firewall><overclocked>Sleaze</overclocked><matrixcmfilled>2</matrixcmfilled><active>True</active><homenode>False</homenode>
     <children><gear><guid>d0000000-0000-0000-0000-000000000004</guid><name>Sim Module</name><includedinparent>True</includedinparent></gear></children></gear></gears>
   <weapons><weapon><guid>d0000000-0000-0000-0000-000000000005</guid><name>Ares Predator V</name><cyberware>False</cyberware>
     <accessories><accessory><guid>d0000000-0000-0000-0000-000000000006</guid><name>Smartgun System</name><mount>Internal</mount><included>True</included></accessory></accessories>
@@ -268,6 +269,13 @@ describe('importChum5', () => {
 	it('reads equipment with everything nested in it', () => {
 		expect(c.armor[0]!.mods[0]).toMatchObject({ name: 'Fire Resistance', rating: 2 });
 		expect(c.gear[0]!.children[0]).toMatchObject({ name: 'Sim Module', includedInParent: true });
+		expect(c.gear[0]).toMatchObject({
+			matrixAttributes: { attack: '2', sleaze: '3', dataProcessing: '4', firewall: '1' },
+			overclocked: 'sleaze',
+			matrixCMFilled: 2,
+			activeCommlink: true
+		});
+		expect(c.gear[0]!.homeNode).toBeUndefined();
 		expect(c.weapons[0]!.accessories[0]).toMatchObject({
 			mount: 'Internal',
 			includedInParent: true

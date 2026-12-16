@@ -19,6 +19,7 @@ import {
 } from '@chummer/data';
 import { computeAttribute, type AttributeValues } from './attributes.ts';
 import type { Character, Cyberware, Gear, Weapon } from './character.ts';
+import { matrixDevices, type MatrixDevice } from './matrix.ts';
 import { computeDerived, type ArmorInput, type DerivedValues } from './derived.ts';
 import {
 	roundAwayFromZero,
@@ -255,6 +256,10 @@ export interface Sheet {
 	armor: SheetArmor[];
 	cyberware: SheetWare[];
 	gear: SheetGear[];
+	/** Commlinks, decks and other devices with matrix attributes. */
+	matrixDevices: MatrixDevice[];
+	/** The Overclocker quality: one device attribute can be raised by 1. */
+	overclocker: boolean;
 	vehicles: SheetVehicle[];
 	lifestyles: SheetLifestyle[];
 	contacts: Character['contacts'];
@@ -555,8 +560,20 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		};
 	});
 
+	const matrixInput = {
+		node: (g: Gear) => record('gear', g),
+		attr: attrTotal,
+		improvements: list
+	};
+	const devices = matrixDevices(doc, matrixInput);
+	const activeDevice = devices.find((d) => d.active);
+	const homeDevice = doc.ai ? devices.find((d) => d.homeNode) : undefined;
 	const derived = computeDerived({
 		improvements: list,
+		...(activeDevice ? { activeCommlinkDataProcessing: activeDevice.dataProcessing } : {}),
+		...(homeDevice
+			? { homeNode: { dataProcessing: homeDevice.dataProcessing, matrixCM: homeDevice.matrixCM } }
+			: {}),
 		created,
 		attributeTotal: attrTotal,
 		essenceMaximum: limit('ESS', 'max', 6),
@@ -1131,6 +1148,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		armor,
 		cyberware,
 		gear,
+		matrixDevices: devices,
+		overclocker: list.some((i) => i.type === 'Overclocker' && i.enabled),
 		vehicles,
 		lifestyles,
 		contacts: doc.contacts,

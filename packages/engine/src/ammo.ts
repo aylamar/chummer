@@ -33,8 +33,7 @@ export function allWeapons(doc: Character): { weapon: Weapon; stock: Gear[] }[] 
 	return out;
 }
 
-const weaponNode = (rules: RulesIndex, w: Weapon) =>
-	rules.find('weapon', w.sourceId, w.name)?.node;
+const weaponNode = (rules: RulesIndex, w: Weapon) => rules.find('weapon', w.sourceId, w.name)?.node;
 
 /** Rounds one clip holds, as Weapon.cs: CalculatedAmmo shows it. */
 export function clipCapacity(doc: Character, rules: RulesIndex, w: Weapon): number {
@@ -57,7 +56,11 @@ export function clipCapacity(doc: Character, rules: RulesIndex, w: Weapon): numb
 		physicalLimit: 0,
 		improvements: [],
 		created: doc.created,
-		settings: { moreLethalGameplay: false, unarmedImprovementsApplyToWeapons: false, restrictRecoil: true },
+		settings: {
+			moreLethalGameplay: false,
+			unarmedImprovementsApplyToWeapons: false,
+			restrictRecoil: true
+		},
 		ranges: []
 	});
 	const m = /^(?:\d+[x×*])?(\d+)/.exec(ammo);

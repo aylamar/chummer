@@ -81,6 +81,17 @@ export interface Gear {
 	includedInParent: boolean;
 	/** Bonded foci and similar. */
 	bonded: boolean;
+	/** The item that granted this gear (<addgear>); it goes when that item does. */
+	addedBy?: string;
+	/** A cyberdeck's attributes after swaps; otherwise they come from the record. */
+	matrixAttributes?: { attack: string; sleaze: string; dataProcessing: string; firewall: string };
+	/** The matrix attribute the Overclocker quality raises. */
+	overclocked?: string;
+	matrixCMFilled?: number;
+	/** The commlink or deck that counts for matrix initiative. */
+	activeCommlink?: boolean;
+	/** An A.I.'s home node. */
+	homeNode?: boolean;
 	children: Gear[];
 }
 export const gear: z.ZodType<Gear, unknown> = z.lazy(() =>
@@ -93,6 +104,19 @@ export const gear: z.ZodType<Gear, unknown> = z.lazy(() =>
 		location: optStr,
 		includedInParent: z.boolean().default(false),
 		bonded: z.boolean().default(false),
+		addedBy: optStr,
+		matrixAttributes: z
+			.object({
+				attack: z.string().max(100),
+				sleaze: z.string().max(100),
+				dataProcessing: z.string().max(100),
+				firewall: z.string().max(100)
+			})
+			.optional(),
+		overclocked: optStr,
+		matrixCMFilled: int.optional(),
+		activeCommlink: z.boolean().optional(),
+		homeNode: z.boolean().optional(),
 		children: z.array(gear).default([])
 	})
 ) as unknown as z.ZodType<Gear, unknown>;

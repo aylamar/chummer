@@ -380,8 +380,38 @@ function gear(n: Node, ctx: MapContext): GearInput {
 		// Gear.IncludedInParent: gear that came with its parent saves the parent's id.
 		includedInParent: bool(n, 'includedinparent') || !!opt(n, 'parentid'),
 		bonded: bool(n, 'bonded'),
+		...matrixFields(n),
 		children: list(n, 'children', 'gear').map((g) => gear(g, ctx))
 	};
+}
+
+const OVERCLOCKED: Record<string, string> = {
+	Attack: 'attack',
+	Sleaze: 'sleaze',
+	'Data Processing': 'dataProcessing',
+	Firewall: 'firewall'
+};
+
+/**
+ * Port of Gear.cs: Load for the matrix fields. A device with an attribute array keeps its
+ * (possibly swapped) attributes; other devices read theirs from the rules data.
+ */
+function matrixFields(n: Node): Partial<Gear> {
+	const out: Partial<Gear> = {};
+	if (opt(n, 'attributearray'))
+		out.matrixAttributes = {
+			attack: text(n, 'attack') ?? '',
+			sleaze: text(n, 'sleaze') ?? '',
+			dataProcessing: text(n, 'dataprocessing') ?? '',
+			firewall: text(n, 'firewall') ?? ''
+		};
+	const oc = OVERCLOCKED[text(n, 'overclocked') ?? ''];
+	if (oc) out.overclocked = oc;
+	const filled = int(n, 'matrixcmfilled');
+	if (filled > 0) out.matrixCMFilled = filled;
+	if (bool(n, 'active')) out.activeCommlink = true;
+	if (bool(n, 'homenode')) out.homeNode = true;
+	return out;
 }
 
 const gears = (n: Node, ctx: MapContext) => list(n, 'gears', 'gear').map((g) => gear(g, ctx));

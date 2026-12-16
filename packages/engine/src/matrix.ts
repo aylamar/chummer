@@ -1,0 +1,338 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Matrix devices: commlinks, cyberdecks, RCCs and the living persona.
+import { evaluate, needsEvaluation, processFixedValues } from '@chummer/expr';
+import { textOf, type XmlNodeJson } from '@chummer/data';
+import type { Character, Gear } from './character.ts';
+import { divAwayFromZero } from './derived.ts';
+import type { Improvement } from './improvement.ts';
+import type { ImprovementType } from './improvement-types.ts';
+
+export const MATRIX_ATTRIBUTES = ['attack', 'sleaze', 'dataProcessing', 'firewall'] as const;
+export type MatrixAttribute = (typeof MATRIX_ATTRIBUTES)[number];
+
+/** Chummer's names for the four attributes, as GetMatrixAttributeString takes them. */
+export const MATRIX_ATTRIBUTE_NAMES: Record<MatrixAttribute, string> = {
+	attack: 'Attack',
+	sleaze: 'Sleaze',
+	dataProcessing: 'Data Processing',
+	firewall: 'Firewall'
+};
+const XML_FIELD: Record<MatrixAttribute, string> = {
+	attack: 'attack',
+	sleaze: 'sleaze',
+	dataProcessing: 'dataprocessing',
+	firewall: 'firewall'
+};
+
+export class MatrixError extends Error {}
+
+export type MatrixCommand =
+	/** Swap two attributes of a cyberdeck (or any device with an attribute array). */
+	| { type: 'swapMatrixAttributes'; id: string; a: MatrixAttribute; b: MatrixAttribute }
+	/** The Overclocker quality's +1 to one attribute, or none. */
+	| { type: 'setOverclocked'; id: string; attribute?: MatrixAttribute }
+	/** The commlink or deck that counts for matrix initiative. */
+	| { type: 'setActiveCommlink'; id: string; active: boolean }
+	/** An A.I.'s home node. */
+	| { type: 'setHomeNode'; id: string; home: boolean }
+	| { type: 'setMatrixDamage'; id: string; filled: number };
+
+export interface MatrixDevice {
+	id: string;
+	name: string;
+	category: string;
+	deviceRating: number;
+	attack: number;
+	sleaze: number;
+	dataProcessing: number;
+	firewall: number;
+	programLimit: number;
+	/** Equipped programs on the device. */
+	programs: number;
+	matrixCM: number;
+	matrixCMFilled: number;
+	/** Cyberdecks: the attributes can be swapped. */
+	canSwap: boolean;
+	overclocked?: MatrixAttribute;
+	active: boolean;
+	homeNode: boolean;
+	commlink: boolean;
+}
+
+export interface MatrixInput {
+	node: (g: Gear) => XmlNodeJson | undefined;
+	attr: (name: string) => number;
+	improvements: readonly Improvement[];
+}
+
+/** Port of Gear.cs: IsProgram. */
+export function isProgram(category: string | undefined): boolean {
+	const c = (category ?? '').toLowerCase();
+	return (
+		c.endsWith('programs') ||
+		c.endsWith('apps') ||
+		c.startsWith('autosofts') ||
+		c.startsWith('software') ||
+		c.startsWith('skillsofts')
+	);
+}
+
+/** Port of Gear.cs: IsCommlink: it can form a persona, or a child lets its parent do so. */
+export function isCommlink(g: Gear, input: Pick<MatrixInput, 'node'>): boolean {
+	if ((textOf(input.node(g), 'canformpersona') ?? '').includes('Self')) return true;
+	return g.children.some((c) => (textOf(input.node(c), 'canformpersona') ?? '').includes('Parent'));
+}
+
+/** Port of Gear.cs: the constructor's attribute array split, plus any swaps the player made. */
+export function attributeStrings(
+	g: Gear,
+	node: XmlNodeJson | undefined
+): Record<MatrixAttribute, string> {
+	if (g.matrixAttributes) return g.matrixAttributes;
+	const array = textOf(node, 'attributearray');
+	if (array) {
+		const parts = array.split(',');
+		return {
+			attack: parts[0] ?? '',
+			sleaze: parts[1] ?? '',
+			dataProcessing: parts[2] ?? '',
+			firewall: parts[3] ?? ''
+		};
+	}
+	return {
+		attack: textOf(node, 'attack') ?? '',
+		sleaze: textOf(node, 'sleaze') ?? '',
+		dataProcessing: textOf(node, 'dataprocessing') ?? '',
+		firewall: textOf(node, 'firewall') ?? ''
+	};
+}
+
+/** Port of Gear.cs: ProcessRatingString: fill Rating and {ATTR}, then evaluate. */
+function evalInt(text: string, rating: number, input: MatrixInput): number {
+	const filled = processFixedValues(text, rating)
+		.replace(/\{Rating\}/g, String(rating))
+		.replace(/\bRating\b/g, String(rating))
+		.replace(/\{(\w+)\}/g, (_, a: string) => String(input.attr(a)));
+	try {
+		const v = needsEvaluation(filled) ? evaluate(filled) : Number(filled);
+		return Number.isFinite(v) ? Math.trunc(v) : 0;
+	} catch {
+		return 0;
+	}
+}
+
+const LIVING_PERSONA: Record<string, ImprovementType> = {
+	'Device Rating': 'LivingPersonaDeviceRating',
+	'Program Limit': 'LivingPersonaProgramLimit',
+	Attack: 'LivingPersonaAttack',
+	Sleaze: 'LivingPersonaSleaze',
+	'Data Processing': 'LivingPersonaDataProcessing',
+	Firewall: 'LivingPersonaFirewall'
+};
+
+function livingPersonaExtra(type: ImprovementType, input: MatrixInput): string {
+	return input.improvements
+		.filter((i) => i.type === type && i.enabled !== false)
+		.map((i) => i.improvedName)
+		.join('');
+}
+
+function attributeString(g: Gear, name: string, input: MatrixInput): string {
+	const node = input.node(g);
+	const attrs = attributeStrings(g, node);
+	const key = MATRIX_ATTRIBUTES.find((k) => MATRIX_ATTRIBUTE_NAMES[k] === name);
+	if (key) return attrs[key];
+	if (name.startsWith('Mod ')) {
+		const mod = MATRIX_ATTRIBUTES.find((k) => MATRIX_ATTRIBUTE_NAMES[k] === name.slice(4));
+		return mod ? (textOf(node, 'mod' + XML_FIELD[mod]) ?? '') : '';
+	}
+	if (name === 'Device Rating') return textOf(node, 'devicerating') ?? '';
+	if (name === 'Program Limit') return textOf(node, 'programs') ?? '';
+	return '';
+}
+
+/** Port of Gear.cs: GetBaseMatrixAttribute. */
+export function baseMatrixAttribute(g: Gear, name: string, input: MatrixInput): number {
+	let expr = attributeString(g, name, input);
+	if (!expr) {
+		const dr = attributeString(g, 'Device Rating', input);
+		switch (name) {
+			case 'Device Rating':
+				expr = isCommlink(g, input) ? '2' : '0';
+				break;
+			case 'Program Limit':
+				expr = isCommlink(g, input) ? dr || '2' : '0';
+				break;
+			case 'Data Processing':
+			case 'Firewall':
+				expr = dr || '0';
+				break;
+			default:
+				expr = '0';
+		}
+	}
+	if (g.name === 'Living Persona' && LIVING_PERSONA[name])
+		expr += livingPersonaExtra(LIVING_PERSONA[name], input);
+	return expr ? evalInt(expr, g.rating, input) : 0;
+}
+
+/** Port of Gear.cs: GetBonusMatrixAttribute: the Overclocker's +1 and equipped children's mods. */
+export function bonusMatrixAttribute(g: Gear, name: string, input: MatrixInput): number {
+	const overclocked = g.overclocked ? MATRIX_ATTRIBUTE_NAMES[g.overclocked as MatrixAttribute] : '';
+	let total = overclocked === name ? 1 : 0;
+	const mod = name.startsWith('Mod ') ? name : 'Mod ' + name;
+	for (const c of g.children) if (c.equipped) total += totalMatrixAttribute(c, mod, input);
+	return total;
+}
+
+/** Port of IHasMatrixAttributes.cs: GetTotalMatrixAttribute. */
+export function totalMatrixAttribute(g: Gear, name: string, input: MatrixInput): number {
+	return baseMatrixAttribute(g, name, input) + bonusMatrixAttribute(g, name, input);
+}
+
+/** Port of Gear.cs: TotalBonusMatrixBoxes. */
+function bonusMatrixBoxes(g: Gear, input: MatrixInput): number {
+	let total = evalInt(textOf(input.node(g), 'matrixcmbonus') ?? '0', g.rating, input);
+	if (g.name === 'Living Persona') {
+		const extra = livingPersonaExtra('LivingPersonaMatrixCM', input);
+		if (extra) total += evalInt(extra, g.rating, input);
+	}
+	for (const c of g.children) if (c.equipped) total += bonusMatrixBoxes(c, input);
+	return total;
+}
+
+/** Port of Gear.cs: MatrixCM: 8 + half the device rating, rounded up, + bonus boxes. */
+export function matrixConditionMonitor(g: Gear, input: MatrixInput): number {
+	return (
+		8 +
+		divAwayFromZero(totalMatrixAttribute(g, 'Device Rating', input), 2) +
+		bonusMatrixBoxes(g, input)
+	);
+}
+
+/**
+ * Gear with matrix attributes worth showing: commlinks, decks, RCCs and anything with a device
+ * rating or an attribute of its own.
+ */
+export function isMatrixDevice(g: Gear, input: Pick<MatrixInput, 'node'>): boolean {
+	const node = input.node(g);
+	if (isProgram(g.category ?? textOf(node, 'category'))) return false;
+	return (
+		isCommlink(g, input) ||
+		['devicerating', 'attributearray', 'attack', 'sleaze', 'dataprocessing', 'firewall'].some(
+			(f) => textOf(node, f) !== undefined
+		)
+	);
+}
+
+function walk(list: readonly Gear[], fn: (g: Gear) => void) {
+	for (const g of list) {
+		fn(g);
+		walk(g.children, fn);
+	}
+}
+
+/** Every matrix device in the character's gear, nested gear included. */
+export function matrixDevices(doc: Character, input: MatrixInput): MatrixDevice[] {
+	const out: MatrixDevice[] = [];
+	walk(doc.gear, (g) => {
+		if (!isMatrixDevice(g, input)) return;
+		const node = input.node(g);
+		const total = (n: string) => totalMatrixAttribute(g, n, input);
+		const matrixCM = matrixConditionMonitor(g, input);
+		out.push({
+			id: g.id,
+			name: g.name,
+			category: g.category ?? textOf(node, 'category') ?? '',
+			deviceRating: total('Device Rating'),
+			attack: total('Attack'),
+			sleaze: total('Sleaze'),
+			dataProcessing: total('Data Processing'),
+			firewall: total('Firewall'),
+			programLimit: total('Program Limit'),
+			programs: g.children.filter(
+				(c) => c.equipped && isProgram(c.category ?? textOf(input.node(c), 'category'))
+			).length,
+			matrixCM,
+			matrixCMFilled: Math.min(g.matrixCMFilled ?? 0, matrixCM),
+			canSwap: !!textOf(node, 'attributearray'),
+			...(g.overclocked ? { overclocked: g.overclocked as MatrixAttribute } : {}),
+			active: !!g.activeCommlink,
+			homeNode: !!g.homeNode,
+			commlink: isCommlink(g, input)
+		});
+	});
+	return out;
+}
+
+function findGear(list: Gear[], id: string): Gear | undefined {
+	for (const g of list) {
+		if (g.id === id) return g;
+		const inner = findGear(g.children, id);
+		if (inner) return inner;
+	}
+	return undefined;
+}
+
+const attribute = (v: unknown, what: string): MatrixAttribute => {
+	if (!MATRIX_ATTRIBUTES.includes(v as MatrixAttribute))
+		throw new MatrixError(`${what} is not a matrix attribute.`);
+	return v as MatrixAttribute;
+};
+
+export interface MatrixCommandContext {
+	node: (g: Gear) => XmlNodeJson | undefined;
+	/** The character has the Overclocker quality. */
+	overclocker: boolean;
+}
+
+/** Apply a matrix command. Port of the cyberdeck and commlink controls on Chummer's gear tab. */
+export function applyMatrixCommand(doc: Character, cmd: MatrixCommand, ctx: MatrixCommandContext) {
+	const g = findGear(doc.gear, cmd.id);
+	if (!g) throw new MatrixError('Unknown device.');
+	switch (cmd.type) {
+		case 'swapMatrixAttributes': {
+			// Port of IHasMatrixAttributes.cs: ProcessMatrixAttributeComboBoxChange.
+			if (!textOf(ctx.node(g), 'attributearray'))
+				throw new MatrixError(`${g.name}'s attributes can't be swapped.`);
+			const a = attribute(cmd.a, 'The first attribute');
+			const b = attribute(cmd.b, 'The second attribute');
+			const attrs = { ...attributeStrings(g, ctx.node(g)) };
+			[attrs[a], attrs[b]] = [attrs[b], attrs[a]];
+			g.matrixAttributes = attrs;
+			return;
+		}
+		case 'setOverclocked':
+			if (cmd.attribute === undefined) {
+				delete g.overclocked;
+				return;
+			}
+			if (!ctx.overclocker) throw new MatrixError('Overclocking needs the Overclocker quality.');
+			if (!isMatrixDevice(g, ctx)) throw new MatrixError(`${g.name} is not a matrix device.`);
+			g.overclocked = attribute(cmd.attribute, 'Overclocked');
+			return;
+		case 'setActiveCommlink':
+			// Port of IHasMatrixAttributes.cs: SetActiveCommlink: one device at a time.
+			if (cmd.active && !isCommlink(g, ctx))
+				throw new MatrixError(`${g.name} is not a commlink or deck.`);
+			walk(doc.gear, (x) => {
+				if (x.activeCommlink) x.activeCommlink = false;
+			});
+			g.activeCommlink = !!cmd.active;
+			return;
+		case 'setHomeNode':
+			if (cmd.home && !doc.ai) throw new MatrixError('Only an A.I. has a home node.');
+			walk(doc.gear, (x) => {
+				if (x.homeNode) x.homeNode = false;
+			});
+			g.homeNode = !!cmd.home;
+			return;
+		case 'setMatrixDamage': {
+			const n = Number(cmd.filled);
+			if (!Number.isInteger(n) || n < 0 || n > 99)
+				throw new MatrixError('Matrix damage must be a whole number from 0.');
+			g.matrixCMFilled = n;
+			return;
+		}
+	}
+}

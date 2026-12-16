@@ -32,6 +32,7 @@ import { innerText } from './bonus.ts';
 import { allGear } from './foci.ts';
 import { buildSheet, type Sheet } from './sheet.ts';
 import { AmmoError, applyAmmoCommand, type AmmoCommand } from './ammo.ts';
+import { MatrixError, applyMatrixCommand, type MatrixCommand } from './matrix.ts';
 
 export class CommandError extends Error {
 	override name = 'CommandError';
@@ -195,6 +196,8 @@ export type Command =
 	| { type: 'setNuyenKarma'; karma: number }
 	/** Load, fire and unload weapons (see ammo.ts). */
 	| AmmoCommand
+	/** Cyberdeck attributes, overclocking, the active commlink and matrix damage (see matrix.ts). */
+	| MatrixCommand
 	/** Add or remove a named location that gear, armor, weapons or vehicles can be filed under. */
 	| { type: 'addLocation' | 'removeLocation'; list: LocationList; name: string }
 	/** Manual adjustments to street cred, notoriety and public awareness, and burnt street cred. */
@@ -456,6 +459,23 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 				throw e;
 			}
 			break;
+		case 'swapMatrixAttributes':
+		case 'setOverclocked':
+		case 'setActiveCommlink':
+		case 'setHomeNode':
+		case 'setMatrixDamage':
+			try {
+				applyMatrixCommand(doc, cmd, {
+					node: (g) => ctx.rules.find('gear', g.sourceId, g.name)?.node ?? (g.snapshot as never),
+					overclocker: collectImprovements(doc, ctx.rules).improvements.some(
+						(i) => i.type === 'Overclocker'
+					)
+				});
+			} catch (e) {
+				if (e instanceof MatrixError) throw new CommandError(e.message);
+				throw e;
+			}
+			break;
 		case 'addLocation':
 		case 'removeLocation': {
 			if (!['gear', 'armor', 'weapons', 'vehicles'].includes(cmd.list))
@@ -620,8 +640,9 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 				const left = new Set(allGear(doc).map((g) => g.id));
 				doc.foci = doc.foci.filter((f) => left.has(f.gearId));
 			}
-			// Qualities an item or life module added go with it.
+			// Qualities and gear an item or life module added go with it.
 			doc.qualities = doc.qualities.filter((q) => q.addedBy !== cmd.id);
+			doc.gear = doc.gear.filter((g) => g.addedBy !== cmd.id);
 			if (cmd.kind === 'quality') {
 				syncQualityFlags(doc);
 				// The mentor spirit or paragon goes with the quality that chose it.
@@ -928,6 +949,34 @@ function grantQualities(
 	if (entries.length) syncQualityFlags(doc);
 }
 
+/**
+ * Gear an item's bonus adds: each <addgear>, such as a technomancer's Living Persona. Port of
+ * AddImprovementCollection.cs: addgear: the gear is free and goes with the item.
+ */
+function grantGear(doc: Character, node: XmlNodeJson, addedBy: string, ctx: CommandContext) {
+	for (const add of childNodes(childNode(node, 'bonus'), 'addgear')) {
+		const name = textOf(add, 'name') ?? '';
+		const rec = ctx.rules.find('gear', '', name);
+		if (!rec) continue;
+		doc.gear.push({
+			id: ctx.newId(),
+			sourceId: rec.id.toLowerCase(),
+			name: rec.name,
+			category: rec.category || undefined,
+			source: rec.source || undefined,
+			page: rec.page || undefined,
+			rating: numberOf(add, 'rating'),
+			qty: numberOf(add, 'quantity', 1) || 1,
+			equipped: true,
+			wirelessOn: false,
+			includedInParent: true,
+			bonded: false,
+			addedBy,
+			children: []
+		});
+	}
+}
+
 function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx: CommandContext) {
 	const kind = RECORD_KIND[cmd.kind];
 	if (!kind) throw new CommandError('Unknown kind of item.');
@@ -988,7 +1037,10 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 	// Port of SelectionShared.cs: RequirementsMetCoreAsync, as the selection forms call it.
 	const req = requirementsMet(requirementNode(cmd.kind, node), view, { parent, location: side });
 	if (!req.met) throw new CommandError(`${rec.name}: ${req.reasons.join('; ')}.`);
-	if (cmd.kind !== 'mentorSpirit') grantQualities(doc, node, base.id, grantedChoice, ctx);
+	if (cmd.kind !== 'mentorSpirit') {
+		grantQualities(doc, node, base.id, grantedChoice, ctx);
+		grantGear(doc, node, base.id, ctx);
+	}
 	switch (cmd.kind) {
 		case 'quality': {
 			const type = textOf(node, 'category') === 'Negative' ? 'Negative' : 'Positive';

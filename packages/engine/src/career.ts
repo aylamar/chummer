@@ -92,7 +92,12 @@ export const FREE_CAREER_COMMANDS = [
 	'reloadWeapon',
 	'unloadWeapon',
 	'fireWeapon',
-	'setActiveClip'
+	'setActiveClip',
+	'swapMatrixAttributes',
+	'setOverclocked',
+	'setActiveCommlink',
+	'setHomeNode',
+	'setMatrixDamage'
 ] as const satisfies readonly Command['type'][];
 
 export type AnyCommand = Command | CareerCommand;
