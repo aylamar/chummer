@@ -8,7 +8,8 @@ import type {
 	ItemPrompt,
 	Sheet,
 	UpgradeCosts,
-	DrugOptions
+	DrugOptions,
+	BuildSettings
 } from '@chummer/engine';
 
 /** A record from the picker API. */
@@ -48,6 +49,10 @@ export interface EditorState {
 	skillGroupOptions?: { name: string; skills: string[] }[];
 	/** Grades and components for the custom drug builder. */
 	drugOptions?: DrugOptions;
+	/** The gameplay settings in force, house rules included. */
+	settings?: BuildSettings;
+	/** Gameplay options the character could be built with. */
+	gameplayOptions?: { id: string; name: string; buildMethod: string }[];
 }
 
 /** A lifestyle the starting nuyen roll can use: roll `dice`D6, times `multiplier` nuyen. */
@@ -76,6 +81,8 @@ export class Editor {
 	wareGrades = $state<NonNullable<EditorState['wareGrades']>>({ cyberware: [], bioware: [] });
 	skillGroupOptions = $state<NonNullable<EditorState['skillGroupOptions']>>([]);
 	drugOptions = $state<DrugOptions>({ grades: ['Standard'], components: [] });
+	settings = $state<BuildSettings | null>(null);
+	gameplayOptions = $state<NonNullable<EditorState['gameplayOptions']>>([]);
 	busy = $state(false);
 	/** Purchase options for the next item bought in the builder (black market, stolen). */
 	purchase = $state({ discounted: false, stolen: false });
@@ -96,6 +103,8 @@ export class Editor {
 		this.wareGrades = initial.wareGrades ?? { cyberware: [], bioware: [] };
 		this.skillGroupOptions = initial.skillGroupOptions ?? [];
 		if (initial.drugOptions) this.drugOptions = initial.drugOptions;
+		this.settings = initial.settings ?? null;
+		this.gameplayOptions = initial.gameplayOptions ?? [];
 	}
 
 	/** Send commands; resolves true when saved. Calls are queued so versions stay in order. */
@@ -130,6 +139,8 @@ export class Editor {
 				if (body.wareGrades) this.wareGrades = body.wareGrades;
 				if (body.skillGroupOptions) this.skillGroupOptions = body.skillGroupOptions;
 				if (body.drugOptions) this.drugOptions = body.drugOptions;
+				if (body.settings) this.settings = body.settings;
+				if (body.gameplayOptions) this.gameplayOptions = body.gameplayOptions;
 				return true;
 			} catch {
 				this.error = 'The server could not be reached. Check your connection and try again.';

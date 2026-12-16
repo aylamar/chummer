@@ -14,6 +14,7 @@
 	import SpiritsSection from '../build/spirits-section.svelte';
 	import ContactsSection from '../build/contacts-section.svelte';
 	import IdentitySection from '../build/identity-section.svelte';
+	import HouseRulesSection from '../build/house-rules-section.svelte';
 	import InventorySection from './inventory-section.svelte';
 	import MatrixSection from './matrix-section.svelte';
 	import VehiclesSection from './vehicles-section.svelte';
@@ -706,6 +707,7 @@
 			<div class="space-y-6">
 				<ReputationSection {editor} />
 				<IdentitySection {editor} />
+				<HouseRulesSection {editor} />
 			</div>
 		{:else if tab === 'Log'}
 			<div class="space-y-4">

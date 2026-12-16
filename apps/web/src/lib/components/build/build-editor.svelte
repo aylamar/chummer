@@ -8,6 +8,7 @@
 	import AttributesSection from './attributes-section.svelte';
 	import BasicsSection from './basics-section.svelte';
 	import IdentitySection from './identity-section.svelte';
+	import HouseRulesSection from './house-rules-section.svelte';
 	import ContactsSection from './contacts-section.svelte';
 	import { Editor, type EditorState, type PickedRecord } from './editor.svelte.ts';
 	import ItemListSection from './item-list-section.svelte';
@@ -128,6 +129,7 @@
 			<div class="space-y-6">
 				<BasicsSection {editor} />
 				<IdentitySection {editor} />
+				<HouseRulesSection {editor} />
 			</div>
 		{:else if tab === 'Life modules'}
 			<LifeModulesSection {editor} />

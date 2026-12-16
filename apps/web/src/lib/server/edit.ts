@@ -16,7 +16,9 @@ import {
 	upgradeCosts,
 	wareGrades,
 	drugOptions,
+	gameplayOptions,
 	type DrugOptions,
+	type BuildSettings,
 	buildSettings,
 	type AnyCommand,
 	type UpgradeCosts,
@@ -72,6 +74,10 @@ export interface EditResult {
 	skillGroupOptions: { name: string; skills: string[] }[];
 	/** Grades and components for the custom drug builder. */
 	drugOptions: DrugOptions;
+	/** The gameplay settings in force, house rules included. */
+	settings: BuildSettings;
+	/** Gameplay options the character could be built with. */
+	gameplayOptions: ReturnType<typeof gameplayOptions>;
 }
 
 export interface WareGrades {
@@ -166,7 +172,9 @@ export async function loadForEdit(
 		spiritOptions: spiritOptions(doc, rules, improvements),
 		wareGrades: wareGradeOptions(doc, rules, improvements),
 		skillGroupOptions: skillGroupList(rules),
-		drugOptions: drugOptions(rules)
+		drugOptions: drugOptions(rules),
+		settings: buildSettings(doc, rules),
+		gameplayOptions: gameplayOptions(rules)
 	};
 }
 
@@ -252,6 +260,8 @@ export async function editCharacter(
 		spiritOptions: spiritOptions(doc, rules, improvements),
 		wareGrades: wareGradeOptions(doc, rules, improvements),
 		skillGroupOptions: skillGroupList(rules),
-		drugOptions: drugOptions(rules)
+		drugOptions: drugOptions(rules),
+		settings: buildSettings(doc, rules),
+		gameplayOptions: gameplayOptions(rules)
 	};
 }

@@ -378,6 +378,21 @@ test('install A.I. programs', async ({ page }) => {
 	await expect(page.getByTestId('ai-programs')).toContainText('Browse');
 });
 
+test('house rules change the karma to build with', async ({ page }) => {
+	await start(page, 'Ruled', 'Point buy (karma)');
+	const pool = page.getByTestId('pool-karma');
+	const before = Number(await pool.locator('div').last().textContent());
+	const rules = page.getByTestId('house-rules');
+	await expect(rules.getByLabel('Gameplay option')).toHaveValue(/.+/);
+	await rules.getByText('House rules', { exact: true }).click();
+	await rules.getByLabel('Karma to build with').fill('900');
+	await rules.getByLabel('Karma to build with').blur();
+	await expect(pool.locator('div').last()).toHaveText(String(before + 100));
+	await expect(rules).toContainText('House rules (1 changed)');
+	await rules.getByRole('button', { name: 'Reset Karma to build with' }).click();
+	await expect(pool.locator('div').last()).toHaveText(String(before));
+});
+
 test('fit an accessory, an armor mod and a vehicle mod', async ({ page }) => {
 	await start(page, 'Rigger', 'Point buy (karma)');
 	await raise(page, 'Karma for nuyen', 10);
