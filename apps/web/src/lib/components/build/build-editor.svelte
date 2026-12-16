@@ -1,6 +1,7 @@
 <!-- The character builder: sections as tabs, the points bar, and the finish step. -->
 <script lang="ts">
 	import DrugsSection from './drugs-section.svelte';
+	import LifestylePoints from './lifestyle-points.svelte';
 	import EffectsSection from './effects-section.svelte';
 	import { goto } from '$app/navigation';
 	import { Alert, Button, Input, TabList } from '#lib/components/ui/index.ts';
@@ -411,6 +412,7 @@
 						}))
 					}))}
 				/>
+				<LifestylePoints {editor} />
 				<DrugsSection {editor} />
 				<p class="text-sm text-muted-foreground">Essence {Number(sheet.essence.toFixed(2))}</p>
 			</div>

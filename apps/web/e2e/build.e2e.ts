@@ -326,6 +326,13 @@ test('limbs go on a side and items the character may not take are marked', async
 	await pick(page, 'Add quality to Low', 'Cramped');
 	await expect(page.getByRole('list', { name: 'Qualities on Low' })).toContainText('Cramped');
 	await expect(page.getByTestId('items-lifestyle')).toContainText('1,800¥ a month');
+	// An advanced lifestyle buys comforts with lifestyle points: 10% more a point.
+	const low = page.getByTestId('lifestyle-points').getByTestId('lifestyle-Low');
+	await low.getByLabel('Advanced').check();
+	await expect(low.getByTestId('lifestyle-lp')).toHaveText('2 of 3 LP left');
+	await low.getByRole('button', { name: 'Raise Comforts for Low' }).click();
+	await expect(low.getByTestId('lifestyle-lp')).toHaveText('1 of 3 LP left');
+	await expect(page.getByTestId('items-lifestyle')).toContainText('1,980¥ a month');
 });
 
 test('bind a spirit and bond a focus', async ({ page }) => {

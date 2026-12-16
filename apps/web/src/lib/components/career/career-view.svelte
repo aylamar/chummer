@@ -16,6 +16,7 @@
 	import MatrixSection from './matrix-section.svelte';
 	import VehiclesSection from './vehicles-section.svelte';
 	import DrugsSection from '../build/drugs-section.svelte';
+	import LifestylePoints from '../build/lifestyle-points.svelte';
 	import ReputationSection from './reputation-section.svelte';
 
 	let { initial }: { initial: EditorState } = $props();
@@ -687,6 +688,7 @@
 			<div class="space-y-6">
 				<MatrixSection {editor} />
 				<VehiclesSection {editor} />
+				<LifestylePoints {editor} />
 				<DrugsSection {editor} />
 				<InventorySection {editor} />
 			</div>

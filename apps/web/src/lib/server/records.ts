@@ -133,6 +133,11 @@ export function listRecords(
 		doc && opts.parentId && (kind === 'cyberware' || kind === 'bioware')
 			? findWare(doc.cyberware, opts.parentId)?.location
 			: undefined;
+	// Advanced lifestyles take any lifestyle quality.
+	const lifestyleStyle =
+		doc && opts.parentId && kind === 'lifestyleQuality'
+			? doc.lifestyles.find((l) => l.id === opts.parentId)?.styleType
+			: undefined;
 	// Mentor spirits: category "Paragon" lists the paragons of technomancers, anything else mentors.
 	const sources =
 		kind === 'mentorSpirit'
@@ -157,7 +162,7 @@ export function listRecords(
 			)
 				continue;
 			// Standard lifestyles list core qualities and contracts, as Chummer's picker does.
-			if (kind === 'lifestyleQuality' && !lifestyleQualityAllowed(r.node)) continue;
+			if (kind === 'lifestyleQuality' && !lifestyleQualityAllowed(r.node, lifestyleStyle)) continue;
 			out.push({
 				id: r.id,
 				name: r.name,
