@@ -119,6 +119,30 @@
 					<Button type="submit" variant="outline">Create share link</Button>
 				</form>
 			</div>
+			<form
+				method="POST"
+				action="?/tags"
+				use:enhance={() =>
+					async ({ update }) =>
+						update({ reset: false })}
+				class="space-y-1"
+			>
+				<label for="tags" class="text-sm font-medium">Tags</label>
+				<div class="flex gap-2">
+					<input
+						id="tags"
+						name="tags"
+						value={c.tags.join(', ')}
+						placeholder="Campaign, team, role…"
+						class="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"
+					/>
+					<Button type="submit" variant="outline">Save tags</Button>
+				</div>
+				<p class="text-xs text-muted-foreground">Separate tags with commas.</p>
+			</form>
+			<form method="POST" action="?/duplicate">
+				<Button type="submit" variant="outline">Duplicate character</Button>
+			</form>
 			<div class="space-y-2" data-testid="portraits">
 				<p class="text-sm font-medium">Portraits</p>
 				{#if data.portraits.length}

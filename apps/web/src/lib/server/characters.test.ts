@@ -6,7 +6,11 @@ import { strToU8, zipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
 	characterStats,
+	cleanTags,
 	deleteCharacter,
+	duplicateCharacter,
+	listTags,
+	setTags,
 	getCharacter,
 	getCharacterImport,
 	importCharacters,
@@ -14,7 +18,7 @@ import {
 	MAX_IMPORT_BYTES
 } from './characters.ts';
 import * as schema from './db/schema.ts';
-import { listPortraits } from './portraits.ts';
+import { addPortrait, listPortraits } from './portraits.ts';
 import { createTestDb, type TestDb } from './db/test-db.ts';
 import { importPackUpload } from './rules/packs.ts';
 import { createRuleset } from './rules/rulesets.ts';
@@ -186,5 +190,65 @@ describe('listing and access', () => {
 		expect(await deleteCharacter(t.db, bob, rook.id)).toBe(false);
 		expect(await deleteCharacter(t.db, alice, rook.id)).toBe(true);
 		expect(await getCharacter(t.db, alice, rook.id)).toBeUndefined();
+	});
+});
+
+describe('tags and copies', () => {
+	it('cleans tags', () => {
+		expect(cleanTags([' Seattle  run ', 'seattle RUN', '', 'x'.repeat(50)])).toEqual([
+			'Seattle run',
+			'x'.repeat(40)
+		]);
+		expect(cleanTags(Array.from({ length: 30 }, (_, i) => `t${i}`))).toHaveLength(20);
+	});
+
+	it('tags characters, filters by tag and lists the tags', async () => {
+		const [r] = await importCharacters(t.db, storage, {
+			owner: alice,
+			rulesetId,
+			files: [{ name: 'tagged.chum5', bytes: character('Tagged', 'Tag') }]
+		});
+		const id = r.ok ? r.id : '';
+		expect(await setTags(t.db, bob, id, ['nope'])).toBeUndefined();
+		expect(await setTags(t.db, alice, id, ['Seattle', 'Mage', 'seattle'])).toEqual([
+			'Seattle',
+			'Mage'
+		]);
+		const tagged = await listCharacters(t.db, alice, { tag: 'Mage' });
+		expect(tagged.map((c) => c.name)).toEqual(['Tag']);
+		expect(tagged[0]).toMatchObject({ tags: ['Seattle', 'Mage'], portraitId: null });
+		expect(await listCharacters(t.db, alice, { tag: 'Ork' })).toEqual([]);
+		expect(await listTags(t.db, alice)).toEqual(['Mage', 'Seattle']);
+	});
+
+	it('duplicates a character with its portraits and import record', async () => {
+		const [r] = await importCharacters(t.db, storage, {
+			owner: alice,
+			rulesetId,
+			files: [{ name: 'orig.chum5', bytes: character('Original', '') }]
+		});
+		const id = r.ok ? r.id : '';
+		const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2]);
+		await addPortrait(t.db, alice, id, png);
+		expect(await duplicateCharacter(t.db, bob, id)).toBeUndefined();
+		const copy = (await duplicateCharacter(t.db, alice, id))!;
+		const row = (await getCharacter(t.db, alice, copy))!;
+		expect(row).toMatchObject({ name: 'Original (copy)', ownerId: 'alice' });
+		expect((row.doc as { identity: { name: string } }).identity.name).toBe('Original (copy)');
+		expect(await listPortraits(t.db, alice, copy)).toMatchObject([{ main: true }]);
+		expect((await getCharacterImport(t.db, alice, copy))?.fileName).toBe('orig.chum5');
+		const listed = (await listCharacters(t.db, alice)).find((c) => c.id === copy)!;
+		expect(listed.portraitId).not.toBeNull();
+		// The alias is used when there is no name.
+		const [a] = await importCharacters(t.db, storage, {
+			owner: alice,
+			rulesetId,
+			files: [{ name: 'alias.chum5', bytes: character('', 'Shade') }]
+		});
+		const aliasCopy = (await duplicateCharacter(t.db, alice, a.ok ? a.id : ''))!;
+		const doc = (await getCharacter(t.db, alice, aliasCopy))!.doc as {
+			identity: { alias: string };
+		};
+		expect(doc.identity.alias).toBe('Shade (copy)');
 	});
 });

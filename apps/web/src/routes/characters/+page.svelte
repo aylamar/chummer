@@ -106,8 +106,35 @@
 				aria-label="Search characters"
 			/>
 			{#if data.allUsers}<input type="hidden" name="all" value="1" />{/if}
+			{#if data.tag}<input type="hidden" name="tag" value={data.tag} />{/if}
 			<Button type="submit" variant="secondary">Search</Button>
 		</form>
+		{#if data.tags.length}
+			<nav class="flex flex-wrap gap-1.5 text-sm" aria-label="Tags" data-testid="tag-filter">
+				<a
+					href="/characters"
+					class={[
+						'rounded-full border px-2.5 py-0.5',
+						!data.tag && 'border-primary bg-primary text-primary-foreground'
+					]}
+					aria-current={!data.tag ? 'page' : undefined}
+				>
+					All
+				</a>
+				{#each data.tags as t (t)}
+					<a
+						href="/characters?tag={encodeURIComponent(t)}"
+						class={[
+							'rounded-full border px-2.5 py-0.5',
+							data.tag === t && 'border-primary bg-primary text-primary-foreground'
+						]}
+						aria-current={data.tag === t ? 'page' : undefined}
+					>
+						{t}
+					</a>
+				{/each}
+			</nav>
+		{/if}
 		{#if data.isAdmin}
 			<p class="text-sm">
 				{#if data.allUsers}
@@ -122,19 +149,34 @@
 			{#each data.characters as c (c.id)}
 				<li>
 					<a href="/characters/{c.id}" class="flex items-center gap-3 p-3 hover:bg-muted/50">
+						{#if c.portraitId}
+							<img
+								src="/characters/{c.id}/portraits/{c.portraitId}"
+								alt=""
+								class="size-10 shrink-0 rounded-md border object-cover"
+								loading="lazy"
+							/>
+						{/if}
 						<div class="min-w-0 flex-1">
 							<p class="truncate font-medium">{c.name}</p>
 							<p class="truncate text-sm text-muted-foreground">
 								{c.metatype} · {c.career ? 'Career' : 'Creation'} · {c.buildMethod}
 								{#if data.allUsers && c.ownerName}· {c.ownerName}{/if}
 							</p>
+							{#if c.tags.length}
+								<p class="mt-1 flex flex-wrap gap-1">
+									{#each c.tags as t (t)}
+										<span class="rounded-full bg-muted px-2 py-0.5 text-xs">{t}</span>
+									{/each}
+								</p>
+							{/if}
 						</div>
 						<span class="shrink-0 text-xs text-muted-foreground">{when(c.updatedAt)}</span>
 					</a>
 				</li>
 			{:else}
 				<li class="p-4 text-sm text-muted-foreground">
-					{data.search
+					{data.search || data.tag
 						? 'No characters match that search.'
 						: 'No characters yet. Import one above.'}
 				</li>

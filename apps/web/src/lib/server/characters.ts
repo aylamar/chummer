@@ -2,7 +2,7 @@
 // Characters: import, list and read. Every query is scoped to the owner unless the caller is an
 // admin.
 import { randomUUID } from 'node:crypto';
-import { and, count, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { importChum5, ImportError, RulesIndex, type ImportReport } from '@chummer/chum5';
 import type { Character } from '@chummer/engine';
 import * as schema from './db/schema.ts';
@@ -138,13 +138,16 @@ export interface CharacterListItem {
 	ownerId: string;
 	ownerName: string | null;
 	rulesetName: string | null;
+	tags: string[];
+	/** The main portrait's id, for a thumbnail. */
+	portraitId: string | null;
 }
 
 /** Characters the viewer may open, newest first, optionally filtered by name or metatype. */
 export async function listCharacters(
 	db: AppDb,
 	viewer: Viewer,
-	opts: { search?: string; allUsers?: boolean; ownerId?: string } = {}
+	opts: { search?: string; allUsers?: boolean; ownerId?: string; tag?: string } = {}
 ): Promise<CharacterListItem[]> {
 	const where: SQL[] = [];
 	if (!(isAdmin(viewer) && opts.allUsers)) where.push(eq(schema.characters.ownerId, viewer.id));
@@ -154,7 +157,9 @@ export async function listCharacters(
 		const like = `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
 		where.push(or(ilike(schema.characters.name, like), ilike(schema.characters.metatype, like))!);
 	}
-	return db
+	const tag = opts.tag?.trim();
+	if (tag) where.push(sql`${schema.characters.tags} @> ${JSON.stringify([tag])}::jsonb`);
+	const rows = await db
 		.select({
 			id: schema.characters.id,
 			name: schema.characters.name,
@@ -164,13 +169,124 @@ export async function listCharacters(
 			updatedAt: schema.characters.updatedAt,
 			ownerId: schema.characters.ownerId,
 			ownerName: schema.user.username,
-			rulesetName: schema.rulesets.name
+			rulesetName: schema.rulesets.name,
+			tags: schema.characters.tags
 		})
 		.from(schema.characters)
 		.leftJoin(schema.user, eq(schema.user.id, schema.characters.ownerId))
 		.leftJoin(schema.rulesets, eq(schema.rulesets.id, schema.characters.rulesetId))
 		.where(where.length ? and(...where) : undefined)
 		.orderBy(desc(schema.characters.updatedAt));
+	const portraits = rows.length
+		? await db
+				.select({
+					id: schema.characterPortraits.id,
+					characterId: schema.characterPortraits.characterId
+				})
+				.from(schema.characterPortraits)
+				.where(
+					and(
+						eq(schema.characterPortraits.main, true),
+						inArray(
+							schema.characterPortraits.characterId,
+							rows.map((r) => r.id)
+						)
+					)
+				)
+		: [];
+	const main = new Map(portraits.map((p) => [p.characterId, p.id]));
+	return rows.map((r) => ({ ...r, portraitId: main.get(r.id) ?? null }));
+}
+
+/** Most tags a character may have, and the longest tag. */
+export const MAX_TAGS = 20;
+export const MAX_TAG_LENGTH = 40;
+
+/** Trimmed, de-duplicated tags, cut to the limits. */
+export function cleanTags(tags: readonly string[]): string[] {
+	const out: string[] = [];
+	for (const raw of tags) {
+		const t = raw.trim().replace(/\s+/g, ' ').slice(0, MAX_TAG_LENGTH);
+		if (t && !out.some((x) => x.toLowerCase() === t.toLowerCase())) out.push(t);
+	}
+	return out.slice(0, MAX_TAGS);
+}
+
+/** Set a character's tags. Returns the tags kept, or undefined if the character is not found. */
+export async function setTags(
+	db: AppDb,
+	viewer: Viewer,
+	id: string,
+	tags: readonly string[]
+): Promise<string[] | undefined> {
+	if (!(await getCharacter(db, viewer, id))) return undefined;
+	const clean = cleanTags(tags);
+	await db.update(schema.characters).set({ tags: clean }).where(eq(schema.characters.id, id));
+	return clean;
+}
+
+/** Every tag on the viewer's own characters, sorted. */
+export async function listTags(db: AppDb, viewer: Viewer): Promise<string[]> {
+	const rows = await db
+		.select({ tags: schema.characters.tags })
+		.from(schema.characters)
+		.where(eq(schema.characters.ownerId, viewer.id));
+	return [...new Set(rows.flatMap((r) => r.tags))].sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * Copy a character, with its portraits and import record (which keeps the improvements Chummer
+ * saved), for the viewer. The copy's name gets " (copy)". Returns the new id.
+ */
+export async function duplicateCharacter(
+	db: AppDb,
+	viewer: Viewer,
+	id: string
+): Promise<string | undefined> {
+	const row = await getCharacter(db, viewer, id);
+	if (!row) return undefined;
+	const doc = structuredClone(row.doc) as Character;
+	if (doc.identity?.name) doc.identity.name = `${doc.identity.name} (copy)`;
+	else if (doc.identity?.alias) doc.identity.alias = `${doc.identity.alias} (copy)`;
+	const newId = randomUUID();
+	await db.transaction(async (tx) => {
+		await tx.insert(schema.characters).values({
+			id: newId,
+			ownerId: viewer.id,
+			rulesetId: row.rulesetId,
+			name: `${row.name} (copy)`,
+			metatype: row.metatype,
+			buildMethod: row.buildMethod,
+			career: row.career,
+			tags: row.tags,
+			doc,
+			schemaVersion: row.schemaVersion
+		});
+		const imports = await tx
+			.select()
+			.from(schema.characterImports)
+			.where(eq(schema.characterImports.characterId, id));
+		for (const imp of imports)
+			await tx
+				.insert(schema.characterImports)
+				.values({ ...imp, id: randomUUID(), characterId: newId });
+		const portraits = await tx
+			.select()
+			.from(schema.characterPortraits)
+			.where(eq(schema.characterPortraits.characterId, id));
+		for (const p of portraits)
+			await tx
+				.insert(schema.characterPortraits)
+				.values({ ...p, id: randomUUID(), characterId: newId, createdAt: new Date() });
+		await tx.insert(schema.auditLog).values({
+			actorId: viewer.id,
+			action: 'character.duplicate',
+			targetType: 'character',
+			targetId: newId,
+			details: { from: id, name: row.name }
+		});
+	});
+	return newId;
 }
 
 /** Counts for the admin overview. Admins only. */

@@ -43,6 +43,13 @@
       "when": 1797411613647,
       "tag": "0005_character_portraits",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797412820547,
+      "tag": "0006_character_tags",
+      "breakpoints": true
     }
   ]
 }

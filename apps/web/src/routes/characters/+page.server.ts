@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { fail } from '@sveltejs/kit';
-import { importCharacters, listCharacters, type ImportOutcome } from '#lib/server/characters.ts';
+import {
+	importCharacters,
+	listCharacters,
+	listTags,
+	type ImportOutcome
+} from '#lib/server/characters.ts';
 import { db } from '#lib/server/db/index.ts';
 import { requireUser } from '#lib/server/guards.ts';
 import { packStorage } from '#lib/server/rules/index.ts';
@@ -10,13 +15,16 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const me = requireUser(locals.user);
 	const search = url.searchParams.get('q') ?? '';
+	const tag = url.searchParams.get('tag') ?? '';
 	const allUsers = me.role === 'admin' && url.searchParams.get('all') === '1';
 	const rulesets = await listRulesets(db);
 	return {
 		search,
 		allUsers,
 		isAdmin: me.role === 'admin',
-		characters: await listCharacters(db, me, { search, allUsers }),
+		tag,
+		tags: await listTags(db, me),
+		characters: await listCharacters(db, me, { search, allUsers, tag }),
 		rulesets: rulesets.map((r) => ({ id: r.id, name: r.name, isDefault: r.isDefault }))
 	};
 };

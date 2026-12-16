@@ -113,6 +113,8 @@ export const characters = pgTable(
 		metatype: text('metatype').notNull(),
 		buildMethod: text('build_method').notNull(),
 		career: boolean('career').notNull().default(false),
+		/** The owner's labels for sorting the roster, e.g. "Seattle campaign". */
+		tags: jsonb('tags').$type<string[]>().notNull().default([]),
 		doc: jsonb('doc').notNull(),
 		schemaVersion: integer('schema_version').notNull(),
 		/** Raised on every save, for optimistic locking. */

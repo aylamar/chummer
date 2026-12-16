@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { error, fail, redirect } from '@sveltejs/kit';
-import { deleteCharacter, getCharacter, getCharacterImport } from '#lib/server/characters.ts';
+import {
+	deleteCharacter,
+	duplicateCharacter,
+	getCharacter,
+	getCharacterImport,
+	setTags
+} from '#lib/server/characters.ts';
 import { db } from '#lib/server/db/index.ts';
 import { requireUser } from '#lib/server/guards.ts';
 import {
@@ -38,7 +44,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 			metatype: row.metatype,
 			buildMethod: row.buildMethod,
 			career: row.career,
-			mine: row.ownerId === me.id
+			mine: row.ownerId === me.id,
+			tags: row.tags
 		},
 		sheet,
 		imported: imp ? { fileName: imp.fileName, unmatched: imp.report.unmatched.length } : null,
@@ -102,6 +109,19 @@ export const actions: Actions = {
 		const id = (await request.formData()).get('portraitId');
 		await removePortrait(db, me, params.id, typeof id === 'string' ? id : '');
 		return { ok: true };
+	},
+	tags: async ({ locals, params, request }) => {
+		const me = requireUser(locals.user);
+		const raw = (await request.formData()).get('tags');
+		const tags = typeof raw === 'string' ? raw.split(',') : [];
+		if (!(await setTags(db, me, params.id, tags))) error(404, 'Character not found');
+		return { tagsSaved: true };
+	},
+	duplicate: async ({ locals, params }) => {
+		const me = requireUser(locals.user);
+		const id = await duplicateCharacter(db, me, params.id);
+		if (!id) error(404, 'Character not found');
+		redirect(303, `/characters/${id}`);
 	},
 	delete: async ({ locals, params }) => {
 		const me = requireUser(locals.user);

@@ -134,3 +134,30 @@ test('imported mugshots become portraits, and more can be added', async ({ page 
 	await portraits.getByRole('button', { name: 'Add portrait' }).click();
 	await expect(portraits.getByRole('alert')).toHaveText('Upload a PNG, JPEG, GIF or WebP image.');
 });
+
+test('tag a character, filter the roster by tag and duplicate it', async ({ page }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	const url = await importOne(page, 'Barrett.chum5');
+	const name = await page.getByTestId('character-name').innerText();
+	const tag = `run-${Date.now()}`;
+	await page.getByText('Share and manage').click();
+	await page.getByLabel('Tags').fill(`${tag}, Team`);
+	const saved = page.waitForResponse((r) => r.url().includes('?/tags') && r.ok());
+	await page.getByRole('button', { name: 'Save tags' }).click();
+	await saved;
+	await page.goto('/characters');
+	await page.getByTestId('tag-filter').getByRole('link', { name: tag }).click();
+	await expect(page).toHaveURL(new RegExp(`tag=${tag}`));
+	const list = page.getByTestId('character-list');
+	await expect(list.getByRole('listitem')).toHaveCount(1);
+	await expect(list).toContainText(name);
+	await expect(list).toContainText('Team');
+
+	await page.goto(url);
+	await page.getByText('Share and manage').click();
+	await page.getByRole('button', { name: 'Duplicate character' }).click();
+	await expect(page).not.toHaveURL(url);
+	await expect(page.getByTestId('character-name')).toHaveText(`${name} (copy)`);
+	await page.goto(`/characters?tag=${tag}`);
+	await expect(page.getByTestId('character-list').getByRole('listitem')).toHaveCount(2);
+});
