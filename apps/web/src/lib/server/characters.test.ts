@@ -14,6 +14,7 @@ import {
 	MAX_IMPORT_BYTES
 } from './characters.ts';
 import * as schema from './db/schema.ts';
+import { listPortraits } from './portraits.ts';
 import { createTestDb, type TestDb } from './db/test-db.ts';
 import { importPackUpload } from './rules/packs.ts';
 import { createRuleset } from './rules/rulesets.ts';
@@ -133,6 +134,9 @@ describe('importCharacters', () => {
 			files: [{ name: 'Barrett.chum5', bytes: new Uint8Array(readFileSync(sample)) }]
 		});
 		expect(r).toMatchObject({ ok: true, name: 'Barrett' });
+		// Barrett's file carries one mugshot, which becomes the main portrait.
+		const portraits = await listPortraits(t.db, bob, r.ok ? r.id : '');
+		expect(portraits).toMatchObject([{ position: 0, main: true }]);
 	});
 });
 

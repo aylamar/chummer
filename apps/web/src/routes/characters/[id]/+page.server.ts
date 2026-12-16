@@ -3,6 +3,13 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { deleteCharacter, getCharacter, getCharacterImport } from '#lib/server/characters.ts';
 import { db } from '#lib/server/db/index.ts';
 import { requireUser } from '#lib/server/guards.ts';
+import {
+	addPortrait,
+	listPortraits,
+	PortraitError,
+	removePortrait,
+	setMainPortrait
+} from '#lib/server/portraits.ts';
 import { packStorage } from '#lib/server/rules/index.ts';
 import {
 	createShare,
@@ -18,10 +25,11 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	const me = requireUser(locals.user);
 	const row = await getCharacter(db, me, params.id);
 	if (!row) error(404, 'Character not found');
-	const [sheet, imp, shares] = await Promise.all([
+	const [sheet, imp, shares, portraits] = await Promise.all([
 		sheetFor(db, packStorage, row),
 		getCharacterImport(db, me, row.id),
-		listShares(db, me, row.id)
+		listShares(db, me, row.id),
+		listPortraits(db, me, row.id)
 	]);
 	return {
 		character: {
@@ -34,7 +42,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		},
 		sheet,
 		imported: imp ? { fileName: imp.fileName, unmatched: imp.report.unmatched.length } : null,
-		shares: shares.map((s) => ({ id: s.id, token: s.token, createdAt: s.createdAt }))
+		shares: shares.map((s) => ({ id: s.id, token: s.token, createdAt: s.createdAt })),
+		portraits: portraits.map((p) => ({ id: p.id, main: p.main }))
 	};
 };
 
@@ -68,6 +77,31 @@ export const actions: Actions = {
 		const form = await request.formData();
 		await revokeShare(db, me, params.id, (form.get('share') as string | null) ?? '');
 		return { unshared: true };
+	},
+	portrait: async ({ locals, params, request }) => {
+		const me = requireUser(locals.user);
+		const file = (await request.formData()).get('portrait');
+		if (!(file instanceof File) || file.size === 0)
+			return fail(400, { portraitError: 'Pick an image.' });
+		try {
+			await addPortrait(db, me, params.id, new Uint8Array(await file.arrayBuffer()));
+		} catch (e) {
+			if (e instanceof PortraitError) return fail(400, { portraitError: e.message });
+			throw e;
+		}
+		return { portraitAdded: true };
+	},
+	mainPortrait: async ({ locals, params, request }) => {
+		const me = requireUser(locals.user);
+		const id = (await request.formData()).get('portraitId');
+		await setMainPortrait(db, me, params.id, typeof id === 'string' ? id : '');
+		return { ok: true };
+	},
+	removePortrait: async ({ locals, params, request }) => {
+		const me = requireUser(locals.user);
+		const id = (await request.formData()).get('portraitId');
+		await removePortrait(db, me, params.id, typeof id === 'string' ? id : '');
+		return { ok: true };
 	},
 	delete: async ({ locals, params }) => {
 		const me = requireUser(locals.user);

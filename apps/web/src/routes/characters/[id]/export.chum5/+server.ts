@@ -5,6 +5,7 @@ import { exportChum5 } from '@chummer/chum5';
 import { buildSheet, parseCharacter } from '@chummer/engine';
 import { getCharacter } from '#lib/server/characters.ts';
 import { db } from '#lib/server/db/index.ts';
+import { portraitsForExport } from '#lib/server/portraits.ts';
 import { requireUser } from '#lib/server/guards.ts';
 import { packStorage } from '#lib/server/rules/index.ts';
 import { improvementsFor, rulesFor } from '#lib/server/sheets.ts';
@@ -18,7 +19,14 @@ export const GET: RequestHandler = async ({ locals, params }) => {
 	const doc = parseCharacter(row.doc);
 	const improvements = await improvementsFor(db, row.id, doc, rules);
 	const sheet = buildSheet(doc, { rules, improvements });
-	const xml = exportChum5(doc, { rules, improvements, karma: sheet.karma, nuyen: sheet.nuyen });
+	const { mugshots: images, main } = await portraitsForExport(db, row.id);
+	const xml = exportChum5(doc, {
+		rules,
+		improvements,
+		karma: sheet.karma,
+		nuyen: sheet.nuyen,
+		mugshots: { images, main }
+	});
 	const file = (row.name || 'character').replace(/[^\p{L}\p{N} ._()-]+/gu, '_').slice(0, 100);
 	return new Response(xml, {
 		headers: {

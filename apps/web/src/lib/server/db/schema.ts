@@ -141,6 +141,25 @@ export const characterImports = pgTable('character_imports', {
 	importedAt: timestamp('imported_at', { withTimezone: true }).notNull().defaultNow()
 });
 
+/** Portraits (Chummer's mugshots): images of a character, one of them the main one. */
+export const characterPortraits = pgTable(
+	'character_portraits',
+	{
+		id: text('id').primaryKey(),
+		characterId: text('character_id')
+			.notNull()
+			.references(() => characters.id, { onDelete: 'cascade' }),
+		/** Order among the character's portraits, from 0. */
+		position: integer('position').notNull(),
+		main: boolean('main').notNull().default(false),
+		/** image/png, image/jpeg, image/gif or image/webp, from the file's own bytes. */
+		mime: text('mime').notNull(),
+		data: bytea('data').notNull(),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [index('character_portraits_character_idx').on(t.characterId)]
+);
+
 /**
  * Read-only share links. Anyone with the token can view the sheet without logging in; the owner
  * revokes a link by deleting it.

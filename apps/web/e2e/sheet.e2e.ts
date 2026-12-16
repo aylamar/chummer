@@ -103,3 +103,34 @@ test('roll a skill pool with the dice roller', async ({ page }) => {
 	await expect(roller.getByTestId('dice-result')).toHaveText(/^(Success|Failure): /);
 	expect(await roller.getByRole('list', { name: 'Dice' }).getByRole('listitem').count()).toBe(pool);
 });
+
+test('imported mugshots become portraits, and more can be added', async ({ page }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	await importOne(page, 'Glessner.chum5');
+	const main = page.getByTestId('main-portrait');
+	await expect(main).toBeVisible();
+	expect(await main.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+	await page.getByText('Share and manage').click();
+	const portraits = page.getByTestId('portraits');
+	await expect(portraits.getByRole('img')).toHaveCount(1);
+	// A 1x1 PNG.
+	const png = Buffer.from(
+		'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+		'base64'
+	);
+	await portraits
+		.getByLabel('Portrait image')
+		.setInputFiles({ name: 'dot.png', mimeType: 'image/png', buffer: png });
+	await portraits.getByRole('button', { name: 'Add portrait' }).click();
+	await expect(portraits.getByRole('img')).toHaveCount(2);
+	await portraits.getByRole('button', { name: 'Main' }).click();
+	await expect(portraits.getByRole('img', { name: 'Portrait 2 (main)' })).toBeVisible();
+	await portraits.getByRole('button', { name: 'Remove portrait 2' }).click();
+	await expect(portraits.getByRole('img')).toHaveCount(1);
+	await expect(portraits.getByRole('img', { name: 'Portrait 1 (main)' })).toBeVisible();
+	await portraits
+		.getByLabel('Portrait image')
+		.setInputFiles({ name: 'x.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') });
+	await portraits.getByRole('button', { name: 'Add portrait' }).click();
+	await expect(portraits.getByRole('alert')).toHaveText('Upload a PNG, JPEG, GIF or WebP image.');
+});

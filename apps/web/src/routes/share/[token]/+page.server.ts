@@ -3,6 +3,7 @@
 import { error } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { packStorage } from '#lib/server/rules/index.ts';
+import { getSharedPortrait } from '#lib/server/portraits.ts';
 import { getSharedCharacter, sheetFor } from '#lib/server/sheets.ts';
 import type { PageServerLoad } from './$types';
 
@@ -12,6 +13,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	setHeaders({ 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex' });
 	return {
 		character: { name: row.name, buildMethod: row.buildMethod, career: row.career },
-		sheet: await sheetFor(db, packStorage, row)
+		sheet: await sheetFor(db, packStorage, row),
+		portrait: !!(await getSharedPortrait(db, params.token))
 	};
 };

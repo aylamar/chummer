@@ -6,6 +6,7 @@ import { and, count, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
 import { importChum5, ImportError, RulesIndex, type ImportReport } from '@chummer/chum5';
 import type { Character } from '@chummer/engine';
 import * as schema from './db/schema.ts';
+import { storePortraits } from './portraits.ts';
 import { compileRulesetById, getRuleset, loadBundle } from './rules/rulesets.ts';
 import type { PackStorage } from './rules/storage.ts';
 import type { AppDb } from './users.ts';
@@ -99,6 +100,14 @@ export async function importCharacters(
 				details: { fileName: file.name, unmatched: result.report.unmatched.length }
 			});
 		});
+		const { images, main } = result.mugshots;
+		if (images.length)
+			await storePortraits(
+				db,
+				id,
+				images.map((m) => new Uint8Array(Buffer.from(m, 'base64'))),
+				main
+			);
 		out.push({ ok: true, fileName: file.name, id, name, report: result.report });
 	}
 	return out;
