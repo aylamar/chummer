@@ -565,8 +565,16 @@ function equipment(ch: Node, ctx: MapContext) {
 	}));
 	const drugs = list(ch, 'drugs', 'drug').map((d) => ({
 		...item(d, ctx),
-		qty: num(d, 'qty', 1),
+		// Drug.Save writes <quantity>; older exports of ours wrote <qty>.
+		qty: num(d, child(d, 'quantity') ? 'quantity' : 'qty', 1),
 		grade: opt(d, 'grade') ?? 'Standard',
+		// The dose is active while the drug's improvements are enabled.
+		active: list(ch, 'improvements', 'improvement').some(
+			(i) =>
+				text(i, 'improvementsource') === 'Drug' &&
+				text(i, 'sourcename') === text(d, 'guid') &&
+				(/^\d+$/.test(text(i, 'enabled') ?? '') ? int(i, 'enabled') > 0 : bool(i, 'enabled', true))
+		),
 		components: list(d, 'drugcomponents', 'drugcomponent').map((c) => ({
 			...item(c, ctx),
 			level: int(c, 'level')
@@ -666,8 +674,9 @@ function life(ch: Node, ctx: MapContext) {
 			notes: text(w, 'notes') ?? ''
 		};
 	});
+	// Drug.FinalizeDrugImprovements marks a drug's improvements custom: they belong to the drug.
 	const customImprovements = list(ch, 'improvements', 'improvement')
-		.filter((i) => bool(i, 'custom'))
+		.filter((i) => bool(i, 'custom') && text(i, 'improvementsource') !== 'Drug')
 		.map((i) => ({
 			id: text(i, 'sourcename') || ctx.newId(),
 			type: text(i, 'improvementttype') ?? '',

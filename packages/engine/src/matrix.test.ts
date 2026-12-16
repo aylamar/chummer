@@ -154,4 +154,33 @@ describe.skipIf(!haveCharacters)('matrix devices (Gear matrix attributes)', () =
 		doc = applyCommand(doc, { type: 'removeItem', kind: 'quality', id: tm.id }, ctx);
 		expect(doc.gear).toEqual([]);
 	});
+
+	it('refuses matrix commands that do not fit the device', () => {
+		const doc = start([
+			{ type: 'addItem', kind: 'gear', name: 'Microdeck Summit' },
+			{ type: 'addItem', kind: 'gear', name: 'Medkit', rating: 1 },
+			{ type: 'addItem', kind: 'quality', name: 'Overclocker' }
+		]);
+		const [deck, medkit] = doc.gear;
+		const bad: Command[] = [
+			{ type: 'setMatrixDamage', id: 'nope', filled: 1 },
+			{ type: 'swapMatrixAttributes', id: medkit!.id, a: 'attack', b: 'sleaze' },
+			{ type: 'swapMatrixAttributes', id: deck!.id, a: 'attack', b: 'luck' as never },
+			{ type: 'setOverclocked', id: medkit!.id, attribute: 'attack' },
+			{ type: 'setOverclocked', id: deck!.id, attribute: 'luck' as never },
+			{ type: 'setActiveCommlink', id: medkit!.id, active: true },
+			{ type: 'setMatrixDamage', id: deck!.id, filled: 1.5 }
+		];
+		for (const cmd of bad) expect(() => applyCommand(doc, cmd, ctx)).toThrow(CommandError);
+		let next = applyCommand(
+			doc,
+			{ type: 'setOverclocked', id: deck!.id, attribute: 'attack' },
+			ctx
+		);
+		next = applyCommand(next, { type: 'setOverclocked', id: deck!.id }, ctx);
+		expect(next.gear[0]!.overclocked).toBeUndefined();
+		next = applyCommand(next, { type: 'setActiveCommlink', id: medkit!.id, active: false }, ctx);
+		next = applyCommand(next, { type: 'setHomeNode', id: deck!.id, home: false }, ctx);
+		expect(next.gear[0]!.homeNode).toBe(false);
+	});
 });

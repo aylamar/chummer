@@ -34,6 +34,7 @@ import { buildSheet, type Sheet } from './sheet.ts';
 import { AmmoError, applyAmmoCommand, type AmmoCommand } from './ammo.ts';
 import { MatrixError, applyMatrixCommand, type MatrixCommand } from './matrix.ts';
 import { EffectError, applyEffectCommand, type EffectCommand } from './effects.ts';
+import { DrugError, applyDrugCommand, newDrug, type DrugCommand } from './drugs.ts';
 
 export class CommandError extends Error {
 	override name = 'CommandError';
@@ -81,7 +82,8 @@ export const ITEM_LISTS = {
 	metamagic: 'metamagics',
 	echo: 'metamagics',
 	art: 'arts',
-	mentorSpirit: 'mentorSpirits'
+	mentorSpirit: 'mentorSpirits',
+	drug: 'drugs'
 } as const satisfies Partial<Record<ItemKind, keyof Character>>;
 export type ListKind = keyof typeof ITEM_LISTS;
 
@@ -143,6 +145,8 @@ export type Command =
 			discounted?: boolean;
 			/** Paid from the stolen gear allowance (needs a Nuyen "Stolen" improvement). */
 			stolen?: boolean;
+			/** Drugs: build a custom drug from these components instead of a catalog drug. */
+			components?: { name: string; sourceId?: string; level?: number }[];
 	  }
 	| {
 			type: 'updateItem';
@@ -205,6 +209,7 @@ export type Command =
 	| MatrixCommand
 	/** Custom improvements, custom limit modifiers and sustained spells (see effects.ts). */
 	| EffectCommand
+	| DrugCommand
 	/** Add or remove a named location that gear, armor, weapons or vehicles can be filed under. */
 	| { type: 'addLocation' | 'removeLocation'; list: LocationList; name: string }
 	/** Manual adjustments to street cred, notoriety and public awareness, and burnt street cred. */
@@ -250,7 +255,8 @@ const RECORD_KIND: Record<ListKind, ItemKind> = {
 	metamagic: 'metamagic',
 	echo: 'echo',
 	art: 'art',
-	mentorSpirit: 'mentorSpirit'
+	mentorSpirit: 'mentorSpirit',
+	drug: 'drug'
 };
 
 /**
@@ -516,6 +522,15 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 				applyEffectCommand(doc, cmd, ctx);
 			} catch (e) {
 				if (e instanceof EffectError) throw new CommandError(e.message);
+				throw e;
+			}
+			break;
+		case 'useDose':
+		case 'setDrugActive':
+			try {
+				applyDrugCommand(doc, cmd);
+			} catch (e) {
+				if (e instanceof DrugError) throw new CommandError(e.message);
 				throw e;
 			}
 			break;
@@ -1081,6 +1096,7 @@ function vehicleModRating(
 }
 
 const PRICED_KINDS = new Set<ListKind>([
+	'drug',
 	'gear',
 	'weapon',
 	'armor',
@@ -1121,6 +1137,15 @@ function purchaseOptions(
 }
 
 function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx: CommandContext) {
+	if (cmd.kind === 'drug') {
+		try {
+			doc.drugs.push({ ...newDrug(ctx.rules, cmd, ctx.newId), ...purchaseOptions(doc, cmd, ctx) });
+		} catch (e) {
+			if (e instanceof DrugError) throw new CommandError(e.message);
+			throw e;
+		}
+		return;
+	}
 	const kind = RECORD_KIND[cmd.kind];
 	if (!kind) throw new CommandError('Unknown kind of item.');
 	const rec = ctx.rules.find(kind, cmd.sourceId ?? '', cmd.name);

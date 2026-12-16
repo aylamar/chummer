@@ -108,6 +108,8 @@ export const FREE_CAREER_COMMANDS = [
 	'setHomeNode',
 	'setMatrixDamage',
 	'setVehicleDamage',
+	'useDose',
+	'setDrugActive',
 	'addCustomImprovement',
 	'updateCustomImprovement',
 	'removeCustomImprovement',
@@ -273,7 +275,8 @@ const NUYEN_UNDO: Partial<Record<string, string>> = {
 	lifestyle: 'AddLifestyle',
 	accessory: 'AddWeaponAccessory',
 	armorMod: 'AddArmorMod',
-	vehicleMod: 'AddVehicleMod'
+	vehicleMod: 'AddVehicleMod',
+	drug: 'AddDrug'
 };
 const UNDO_KIND: Record<string, Extract<Command, { type: 'removeItem' }>['kind']> = {
 	AddGear: 'gear',
@@ -291,7 +294,8 @@ const UNDO_KIND: Record<string, Extract<Command, { type: 'removeItem' }>['kind']
 	AddMartialArt: 'martialArt',
 	AddMartialArtTechnique: 'technique',
 	AddQuality: 'quality',
-	AddMetamagic: 'metamagic'
+	AddMetamagic: 'metamagic',
+	AddDrug: 'drug'
 };
 
 /**

@@ -165,7 +165,7 @@ describe.skipIf(!haveCharacters)('custom effects', () => {
 	it('rejects malformed custom effects', () => {
 		const doc = start([]);
 		const bad: Command[] = [
-			{ type: 'addCustomImprovement', improvement: { name: 'x' } },
+			{ type: 'addCustomImprovement', improvement: { name: 'x' } as never },
 			{
 				type: 'addCustomImprovement',
 				improvement: { name: 3 as unknown as string, type: 'PhysicalCM' }

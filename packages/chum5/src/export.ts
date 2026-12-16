@@ -739,7 +739,7 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 			'drugs',
 			doc.drugs.map((d) =>
 				item('drug', 'drug', d, [
-					el('qty', d.qty),
+					el('quantity', d.qty),
 					el('grade', d.grade),
 					box(
 						'drugcomponents',

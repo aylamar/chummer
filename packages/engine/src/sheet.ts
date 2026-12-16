@@ -20,6 +20,7 @@ import {
 import { computeAttribute, type AttributeValues } from './attributes.ts';
 import type { Character, Cyberware, Gear, Weapon } from './character.ts';
 import { matrixDevices, type MatrixDevice } from './matrix.ts';
+import { drugStats, type DrugStats } from './drugs.ts';
 import { sustainingPenalty } from './effects.ts';
 import { vehicleStats, type VehicleStats } from './vehicles.ts';
 import { computeDerived, type ArmorInput, type DerivedValues } from './derived.ts';
@@ -292,6 +293,7 @@ export interface Sheet {
 	sustainingPenalty: number;
 	/** Purchase options the character's bonuses allow. */
 	purchase: { blackMarketDiscount: boolean; stolenAllowance: number };
+	drugs: DrugStats[];
 	customImprovements: Character['customImprovements'];
 	vehicles: SheetVehicle[];
 	lifestyles: SheetLifestyle[];
@@ -1254,6 +1256,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			stolenAllowance: valueOf(list, 'Nuyen', { created, improvedName: 'Stolen' }).value
 		},
 		customImprovements: doc.customImprovements,
+		drugs: doc.drugs.map((d) => drugStats(d, rules, { attribute: attrTotal, improvements: list })),
 		vehicles,
 		lifestyles,
 		contacts: doc.contacts,

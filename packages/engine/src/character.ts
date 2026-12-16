@@ -76,6 +76,8 @@ export interface Gear {
 	page?: string;
 	notes?: string;
 	snapshot?: XmlNode;
+	discounted?: boolean;
+	stolen?: boolean;
 	rating: number;
 	qty: number;
 	equipped: boolean;
@@ -136,6 +138,8 @@ export interface Cyberware {
 	page?: string;
 	notes?: string;
 	snapshot?: XmlNode;
+	discounted?: boolean;
+	stolen?: boolean;
 	kind: 'Cyberware' | 'Bioware';
 	grade: string;
 	rating: number;
@@ -194,6 +198,8 @@ export interface Weapon {
 	page?: string;
 	notes?: string;
 	snapshot?: XmlNode;
+	discounted?: boolean;
+	stolen?: boolean;
 	equipped: boolean;
 	location?: string;
 	/** Name of the active firing mode / ammo, for the sheet. */
@@ -430,6 +436,8 @@ export const drug = z.object({
 	...itemFields,
 	qty: z.number().default(1),
 	grade: z.string().default('Standard'),
+	/** A dose has been taken: the drug's effects apply (Chummer's improvement group for it). */
+	active: z.boolean().default(false),
 	components: z.array(z.object({ ...itemFields, level: int.default(0) })).default([])
 });
 

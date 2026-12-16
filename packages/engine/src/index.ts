@@ -30,3 +30,4 @@ export * from './ammo.ts';
 export * from './matrix.ts';
 export * from './vehicles.ts';
 export * from './effects.ts';
+export * from './drugs.ts';

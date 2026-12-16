@@ -4,6 +4,7 @@
 // (Chummer/Backend/Characters/Character.cs: the Create calls of each item, and
 // ImprovementManager.CreateImprovements).
 import { customImprovements } from './effects.ts';
+import { drugImprovements } from './drugs.ts';
 import { childNode, textOf, type ItemKind, type RulesIndex, type XmlNodeJson } from '@chummer/data';
 import { createImprovements, type BonusInput } from './bonus.ts';
 import type { Character, Cyberware, Gear } from './character.ts';
@@ -167,6 +168,9 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 			})
 		);
 	// Port of ImprovementManager: custom improvements the user added count like any other.
+	const drugs = drugImprovements(doc, rules, { lookup, flags });
+	improvements.push(...drugs.improvements);
+	warnings.push(...drugs.warnings);
 	improvements.push(...customImprovements(doc));
 	return { improvements, warnings };
 }

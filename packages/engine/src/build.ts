@@ -3,6 +3,7 @@
 // with the rules a finished build must meet.
 // Port of the creation totals in Chummer/Forms/Character Forms/CharacterCreate.cs (CalculateBP and
 // friends) and the costs in Chummer/Backend/Character Settings/CharacterSettings.cs.
+import { drugStats } from './drugs.ts';
 import { evaluate, needsEvaluation, parseAvailability, processFixedValues } from '@chummer/expr';
 import {
 	childNode,
@@ -968,6 +969,11 @@ export function nuyenOfItems(
 		for (const m of v.mods) if (!m.includedInParent) nuyen += cost('vehicleMod', m, m.rating);
 		for (const w of v.weapons) weapon(w);
 		for (const g of v.gear) gear(g);
+	}
+	// Port of Drug.TotalCost: the cost per dose times the doses.
+	for (const d of doc.drugs) {
+		if (hooks.stolen && !!d.stolen !== (hooks.stolen === 'only')) continue;
+		nuyen += drugStats(d, rules).totalCost;
 	}
 	if (hooks.stolen === 'only') return nuyen;
 	// Port of Lifestyle.cs: TotalCost: the monthly cost times the months bought.
