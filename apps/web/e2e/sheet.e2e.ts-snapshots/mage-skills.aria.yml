@@ -1,22 +1,24 @@
 - tabpanel "Skills":
+  - heading "Skill groups(1)" [level=3]
+  - list:
+    - listitem:
+      - text: Stealth 2
+      - paragraph: Disguise, Palming, Sneaking
   - heading /Active skills\(\d+\)/ [level=3]
   - checkbox "Show unrated skills"
   - text: Show unrated skills
   - group: /Animal Handling CHA, rating 5 \d+/
   - group: Artisan INT, rating 2 8
-  - group: Binding MAG, rating 2 8
-  - group: /Counterspelling MAG, rating 6 \d+/
-  - group: Disguise INT, rating 2 6
-  - group: /Etiquette CHA, rating 5 · Tea Ceremonies \(\d+\) \d+/
-  - group: Gymnastics AGI, rating 3 9
-  - group: Palming AGI, rating 2 6
+  - group: Binding MAG, rating 2 · Conjuring group 8
+  - group: /Counterspelling MAG, rating 6 · Sorcery group \d+/
+  - group: Disguise INT, rating 2 · Stealth group 6
+  - group: /Etiquette CHA, rating 5 · Influence group · Tea Ceremonies \(\d+\) \d+/
+  - group: Gymnastics AGI, rating 3 · Athletics group 9
+  - group: Palming AGI, rating 2 · Stealth group 6
   - group: Perception INT, rating 2 6
-  - group: Sneaking AGI, rating 2 6
-  - group: /Spellcasting MAG, rating 6 · Manipulation \(\d+\) \d+/
-  - group: /Summoning MAG, rating 5 · Plant Spirit \(\d+\) \d+/
-  - heading "Skill groups" [level=3]
-  - list:
-    - listitem: Stealth 2
+  - group: Sneaking AGI, rating 2 · Stealth group 6
+  - group: /Spellcasting MAG, rating 6 · Sorcery group · Manipulation \(\d+\) \d+/
+  - group: /Summoning MAG, rating 5 · Conjuring group · Plant Spirit \(\d+\) \d+/
   - heading "Knowledge and languages(6)" [level=3]
   - group: Fashion Interest · INT, rating 3 7
   - group: "Area Knowledge: Neo-Tokyo Street · INT, rating 2 6"

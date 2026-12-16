@@ -1,20 +1,22 @@
 - tabpanel "Skills":
+  - heading "Skill groups(1)" [level=3]
+  - list:
+    - listitem:
+      - text: Athletics 2
+      - paragraph: Flight, Gymnastics, Running, Swimming
   - heading /Active skills\(\d+\)/ [level=3]
   - checkbox "Show unrated skills"
   - text: Show unrated skills
-  - group: /Blades AGI, rating 6 \d+/
-  - group: Etiquette CHA, rating 1 · Magic (5) 3
-  - group: Flight AGI, rating 2 9
-  - group: Gymnastics AGI, rating 2 9
+  - group: /Blades AGI, rating 6 · Close Combat group \d+/
+  - group: Etiquette CHA, rating 1 · Influence group · Magic (5) 3
+  - group: Flight AGI, rating 2 · Athletics group 9
+  - group: Gymnastics AGI, rating 2 · Athletics group 9
   - group: /Heavy Weapons AGI, rating 6 \d+/
   - group: /Perception INT, rating 6 \d+/
-  - group: Running STR, rating 2 9
-  - group: /Sneaking AGI, rating 1 · Urban \(\d+\) 8/
-  - group: Swimming STR, rating 2 9
+  - group: Running STR, rating 2 · Athletics group 9
+  - group: /Sneaking AGI, rating 1 · Stealth group · Urban \(\d+\) 8/
+  - group: Swimming STR, rating 2 · Athletics group 9
   - group: /Exotic Melee Weapon \(Horns\) AGI, rating 6 \d+/
-  - heading "Skill groups" [level=3]
-  - list:
-    - listitem: Athletics 2
   - heading "Knowledge and languages(4)" [level=3]
   - group: English Language, native N
   - group: "/Area Knowledge: Seattle Street · INT, rating 6 \\d+/"

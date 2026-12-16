@@ -17,9 +17,99 @@
 	let specName = $state('');
 	let knowName = $state('');
 	let knowKind = $state('Street');
+	let newGroup = $state('');
+	const groupState = (name: string) => editor.sheet.skillGroups.find((g) => g.name === name);
+	const groupOptions = $derived(
+		editor.skillGroupOptions.filter((g) => !doc.skillGroups.some((x) => x.name === g.name))
+	);
+	const memberText = (skills: string[]) =>
+		skills.map((n) => `${n} ${sheetSkill(n)?.rating ?? 0}`).join(', ');
+	// Rated groups first, so imported characters' empty groups don't bury them.
+	const groups = $derived(
+		[...doc.skillGroups].sort((a, b) => b.base + b.karma - (a.base + a.karma))
+	);
 </script>
 
 <div class="space-y-6">
+	<section class="space-y-2">
+		<h3 class="font-semibold">Skill groups</h3>
+		<p class="text-xs text-muted-foreground">
+			A group raises every skill in it at once, and costs less than buying them one by one.
+		</p>
+		<ul class="divide-y" data-testid="skill-group-editor">
+			{#each groups as g (g.name)}
+				{@const state = groupState(g.name)}
+				<li class="space-y-2 py-2">
+					<div class="flex items-center justify-between gap-2">
+						<span class="font-medium">{g.name}</span>
+						<span class="text-sm text-muted-foreground">Rating {g.base + g.karma}</span>
+					</div>
+					<p class="text-xs text-muted-foreground">
+						{memberText(state?.skills ?? [])}
+					</p>
+					<div class="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+						{#if priority}
+							<span class="flex items-center gap-2">
+								Points <Stepper
+									label="{g.name} group points"
+									value={g.base}
+									max={state?.canUsePoints ? 6 - g.karma : g.base}
+									onchange={(v: number) => send({ type: 'setSkillGroup', name: g.name, base: v })}
+								/>
+							</span>
+						{/if}
+						<span class="flex items-center gap-2">
+							Karma <Stepper
+								label="{g.name} group karma"
+								value={g.karma}
+								max={state?.canUseKarma ? 6 - g.base : g.karma}
+								onchange={(v: number) => send({ type: 'setSkillGroup', name: g.name, karma: v })}
+							/>
+						</span>
+					</div>
+					{#if state && (!state.canUseKarma || (priority && !state.canUsePoints))}
+						<p class="text-xs text-warning">
+							{state.canUseKarma
+								? 'A skill in this group has its own points, so the group takes karma only.'
+								: 'A skill in this group is rated above the rest, so the group can’t be raised.'}
+						</p>
+					{/if}
+				</li>
+			{:else}
+				<li class="py-2 text-sm text-muted-foreground">No skill groups yet.</li>
+			{/each}
+		</ul>
+		{#if groupOptions.length}
+			<form
+				class="flex flex-wrap gap-2"
+				onsubmit={(e) => {
+					e.preventDefault();
+					if (!newGroup) return;
+					const members = editor.skillGroupOptions.find((g) => g.name === newGroup)?.skills ?? [];
+					const ownPoints = doc.skills.some((x) => members.includes(x.name) && x.base > 0);
+					send(
+						priority && !ownPoints
+							? { type: 'setSkillGroup', name: newGroup, base: 1 }
+							: { type: 'setSkillGroup', name: newGroup, karma: 1 }
+					);
+					newGroup = '';
+				}}
+			>
+				<select
+					bind:value={newGroup}
+					aria-label="Skill group to add"
+					class="h-10 min-w-40 flex-1 rounded-md border bg-background px-2 text-sm"
+				>
+					<option value="">Choose a group</option>
+					{#each groupOptions as g (g.name)}
+						<option value={g.name}>{g.name}: {g.skills.join(', ')}</option>
+					{/each}
+				</select>
+				<Button type="submit" variant="outline" disabled={!newGroup}>Add group</Button>
+			</form>
+		{/if}
+	</section>
+
 	<section class="space-y-2">
 		<div class="flex items-center justify-between">
 			<h3 class="font-semibold">Active skills</h3>

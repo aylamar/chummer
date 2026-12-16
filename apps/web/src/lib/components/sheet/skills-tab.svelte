@@ -9,16 +9,38 @@
 	const detail = (s: SheetSkill) =>
 		[
 			`${s.attribute}, rating ${s.rating}`,
+			s.group ? `${s.group} group` : '',
 			s.specializations.map((x) => `${x.name} (${x.pool})`).join(', ')
 		]
 			.filter(Boolean)
 			.join(' · ');
+	const groups = $derived(sheet.skillGroups.filter((g) => g.rating > 0));
 	const positive = $derived(sheet.qualities.filter((q) => q.type !== 'Negative'));
 	const negative = $derived(sheet.qualities.filter((q) => q.type === 'Negative'));
 </script>
 
 <div class="grid gap-4 md:grid-cols-2">
 	<div class="space-y-4">
+		{#if groups.length}
+			<Section title="Skill groups" count={groups.length}>
+				<ul class="grid gap-2 sm:grid-cols-2" data-testid="skill-groups">
+					{#each groups as g (g.name)}
+						<li class="rounded-lg border bg-muted/40 p-2">
+							<div class="flex items-baseline justify-between gap-2">
+								<span class="font-medium">{g.name}</span>
+								<span class="text-lg font-semibold tabular-nums">{g.rating}</span>
+							</div>
+							<p class="text-xs text-muted-foreground">{g.skills.join(', ')}</p>
+							{#if g.broken}
+								<p class="mt-1 text-xs text-warning">
+									Broken: a member skill has its own ranks, so the group can't be raised as a whole.
+								</p>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			</Section>
+		{/if}
 		<Section title="Active skills" count={active.length}>
 			<label class="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
 				<input type="checkbox" bind:checked={showUnrated} /> Show unrated skills
@@ -37,17 +59,6 @@
 				{/each}
 			</div>
 		</Section>
-		{#if sheet.skillGroups.some((g) => g.rating > 0)}
-			<Section title="Skill groups">
-				<ul class="text-sm">
-					{#each sheet.skillGroups.filter((g) => g.rating > 0) as g (g.name)}
-						<li class="flex justify-between py-0.5">
-							<span>{g.name}</span><span class="tabular-nums">{g.rating}</span>
-						</li>
-					{/each}
-				</ul>
-			</Section>
-		{/if}
 	</div>
 	<div class="space-y-4">
 		<Section title="Knowledge and languages" count={sheet.knowledgeSkills.length}>

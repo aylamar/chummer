@@ -43,6 +43,8 @@ export interface EditorState {
 	spiritOptions: { kind: 'Spirit' | 'Sprite'; names: string[] } | null;
 	/** Grades the character may pick for new cyberware and bioware. */
 	wareGrades?: { cyberware: string[]; bioware: string[] };
+	/** Every skill group in the rules, with its member skills. */
+	skillGroupOptions?: { name: string; skills: string[] }[];
 }
 
 /** A lifestyle the starting nuyen roll can use: roll `dice`D6, times `multiplier` nuyen. */
@@ -69,6 +71,7 @@ export class Editor {
 	startingNuyen = $state<StartingNuyenOption[] | null>(null);
 	spiritOptions = $state<EditorState['spiritOptions']>(null);
 	wareGrades = $state<NonNullable<EditorState['wareGrades']>>({ cyberware: [], bioware: [] });
+	skillGroupOptions = $state<NonNullable<EditorState['skillGroupOptions']>>([]);
 	busy = $state(false);
 	error = $state('');
 	problems = $state<string[]>([]);
@@ -85,6 +88,7 @@ export class Editor {
 		this.startingNuyen = initial.startingNuyen;
 		this.spiritOptions = initial.spiritOptions;
 		this.wareGrades = initial.wareGrades ?? { cyberware: [], bioware: [] };
+		this.skillGroupOptions = initial.skillGroupOptions ?? [];
 	}
 
 	/** Send commands; resolves true when saved. Calls are queued so versions stay in order. */
@@ -117,6 +121,7 @@ export class Editor {
 				this.startingNuyen = body.startingNuyen ?? null;
 				this.spiritOptions = body.spiritOptions ?? null;
 				if (body.wareGrades) this.wareGrades = body.wareGrades;
+				if (body.skillGroupOptions) this.skillGroupOptions = body.skillGroupOptions;
 				return true;
 			} catch {
 				this.error = 'The server could not be reached. Check your connection and try again.';

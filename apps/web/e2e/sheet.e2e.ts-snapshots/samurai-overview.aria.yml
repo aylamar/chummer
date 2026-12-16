@@ -1,24 +1,36 @@
 - tabpanel "Overview":
   - heading "Attributes" [level=3]
-  - term: BOD
+  - heading "Physical" [level=4]
+  - term: BOD · Body
   - definition: "7"
-  - term: AGI
-  - definition: 7(5)
-  - term: REA
+  - definition: /of \d+/
+  - term: AGI · Agility
+  - definition: "7"
+  - definition: 5 +2 aug
+  - term: REA · Reaction
   - definition: "4"
-  - term: STR
-  - definition: 7(6)
-  - term: CHA
+  - definition: of 6
+  - term: STR · Strength
+  - definition: "7"
+  - definition: 6 +1 aug
+  - heading "Mental" [level=4]
+  - term: CHA · Charisma
   - definition: "2"
-  - term: INT
+  - definition: of 4
+  - term: INT · Intuition
   - definition: "5"
-  - term: LOG
+  - definition: of 6
+  - term: LOG · Logic
   - definition: "2"
-  - term: WIL
+  - definition: of 5
+  - term: WIL · Willpower
   - definition: "3"
-  - term: EDG
+  - definition: of 6
+  - heading "Special" [level=4]
+  - term: EDG · Edge
   - definition: "6"
-  - term: ESS
+  - definition: max
+  - term: ESS · Essence
   - definition: /\d+\.\d+/
   - heading "Condition" [level=3]
   - text: /Physical 0 \/ \d+/
@@ -34,6 +46,7 @@
   - button /Physical box \d+/
   - button /Physical box \d+/
   - button /Physical box \d+ -4/
+  - paragraph: Overflow
   - button /Physical box \d+/
   - button /Physical box \d+/
   - button /Physical box \d+/
@@ -53,6 +66,14 @@
   - button "Stun box 8"
   - button "Stun box 9 -3"
   - button /Stun box \d+/
+  - paragraph: No wound modifier
+  - text: Edge 6 of 6 left
+  - button "Edge point 1"
+  - button "Edge point 2"
+  - button "Edge point 3"
+  - button "Edge point 4"
+  - button "Edge point 5"
+  - button "Edge point 6"
   - heading "Limits and initiative" [level=3]
   - term: Physical limit
   - definition: "9"

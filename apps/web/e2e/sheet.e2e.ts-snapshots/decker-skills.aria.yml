@@ -1,25 +1,29 @@
 - tabpanel "Skills":
+  - heading "Skill groups(2)" [level=3]
+  - list:
+    - listitem:
+      - text: Influence 6
+      - paragraph: Etiquette, Leadership, Negotiation
+    - listitem:
+      - text: Acting 4
+      - paragraph: Con, Impersonation, Performance
   - heading /Active skills\(\d+\)/ [level=3]
   - checkbox "Show unrated skills"
   - text: Show unrated skills
-  - group: Con CHA, rating 4 9
-  - group: /Etiquette CHA, rating 6 \d+/
-  - group: /Gymnastics AGI, rating 3 · Climbing \(\d+\) 8/
-  - group: Impersonation CHA, rating 4 9
+  - group: Con CHA, rating 4 · Acting group 9
+  - group: /Etiquette CHA, rating 6 · Influence group \d+/
+  - group: /Gymnastics AGI, rating 3 · Athletics group · Climbing \(\d+\) 8/
+  - group: Impersonation CHA, rating 4 · Acting group 9
   - group: /Intimidation CHA, rating 3 · Interrogation \(\d+\) 8/
-  - group: /Leadership CHA, rating 6 \d+/
+  - group: /Leadership CHA, rating 6 · Influence group \d+/
   - group: /Locksmith AGI, rating 4 · Tumbler \(\d+\) 9/
-  - group: /Negotiation CHA, rating 6 \d+/
-  - group: /Palming AGI, rating 5 \d+/
+  - group: /Negotiation CHA, rating 6 · Influence group \d+/
+  - group: /Palming AGI, rating 5 · Stealth group \d+/
   - group: /Perception INT, rating 5 · Visual \(\d+\) \d+/
-  - group: Performance CHA, rating 4 9
+  - group: Performance CHA, rating 4 · Acting group 9
   - group: /Pilot Aircraft REA, rating 6 · Remote Operation \(\d+\) 9/
-  - group: /Pistols AGI, rating 6 · Semi-Automatics \(\d+\) \d+/
-  - group: /Tracking INT, rating 6 \d+/
-  - heading "Skill groups" [level=3]
-  - list:
-    - listitem: Influence 6
-    - listitem: Acting 4
+  - group: /Pistols AGI, rating 6 · Firearms group · Semi-Automatics \(\d+\) \d+/
+  - group: /Tracking INT, rating 6 · Outdoors group \d+/
   - heading "Knowledge and languages(4)" [level=3]
   - group: English Language, native N
   - group: "/Area Knowledge: Seattle Street · INT, rating 6 · Safe Houses \\(\\d+\\) \\d+/"

@@ -23,6 +23,14 @@
 	const nuyen = (n: number) => `${n.toLocaleString('en-US')}¥`;
 
 	let pickSkill = $state(false);
+	let newGroup = $state('');
+	const newGroups = $derived(
+		editor.skillGroupOptions.filter(
+			(g) =>
+				!sheet.skillGroups.some((x) => x.name === g.name && x.rating > 0) &&
+				(costs?.skillGroups[g.name] ?? -1) >= 0
+		)
+	);
 	let pickSpell = $state(false);
 	let pickArt = $state(false);
 	// A new specialization: the skill (active by name, knowledge by id) and its name.
@@ -187,6 +195,76 @@
 							</li>
 						{/each}
 					</ul>
+				</section>
+				<section data-testid="career-skill-groups">
+					<h3 class="mb-1 font-semibold">Skill groups</h3>
+					<ul class="divide-y">
+						{#each sheet.skillGroups.filter((g) => g.rating > 0) as g (g.name)}
+							{@const cost = costs.skillGroups[g.name] ?? -1}
+							<li class="flex items-center justify-between gap-2 py-1.5">
+								<span class="min-w-0">
+									<span class="font-medium">{g.name}</span>
+									<span class="text-sm text-muted-foreground">{g.rating}</span>
+									<span class="block truncate text-xs text-muted-foreground">
+										{g.broken ? 'Broken: raise its skills one at a time' : g.skills.join(', ')}
+									</span>
+								</span>
+								<Button
+									size="sm"
+									variant="outline"
+									type="button"
+									aria-label="Raise {g.name} group: {g.broken
+										? 'Broken'
+										: cost < 0
+											? 'Max'
+											: `+1 for ${cost}`}"
+									disabled={g.broken ||
+										cost < 0 ||
+										cost > (career?.balances.karma ?? 0) ||
+										editor.busy}
+									onclick={() => void editor.send([{ type: 'improveSkillGroup', name: g.name }])}
+								>
+									{g.broken ? 'Broken' : cost < 0 ? 'Max' : `+1 for ${cost}`}
+								</Button>
+							</li>
+						{:else}
+							<li class="py-1.5 text-sm text-muted-foreground">No skill groups yet.</li>
+						{/each}
+					</ul>
+					{#if newGroups.length}
+						<form
+							class="mt-2 flex flex-wrap items-end gap-2"
+							aria-label="Learn a skill group"
+							onsubmit={(e) => {
+								e.preventDefault();
+								if (!newGroup) return;
+								void editor.send([{ type: 'improveSkillGroup', name: newGroup }]);
+								newGroup = '';
+							}}
+						>
+							<select
+								bind:value={newGroup}
+								aria-label="New skill group"
+								class="h-9 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm"
+							>
+								<option value="">Choose a group</option>
+								{#each newGroups as g (g.name)}
+									<option value={g.name}>
+										{g.name} ({costs.skillGroups[g.name]} karma)
+									</option>
+								{/each}
+							</select>
+							<Button
+								size="sm"
+								type="submit"
+								disabled={!newGroup ||
+									(costs.skillGroups[newGroup] ?? 0) > (career?.balances.karma ?? 0) ||
+									editor.busy}
+							>
+								Learn group
+							</Button>
+						</form>
+					{/if}
 				</section>
 				<section>
 					<div class="mb-1 flex items-center justify-between">
