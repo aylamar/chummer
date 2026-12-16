@@ -678,7 +678,10 @@ function life(ch: Node, ctx: MapContext) {
 			condition: opt(i, 'condition'),
 			group: opt(i, 'customgroup'),
 			name: text(i, 'customname') ?? '',
-			enabled: bool(i, 'enabled', true),
+			// Improvement.Save writes a count (1 or 0); older files write True or False.
+			enabled: /^\d+$/.test(text(i, 'enabled') ?? '')
+				? int(i, 'enabled') > 0
+				: bool(i, 'enabled', true),
 			notes: opt(i, 'notes')
 		}));
 	return { contacts, lifestyles, expenses, calendar, customImprovements };
@@ -693,7 +696,48 @@ export function mapCharacter(ch: Node, outer: MapContext): Input {
 		...((out.vehicles ?? []) as { gear?: GearInput[] }[]).map((v) => v.gear ?? [])
 	];
 	resolveClips(lists, ctx.clips!);
+	resolveLocations(ch, out);
 	return out;
+}
+
+/**
+ * Port of the location lookup in Gear.cs, Armor.cs, Weapon.cs and Vehicle.cs: Load. Newer files
+ * save an item's location as the id of a location in <gearlocations> and the like; older files
+ * save its name.
+ */
+function resolveLocations(ch: Node, out: Input) {
+	const names = new Map<string, string>();
+	for (const section of ['gearlocations', 'armorlocations', 'weaponlocations', 'vehiclelocations'])
+		for (const l of list(ch, section, 'location')) {
+			const id = text(l, 'guid')?.trim().toLowerCase();
+			const name = text(l, 'name');
+			if (id && name) names.set(id, name);
+		}
+	if (!names.size) return;
+	const fix = (it: { location?: string }) => {
+		const name = it.location && names.get(it.location.toLowerCase());
+		if (name) it.location = name;
+	};
+	const gear = (list: GearInput[] | undefined) => {
+		for (const g of list ?? []) {
+			fix(g);
+			gear(g.children);
+		}
+	};
+	const weapons = (list: WeaponInput[] | undefined) => {
+		for (const w of list ?? []) {
+			fix(w);
+			weapons(w.underbarrel);
+		}
+	};
+	gear(out.gear as GearInput[]);
+	weapons(out.weapons as WeaponInput[]);
+	for (const a of out.armor ?? []) fix(a);
+	for (const v of out.vehicles ?? []) {
+		fix(v);
+		gear(v.gear as GearInput[]);
+		weapons(v.weapons as WeaponInput[]);
+	}
 }
 
 function mapCharacterFields(ch: Node, ctx: MapContext): Input {

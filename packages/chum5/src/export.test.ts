@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { compileRuleset } from '@chummer/data';
+import type { Character } from '@chummer/engine';
+import { describe, expect, it } from 'vitest';
+import { exportChum5, serializeXml } from './export.ts';
+import { importChum5 } from './import.ts';
+import { RulesIndex } from './link.ts';
+
+const ROOT = resolve(import.meta.dirname, '../../../.fixtures');
+const CHARACTERS = join(ROOT, 'characters');
+const DATA = join(ROOT, 'data');
+const have = existsSync(CHARACTERS) && existsSync(DATA);
+
+describe('serializeXml', () => {
+	it('escapes text and attributes and drops characters XML cannot hold', () => {
+		expect(
+			serializeXml({
+				n: 'a',
+				c: [
+					{ n: 'b', t: 'x < y & "z"\u0001' },
+					{ n: 'c', a: { k: '1"2' }, t: '' }
+				]
+			})
+		).toBe(
+			'<?xml version="1.0" encoding="utf-8"?>\n<a>\n  <b>x &lt; y &amp; &quot;z&quot;</b>\n  <c k="1&quot;2" />\n</a>\n'
+		);
+	});
+});
+
+/**
+ * The document without what an export changes: saved XML of unknown items, zero skills, and
+ * categories, which the export fills in from the rules data for Chummer.
+ */
+function normalise(doc: Character) {
+	const strip = (v: unknown): unknown => {
+		if (Array.isArray(v)) return v.map(strip);
+		if (v && typeof v === 'object')
+			return Object.fromEntries(
+				Object.entries(v)
+					.filter(([k, x]) => k !== 'snapshot' && k !== 'category' && x !== undefined)
+					.map(([k, x]) => [k, strip(x)])
+			);
+		return v;
+	};
+	const out = strip(doc) as Character;
+	// Chummer needs every attribute; the export writes the ones a file left out as 0.
+	out.attributes = Object.fromEntries(
+		Object.entries(out.attributes).filter(([, a]) => a.base || a.karma)
+	);
+	// Knowledge skills made here may have ids that aren't GUIDs; the export gives them one.
+	out.knowledgeSkills = out.knowledgeSkills.map((k) => ({ ...k, id: '' }));
+	out.skills = out.skills
+		.filter((s) => s.base || s.karma || s.specializations.length)
+		.sort((a, b) => a.name.localeCompare(b.name));
+	return out;
+}
+
+describe.skipIf(!have)('exportChum5', () => {
+	const base: Record<string, string> = {};
+	if (have)
+		for (const f of readdirSync(DATA))
+			if (f.endsWith('.xml')) base[f] = readFileSync(join(DATA, f), 'utf8');
+	const rules = have ? new RulesIndex(compileRuleset({ base }).bundle) : undefined;
+	const files = have ? readdirSync(CHARACTERS).filter((f) => f.endsWith('.chum5')) : [];
+
+	it.each(files)('exports %s so it imports back the same', (file) => {
+		let n = 0;
+		const newId = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
+		const first = importChum5(new Uint8Array(readFileSync(join(CHARACTERS, file))), {
+			rules,
+			newId
+		});
+		const xml = exportChum5(first.character, {
+			rules: rules!,
+			improvements: first.savedImprovements,
+			karma: 12,
+			nuyen: 3456.5,
+			newId
+		});
+		const again = importChum5(xml, { rules, newId });
+		expect(again.report.appVersion).toBe('5.255.949');
+		expect(again.report.warnings.filter((w) => w.startsWith('Read '))).toEqual([]);
+		// Traditions saved without a drain get the tradition's own drain written for Chummer.
+		if (first.character.tradition && !first.character.tradition.drain)
+			delete again.character.tradition?.drain;
+		expect(normalise(again.character)).toEqual(normalise(first.character));
+		expect(again.savedImprovements.length).toBe(
+			first.savedImprovements.filter((i) => !i.custom).length +
+				first.character.customImprovements.length
+		);
+	});
+});

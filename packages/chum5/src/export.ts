@@ -1,0 +1,874 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Export a character document as a .chum5 file Chummer5a can open.
+// Field names follow Chummer/Backend/Characters/Character.cs: Save and each item's Save method, the
+// same names map.ts reads, so an export imports back to the same document.
+import { childNode, textOf, type ItemKind, type RulesIndex, type XmlNodeJson } from '@chummer/data';
+import {
+	ATTRIBUTE_NAMES,
+	type Character,
+	type Cyberware,
+	type Gear,
+	type Improvement,
+	type Weapon
+} from '@chummer/engine';
+
+/**
+ * The version written to <appversion>: the newest file format the importer knows, so Chummer
+ * runs none of its upgrades for older files on the export.
+ */
+export const EXPORT_APP_VERSION = '5.255.949';
+
+export interface ExportOptions {
+	rules: RulesIndex;
+	/** The character's improvements, as the sheet uses them; Chummer loads them as saved. */
+	improvements: readonly Improvement[];
+	/** Current karma and nuyen, as the sheet works them out. */
+	karma: number;
+	nuyen: number;
+	/** Ids for locations and other things the document keeps by name. */
+	newId?: () => string;
+}
+
+interface El {
+	n: string;
+	t?: string;
+	a?: Record<string, string>;
+	c?: El[];
+}
+
+type Value = string | number | boolean | undefined | null;
+const str = (v: Value): string | undefined =>
+	v === undefined || v === null
+		? undefined
+		: typeof v === 'boolean'
+			? v
+				? 'True'
+				: 'False'
+			: String(v);
+/** A leaf element; undefined values become empty elements, as Chummer writes them. */
+const el = (n: string, v?: Value): El => ({ n, t: str(v) ?? '' });
+const box = (n: string, c: (El | undefined | false)[]): El => ({
+	n,
+	c: c.filter((x): x is El => !!x)
+});
+
+const esc = (s: string) =>
+	s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// Characters XML 1.0 can't hold; Chummer cleans them out the same way.
+// eslint-disable-next-line no-control-regex
+const clean = (s: string) => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+
+function write(e: El, depth: number, out: string[]) {
+	const pad = '  '.repeat(depth);
+	const attrs = Object.entries(e.a ?? {})
+		.map(([k, v]) => ` ${k}="${esc(clean(v))}"`)
+		.join('');
+	if (e.c?.length) {
+		out.push(`${pad}<${e.n}${attrs}>${e.t ? esc(clean(e.t)) : ''}`);
+		for (const c of e.c) write(c, depth + 1, out);
+		out.push(`${pad}</${e.n}>`);
+	} else if (e.t) out.push(`${pad}<${e.n}${attrs}>${esc(clean(e.t))}</${e.n}>`);
+	else out.push(`${pad}<${e.n}${attrs} />`);
+}
+
+export function serializeXml(root: El): string {
+	const out = ['<?xml version="1.0" encoding="utf-8"?>'];
+	write(root, 0, out);
+	return out.join('\n') + '\n';
+}
+
+/** Record fields that are about choosing the item, or that the export writes from the document. */
+const OMIT = new Set([
+	'id',
+	'name',
+	'category',
+	'source',
+	'page',
+	'required',
+	'forbidden',
+	'hide',
+	'gears',
+	'mods',
+	'weapons',
+	'accessories',
+	'underbarrels',
+	'weaponmounts',
+	'cyberwares',
+	'biowares',
+	'subsystems',
+	'children',
+	'clips'
+]);
+
+const fromJson = (n: XmlNodeJson): El => ({
+	n: n.n,
+	...(n.t ? { t: n.t } : {}),
+	...(n.a ? { a: { ...n.a } } : {}),
+	...(n.c?.length ? { c: n.c.map(fromJson) } : {})
+});
+
+interface ItemLike {
+	id: string;
+	sourceId: string;
+	name: string;
+	category?: string;
+	extra?: string;
+	source?: string;
+	page?: string;
+	notes?: string;
+	snapshot?: unknown;
+}
+
+export function exportChum5(doc: Character, opts: ExportOptions): string {
+	const { rules } = opts;
+	const newId = opts.newId ?? (() => crypto.randomUUID());
+
+	const recordOf = (kind: ItemKind, it: ItemLike): XmlNodeJson | undefined =>
+		(rules.find(kind, it.sourceId, it.name)?.node ?? it.snapshot) as XmlNodeJson | undefined;
+
+	/**
+	 * An item: its guid and source id, the record's own fields (cost, avail, bonus and so on, as
+	 * Chummer copies them into a save), then the document's values over them.
+	 */
+	const item = (tag: string, kind: ItemKind | undefined, it: ItemLike, extras: El[]): El => {
+		const rec = kind ? recordOf(kind, it) : (it.snapshot as XmlNodeJson | undefined);
+		const own = [
+			el('guid', it.id),
+			el('sourceid', it.sourceId || rec?.c?.find((c) => c.n === 'id')?.t || ''),
+			el('name', it.name),
+			el('category', it.category ?? textOf(rec, 'category')),
+			el('extra', it.extra),
+			el('source', it.source ?? textOf(rec, 'source')),
+			el('page', it.page ?? textOf(rec, 'page')),
+			el('notes', it.notes),
+			...extras
+		];
+		const taken = new Set(own.map((e) => e.n));
+		const copied = (rec?.c ?? []).filter((c) => !OMIT.has(c.n) && !taken.has(c.n)).map(fromJson);
+		return box(tag, [...own, ...copied]);
+	};
+
+	// Locations are saved with ids, and items point at them by id.
+	const locationIds: Record<string, Map<string, string>> = {};
+	const locationSection = (list: keyof Character['locations'], tag: string): El => {
+		const map = (locationIds[list] = new Map());
+		return box(
+			tag,
+			doc.locations[list].map((name) => {
+				const id = newId();
+				map.set(name, id);
+				return box('location', [el('guid', id), el('name', name), el('notes', '')]);
+			})
+		);
+	};
+	const sections = {
+		gear: locationSection('gear', 'gearlocations'),
+		armor: locationSection('armor', 'armorlocations'),
+		weapons: locationSection('weapons', 'weaponlocations'),
+		vehicles: locationSection('vehicles', 'vehiclelocations')
+	};
+	const loc = (list: keyof Character['locations'], name: string | undefined) =>
+		el('location', name ? (locationIds[list]?.get(name) ?? name) : '');
+
+	// --- Equipment -----------------------------------------------------------------------------
+	const gear = (g: Gear, list: keyof Character['locations'] = 'gear'): El =>
+		item('gear', 'gear', g, [
+			el('rating', g.rating),
+			el('qty', g.qty),
+			el('equipped', g.equipped),
+			el('wirelesson', g.wirelessOn),
+			loc(list, g.location),
+			el('includedinparent', g.includedInParent),
+			el('bonded', g.bonded),
+			...(g.matrixAttributes
+				? [
+						el('attack', g.matrixAttributes.attack),
+						el('sleaze', g.matrixAttributes.sleaze),
+						el('dataprocessing', g.matrixAttributes.dataProcessing),
+						el('firewall', g.matrixAttributes.firewall)
+					]
+				: []),
+			el('overclocked', overclocked(g.overclocked)),
+			el('matrixcmfilled', g.matrixCMFilled ?? 0),
+			el('active', !!g.activeCommlink),
+			el('homenode', !!g.homeNode),
+			box(
+				'children',
+				g.children.map((c) => gear(c, list))
+			)
+		]);
+	const gears = (list: readonly Gear[], where: keyof Character['locations'] = 'gear') =>
+		box(
+			'gears',
+			list.map((g) => gear(g, where))
+		);
+
+	const cyberware = (w: Cyberware): El =>
+		item('cyberware', w.kind === 'Bioware' ? 'bioware' : 'cyberware', w, [
+			el('improvementsource', w.kind),
+			el('grade', w.grade),
+			el('rating', w.rating),
+			el('location', w.location),
+			el('includedinparent', w.includedInParent),
+			el('essdiscount', w.essenceDiscount),
+			el('prototypetranshuman', w.prototypeTranshuman),
+			...(w.limbStrength !== undefined ? [el('str', w.limbStrength)] : []),
+			...(w.limbAgility !== undefined ? [el('agi', w.limbAgility)] : []),
+			el('wirelesson', w.wirelessOn),
+			box('children', w.children.map(cyberware)),
+			gears(w.gear)
+		]);
+
+	// Loaded rounds are saved as gear in the clip, pointed at by id (Weapon.cs: Save, Clip.Save).
+	const clipGear: Gear[] = [];
+	const weapon = (w: Weapon, list: keyof Character['locations'] = 'weapons'): El => {
+		const clips = w.clips.map((c) => {
+			let id = '00000000-0000-0000-0000-000000000000';
+			if (c.ammo) {
+				const g = { ...structuredClone(c.ammo), id: newId(), qty: c.rounds };
+				clipGear.push(g);
+				id = g.id;
+			}
+			return box('clip', [el('count', c.rounds), el('id', id)]);
+		});
+		return item('weapon', 'weapon', w, [
+			el('equipped', w.equipped),
+			loc(list, w.location),
+			el('activeammo', w.activeAmmo),
+			el('includedinparent', w.includedInParent),
+			el('wirelesson', w.wirelessOn),
+			box(
+				'accessories',
+				w.accessories.map((a) =>
+					item('accessory', 'accessory', a, [
+						el('mount', a.mount),
+						el('extramount', a.extraMount),
+						el('rating', a.rating),
+						el('equipped', a.equipped),
+						el('included', a.includedInParent),
+						el('wirelesson', a.wirelessOn),
+						gears(a.gear)
+					])
+				)
+			),
+			box(
+				'underbarrel',
+				w.underbarrel.map((u) => weapon(u, list))
+			),
+			el('activeammoslot', w.activeClip + 1),
+			box('clips', clips)
+		]);
+	};
+
+	const vehicleMod = (m: Character['vehicles'][number]['mods'][number]): El =>
+		item('mod', 'vehicleMod', m, [
+			el('rating', m.rating),
+			el('included', m.includedInParent),
+			el('equipped', m.equipped),
+			box(
+				'weapons',
+				m.weapons.map((w) => weapon(w, 'vehicles'))
+			),
+			box('cyberwares', m.cyberware.map(cyberware))
+		]);
+
+	// Weapons are written first so their clip gear can join the gear list.
+	const weaponEls = doc.weapons.map((w) => weapon(w));
+	const vehicleEls = doc.vehicles.map((v) => {
+		const before = clipGear.length;
+		const vw = v.weapons.map((w) => weapon(w, 'vehicles'));
+		const mounts = v.weaponMounts.map((m) =>
+			item('weaponmount', 'weaponMount', m, [
+				el('included', m.includedInParent),
+				box(
+					'weaponmountoptions',
+					m.options.map((o) =>
+						box('weaponmountoption', [el('sourceid', o.sourceId), el('name', o.name)])
+					)
+				),
+				box(
+					'weapons',
+					m.weapons.map((w) => weapon(w, 'vehicles'))
+				),
+				box('mods', m.mods.map(vehicleMod))
+			])
+		);
+		const mods = v.mods.map(vehicleMod);
+		const ammo = clipGear.splice(before);
+		return item('vehicle', 'vehicle', v, [
+			loc('vehicles', v.location),
+			box('mods', mods),
+			box('weaponmounts', mounts),
+			box('weapons', vw),
+			gears([...v.gear, ...ammo], 'vehicles'),
+			el('physicalcmfilled', v.physicalCMFilled),
+			el('matrixcmfilled', v.matrixCMFilled)
+		]);
+	});
+
+	const armorEls = doc.armor.map((a) =>
+		item('armor', 'armor', a, [
+			el('rating', a.rating),
+			el('equipped', a.equipped),
+			loc('armor', a.location),
+			el('wirelesson', a.wirelessOn),
+			box(
+				'armormods',
+				a.mods.map((m) =>
+					item('armormod', 'armorMod', m, [
+						el('rating', m.rating),
+						el('equipped', m.equipped),
+						el('included', m.includedInParent),
+						el('wirelesson', m.wirelessOn),
+						gears(m.gear)
+					])
+				)
+			),
+			gears(a.gear)
+		])
+	);
+
+	// --- Attributes ------------------------------------------------------------------------------
+	const metaNode = recordOf('metatype', {
+		id: '',
+		sourceId: doc.metatype.sourceId,
+		name: doc.metatype.name
+	});
+	const variantNode = doc.metatype.metavariant
+		? childNodes(childNode(metaNode, 'metavariants'), 'metavariant').find(
+				(v) =>
+					textOf(v, 'name') === doc.metatype.metavariant!.name ||
+					(textOf(v, 'id') ?? '').toLowerCase() === doc.metatype.metavariant!.sourceId
+			)
+		: undefined;
+	const metaValue = (abbrev: string, part: 'min' | 'max' | 'aug') => {
+		const key = abbrev.toLowerCase() + part;
+		return textOf(variantNode, key) ?? textOf(metaNode, key) ?? (part === 'min' ? '1' : '6');
+	};
+	const special = ['MAG', 'MAGAdept', 'RES', 'DEP', 'EDG', 'ESS'];
+	const attributeEls = ATTRIBUTE_NAMES.map((a) => {
+		const choice = doc.attributes[a] ?? { base: 0, karma: 0 };
+		return box('attribute', [
+			el('name', a),
+			el('metatypemin', metaValue(a === 'MAGAdept' ? 'MAG' : a, 'min')),
+			el('metatypemax', metaValue(a === 'MAGAdept' ? 'MAG' : a, 'max')),
+			el('metatypeaugmax', metaValue(a === 'MAGAdept' ? 'MAG' : a, 'aug')),
+			el('base', choice.base),
+			el('karma', choice.karma),
+			el('metatypecategory', special.includes(a) ? 'Special' : 'Standard')
+		]);
+	});
+
+	// --- Skills ----------------------------------------------------------------------------------
+	const owned = new Map(doc.skills.map((s) => [s.sourceId.toLowerCase() || s.name, s]));
+	const skillRecords = rules.bundle.files['skills.xml']?.skills ?? [];
+	const specs = (list: { name: string; free: boolean; expertise: boolean }[]) =>
+		box(
+			'specs',
+			list.map((s) =>
+				box('spec', [
+					el('guid', newId()),
+					el('name', s.name),
+					el('free', s.free),
+					el('expertise', s.expertise)
+				])
+			)
+		);
+	const activeSkill = (
+		s: Pick<
+			Character['skills'][number],
+			'sourceId' | 'name' | 'base' | 'karma' | 'specializations'
+		>,
+		recName: string | undefined
+	) => {
+		const specific =
+			recName && s.name !== recName && s.name.startsWith(recName + ' (')
+				? s.name.slice(recName.length + 2, -1)
+				: undefined;
+		return box('skill', [
+			el('guid', newId()),
+			el('suid', s.sourceId),
+			el('isknowledge', false),
+			el('karma', s.karma),
+			el('base', s.base),
+			el('notes', ''),
+			specific ? el('specific', specific) : undefined,
+			s.specializations.length ? specs(s.specializations) : undefined
+		]);
+	};
+	const skillEls: El[] = [];
+	const written = new Set<Character['skills'][number]>();
+	for (const r of skillRecords) {
+		if (textOf(r.node, 'exotic') === 'True') continue;
+		const s = owned.get(r.id.toLowerCase());
+		if (s) written.add(s);
+		skillEls.push(
+			activeSkill(
+				s ?? { sourceId: r.id.toLowerCase(), name: r.name, base: 0, karma: 0, specializations: [] },
+				r.name
+			)
+		);
+	}
+	for (const s of doc.skills)
+		if (!written.has(s))
+			skillEls.push(
+				activeSkill(
+					s,
+					rules.find('skill', s.sourceId, s.name)?.name ?? s.name.replace(/ \(.*\)$/, '')
+				)
+			);
+	for (const k of doc.knowledgeSkills)
+		skillEls.push(
+			box('skill', [
+				el('guid', GUID.test(k.id) ? k.id : newId()),
+				el('suid', k.sourceId || '00000000-0000-0000-0000-000000000000'),
+				el('isknowledge', true),
+				el('karma', k.karma),
+				el('base', k.base),
+				el('notes', ''),
+				el('name', k.name),
+				el('type', k.type),
+				el('isnativelanguage', k.native),
+				k.specializations.length ? specs(k.specializations) : undefined
+			])
+		);
+
+	// --- Improvements ----------------------------------------------------------------------------
+	const improvementEl = (i: {
+		uniqueName?: string;
+		target?: string;
+		improvedName: string;
+		sourceName: string;
+		min: number;
+		max: number;
+		augmented: number;
+		augmentedMax: number;
+		value: number;
+		rating: number;
+		exclude?: string;
+		condition?: string;
+		type: string;
+		source: string;
+		custom: boolean;
+		customName?: string;
+		customGroup?: string;
+		enabled: boolean;
+		notes?: string;
+	}) =>
+		box('improvement', [
+			i.uniqueName ? el('unique', i.uniqueName) : undefined,
+			el('target', i.target),
+			el('improvedname', i.improvedName),
+			el('sourcename', i.sourceName),
+			el('min', i.min),
+			el('max', i.max),
+			el('aug', i.augmented),
+			el('augmax', i.augmentedMax),
+			el('val', i.value),
+			el('rating', i.rating),
+			el('exclude', i.exclude),
+			el('condition', i.condition),
+			el('improvementttype', i.type),
+			el('improvementsource', i.source),
+			el('custom', i.custom),
+			el('customname', i.customName),
+			el('customid', ''),
+			el('customgroup', i.customGroup),
+			el('addtorating', 0),
+			el('enabled', i.enabled ? 1 : 0),
+			el('order', 0),
+			el('notes', i.notes)
+		]);
+	const improvementEls = [
+		...opts.improvements
+			.filter((i) => !i.custom)
+			.map((i) => improvementEl({ ...i, custom: false, enabled: i.enabled !== false })),
+		...doc.customImprovements.map((c) =>
+			improvementEl({
+				...c,
+				sourceName: c.id,
+				source: 'Custom',
+				custom: true,
+				customName: c.name,
+				customGroup: c.group
+			})
+		)
+	];
+
+	// --- Magic and resonance ---------------------------------------------------------------------
+	const t = doc.tradition;
+	const tradition = t
+		? box('tradition', [
+				el('guid', newId()),
+				el('sourceid', t.sourceId),
+				el('name', t.name),
+				el('drain', t.drain ?? textOf(rules.find('tradition', t.sourceId, t.name)?.node, 'drain')),
+				el('spiritcombat', t.spirits.combat),
+				el('spiritdetection', t.spirits.detection),
+				el('spirithealth', t.spirits.health),
+				el('spiritillusion', t.spirits.illusion),
+				el('spiritmanipulation', t.spirits.manipulation),
+				el('traditiontype', t.stream ? 'RES' : 'MAG')
+			])
+		: box('tradition', []);
+
+	const p = doc.priorities;
+	const id = doc.identity;
+	const character = box('character', [
+		el('appversion', EXPORT_APP_VERSION),
+		el('gameedition', 'SR5'),
+		el('settings', doc.settings),
+		el('buildmethod', doc.buildMethod),
+		el('created', doc.created),
+		el('metatype', doc.metatype.name),
+		el('metatypeid', doc.metatype.sourceId),
+		el('metatypecategory', doc.metatype.category),
+		el('metavariant', doc.metatype.metavariant?.name),
+		el('metavariantid', doc.metatype.metavariant?.sourceId),
+		el('name', id.name),
+		el('alias', id.alias),
+		el('playername', id.playerName),
+		el('sex', id.sex),
+		el('age', id.age),
+		el('eyes', id.eyes),
+		el('hair', id.hair),
+		el('skin', id.skin),
+		el('height', id.height),
+		el('weight', id.weight),
+		el('description', id.description),
+		el('background', id.background),
+		el('concept', id.concept),
+		el('notes', id.notes),
+		el('gamenotes', id.gameNotes),
+		el('primaryarm', id.primaryArm),
+		...(p
+			? [
+					el('prioritymetatype', p.metatype),
+					el('priorityattributes', p.attributes),
+					el('priorityspecial', p.special),
+					el('priorityskills', p.skills),
+					el('priorityresources', p.resources),
+					el('prioritytalent', p.talent),
+					box(
+						'priorityskills',
+						p.talentSkills.map((s) => el('priorityskill', s))
+					)
+				]
+			: []),
+		el('sumtoten', doc.sumToTen),
+		el('buildkarma', doc.buildKarma),
+		el('nuyenbp', doc.nuyenBP),
+		el('magsplitadept', doc.magSplitAdept),
+		el('karma', Math.trunc(opts.karma)),
+		el('nuyen', opts.nuyen),
+		el('magenabled', doc.magEnabled),
+		el('resenabled', doc.resEnabled),
+		el('depenabled', doc.depEnabled),
+		el('adept', doc.adept),
+		el('magician', doc.magician),
+		el('technomancer', doc.technomancer),
+		el('ai', doc.ai),
+		el('critter', doc.critter),
+		el('physicalcmfilled', doc.condition.physical),
+		el('stuncmfilled', doc.condition.stun),
+		el('streetcred', doc.streetCred),
+		el('notoriety', doc.notoriety),
+		el('publicawareness', doc.publicAwareness),
+		el('burntstreetcred', doc.burntStreetCred),
+		box('attributes', attributeEls),
+		box('newskills', [
+			box('skills', skillEls),
+			box(
+				'groups',
+				doc.skillGroups.map((g) =>
+					box('group', [
+						el('guid', newId()),
+						el('name', g.name),
+						el('base', g.base),
+						el('karma', g.karma)
+					])
+				)
+			)
+		]),
+		box(
+			'qualities',
+			doc.qualities.map((q) =>
+				item('quality', 'quality', q, [
+					el('qualitytype', q.type),
+					el('qualitysource', q.origin),
+					el('contributetolimit', q.contributesToLimit),
+					el('contributetobp', q.contributesToBP),
+					el('free', q.free)
+				])
+			)
+		),
+		box(
+			'spells',
+			doc.spells.map((s) =>
+				item('spell', 'spell', s, [
+					el('limited', s.limited),
+					el('extended', s.extended),
+					el('alchemical', s.alchemical),
+					el('freebonus', s.freeBonus),
+					el('grade', s.grade)
+				])
+			)
+		),
+		box(
+			'powers',
+			doc.powers.map((pw) =>
+				item('power', 'power', pw, [
+					el('rating', pw.rating),
+					el('discounted', pw.discountedAdeptWay),
+					el('discountedgeas', pw.discountedGeas)
+				])
+			)
+		),
+		box(
+			'complexforms',
+			doc.complexForms.map((c) => item('complexform', 'complexForm', c, [el('grade', c.grade)]))
+		),
+		box(
+			'aiprograms',
+			doc.aiPrograms.map((a) => item('aiprogram', 'aiProgram', a, []))
+		),
+		box(
+			'critterpowers',
+			doc.critterPowers.map((c) =>
+				item('critterpower', 'critterPower', c, [
+					el('rating', c.rating),
+					el('counttowardslimit', !c.free),
+					el('grade', c.grade)
+				])
+			)
+		),
+		box(
+			'martialarts',
+			doc.martialArts.map((m) =>
+				item('martialart', 'martialArt', m, [
+					el('isquality', m.free),
+					box(
+						'martialarttechniques',
+						m.techniques.map((tq) => item('martialarttechnique', 'technique', tq, []))
+					)
+				])
+			)
+		),
+		box(
+			'metamagics',
+			doc.metamagics.map((m) =>
+				item('metamagic', m.kind === 'Echo' ? 'echo' : 'metamagic', m, [
+					el('improvementsource', m.kind),
+					el('grade', m.grade),
+					el('paidwithkarma', m.paidWithKarma)
+				])
+			)
+		),
+		box(
+			'arts',
+			doc.arts.map((a) => item('art', 'art', a, [el('grade', a.grade)]))
+		),
+		box(
+			'enhancements',
+			doc.enhancements.map((e) => item('enhancement', 'enhancement', e, [el('grade', e.grade)]))
+		),
+		box(
+			'initiationgrades',
+			doc.initiationGrades.map((g) =>
+				box('initiationgrade', [
+					el('guid', g.id),
+					el('grade', g.grade),
+					el('res', g.technomancer),
+					el('group', g.group),
+					el('ordeal', g.ordeal),
+					el('schooling', g.schooling)
+				])
+			)
+		),
+		box(
+			'spirits',
+			doc.spirits.map((s) =>
+				box('spirit', [
+					el('guid', s.id),
+					el('name', s.name),
+					el('crittername', s.crittername),
+					el('type', s.kind),
+					el('force', s.force),
+					el('services', s.services),
+					el('bound', s.bound),
+					el('fettered', s.fettered),
+					el('notes', s.notes)
+				])
+			)
+		),
+		box(
+			'foci',
+			doc.foci.map((f) => box('focus', [el('guid', f.target), el('gearid', f.gearId)]))
+		),
+		box(
+			'stackedfoci',
+			doc.stackedFoci.map((f) =>
+				box('stackedfocus', [
+					el('guid', f.id),
+					el('gearid', f.gearId),
+					el('bonded', f.bonded),
+					box(
+						'gears',
+						f.gearIds.map((g) => box('gear', [el('guid', g)]))
+					)
+				])
+			)
+		),
+		tradition,
+		box(
+			'mentorspirits',
+			doc.mentorSpirits.map((m) =>
+				item('mentorspirit', 'mentorSpirit', m, mentorChoices(m, recordOf('mentorSpirit', m)))
+			)
+		),
+		box('armors', armorEls),
+		box('weapons', weaponEls),
+		box('cyberwares', doc.cyberware.map(cyberware)),
+		box('vehicles', vehicleEls),
+		gears([...doc.gear, ...clipGear]),
+		box(
+			'drugs',
+			doc.drugs.map((d) =>
+				item('drug', 'drug', d, [
+					el('qty', d.qty),
+					el('grade', d.grade),
+					box(
+						'drugcomponents',
+						d.components.map((c) =>
+							item('drugcomponent', 'drugComponent', c, [el('level', c.level)])
+						)
+					)
+				])
+			)
+		),
+		sections.gear,
+		sections.armor,
+		sections.weapons,
+		sections.vehicles,
+		box(
+			'contacts',
+			doc.contacts.map((c) =>
+				box('contact', [
+					el('guid', c.id),
+					el('name', c.name),
+					el('role', c.role),
+					el('location', c.location),
+					el('connection', c.connection),
+					el('loyalty', c.loyalty),
+					el('type', c.type),
+					el('group', c.group),
+					el('family', c.family),
+					el('blackmail', c.blackmail),
+					el('free', c.free),
+					el('notes', c.notes)
+				])
+			)
+		),
+		box(
+			'lifestyles',
+			doc.lifestyles.map((l) =>
+				item('lifestyle', 'lifestyle', l, [
+					el('baselifestyle', l.baseLifestyle),
+					el('months', l.months),
+					el('roommates', l.roommates),
+					el('percentage', l.percentage),
+					el('primarytenant', l.primaryTenant),
+					el('splitcostwithroommates', l.splitCost),
+					el('trustfund', l.trustFund),
+					box(
+						'lifestylequalities',
+						l.qualities.map((q) =>
+							item('lifestylequality', 'lifestyleQuality', q, [
+								el('lifestylequalitysource', q.builtIn ? 'BuiltIn' : 'Selected'),
+								el('free', q.free)
+							])
+						)
+					)
+				])
+			)
+		),
+		box(
+			'expenses',
+			doc.expenses.map((e) =>
+				box('expense', [
+					el('guid', newId()),
+					el('date', e.date),
+					el('amount', e.amount),
+					el('reason', e.reason),
+					el('type', e.type),
+					el('refund', e.refund),
+					e.undo
+						? box('undo', [
+								el(e.type === 'Nuyen' ? 'nuyentype' : 'karmatype', e.undo.kind),
+								el('objectid', e.undo.objectId),
+								el('extra', e.undo.extra),
+								...(e.undo.qty !== undefined ? [el('qty', e.undo.qty)] : [])
+							])
+						: undefined
+				])
+			)
+		),
+		box(
+			'calendar',
+			doc.calendar.map((w) =>
+				box('week', [
+					el('guid', w.id),
+					el('year', w.year),
+					el('month', w.month),
+					el('week', w.week),
+					el('notes', w.notes)
+				])
+			)
+		),
+		box('improvements', improvementEls),
+		box(
+			'sources',
+			doc.sources.filter((s) => !s.startsWith('custom:')).map((s) => el('source', s))
+		),
+		box(
+			'customdatadirectorynames',
+			doc.sources
+				.filter((s) => s.startsWith('custom:'))
+				.map((s) => el('directoryname', s.slice('custom:'.length)))
+		)
+	]);
+	return serializeXml(character);
+}
+
+/**
+ * Port of MentorSpirit.cs: Save: each chosen choice's bonus (<choice1>) and the value it selected
+ * (<extrachoice1>).
+ */
+function mentorChoices(
+	m: { choices?: Record<string, string> },
+	record: XmlNodeJson | undefined
+): El[] {
+	const options = childNodes(childNode(record, 'choices'), 'choice');
+	const out: El[] = [];
+	for (const k of ['1', '2']) {
+		const name = m.choices?.[`choice${k}`];
+		const option = name ? options.find((o) => textOf(o, 'name') === name) : undefined;
+		const bonus = childNode(option, 'bonus');
+		if (bonus) out.push({ n: `choice${k}`, c: (bonus.c ?? []).map(fromJson) });
+		out.push(el(`extrachoice${k}`, m.choices?.[`extra${k}`]));
+	}
+	return out;
+}
+
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const OVERCLOCKED: Record<string, string> = {
+	attack: 'Attack',
+	sleaze: 'Sleaze',
+	dataProcessing: 'Data Processing',
+	firewall: 'Firewall'
+};
+const overclocked = (v: string | undefined) => (v ? (OVERCLOCKED[v] ?? 'None') : 'None');
+
+const childNodes = (n: XmlNodeJson | undefined, name: string): XmlNodeJson[] =>
+	n?.c?.filter((c) => c.n === name) ?? [];

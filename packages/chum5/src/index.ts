@@ -7,3 +7,4 @@ export * from './link.ts';
 export * from './lzma.ts';
 export * from './map.ts';
 export * from './upgrade.ts';
+export * from './export.ts';
