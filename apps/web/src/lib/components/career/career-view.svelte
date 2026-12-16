@@ -9,6 +9,10 @@
 	import FociSection from '../build/foci-section.svelte';
 	import InitiationSection from '../build/initiation-section.svelte';
 	import SpiritsSection from '../build/spirits-section.svelte';
+	import ContactsSection from '../build/contacts-section.svelte';
+	import IdentitySection from '../build/identity-section.svelte';
+	import InventorySection from './inventory-section.svelte';
+	import ReputationSection from './reputation-section.svelte';
 
 	let { initial }: { initial: EditorState } = $props();
 	// svelte-ignore state_referenced_locally
@@ -18,7 +22,15 @@
 	const career = $derived(editor.career);
 	const costs = $derived(career?.costs);
 	const awakened = $derived(doc.magEnabled || doc.resEnabled);
-	const tabs = $derived(['Advance', ...(awakened ? ['Magic'] : []), 'Buy', 'Log']);
+	const tabs = $derived([
+		'Advance',
+		...(awakened ? ['Magic'] : []),
+		'Gear',
+		'Buy',
+		'Contacts',
+		'Profile',
+		'Log'
+	]);
 	let tab = $state<string>('Advance');
 	const nuyen = (n: number) => `${n.toLocaleString('en-US')}¥`;
 
@@ -636,6 +648,15 @@
 					{/each}
 				</ul>
 			</section>
+		{:else if tab === 'Gear'}
+			<InventorySection {editor} />
+		{:else if tab === 'Contacts'}
+			<ContactsSection {editor} />
+		{:else if tab === 'Profile'}
+			<div class="space-y-6">
+				<ReputationSection {editor} />
+				<IdentitySection {editor} />
+			</div>
 		{:else if tab === 'Log'}
 			<div class="space-y-4">
 				<form

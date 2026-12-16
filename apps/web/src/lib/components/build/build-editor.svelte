@@ -4,6 +4,7 @@
 	import { Alert, Button, Input, TabList } from '#lib/components/ui/index.ts';
 	import AttributesSection from './attributes-section.svelte';
 	import BasicsSection from './basics-section.svelte';
+	import IdentitySection from './identity-section.svelte';
 	import ContactsSection from './contacts-section.svelte';
 	import { Editor, type EditorState, type PickedRecord } from './editor.svelte.ts';
 	import ItemListSection from './item-list-section.svelte';
@@ -119,7 +120,10 @@
 
 	<div role="tabpanel" aria-label={tab}>
 		{#if tab === 'Basics'}
-			<BasicsSection {editor} />
+			<div class="space-y-6">
+				<BasicsSection {editor} />
+				<IdentitySection {editor} />
+			</div>
 		{:else if tab === 'Life modules'}
 			<LifeModulesSection {editor} />
 		{:else if tab === 'Attributes'}

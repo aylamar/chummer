@@ -162,3 +162,61 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	);
 	await expect(karma).toHaveText('51');
 });
+
+test('manage gear, contacts, reputation and notes in play', async ({ page }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	await page.goto('/characters');
+	await page
+		.getByLabel('.chum5 or .chum5lz files')
+		.setInputFiles(join(CHARACTERS_DIR, 'Glessner.chum5'));
+	await page.getByRole('button', { name: 'Import' }).click();
+	const results = page.getByTestId('import-results');
+	await expect(results).toContainText('from Glessner.chum5', { timeout: 60_000 });
+	await results.getByRole('link').first().click();
+	await page.getByRole('link', { name: 'Karma, nuyen and advancement' }).click();
+	await expect(page).toHaveURL(/\/career$/);
+
+	// Gear: file armor under a new location, take it off, and write a note.
+	await page.getByRole('tab', { name: 'Gear' }).click();
+	const inventory = page.getByTestId('inventory');
+	await inventory.getByLabel('New armor location').fill('Safehouse');
+	await inventory.getByRole('button', { name: 'Add location' }).nth(1).click();
+	await expect(inventory.getByRole('button', { name: 'Remove location Safehouse' })).toBeVisible();
+	const location = inventory.getByRole('combobox', { name: /^Location of / }).first();
+	await location.selectOption('Safehouse');
+	await expect(location).toHaveValue('Safehouse');
+	const equipped = inventory.getByRole('checkbox', { name: /^Equipped/ }).first();
+	const was = await equipped.isChecked();
+	await equipped.click();
+	await expect(equipped).toBeChecked({ checked: !was });
+	await inventory
+		.getByRole('button', { name: /^Notes for / })
+		.first()
+		.click();
+	await inventory.getByRole('textbox', { name: /^Notes for / }).fill('Smells of smoke');
+	await inventory.getByRole('button', { name: 'Save notes' }).click();
+	await expect(inventory.getByRole('button', { name: /^Notes for / }).first()).toHaveText(
+		'Notes •'
+	);
+
+	// Contacts can be met in play.
+	await page.getByRole('tab', { name: 'Contacts' }).click();
+	await page.getByLabel('Contact name').fill('Sly');
+	await page.getByLabel('Contact role').fill('Fixer');
+	await page.getByRole('button', { name: 'Add contact' }).click();
+	await expect(page.getByTestId('contact-editor')).toContainText('Sly');
+
+	// Reputation adjustments change the totals; notes are kept.
+	await page.getByRole('tab', { name: 'Profile' }).click();
+	const cred = page.getByTestId('rep-streetCred');
+	const before = Number(await cred.innerText());
+	await page.getByRole('button', { name: 'Raise Street cred adjustment' }).click();
+	await expect(cred).toHaveText(String(before + 1));
+	await page.getByLabel('Game notes').fill('Owes Sly a favour');
+	const saved = page.waitForResponse((r) => r.url().endsWith('/edit') && r.ok());
+	await page.getByLabel('Game notes').blur();
+	await saved;
+	await page.reload();
+	await page.getByRole('tab', { name: 'Profile' }).click();
+	await expect(page.getByLabel('Game notes')).toHaveValue('Owes Sly a favour');
+});

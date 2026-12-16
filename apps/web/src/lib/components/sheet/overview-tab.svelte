@@ -120,6 +120,8 @@
 			<dd class="text-right tabular-nums">{sheet.streetCred}</dd>
 			<dt class="text-muted-foreground">Notoriety</dt>
 			<dd class="text-right tabular-nums">{sheet.notoriety}</dd>
+			<dt class="text-muted-foreground">Public awareness</dt>
+			<dd class="text-right tabular-nums">{sheet.publicAwareness}</dd>
 		</dl>
 	</Section>
 </div>
