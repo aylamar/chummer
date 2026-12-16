@@ -262,7 +262,11 @@ function magic(ch: Node, ctx: MapContext) {
 		...item(c, ctx),
 		grade: int(c, 'grade')
 	}));
-	const aiPrograms = list(ch, 'aiprograms', 'aiprogram').map((p) => item(p, ctx));
+	const aiPrograms = list(ch, 'aiprograms', 'aiprogram').map((p) => ({
+		...item(p, ctx),
+		// Programs the character cannot delete were granted, and cost no karma.
+		free: !bool(p, 'candelete', true)
+	}));
 	const critterPowers = list(ch, 'critterpowers', 'critterpower').map((p) => ({
 		...item(p, ctx),
 		rating: int(p, 'rating'),
@@ -321,7 +325,11 @@ function magic(ch: Node, ctx: MapContext) {
 			id: instanceId(guid, ctx),
 			gearId: (text(f, 'gearid') ?? '').toLowerCase(),
 			bonded: bool(f, 'bonded'),
-			gearIds: list(f, 'gears', 'gear').map((g) => (text(g, 'guid') ?? '').toLowerCase())
+			gearIds: list(f, 'gears', 'gear').map((g) => (text(g, 'guid') ?? '').toLowerCase()),
+			// StackedFocus.Save writes each stacked focus whole.
+			gear: list(f, 'gears', 'gear')
+				.filter((g) => text(g, 'name'))
+				.map((g) => gear(g, ctx))
 		};
 	});
 	const t = child(ch, 'tradition');

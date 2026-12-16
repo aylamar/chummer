@@ -29,7 +29,8 @@ import { allowedSides, requirementParent, requirementView } from './requirement-
 import { requirementsMet } from './requirements.ts';
 import { processFilterOperation } from './filter.ts';
 import { innerText } from './bonus.ts';
-import { allGear } from './foci.ts';
+import { allGear, createStackedFocus, StackError } from './foci.ts';
+import { buildSettings } from './build.ts';
 import { buildSheet, type Sheet } from './sheet.ts';
 import { AmmoError, applyAmmoCommand, type AmmoCommand } from './ammo.ts';
 import { MatrixError, applyMatrixCommand, type MatrixCommand } from './matrix.ts';
@@ -89,7 +90,10 @@ export const ITEM_LISTS = {
 	echo: 'metamagics',
 	art: 'arts',
 	mentorSpirit: 'mentorSpirits',
-	drug: 'drugs'
+	drug: 'drugs',
+	aiProgram: 'aiPrograms',
+	critterPower: 'critterPowers',
+	enhancement: 'enhancements'
 } as const satisfies Partial<Record<ItemKind, keyof Character>>;
 export type ListKind = keyof typeof ITEM_LISTS;
 
@@ -208,6 +212,10 @@ export type Command =
 	/** Bond a focus: a gear item of the Foci category. */
 	| { type: 'bondFocus'; gearId: string; target?: string }
 	| { type: 'unbondFocus'; gearId: string }
+	/** Stack foci into one stacked focus, and bond or unbond a stack. */
+	| { type: 'createStackedFocus'; gearIds: string[] }
+	| { type: 'bondStackedFocus'; id: string }
+	| { type: 'unbondStackedFocus'; id: string }
 	| { type: 'setNuyenKarma'; karma: number }
 	/** Load, fire and unload weapons (see ammo.ts). */
 	| AmmoCommand
@@ -263,7 +271,10 @@ const RECORD_KIND: Record<ListKind, ItemKind> = {
 	echo: 'echo',
 	art: 'art',
 	mentorSpirit: 'mentorSpirit',
-	drug: 'drug'
+	drug: 'drug',
+	aiProgram: 'aiProgram',
+	critterPower: 'critterPower',
+	enhancement: 'enhancement'
 };
 
 /**
@@ -417,6 +428,12 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			};
 			// Metatype limits change; start the attributes over at the new minimums.
 			doc.attributes = {};
+			// Port of Character.IsAI: Depth comes from the metatype's <enableattribute>DEP, and an A.I.
+			// is a character with Depth and no Body.
+			doc.depEnabled = childNodes(childNode(rec.node, 'bonus'), 'enableattribute').some(
+				(e) => textOf(e, 'name')?.toUpperCase() === 'DEP'
+			);
+			doc.ai = doc.depEnabled && numberOf(rec.node, 'bodmax') === 0;
 			break;
 		}
 		case 'setPriority': {
@@ -706,6 +723,8 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			doc.qualities = doc.qualities.filter((q) => q.addedBy !== cmd.id);
 			doc.gear = doc.gear.filter((g) => g.addedBy !== cmd.id);
 			doc.sustained = doc.sustained.filter((x) => x.objectId !== cmd.id);
+			// Port of Gear.DeleteGear: removing a "Stacked Focus" item removes the stack.
+			doc.stackedFoci = doc.stackedFoci.filter((s) => s.gearId !== cmd.id);
 			if (cmd.kind === 'quality') {
 				syncQualityFlags(doc);
 				// The mentor spirit or paragon goes with the quality that chose it.
@@ -769,6 +788,26 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			if (doc.foci.some((f) => f.gearId === g.id)) throw new CommandError(`${g.name} is bonded.`);
 			doc.foci.push({ gearId: g.id, target: String(cmd.target ?? '').slice(0, 200) });
 			g.bonded = true;
+			break;
+		}
+		case 'createStackedFocus':
+			try {
+				createStackedFocus(doc, Array.isArray(cmd.gearIds) ? cmd.gearIds.map(String) : [], {
+					allowHigher: buildSettings(doc, rules).allowHigherStackedFoci,
+					newId: ctx.newId
+				});
+			} catch (e) {
+				if (e instanceof StackError) throw new CommandError(e.message);
+				throw e;
+			}
+			break;
+		case 'bondStackedFocus':
+		case 'unbondStackedFocus': {
+			const s = doc.stackedFoci.find((x) => x.id === cmd.id);
+			if (!s) throw new CommandError('Unknown stacked focus.');
+			const bond = cmd.type === 'bondStackedFocus';
+			if (bond && s.bonded) throw new CommandError('The stacked focus is bonded.');
+			s.bonded = bond;
 			break;
 		}
 		case 'unbondFocus': {
@@ -1282,6 +1321,31 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 			art.techniques.push({ ...base });
 			return;
 		}
+		case 'enhancement': {
+			// Port of Enhancement.cs: an adept power enhancement belongs to an initiation grade, like a
+			// metamagic art, and costs nothing beyond the grade.
+			const grade = doc.initiationGrades.find((g) => g.id === cmd.parentId && !g.technomancer);
+			if (!grade) throw new CommandError('Pick the initiation grade to add it to.');
+			doc.enhancements.push({ ...base, grade: grade.grade });
+			return;
+		}
+		case 'aiProgram':
+			// Port of AIProgram.cs: A.I.s run programs of their own (programs.xml).
+			if (!doc.ai) throw new CommandError('Only an A.I. has programs of its own.');
+			if (doc.aiPrograms.some((p) => p.name === rec.name && (p.extra ?? '') === (base.extra ?? '')))
+				throw new CommandError(`${rec.name} is already installed.`);
+			doc.aiPrograms.push({ ...base, category: textOf(node, 'category'), free: false });
+			return;
+		case 'critterPower':
+			// Port of CritterPower.cs: Create. Rated powers keep the rating chosen.
+			doc.critterPowers.push({
+				...base,
+				category: textOf(node, 'category'),
+				rating: textOf(node, 'rating') !== undefined || cmd.rating ? (cmd.rating ?? 1) : 0,
+				free: false,
+				grade: 0
+			});
+			return;
 		case 'art': {
 			// Port of CharacterCareer.tsMetamagicAddArt_Click: arts belong to an initiation grade and
 			// cost nothing.

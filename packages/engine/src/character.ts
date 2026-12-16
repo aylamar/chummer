@@ -343,7 +343,11 @@ export const power = z.object({
 });
 
 export const complexForm = z.object({ ...itemFields, grade: int.default(0) });
-export const aiProgram = z.object({ ...itemFields });
+export const aiProgram = z.object({
+	...itemFields,
+	/** Granted (by the metatype or an item): costs no karma. */
+	free: z.boolean().default(false)
+});
 export const critterPower = z.object({
 	...itemFields,
 	rating: int.default(0),
@@ -458,9 +462,13 @@ export const focus = z.object({
 
 export const stackedFocus = z.object({
 	id: str,
+	/** The "Stacked Focus" gear item that stands for the stack in the gear list. */
 	gearId: str,
 	bonded: z.boolean().default(false),
-	gearIds: z.array(str).default([])
+	/** Ids of the stacked foci (as Chummer saves them). */
+	gearIds: z.array(str).default([]),
+	/** The stacked foci themselves: stacking takes them out of the gear list. */
+	gear: z.array(gear).default([])
 });
 
 export const tradition = z.object({

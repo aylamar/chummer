@@ -634,7 +634,12 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 		),
 		box(
 			'aiprograms',
-			doc.aiPrograms.map((a) => item('aiprogram', 'aiProgram', a, []))
+			doc.aiPrograms.map((a) =>
+				item('aiprogram', 'aiProgram', a, [
+					el('candelete', !a.free),
+					el('isadvancedprogram', a.category === 'Advanced Programs')
+				])
+			)
 		),
 		box(
 			'critterpowers',
@@ -716,10 +721,12 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 					el('guid', f.id),
 					el('gearid', f.gearId),
 					el('bonded', f.bonded),
-					box(
-						'gears',
-						f.gearIds.map((g) => box('gear', [el('guid', g)]))
-					)
+					f.gear.length
+						? gears(f.gear)
+						: box(
+								'gears',
+								f.gearIds.map((g) => box('gear', [el('guid', g)]))
+							)
 				])
 			)
 		),

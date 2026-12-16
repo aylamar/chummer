@@ -149,4 +149,45 @@ describe.skipIf(!haveCharacters)('spirits and foci in the builder', () => {
 		doc = applyCommands(doc, [{ type: 'removeItem', kind: 'gear', id: focus.id }], ctx);
 		expect(doc.foci).toEqual([]);
 	});
+
+	it('stacks foci, bonds the stack for the sum of their karma, and applies them', () => {
+		let doc = mage([
+			{ type: 'addItem', kind: 'gear', name: 'Power Focus', rating: 2 },
+			{ type: 'addItem', kind: 'gear', name: 'Masking Focus', rating: 3 },
+			{ type: 'addItem', kind: 'gear', name: 'Power Focus', rating: 5 }
+		]);
+		const [power, masking, big] = doc.gear;
+		const nuyenBefore = check(doc).pools.nuyen.used;
+		const stack = (ids: string[]) =>
+			applyCommands(doc, [{ type: 'createStackedFocus', gearIds: ids }], ctx);
+		expect(() => stack([power!.id])).toThrow('A stacked focus needs at least two foci.');
+		expect(() => stack([power!.id, big!.id])).toThrow('may not pass 6');
+		expect(() => stack([power!.id, 'nope'])).toThrow(CommandError);
+		doc = stack([power!.id, masking!.id]);
+		expect(doc.gear.map((g) => g.name)).toEqual([
+			'Power Focus',
+			'Stacked Focus: Power Focus, Masking Focus'
+		]);
+		expect(doc.stackedFoci[0]!.gear.map((g) => g.rating)).toEqual([2, 3]);
+		// The foci still cost what they did.
+		expect(check(doc).pools.nuyen.used).toBe(nuyenBefore);
+		const id = doc.stackedFoci[0]!.id;
+		const before = collectImprovements(doc, rules).improvements.length;
+		doc = applyCommands(doc, [{ type: 'bondStackedFocus', id }], ctx);
+		// Power Focus 2 x 6 + Masking Focus 3 x 3.
+		expect(check(doc).karmaSpent).toContainEqual({ label: 'Foci', karma: 21 });
+		const imps = collectImprovements(doc, rules).improvements;
+		expect(imps.length).toBeGreaterThan(before);
+		expect(imps.some((i) => i.source === 'StackedFocus' && i.sourceName === id)).toBe(true);
+		expect(() => applyCommands(doc, [{ type: 'bondStackedFocus', id }], ctx)).toThrow(CommandError);
+		expect(
+			applyCommands(doc, [{ type: 'unbondStackedFocus', id }], ctx).stackedFoci[0]!.bonded
+		).toBe(false);
+		doc = applyCommands(
+			doc,
+			[{ type: 'removeItem', kind: 'gear', id: doc.stackedFoci[0]!.gearId }],
+			ctx
+		);
+		expect(doc.stackedFoci).toEqual([]);
+	});
 });

@@ -136,6 +136,12 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 		for (const a of w.accessories)
 			if (a.equipped) run('accessory', 'WeaponAccessory', a, a.rating || 1, a.wirelessOn);
 	for (const g of doc.gear) gear(g);
+	// Port of Gear.ReaddImprovements: a bonded stacked focus applies its foci while its item is
+	// equipped.
+	for (const s of doc.stackedFoci) {
+		if (!s.bonded || !doc.gear.find((g) => g.id === s.gearId)?.equipped) continue;
+		for (const g of s.gear) run('gear', 'StackedFocus', { ...g, id: s.id }, g.rating || 1);
+	}
 	// Port of Character.InitiateGrade and SubmersionGrade setters: each grade raises the MAG (and
 	// MAGAdept) or RES maximum by one.
 	const grade = (techno: boolean) =>

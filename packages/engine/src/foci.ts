@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Bonding foci and binding spirits at creation: their karma.
 import { standardRound } from '@chummer/expr';
-import type { Character, Gear } from './character.ts';
+import { gear as gearSchema, type Character, type Gear } from './character.ts';
 import type { Improvement } from './improvement.ts';
 
 /** Settings key of each focus type's karma multiplier (CharacterSettings.Karma...Focus). */
@@ -90,4 +90,61 @@ export function spiritKarma(
 		else spirits += services + (s.fettered ? s.force * k.spiritFettering : 0);
 	}
 	return { spirits, sprites };
+}
+
+export class StackError extends Error {}
+
+/**
+ * Stack two or more unbonded foci into one. Port of CharacterCreate.cmdCreateStackedFocus_Click:
+ * the foci leave the gear list for the stack, a "Stacked Focus" gear item stands in for them, and
+ * their combined Force may not pass 6 unless AllowHigherStackedFoci is on.
+ */
+export function createStackedFocus(
+	doc: Character,
+	gearIds: readonly string[],
+	opts: { allowHigher: boolean; newId: () => string }
+): void {
+	const ids = [...new Set(gearIds)];
+	const picked = ids.map((id) => doc.gear.find((g) => g.id === id));
+	if (picked.some((g) => !g || (g.category !== 'Foci' && g.category !== 'Metamagic Foci')))
+		throw new StackError('Only foci in the gear list can be stacked.');
+	const foci = picked as Gear[];
+	if (foci.some((g) => g.bonded)) throw new StackError('Bonded foci cannot be stacked.');
+	if (foci.length < 2) throw new StackError('A stacked focus needs at least two foci.');
+	const force = foci.reduce((n, g) => n + g.rating, 0);
+	if (!opts.allowHigher && force > 6)
+		throw new StackError(`The foci's combined Force (${force}) may not pass 6.`);
+	const stackGear = gearSchema.parse({
+		id: opts.newId(),
+		sourceId: '',
+		name: `Stacked Focus: ${foci.map((g) => (g.extra ? `${g.name} (${g.extra})` : g.name)).join(', ')}`,
+		category: 'Stacked Focus',
+		source: 'SR5',
+		page: '1'
+	});
+	doc.gear = doc.gear.filter((g) => !ids.includes(g.id));
+	doc.gear.push(stackGear);
+	doc.stackedFoci.push({
+		id: opts.newId(),
+		gearId: stackGear.id,
+		bonded: false,
+		gearIds: foci.map((g) => g.id),
+		gear: foci.map((g) => ({ ...g, bonded: true }))
+	});
+}
+
+/** Port of StackedFocus.TotalForce. */
+export const stackedFocusForce = (s: Character['stackedFoci'][number]) =>
+	s.gear.reduce((n, g) => n + g.rating, 0);
+
+/**
+ * Karma to bond a stacked focus. Port of StackedFocus.BindingCost: each focus's Force times its
+ * type's multiplier, with the focus binding improvements.
+ */
+export function stackedFocusBindingKarma(
+	s: Character['stackedFoci'][number],
+	multipliers: Record<string, number>,
+	improvements: readonly Improvement[] = []
+): number {
+	return s.gear.reduce((n, g) => n + focusBindingKarma(g, multipliers, improvements), 0);
 }

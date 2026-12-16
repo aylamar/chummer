@@ -4,7 +4,13 @@
 // Port of the creation totals in Chummer/Forms/Character Forms/CharacterCreate.cs (CalculateBP and
 // friends) and the costs in Chummer/Backend/Character Settings/CharacterSettings.cs.
 import { drugStats } from './drugs.ts';
-import { evaluate, needsEvaluation, parseAvailability, processFixedValues } from '@chummer/expr';
+import {
+	evaluate,
+	needsEvaluation,
+	parseAvailability,
+	processFixedValues,
+	standardRound
+} from '@chummer/expr';
 import {
 	childNode,
 	childNodes,
@@ -18,7 +24,13 @@ import type { Character, Cyberware, Gear, Weapon } from './character.ts';
 import { valueOf, type Improvement } from './improvement.ts';
 import { lifeModuleNode } from './lifemodules.ts';
 import { overCapacity } from './capacity.ts';
-import { allGear, FOCUS_KARMA_KEYS, focusBindingKarma, spiritKarma } from './foci.ts';
+import {
+	allGear,
+	FOCUS_KARMA_KEYS,
+	focusBindingKarma,
+	spiritKarma,
+	stackedFocusBindingKarma
+} from './foci.ts';
 import type { Sheet } from './sheet.ts';
 import { roundAwayFromZero } from './essence.ts';
 import { lifestyleMonthlyCost } from './lifestyles.ts';
@@ -52,6 +64,11 @@ export interface KarmaCosts {
 	technique: number;
 	metamagic: number;
 	mysticAdeptPowerPoint: number;
+	/** Character.AIProgramKarmaCost and AIAdvancedProgramKarmaCost before improvements. */
+	newAIProgram: number;
+	newAIAdvancedProgram: number;
+	/** KarmaEnhancement: an adept power enhancement learned in play. */
+	enhancement: number;
 	/** Per point of Connection plus Loyalty of an enemy, when enemies are tracked. */
 	enemy: number;
 	/** Per point of Force to bond a focus, by focus type. */
@@ -79,6 +96,8 @@ export interface BuildSettings {
 	moreLethalGameplay: boolean;
 	unarmedImprovementsApplyToWeapons: boolean;
 	restrictRecoil: boolean;
+	/** AllowHigherStackedFoci: stacks may pass Force 6. */
+	allowHigherStackedFoci: boolean;
 	/** Dice lost for each spell the character sustains (DicePenaltySustaining). */
 	dicePenaltySustaining: number;
 	/** Enemy karma counts against the negative quality limit (EnemyKarmaQualityLimit). */
@@ -119,6 +138,9 @@ const DEFAULT_KARMA: KarmaCosts = {
 	technique: 5,
 	metamagic: 15,
 	mysticAdeptPowerPoint: 5,
+	newAIProgram: 5,
+	newAIAdvancedProgram: 8,
+	enhancement: 2,
 	enemy: 1,
 	foci: {}
 };
@@ -158,6 +180,7 @@ export function buildSettings(doc: Character, rules: RulesIndex): BuildSettings 
 		moreLethalGameplay: textOf(n, 'morelethalgameplay') === 'True',
 		unarmedImprovementsApplyToWeapons: textOf(n, 'unarmedimprovementsapplytoweapons') === 'True',
 		restrictRecoil: textOf(n, 'restrictrecoil') !== 'False',
+		allowHigherStackedFoci: textOf(n, 'allowhigherstackedfoci') === 'True',
 		dicePenaltySustaining: Number(textOf(n, 'dicepenaltysustaining') ?? 2) || 0,
 		enemyKarmaQualityLimit: textOf(n, 'enemykarmaqualitylimit') !== 'False',
 		priorityTable: textOf(n, 'prioritytable') ?? 'Standard',
@@ -192,6 +215,9 @@ export function buildSettings(doc: Character, rules: RulesIndex): BuildSettings 
 			technique: kc('karmatechnique', DEFAULT_KARMA.technique),
 			metamagic: kc('karmametamagic', DEFAULT_KARMA.metamagic),
 			mysticAdeptPowerPoint: kc('karmamysadpp', DEFAULT_KARMA.mysticAdeptPowerPoint),
+			newAIProgram: kc('karmanewaiprogram', DEFAULT_KARMA.newAIProgram),
+			newAIAdvancedProgram: kc('karmanewaiadvancedprogram', DEFAULT_KARMA.newAIAdvancedProgram),
+			enhancement: kc('karmaenhancement', DEFAULT_KARMA.enhancement),
 			enemy: kc('karmaenemy', DEFAULT_KARMA.enemy),
 			foci: Object.fromEntries(
 				Object.entries(FOCUS_KARMA_KEYS).map(([name, key]) => [name, kc(key, 1)])
@@ -684,6 +710,36 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 				return n + (cost ? num(cost) : 7) + Math.max(m.techniques.length - 1, 0) * k.technique;
 			}, 0)
 	);
+	// A.I. programs past the free ones the priority gives (advanced slots take ordinary programs
+	// too), then critter powers. Port of CharacterCreate.CalculateBP.
+	{
+		const paid = doc.aiPrograms.filter((p) => !p.free);
+		const advanced = (p: (typeof paid)[number]) =>
+			(p.category ?? textOf(record('aiProgram', p), 'category')) === 'Advanced Programs';
+		let normalUsed = paid.filter((p) => !advanced(p)).length;
+		const advancedUsed = paid.length - normalUsed;
+		const normalLimit = priority ? numberOf(talent, 'ainormalprogramlimit') : 0;
+		const advancedLimit = priority ? numberOf(talent, 'aiadvancedprogramlimit') : 0;
+		if (normalUsed > normalLimit && advancedUsed < advancedLimit)
+			normalUsed -= Math.min(normalUsed - normalLimit, advancedLimit - advancedUsed);
+		const one = (category: string) =>
+			aiProgramKarma(
+				{ id: '', sourceId: '', name: '', category, free: false },
+				rules,
+				k,
+				ctx.improvements
+			);
+		spend(
+			'A.I. programs',
+			Math.max(0, normalUsed - normalLimit) * one('Common Programs') +
+				Math.max(0, advancedUsed - advancedLimit) * one('Advanced Programs')
+		);
+	}
+	// CHUMMER: every critter power's karma counts, granted ones included (they have none).
+	spend(
+		'Critter powers',
+		doc.critterPowers.reduce((n, c) => n + numberOf(record('critterPower', c), 'karma'), 0)
+	);
 	// Initiation: each grade's karma, and KarmaMetamagic for each metamagic or echo after a
 	// grade's first. Port of CharacterCreate.CalculateBP.
 	spend(
@@ -694,7 +750,9 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 				initiationCost(g.grade, g, settings) +
 				k.metamagic * Math.max(doc.metamagics.filter((m) => m.grade === g.grade).length - 1, 0),
 			0
-		)
+		) +
+			// CHUMMER: creation charges 2 karma an enhancement, whatever KarmaEnhancement says.
+			doc.enhancements.length * 2
 	);
 	// Foci and spirits. Port of CharacterCreate.CalculateBP.
 	const gearById = new Map(allGear(doc).map((g) => [g.id, g]));
@@ -703,7 +761,10 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 		doc.foci.reduce((n, f) => {
 			const g = gearById.get(f.gearId);
 			return n + (g ? focusBindingKarma(g, k.foci, ctx.improvements) : 0);
-		}, 0)
+		}, 0) +
+			doc.stackedFoci
+				.filter((s) => s.bonded)
+				.reduce((n, s) => n + stackedFocusBindingKarma(s, k.foci, ctx.improvements), 0)
 	);
 	const spiritCost = spiritKarma(doc, k);
 	spend('Spirits', spiritCost.spirits);
@@ -895,6 +956,32 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 }
 
 /**
+ * Karma for an A.I. program: Character.AIProgramKarmaCost, or AIAdvancedProgramKarmaCost for
+ * "Advanced Programs", with the NewAIProgramKarmaCost improvements and their multipliers.
+ * Programs an item or the metatype grants (no karma) are free.
+ */
+export function aiProgramKarma(
+	p: Character['aiPrograms'][number],
+	rules: RulesIndex,
+	k: Pick<BuildSettings['karma'], 'newAIProgram' | 'newAIAdvancedProgram'>,
+	improvements: readonly Improvement[] = []
+): number {
+	if (p.free) return 0;
+	const category =
+		p.category ?? textOf(rules.find('aiProgram', p.sourceId, p.name)?.node, 'category');
+	const advanced = category === 'Advanced Programs';
+	const type = advanced ? 'NewAIAdvancedProgramKarmaCost' : 'NewAIProgramKarmaCost';
+	let cost = advanced ? k.newAIAdvancedProgram : k.newAIProgram;
+	let multiplier = 1;
+	for (const i of improvements) {
+		if (!i.enabled) continue;
+		if (i.type === type) cost += i.value;
+		else if (i.type === `${type}Multiplier`) multiplier *= i.value / 100;
+	}
+	return Math.max(standardRound(cost * multiplier), 0);
+}
+
+/**
  * Nuyen cost of every item the character owns: gear (by <costfor> units), ware times its grade's
  * cost multiplier, weapons and accessories, armor and mods, vehicles and mods, and lifestyle months.
  * Items included in their parent cost nothing.
@@ -957,6 +1044,8 @@ export function nuyenOfItems(
 		for (const c of w.clips ?? []) if (c.ammo) gear(c.ammo);
 	};
 	for (const g of doc.gear) gear(g);
+	// The "Stacked Focus" item costs what its foci cost (cmdCreateStackedFocus_Click).
+	for (const s of doc.stackedFoci) for (const g of s.gear) gear(g);
 	for (const w of doc.cyberware) ware(w);
 	for (const w of doc.weapons) weapon(w);
 	for (const a of doc.armor) {

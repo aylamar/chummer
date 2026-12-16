@@ -3,10 +3,11 @@
 // undo it. Ports the career-mode parts of Chummer/Backend: the UpgradeKarmaCost properties of
 // Attributes/Attribute.Core.cs, Skills/Skill.cs, Skills/KnowledgeSkill.cs and Skills/SkillGroup.cs,
 // Uniques/InitiationGrade.cs: KarmaCost, and the ExpenseLogEntry undo records.
-import { allGear, focusBindingKarma } from './foci.ts';
+import { allGear, focusBindingKarma, stackedFocusBindingKarma } from './foci.ts';
 import type { RulesIndex } from '@chummer/data';
 import { childNode, numberOf, textOf } from '@chummer/data';
 import {
+	aiProgramKarma,
 	buildSettings,
 	initiationCost,
 	nuyenOfItems,
@@ -64,7 +65,18 @@ export type CareerCommand =
 	/** Remove a quality: buying off a negative one costs karma. */
 	| { type: 'removeQuality'; id: string }
 	/** Add a metamagic (or echo) to an initiation (or submersion) grade, given as parentId. */
-	| { type: 'learnMetamagic'; name: string; sourceId?: string; parentId: string; art?: boolean }
+	| {
+			type: 'learnMetamagic';
+			name: string;
+			sourceId?: string;
+			parentId: string;
+			art?: boolean;
+			/** An adept power enhancement instead of a metamagic. */
+			enhancement?: boolean;
+	  }
+	/** Install an A.I. program (karma) or learn a critter power (its karma). */
+	| { type: 'learnAIProgram'; name: string; sourceId?: string; extra?: string }
+	| { type: 'learnCritterPower'; name: string; sourceId?: string; rating?: number; extra?: string }
 	/** Sell an item for a percentage (50 by default) of what it and its contents cost. */
 	| {
 			type: 'sell';
@@ -78,6 +90,7 @@ export type CareerCommand =
 	| { type: 'payLifestyle'; id: string }
 	| { type: 'initiate'; group?: boolean; ordeal?: boolean; schooling?: boolean }
 	| { type: 'bondFocus'; gearId: string }
+	| { type: 'bondStackedFocus'; id: string }
 	| { type: 'undoExpense'; index: number };
 
 /** Edit commands that cost nothing and may be used in career mode as they are. */
@@ -95,6 +108,8 @@ export const FREE_CAREER_COMMANDS = [
 	'updateSpirit',
 	'removeSpirit',
 	'unbondFocus',
+	'createStackedFocus',
+	'unbondStackedFocus',
 	'setReputation',
 	'addLocation',
 	'removeLocation',
@@ -296,6 +311,10 @@ const UNDO_KIND: Record<string, Extract<Command, { type: 'removeItem' }>['kind']
 	AddMartialArtTechnique: 'technique',
 	AddQuality: 'quality',
 	AddMetamagic: 'metamagic',
+	AddAIProgram: 'aiProgram',
+	AddAIAdvancedProgram: 'aiProgram',
+	AddCritterPower: 'critterPower',
+	AddEnhancement: 'enhancement',
 	AddDrug: 'drug'
 };
 
@@ -534,6 +553,45 @@ export function applyCareerCommand(
 			});
 			return next;
 		}
+		case 'learnAIProgram':
+		case 'learnCritterPower': {
+			// Port of CharacterCareer's A.I. program and critter power buttons: KarmaNewAIProgram (or
+			// the advanced one), or the power's own karma.
+			const ai = career.type === 'learnAIProgram';
+			const ids: string[] = [];
+			const next = applyCommand(
+				doc,
+				{
+					type: 'addItem',
+					kind: ai ? 'aiProgram' : 'critterPower',
+					name: career.name,
+					sourceId: career.sourceId,
+					...(career.extra ? { extra: career.extra } : {}),
+					...(!ai && career.rating ? { rating: career.rating } : {})
+				},
+				{ ...ctx, newId: () => (ids[ids.length] = ctx.newId()) }
+			);
+			const k = buildSettings(doc, rules).karma;
+			if (ai) {
+				const p = next.aiPrograms.find((x) => x.id === ids[0])!;
+				const advanced = p.category === 'Advanced Programs';
+				spend(next, ctx, {
+					type: 'Karma',
+					cost: aiProgramKarma(p, rules, k, collectImprovements(doc, rules).improvements),
+					reason: `${advanced ? 'Advanced program' : 'A.I. program'} ${p.name}`,
+					undo: { kind: advanced ? 'AddAIAdvancedProgram' : 'AddAIProgram', objectId: p.id }
+				});
+			} else {
+				const c = next.critterPowers.find((x) => x.id === ids[0])!;
+				spend(next, ctx, {
+					type: 'Karma',
+					cost: numberOf(rules.find('critterPower', c.sourceId, c.name)?.node, 'karma'),
+					reason: `Critter power ${c.name}`,
+					undo: { kind: 'AddCritterPower', objectId: c.id }
+				});
+			}
+			return next;
+		}
 		case 'takeQuality': {
 			const rec = rules.find('quality', career.sourceId ?? '', career.name);
 			const node = rec?.node;
@@ -609,13 +667,29 @@ export function applyCareerCommand(
 				doc,
 				{
 					type: 'addItem',
-					kind: career.art ? 'art' : grade?.technomancer ? 'echo' : 'metamagic',
+					kind: career.art
+						? 'art'
+						: career.enhancement
+							? 'enhancement'
+							: grade?.technomancer
+								? 'echo'
+								: 'metamagic',
 					name: career.name,
 					sourceId: career.sourceId,
 					parentId: career.parentId
 				},
 				{ ...ctx, newId: () => (ids[ids.length] = ctx.newId()) }
 			);
+			// Port of CharacterCareer.tsMetamagicAddEnhancement_Click: KarmaEnhancement each.
+			const e = next.enhancements.find((x) => x.id === ids[0]);
+			if (e)
+				spend(next, ctx, {
+					type: 'Karma',
+					cost: buildSettings(doc, rules).karma.enhancement,
+					reason: `Enhancement ${e.name}`,
+					// CHUMMER: Chummer files the undo as AddSpell.
+					undo: { kind: 'AddEnhancement', objectId: e.id }
+				});
 			const m = next.metamagics.find((x) => x.id === ids[0]);
 			if (m?.paidWithKarma)
 				spend(next, ctx, {
@@ -746,6 +820,22 @@ export function applyCareerCommand(
 			});
 			return doc;
 		}
+		case 'bondStackedFocus': {
+			// Port of CharacterCareer's stacked focus bonding: StackedFocus.BindingCost in karma.
+			const next = applyCommand(doc, { type: 'bondStackedFocus', id: career.id }, ctx);
+			const s = next.stackedFoci.find((x) => x.id === career.id)!;
+			spend(next, ctx, {
+				type: 'Karma',
+				cost: stackedFocusBindingKarma(
+					s,
+					buildSettings(doc, rules).karma.foci,
+					collectImprovements(next, rules).improvements
+				),
+				reason: `Bond ${next.gear.find((g) => g.id === s.gearId)?.name ?? 'stacked focus'}`,
+				undo: { kind: 'BindStackedFocus', objectId: s.id }
+			});
+			return next;
+		}
 		case 'bondFocus': {
 			// Port of CharacterCareer's focus bonding: the binding karma becomes a BindFocus expense.
 			const next = applyCommand(doc, { type: 'bondFocus', gearId: career.gearId }, ctx);
@@ -793,6 +883,11 @@ export function applyCareerCommand(
 					const g = doc.skillGroups.find((x) => x.name === objectId);
 					if (!g?.karma) throw cannot();
 					g.karma -= 1;
+					break;
+				}
+				case 'BindStackedFocus': {
+					if (!doc.stackedFoci.some((s) => s.id === objectId && s.bonded)) throw cannot();
+					doc = applyCommand(doc, { type: 'unbondStackedFocus', id: objectId }, ctx);
 					break;
 				}
 				case 'BindFocus': {
