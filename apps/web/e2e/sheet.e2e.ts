@@ -86,3 +86,20 @@ test('tap damage boxes, then share the sheet read-only', async ({ page, browser 
 	await guest.close();
 	await logout(page);
 });
+
+test('roll a skill pool with the dice roller', async ({ page }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	await importOne(page, 'Gentle Earthquake.chum5');
+	await page.getByRole('tab', { name: 'Skills' }).click();
+	const row = page.getByRole('tabpanel').locator('details').first();
+	await row.locator('summary').click();
+	const roll = row.getByRole('button', { name: /^Roll \d+ dice$/ });
+	const pool = Number((await roll.textContent())!.match(/\d+/)![0]);
+	await roll.click();
+	const roller = page.getByTestId('dice-roller');
+	await expect(roller.getByLabel('Dice')).toHaveValue(String(pool));
+	await roller.getByLabel('Threshold').fill('1');
+	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	await expect(roller.getByTestId('dice-result')).toHaveText(/^(Success|Failure): /);
+	expect(await roller.getByRole('list', { name: 'Dice' }).getByRole('listitem').count()).toBe(pool);
+});

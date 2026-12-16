@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
+	import { gremlinsRating } from '@chummer/engine';
+	import DiceRoller from '#lib/components/sheet/dice-roller.svelte';
+	import { setDiceRoller } from '#lib/components/sheet/dice-context.ts';
 	import SheetView from '#lib/components/sheet/sheet-view.svelte';
 	import { Button, Card } from '#lib/components/ui/index.ts';
 	import type { PageProps } from './$types';
@@ -10,6 +13,15 @@
 	const s = $derived(data.sheet);
 	const shareUrl = (token: string) => `${page.url.origin}/share/${token}`;
 	let copied = $state('');
+	let rolling = $state(false);
+	let rollDice = $state(1);
+	let rollLabel = $state('');
+	const openRoller = (dice: number, label: string) => {
+		rollDice = dice;
+		rollLabel = label;
+		rolling = true;
+	};
+	setDiceRoller(openRoller);
 	async function copy(token: string) {
 		await navigator.clipboard?.writeText(shareUrl(token));
 		copied = token;
@@ -42,6 +54,9 @@
 			>
 				Export .chum5
 			</Button>
+			<Button variant="outline" type="button" onclick={() => openRoller(rollDice, '')}>
+				Roll dice
+			</Button>
 			{#if data.imported}
 				<Button variant="outline" href="/characters/{c.id}/import">
 					Import report{data.imported.unmatched
@@ -53,6 +68,12 @@
 	</div>
 
 	<SheetView sheet={s} editable />
+	<DiceRoller
+		bind:open={rolling}
+		bind:dice={rollDice}
+		label={rollLabel}
+		gremlins={gremlinsRating(s)}
+	/>
 
 	<details class="rounded-xl border bg-card p-4">
 		<summary class="cursor-pointer font-medium">Share and manage</summary>

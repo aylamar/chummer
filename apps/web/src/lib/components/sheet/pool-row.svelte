@@ -2,6 +2,7 @@
 <script lang="ts">
 	import type { PoolPart } from '@chummer/engine';
 	import type { Snippet } from 'svelte';
+	import { getDiceRoller } from './dice-context.ts';
 
 	let {
 		name,
@@ -16,6 +17,7 @@
 		detail?: string;
 		children?: Snippet;
 	} = $props();
+	const roll = getDiceRoller();
 </script>
 
 <details class="group border-b last:border-b-0">
@@ -44,5 +46,14 @@
 			</ul>
 		{/if}
 		{@render children?.()}
+		{#if roll && typeof pool === 'number' && pool > 0}
+			<button
+				type="button"
+				class="mt-2 rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-accent"
+				onclick={() => roll(pool, name)}
+			>
+				Roll {pool} dice
+			</button>
+		{/if}
 	</div>
 </details>
