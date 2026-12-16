@@ -569,6 +569,8 @@ export const character = z.object({
 	schemaVersion: z.literal(CHARACTER_SCHEMA_VERSION),
 	/** Character settings (gameplay option), by Chummer settings file or name. */
 	settings: z.string().default('default.xml'),
+	/** House rules: single settings changed from the gameplay option, by HOUSE_RULES key. */
+	houseRules: z.record(z.string(), z.union([z.number(), z.boolean(), z.string()])).default({}),
 	buildMethod: z.enum(BUILD_METHODS),
 	/** Career mode once creation is finished. */
 	created: z.boolean().default(false),

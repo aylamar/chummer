@@ -31,6 +31,7 @@ import { processFilterOperation } from './filter.ts';
 import { innerText } from './bonus.ts';
 import { allGear, createStackedFocus, StackError } from './foci.ts';
 import { buildSettings } from './build.ts';
+import { HouseRuleError, applyHouseRuleCommand, type HouseRuleCommand } from './house-rules.ts';
 import { CalendarError, applyCalendarCommand, type CalendarCommand } from './calendar.ts';
 import { buildSheet, type Sheet } from './sheet.ts';
 import { AmmoError, applyAmmoCommand, type AmmoCommand } from './ammo.ts';
@@ -227,6 +228,7 @@ export type Command =
 	| DrugCommand
 	| LifestyleCommand
 	| CalendarCommand
+	| HouseRuleCommand
 	/** Add or remove a named location that gear, armor, weapons or vehicles can be filed under. */
 	| { type: 'addLocation' | 'removeLocation'; list: LocationList; name: string }
 	/** Manual adjustments to street cred, notoriety and public awareness, and burnt street cred. */
@@ -548,6 +550,16 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 				applyEffectCommand(doc, cmd, ctx);
 			} catch (e) {
 				if (e instanceof EffectError) throw new CommandError(e.message);
+				throw e;
+			}
+			break;
+		case 'setHouseRule':
+		case 'clearHouseRules':
+		case 'setGameplayOption':
+			try {
+				applyHouseRuleCommand(doc, cmd, rules);
+			} catch (e) {
+				if (e instanceof HouseRuleError) throw new CommandError(e.message);
 				throw e;
 			}
 			break;

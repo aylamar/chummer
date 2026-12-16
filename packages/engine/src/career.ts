@@ -129,6 +129,8 @@ export const FREE_CAREER_COMMANDS = [
 	'updateCalendarWeek',
 	'removeCalendarWeek',
 	'changeCalendarStart',
+	'setHouseRule',
+	'clearHouseRules',
 	'setDrugActive',
 	'addCustomImprovement',
 	'updateCustomImprovement',

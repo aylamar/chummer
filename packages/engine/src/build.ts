@@ -4,6 +4,7 @@
 // Port of the creation totals in Chummer/Forms/Character Forms/CharacterCreate.cs (CalculateBP and
 // friends) and the costs in Chummer/Backend/Character Settings/CharacterSettings.cs.
 import { drugStats } from './drugs.ts';
+import { applyHouseRules } from './house-rules.ts';
 import {
 	evaluate,
 	needsEvaluation,
@@ -166,64 +167,74 @@ export function buildSettings(doc: Character, rules: RulesIndex): BuildSettings 
 	const k = childNode(n, 'karmacost');
 	const kc = (key: string, d: number) => numberOf(k, key, d);
 	const buildMethod = (textOf(n, 'buildmethod') as Character['buildMethod']) || doc.buildMethod;
-	return {
-		name: rec?.name.trim() ?? SETTINGS_FOR_METHOD[doc.buildMethod],
-		buildMethod,
-		buildKarma: numberOf(n, 'buildpoints', doc.buildMethod === 'Karma' ? 800 : 25),
-		qualityKarmaLimit: numberOf(n, 'qualitykarmalimit', 25),
-		exceedPositiveQualities: textOf(n, 'exceedpositivequalities') === 'True',
-		exceedPositiveQualitiesCostDoubled: textOf(n, 'exceedpositivequalitiescostdoubled') === 'True',
-		exceedNegativeQualities: textOf(n, 'exceednegativequalities') === 'True',
-		exceedNegativeQualitiesNoBonus: textOf(n, 'exceednegativequalitiesnobonus') === 'True',
-		enableEnemyTracking: textOf(n, 'enableenemytracking') === 'True',
-		useCalculatedPublicAwareness: textOf(n, 'usecalculatedpublicawareness') === 'True',
-		moreLethalGameplay: textOf(n, 'morelethalgameplay') === 'True',
-		unarmedImprovementsApplyToWeapons: textOf(n, 'unarmedimprovementsapplytoweapons') === 'True',
-		restrictRecoil: textOf(n, 'restrictrecoil') !== 'False',
-		allowHigherStackedFoci: textOf(n, 'allowhigherstackedfoci') === 'True',
-		dicePenaltySustaining: Number(textOf(n, 'dicepenaltysustaining') ?? 2) || 0,
-		enemyKarmaQualityLimit: textOf(n, 'enemykarmaqualitylimit') !== 'False',
-		priorityTable: textOf(n, 'prioritytable') ?? 'Standard',
-		sumToTen: numberOf(n, 'sumtoten', 10),
-		availability: numberOf(n, 'availability', 12),
-		nuyenMaxKarma: numberOf(n, 'nuyenmaxbp', 10),
-		bannedGrades: childNodes(childNode(n, 'bannedwaregrades'), 'grade').map((g) => g.t ?? ''),
-		enforceCapacity: textOf(n, 'enforcecapacity') !== 'False',
-		contactPointsExpression: textOf(n, 'contactpointsexpression') ?? '{CHAUnaug} * 3',
-		knowledgePointsExpression:
-			textOf(n, 'knowledgepointsexpression') ?? '({INTUnaug} + {LOGUnaug}) * 2',
-		karma: {
-			attribute: kc('karmaattribute', DEFAULT_KARMA.attribute),
-			quality: kc('karmaquality', DEFAULT_KARMA.quality),
-			specialization: kc('karmaspecialization', DEFAULT_KARMA.specialization),
-			knowledgeSpecialization: kc('karmaknospecialization', DEFAULT_KARMA.knowledgeSpecialization),
-			newKnowledgeSkill: kc('karmanewknowledgeskill', DEFAULT_KARMA.newKnowledgeSkill),
-			newActiveSkill: kc('karmanewactiveskill', DEFAULT_KARMA.newActiveSkill),
-			newSkillGroup: kc('karmanewskillgroup', DEFAULT_KARMA.newSkillGroup),
-			improveKnowledgeSkill: kc('karmaimproveknowledgeskill', DEFAULT_KARMA.improveKnowledgeSkill),
-			improveActiveSkill: kc('karmaimproveactiveskill', DEFAULT_KARMA.improveActiveSkill),
-			improveSkillGroup: kc('karmaimproveskillgroup', DEFAULT_KARMA.improveSkillGroup),
-			spell: kc('karmaspell', DEFAULT_KARMA.spell),
-			newComplexForm: kc('karmanewcomplexform', DEFAULT_KARMA.newComplexForm),
-			contact: kc('karmacontact', DEFAULT_KARMA.contact),
-			nuyenPerKarma: numberOf(n, 'nuyenperbpwftm', DEFAULT_KARMA.nuyenPerKarma),
-			initiation: kc('karmainitiation', DEFAULT_KARMA.initiation),
-			initiationFlat: kc('karmainitiationflat', DEFAULT_KARMA.initiationFlat),
-			carryover: kc('karmacarryover', DEFAULT_KARMA.carryover),
-			spirit: kc('karmaspirit', DEFAULT_KARMA.spirit),
-			spiritFettering: kc('karmaspiritfettering', DEFAULT_KARMA.spiritFettering),
-			technique: kc('karmatechnique', DEFAULT_KARMA.technique),
-			metamagic: kc('karmametamagic', DEFAULT_KARMA.metamagic),
-			mysticAdeptPowerPoint: kc('karmamysadpp', DEFAULT_KARMA.mysticAdeptPowerPoint),
-			newAIProgram: kc('karmanewaiprogram', DEFAULT_KARMA.newAIProgram),
-			newAIAdvancedProgram: kc('karmanewaiadvancedprogram', DEFAULT_KARMA.newAIAdvancedProgram),
-			enhancement: kc('karmaenhancement', DEFAULT_KARMA.enhancement),
-			enemy: kc('karmaenemy', DEFAULT_KARMA.enemy),
-			foci: Object.fromEntries(
-				Object.entries(FOCUS_KARMA_KEYS).map(([name, key]) => [name, kc(key, 1)])
-			)
-		}
-	};
+	return applyHouseRules(stockSettings(), doc.houseRules);
+	function stockSettings(): BuildSettings {
+		return {
+			name: rec?.name.trim() ?? SETTINGS_FOR_METHOD[doc.buildMethod],
+			buildMethod,
+			buildKarma: numberOf(n, 'buildpoints', doc.buildMethod === 'Karma' ? 800 : 25),
+			qualityKarmaLimit: numberOf(n, 'qualitykarmalimit', 25),
+			exceedPositiveQualities: textOf(n, 'exceedpositivequalities') === 'True',
+			exceedPositiveQualitiesCostDoubled:
+				textOf(n, 'exceedpositivequalitiescostdoubled') === 'True',
+			exceedNegativeQualities: textOf(n, 'exceednegativequalities') === 'True',
+			exceedNegativeQualitiesNoBonus: textOf(n, 'exceednegativequalitiesnobonus') === 'True',
+			enableEnemyTracking: textOf(n, 'enableenemytracking') === 'True',
+			useCalculatedPublicAwareness: textOf(n, 'usecalculatedpublicawareness') === 'True',
+			moreLethalGameplay: textOf(n, 'morelethalgameplay') === 'True',
+			unarmedImprovementsApplyToWeapons: textOf(n, 'unarmedimprovementsapplytoweapons') === 'True',
+			restrictRecoil: textOf(n, 'restrictrecoil') !== 'False',
+			allowHigherStackedFoci: textOf(n, 'allowhigherstackedfoci') === 'True',
+			dicePenaltySustaining: Number(textOf(n, 'dicepenaltysustaining') ?? 2) || 0,
+			enemyKarmaQualityLimit: textOf(n, 'enemykarmaqualitylimit') !== 'False',
+			priorityTable: textOf(n, 'prioritytable') ?? 'Standard',
+			sumToTen: numberOf(n, 'sumtoten', 10),
+			availability: numberOf(n, 'availability', 12),
+			nuyenMaxKarma: numberOf(n, 'nuyenmaxbp', 10),
+			bannedGrades: childNodes(childNode(n, 'bannedwaregrades'), 'grade').map((g) => g.t ?? ''),
+			enforceCapacity: textOf(n, 'enforcecapacity') !== 'False',
+			contactPointsExpression: textOf(n, 'contactpointsexpression') ?? '{CHAUnaug} * 3',
+			knowledgePointsExpression:
+				textOf(n, 'knowledgepointsexpression') ?? '({INTUnaug} + {LOGUnaug}) * 2',
+			karma: {
+				attribute: kc('karmaattribute', DEFAULT_KARMA.attribute),
+				quality: kc('karmaquality', DEFAULT_KARMA.quality),
+				specialization: kc('karmaspecialization', DEFAULT_KARMA.specialization),
+				knowledgeSpecialization: kc(
+					'karmaknospecialization',
+					DEFAULT_KARMA.knowledgeSpecialization
+				),
+				newKnowledgeSkill: kc('karmanewknowledgeskill', DEFAULT_KARMA.newKnowledgeSkill),
+				newActiveSkill: kc('karmanewactiveskill', DEFAULT_KARMA.newActiveSkill),
+				newSkillGroup: kc('karmanewskillgroup', DEFAULT_KARMA.newSkillGroup),
+				improveKnowledgeSkill: kc(
+					'karmaimproveknowledgeskill',
+					DEFAULT_KARMA.improveKnowledgeSkill
+				),
+				improveActiveSkill: kc('karmaimproveactiveskill', DEFAULT_KARMA.improveActiveSkill),
+				improveSkillGroup: kc('karmaimproveskillgroup', DEFAULT_KARMA.improveSkillGroup),
+				spell: kc('karmaspell', DEFAULT_KARMA.spell),
+				newComplexForm: kc('karmanewcomplexform', DEFAULT_KARMA.newComplexForm),
+				contact: kc('karmacontact', DEFAULT_KARMA.contact),
+				nuyenPerKarma: numberOf(n, 'nuyenperbpwftm', DEFAULT_KARMA.nuyenPerKarma),
+				initiation: kc('karmainitiation', DEFAULT_KARMA.initiation),
+				initiationFlat: kc('karmainitiationflat', DEFAULT_KARMA.initiationFlat),
+				carryover: kc('karmacarryover', DEFAULT_KARMA.carryover),
+				spirit: kc('karmaspirit', DEFAULT_KARMA.spirit),
+				spiritFettering: kc('karmaspiritfettering', DEFAULT_KARMA.spiritFettering),
+				technique: kc('karmatechnique', DEFAULT_KARMA.technique),
+				metamagic: kc('karmametamagic', DEFAULT_KARMA.metamagic),
+				mysticAdeptPowerPoint: kc('karmamysadpp', DEFAULT_KARMA.mysticAdeptPowerPoint),
+				newAIProgram: kc('karmanewaiprogram', DEFAULT_KARMA.newAIProgram),
+				newAIAdvancedProgram: kc('karmanewaiadvancedprogram', DEFAULT_KARMA.newAIAdvancedProgram),
+				enhancement: kc('karmaenhancement', DEFAULT_KARMA.enhancement),
+				enemy: kc('karmaenemy', DEFAULT_KARMA.enemy),
+				foci: Object.fromEntries(
+					Object.entries(FOCUS_KARMA_KEYS).map(([name, key]) => [name, kc(key, 1)])
+				)
+			}
+		};
+	}
 }
 
 /** Port of InitiationGrade.KarmaCost, with Chummer's default discounts. */

@@ -32,3 +32,4 @@ export * from './vehicles.ts';
 export * from './effects.ts';
 export * from './drugs.ts';
 export * from './calendar.ts';
+export * from './house-rules.ts';
