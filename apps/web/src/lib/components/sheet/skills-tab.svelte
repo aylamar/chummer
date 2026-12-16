@@ -90,5 +90,20 @@
 				{/each}
 			</div>
 		</Section>
+		{#if sheet.critterPowers.length}
+			<Section title="Critter powers" count={sheet.critterPowers.length}>
+				<ul data-testid="critter-powers" class="text-sm">
+					{#each sheet.critterPowers as c (c.id)}
+						<li class="flex justify-between gap-2 py-0.5">
+							<span>
+								{c.name}{c.extra ? ` (${c.extra})` : ''}{c.rating ? ` ${c.rating}` : ''}
+								{#if c.free}<span class="text-muted-foreground"> (free)</span>{/if}
+							</span>
+							<span class="text-muted-foreground">{c.source} {c.page}</span>
+						</li>
+					{/each}
+				</ul>
+			</Section>
+		{/if}
 	</div>
 </div>

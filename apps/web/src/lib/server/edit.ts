@@ -156,7 +156,7 @@ export async function loadForEdit(
 		build: doc.created ? null : checkBuild(doc, { rules, improvements, sheet }),
 		career: careerState(doc, sheet, rules),
 		startingNuyen: nuyenState(doc, rules),
-		spiritOptions: spiritOptions(doc, rules),
+		spiritOptions: spiritOptions(doc, rules, improvements),
 		wareGrades: wareGradeOptions(doc, rules, improvements)
 	};
 }
@@ -240,7 +240,7 @@ export async function editCharacter(
 		build,
 		career: careerState(doc, sheet, rules),
 		startingNuyen: nuyenState(doc, rules),
-		spiritOptions: spiritOptions(doc, rules),
+		spiritOptions: spiritOptions(doc, rules, improvements),
 		wareGrades: wareGradeOptions(doc, rules, improvements)
 	};
 }
