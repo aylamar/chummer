@@ -184,6 +184,16 @@ describe('importChum5', () => {
 		fileName: 'test.chum5'
 	});
 
+	it('reads mugshots, skipping blank ones', () => {
+		const xml = CHARACTER.replace(
+			'</character>',
+			'<mainmugshotindex>2</mainmugshotindex><mugshots><mugshot>iVBO\n Rw==</mugshot>' +
+				'<mugshot /><mugshot>R0lGOA==</mugshot></mugshots></character>'
+		);
+		expect(importChum5(xml).mugshots).toEqual({ images: ['iVBORw==', 'R0lGOA=='], main: 1 });
+		expect(importChum5(CHARACTER).mugshots).toEqual({ images: [], main: -1 });
+	});
+
 	it('reads identity, metatype, priorities and attributes', () => {
 		expect(c.identity).toMatchObject({ name: 'Rook Tester', alias: 'Rook', primaryArm: 'Right' });
 		expect(c.metatype).toEqual({

@@ -77,9 +77,11 @@ describe.skipIf(!have)('exportChum5', () => {
 			improvements: first.savedImprovements,
 			karma: 12,
 			nuyen: 3456.5,
-			newId
+			newId,
+			mugshots: first.mugshots
 		});
 		const again = importChum5(xml, { rules, newId });
+		expect(again.mugshots).toEqual(first.mugshots);
 		expect(again.report.appVersion).toBe('5.255.949');
 		expect(again.report.warnings.filter((w) => w.startsWith('Read '))).toEqual([]);
 		// Traditions saved without a drain get the tradition's own drain written for Chummer.

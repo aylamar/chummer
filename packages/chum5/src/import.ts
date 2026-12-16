@@ -49,6 +49,11 @@ export interface ImportResult {
 	report: ImportReport;
 	/** The decompressed XML text. */
 	xml: string;
+	/**
+	 * Portraits (mugshots) as base64 images, and the main one's index or -1. Kept out of the
+	 * character document: the app stores images on their own.
+	 */
+	mugshots: { images: string[]; main: number };
 }
 
 export interface ImportOptions {
@@ -258,7 +263,20 @@ export function importChum5(input: Uint8Array | string, opts: ImportOptions = {}
 	for (const [k, n] of Object.entries(expected))
 		if (report.counts[k] !== n)
 			warnings.push(`Read ${report.counts[k]} of ${n} ${k}; please report this file`);
-	return { character, savedImprovements: saved, report, xml };
+	return { character, savedImprovements: saved, report, xml, mugshots: mugshotsOf(root) };
+}
+
+/** Port of Character.LoadMugshots: mugshots/mugshot and mainmugshotindex. */
+function mugshotsOf(root: Node): { images: string[]; main: number } {
+	const all = list(root, 'mugshots', 'mugshot').map((m) => (m.t ?? '').replace(/\s+/g, ''));
+	const images = all.filter((m) => m.length > 0);
+	const index = Number(text(root, 'mainmugshotindex') ?? -1);
+	// Blank mugshots are dropped, so the main index moves down past them.
+	const main =
+		Number.isInteger(index) && index >= 0 && index < all.length && all[index]
+			? all.slice(0, index).filter((m) => m.length > 0).length
+			: -1;
+	return { images, main };
 }
 
 function findAny(rules: RulesIndex, file: string, nameOrId: string) {

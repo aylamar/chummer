@@ -27,6 +27,8 @@ export interface ExportOptions {
 	nuyen: number;
 	/** Ids for locations and other things the document keeps by name. */
 	newId?: () => string;
+	/** Portraits as base64 images, and the main one's index or -1 (Character.SaveMugshots). */
+	mugshots?: { images: readonly string[]; main: number };
 }
 
 interface El {
@@ -544,6 +546,11 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 		el('concept', id.concept),
 		el('notes', id.notes),
 		el('gamenotes', id.gameNotes),
+		el('mainmugshotindex', opts.mugshots?.images.length ? opts.mugshots.main : -1),
+		box(
+			'mugshots',
+			(opts.mugshots?.images ?? []).map((m) => el('mugshot', m))
+		),
 		el('primaryarm', id.primaryArm),
 		...(p
 			? [
