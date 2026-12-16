@@ -238,6 +238,17 @@ test('a life module that asks for choices', async ({ page }) => {
 	await expect(page.getByTestId('life-modules')).toContainText('Celebrity');
 	await tab(page, 'Attributes');
 	await expect(page.getByTestId('attribute-editor')).toContainText(/LOG\s*2 of/);
+
+	// The story builder writes a background from the modules.
+	await tab(page, 'Basics');
+	const builder = page.getByTestId('story-builder');
+	await builder.getByRole('button', { name: 'Write a story from the life modules' }).click();
+	const story = builder.locator('p');
+	await expect(story).toContainText('Star');
+	await expect(story).not.toContainText('$');
+	const text = await story.innerText();
+	await builder.getByRole('button', { name: 'Use as background' }).click();
+	await expect(page.getByLabel('Background')).toHaveValue(text);
 });
 
 test('a mentor spirit with a bonus choice', async ({ page }) => {
