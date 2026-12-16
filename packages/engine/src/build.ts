@@ -75,6 +75,9 @@ export interface BuildSettings {
 	enableEnemyTracking: boolean;
 	/** Public awareness adds (street cred + notoriety) / 3. */
 	useCalculatedPublicAwareness: boolean;
+	moreLethalGameplay: boolean;
+	unarmedImprovementsApplyToWeapons: boolean;
+	restrictRecoil: boolean;
 	/** Enemy karma counts against the negative quality limit (EnemyKarmaQualityLimit). */
 	enemyKarmaQualityLimit: boolean;
 	priorityTable: string;
@@ -149,6 +152,9 @@ export function buildSettings(doc: Character, rules: RulesIndex): BuildSettings 
 		exceedNegativeQualitiesNoBonus: textOf(n, 'exceednegativequalitiesnobonus') === 'True',
 		enableEnemyTracking: textOf(n, 'enableenemytracking') === 'True',
 		useCalculatedPublicAwareness: textOf(n, 'usecalculatedpublicawareness') === 'True',
+		moreLethalGameplay: textOf(n, 'morelethalgameplay') === 'True',
+		unarmedImprovementsApplyToWeapons: textOf(n, 'unarmedimprovementsapplytoweapons') === 'True',
+		restrictRecoil: textOf(n, 'restrictrecoil') !== 'False',
 		enemyKarmaQualityLimit: textOf(n, 'enemykarmaqualitylimit') !== 'False',
 		priorityTable: textOf(n, 'prioritytable') ?? 'Standard',
 		sumToTen: numberOf(n, 'sumtoten', 10),
@@ -915,6 +921,8 @@ export function nuyenOfItems(
 		if (!w.includedInParent) nuyen += cost('weapon', w, 0);
 		for (const a of w.accessories) if (!a.includedInParent) nuyen += cost('accessory', a, a.rating);
 		for (const u of w.underbarrel) weapon(u);
+		// Loaded rounds are still the character's ammunition.
+		for (const c of w.clips ?? []) if (c.ammo) gear(c.ammo);
 	};
 	for (const g of doc.gear) gear(g);
 	for (const w of doc.cyberware) ware(w);

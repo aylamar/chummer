@@ -5,6 +5,7 @@
 import { armorCapacityRemaining } from './capacity.ts';
 import { valueToDec } from './bonus.ts';
 import { buildSettings } from './build.ts';
+import { weaponStats, type WeaponRanges } from './weapons.ts';
 import { lifestyleMonthlyCost } from './lifestyles.ts';
 import { evaluate, needsEvaluation, processFixedValues } from '@chummer/expr';
 import {
@@ -129,6 +130,16 @@ export interface SheetWeapon extends SheetItem {
 	rc: string;
 	accuracy: string;
 	ammo: string;
+	/** Firing modes in Chummer's order. */
+	modes: string[];
+	/** Rounds per clip, and whether the weapon needs ammunition at all. */
+	capacity: number;
+	requireAmmo: boolean;
+	/** Each clip's rounds left and loaded ammunition. */
+	clips: { rounds: number; ammo?: string }[];
+	activeClip: number;
+	ranges?: WeaponRanges;
+	alternateRanges?: WeaponRanges;
 	reach: number;
 	skill: string;
 	pool: number;
@@ -758,6 +769,16 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	});
 
 	// Weapons.
+	const ruleSettings = buildSettings(doc, rules);
+	const weaponSettings = {
+		moreLethalGameplay: ruleSettings.moreLethalGameplay,
+		unarmedImprovementsApplyToWeapons: ruleSettings.unarmedImprovementsApplyToWeapons,
+		restrictRecoil: ruleSettings.restrictRecoil
+	};
+	const rangeRecords = (rules.bundle.files['ranges.xml']?.ranges ?? []).map((r) => ({
+		name: r.name,
+		node: r.node
+	}));
 	const toWeapon = (w: Weapon): SheetWeapon => {
 		const node = record('weapon', w);
 		const category = w.category ?? textOf(node, 'category') ?? '';
@@ -798,26 +819,60 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 					? valueOf(list, 'WeaponSpecificDice', { ...o, improvedName: w.name }).value
 					: 0)
 		);
-		const strength = (a: string) => attrTotal(a);
+		const clip = w.clips[w.activeClip];
+		const stats = weaponStats({
+			name: w.name,
+			category,
+			skill: useSkill ?? skill,
+			rating: numberOf(node, 'rating'),
+			wirelessOn: w.wirelessOn,
+			node,
+			accessories: w.accessories.map((a) => ({
+				name: a.name,
+				rating: a.rating,
+				equipped: a.equipped,
+				wirelessOn: a.wirelessOn,
+				node: record('accessory', a)
+			})),
+			ammo: clip?.ammo
+				? {
+						node: record('gear', clip.ammo),
+						rating: clip.ammo.rating,
+						children: flatGear(clip.ammo.children)
+							.filter((g) => g.equipped)
+							.map((g) => ({ node: record('gear', g), rating: g.rating }))
+					}
+				: undefined,
+			attr: attrTotal,
+			physicalLimit: derived.limitPhysical,
+			improvements: list,
+			created,
+			settings: weaponSettings,
+			ranges: rangeRecords
+		});
 		return {
 			...base({ ...w, category }),
 			type,
 			location: w.location,
 			equipped: w.equipped,
-			damage: fillAttributes(textOf(node, 'damage') ?? '', strength),
-			ap: textOf(node, 'ap') ?? '-',
-			mode: textOf(node, 'mode') ?? '',
-			rc: textOf(node, 'rc') ?? '',
-			accuracy: weaponAccuracy(
-				fillAttributes(textOf(node, 'accuracy') ?? '', (a) =>
-					a === 'Physical' ? derived.limitPhysical : strength(a)
-				).replace(/^Physical$/, String(derived.limitPhysical)),
-				w.name,
-				skill,
-				list
-			),
-			ammo: textOf(node, 'ammo') ?? '',
-			reach: numberOf(node, 'reach'),
+			damage: stats.damage,
+			ap: stats.ap,
+			mode: stats.mode,
+			modes: stats.modes,
+			rc: stats.rc,
+			accuracy: stats.accuracy,
+			ammo: stats.ammo,
+			capacity: stats.capacity,
+			requireAmmo: stats.requireAmmo,
+			clips: w.clips.map((c) => ({ rounds: c.rounds, ammo: c.ammo?.name })),
+			activeClip: w.activeClip,
+			...(stats.ranges ? { ranges: stats.ranges } : {}),
+			...(stats.alternateRanges ? { alternateRanges: stats.alternateRanges } : {}),
+			reach:
+				numberOf(node, 'reach') +
+				w.accessories
+					.filter((a) => a.equipped)
+					.reduce((n, a) => n + numberOf(record('accessory', a), 'reach'), 0),
 			skill,
 			pool: Math.max(0, pool),
 			breakdown,
@@ -1319,4 +1374,9 @@ export function reputation(
 			burnt: doc.burntStreetCred
 		}
 	};
+}
+
+/** Every gear item under a list, depth first. */
+function flatGear(list: readonly Gear[]): Gear[] {
+	return list.flatMap((g) => [g, ...flatGear(g.children)]);
 }
