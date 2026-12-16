@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button, Input } from '#lib/components/ui/index.ts';
 	import type { Editor } from './editor.svelte.ts';
+	import LinkedCharacter from './linked-character.svelte';
 	import Stepper from './stepper.svelte';
 
 	let { editor }: { editor: Editor } = $props();
@@ -77,6 +78,13 @@
 						</label>
 					{/each}
 				</span>
+				<LinkedCharacter
+					{editor}
+					label={c.name || 'Unnamed'}
+					value={c.linkedCharacter}
+					onchange={(linkedCharacter: string | null) =>
+						void editor.send([{ type: 'updateContact', id: c.id, linkedCharacter }])}
+				/>
 				<Button
 					size="sm"
 					variant="ghost"

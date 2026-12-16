@@ -53,6 +53,8 @@ export interface EditorState {
 	settings?: BuildSettings;
 	/** Gameplay options the character could be built with. */
 	gameplayOptions?: { id: string; name: string; buildMethod: string }[];
+	/** The user's other characters, which contacts and spirits can link to. */
+	linkableCharacters?: { id: string; name: string }[];
 }
 
 /** A lifestyle the starting nuyen roll can use: roll `dice`D6, times `multiplier` nuyen. */
@@ -83,6 +85,7 @@ export class Editor {
 	drugOptions = $state<DrugOptions>({ grades: ['Standard'], components: [] });
 	settings = $state<BuildSettings | null>(null);
 	gameplayOptions = $state<NonNullable<EditorState['gameplayOptions']>>([]);
+	linkableCharacters = $state<NonNullable<EditorState['linkableCharacters']>>([]);
 	busy = $state(false);
 	/** Purchase options for the next item bought in the builder (black market, stolen). */
 	purchase = $state({ discounted: false, stolen: false });
@@ -105,6 +108,7 @@ export class Editor {
 		if (initial.drugOptions) this.drugOptions = initial.drugOptions;
 		this.settings = initial.settings ?? null;
 		this.gameplayOptions = initial.gameplayOptions ?? [];
+		this.linkableCharacters = initial.linkableCharacters ?? [];
 	}
 
 	/** Send commands; resolves true when saved. Calls are queued so versions stay in order. */
@@ -141,6 +145,7 @@ export class Editor {
 				if (body.drugOptions) this.drugOptions = body.drugOptions;
 				if (body.settings) this.settings = body.settings;
 				if (body.gameplayOptions) this.gameplayOptions = body.gameplayOptions;
+				if (body.linkableCharacters) this.linkableCharacters = body.linkableCharacters;
 				return true;
 			} catch {
 				this.error = 'The server could not be reached. Check your connection and try again.';

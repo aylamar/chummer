@@ -315,6 +315,13 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	await page.getByLabel('Contact role').fill('Fixer');
 	await page.getByRole('button', { name: 'Add contact' }).click();
 	await expect(page.getByTestId('contact-editor')).toContainText('Sly');
+	// Link Sly to another of the user's characters, then unlink.
+	const link = page.getByLabel('Sly linked character');
+	await link.selectOption({ index: 1 });
+	const open = page.getByTestId('contact-editor').getByRole('link', { name: 'Open' });
+	await expect(open).toHaveAttribute('href', /^\/characters\/[\w-]+$/);
+	await link.selectOption('');
+	await expect(open).toHaveCount(0);
 
 	// Reputation adjustments change the totals; notes are kept.
 	await page.getByRole('tab', { name: 'Profile' }).click();

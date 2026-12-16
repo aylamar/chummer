@@ -128,6 +128,30 @@ describe('creating and editing characters', () => {
 		);
 	});
 
+	it("links contacts only to the user's other characters", async () => {
+		const mk = (name: string, who = alice) =>
+			createCharacter(t.db, who, { name, rulesetId, buildMethod: 'Karma' });
+		const id = await mk('Linker');
+		const other = await mk('Fixer');
+		const bobs = await mk('Stranger', bob);
+		const start = await loadForEdit(t.db, storage, alice, id);
+		expect(start.linkableCharacters.map((c) => c.name)).toContain('Fixer');
+		expect(start.linkableCharacters.some((c) => c.id === id || c.id === bobs)).toBe(false);
+		const added = await editCharacter(t.db, storage, alice, id, {
+			version: 1,
+			commands: [{ type: 'addContact', name: 'Sly' }]
+		});
+		const contact = added.doc.contacts[0].id;
+		const link = (to: string) =>
+			editCharacter(t.db, storage, alice, id, {
+				version: 2,
+				commands: [{ type: 'updateContact', id: contact, linkedCharacter: to }]
+			});
+		await fails(link(id), 400);
+		await fails(link(bobs), 400);
+		expect((await link(other)).doc.contacts[0].linkedCharacter).toBe(other);
+	});
+
 	it('refuses a tampered save that breaks the rules', async () => {
 		const id = await createCharacter(t.db, alice, {
 			name: 'Cheat',

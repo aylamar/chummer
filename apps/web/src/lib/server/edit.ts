@@ -34,7 +34,7 @@ import {
 	type Command,
 	type Sheet
 } from '@chummer/engine';
-import { getCharacter, type Viewer } from './characters.ts';
+import { getCharacter, listCharacters, type Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import { getRuleset } from './rules/rulesets.ts';
 import type { PackStorage } from './rules/storage.ts';
@@ -78,6 +78,25 @@ export interface EditResult {
 	settings: BuildSettings;
 	/** Gameplay options the character could be built with. */
 	gameplayOptions: ReturnType<typeof gameplayOptions>;
+	/** The user's other characters, which contacts and spirits can link to. */
+	linkableCharacters: { id: string; name: string }[];
+}
+
+/** The viewer's own characters other than `self`, for linking contacts and spirits. */
+async function linkableCharacters(db: AppDb, viewer: Viewer, self: string) {
+	return (await listCharacters(db, viewer))
+		.filter((c) => c.id !== self)
+		.map((c) => ({ id: c.id, name: c.name }));
+}
+
+/** Refuse links to the character itself or to characters the viewer may not open. */
+async function checkLinks(db: AppDb, viewer: Viewer, self: string, commands: unknown[]) {
+	for (const cmd of commands) {
+		const link = (cmd as { linkedCharacter?: unknown } | null)?.linkedCharacter;
+		if (typeof link !== 'string' || link === '') continue;
+		if (link === self || !(await getCharacter(db, viewer, link)))
+			throw new EditError('Link to one of your other characters.', 400);
+	}
 }
 
 export interface WareGrades {
@@ -174,7 +193,8 @@ export async function loadForEdit(
 		skillGroupOptions: skillGroupList(rules),
 		drugOptions: drugOptions(rules),
 		settings: buildSettings(doc, rules),
-		gameplayOptions: gameplayOptions(rules)
+		gameplayOptions: gameplayOptions(rules),
+		linkableCharacters: await linkableCharacters(db, viewer, id)
 	};
 }
 
@@ -195,6 +215,7 @@ export async function editCharacter(
 		throw new EditError('Someone else changed this character. Reload to see their changes.', 409);
 	if (!Array.isArray(opts.commands) || opts.commands.length > 200)
 		throw new EditError('Send up to 200 commands at a time.', 400);
+	await checkLinks(db, viewer, id, opts.commands);
 	const before = parseCharacter(row.doc);
 	if (before.created && opts.finish) throw new EditError('The character is already finished.', 400);
 	const rules = await rulesFor(db, storage, row);
@@ -262,6 +283,7 @@ export async function editCharacter(
 		skillGroupOptions: skillGroupList(rules),
 		drugOptions: drugOptions(rules),
 		settings: buildSettings(doc, rules),
-		gameplayOptions: gameplayOptions(rules)
+		gameplayOptions: gameplayOptions(rules),
+		linkableCharacters: await linkableCharacters(db, viewer, id)
 	};
 }

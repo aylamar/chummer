@@ -1,5 +1,6 @@
 <!-- Bound spirits (magicians) or registered sprites (technomancers): type, Force, services owed. -->
 <script lang="ts">
+	import LinkedCharacter from './linked-character.svelte';
 	import { Button } from '#lib/components/ui/index.ts';
 	import type { Editor } from './editor.svelte.ts';
 	import Stepper from './stepper.svelte';
@@ -66,6 +67,13 @@
 							Fettered
 						</label>
 					{/if}
+					<LinkedCharacter
+						{editor}
+						label={s.name}
+						value={s.linkedCharacter}
+						onchange={(linkedCharacter: string | null) =>
+							void editor.send([{ type: 'updateSpirit', id: s.id, linkedCharacter }])}
+					/>
 				</div>
 			</li>
 		{:else}
