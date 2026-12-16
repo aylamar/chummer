@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Accessibility pass: the main pages have no serious or critical axe violations on a phone.
+// Accessibility pass: the main pages have no serious or critical axe violations, in the light and
+// dark themes, on a phone and on a desktop.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
@@ -7,17 +8,26 @@ import { expect, test, type Page } from '@playwright/test';
 import { ADMIN, CHARACTERS_DIR, login } from './helpers.ts';
 
 test.skip(!existsSync(CHARACTERS_DIR), 'Run pnpm fixtures to get the sample characters');
-test.skip(({ isMobile }) => !isMobile, 'Checked on the phone');
 
 async function check(page: Page, what: string) {
-	const { violations } = await new AxeBuilder({ page }).analyze();
-	const serious = violations
-		.filter((v) => v.impact === 'serious' || v.impact === 'critical')
-		.map((v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`);
-	expect(serious, what).toEqual([]);
+	for (const scheme of ['light', 'dark'] as const) {
+		// Reduced motion turns transitions off, so colours are final when axe reads them.
+		await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+		// A fresh load: axe keeps colours it read in an earlier run on the same document.
+		await page.reload();
+		await expect(page.locator('html')).toHaveClass(scheme === 'dark' ? /dark/ : /^(?!.*dark)/);
+		const { violations } = await new AxeBuilder({ page }).analyze();
+		const serious = violations
+			.filter((v) => v.impact === 'serious' || v.impact === 'critical')
+			.map((v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`);
+		expect(serious, `${what} (${scheme})`).toEqual([]);
+	}
 }
 
 test('main pages pass axe', async ({ page }) => {
+	test.setTimeout(120_000);
+	await page.goto('/');
+	await check(page, 'home');
 	await page.goto('/login');
 	await check(page, 'login');
 	await login(page, ADMIN.username, ADMIN.password);
