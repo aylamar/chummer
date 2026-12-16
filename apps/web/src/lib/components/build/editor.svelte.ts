@@ -73,6 +73,8 @@ export class Editor {
 	wareGrades = $state<NonNullable<EditorState['wareGrades']>>({ cyberware: [], bioware: [] });
 	skillGroupOptions = $state<NonNullable<EditorState['skillGroupOptions']>>([]);
 	busy = $state(false);
+	/** Purchase options for the next item bought in the builder (black market, stolen). */
+	purchase = $state({ discounted: false, stolen: false });
 	error = $state('');
 	problems = $state<string[]>([]);
 	conflict = $state(false);

@@ -43,6 +43,17 @@
 		/** Items that fit inside a row: weapon accessories, armor or vehicle mods. */
 		child?: { kind: ListKind; label: string };
 	} = $props();
+	const PRICED = new Set<ListKind>([
+		'gear',
+		'weapon',
+		'armor',
+		'cyberware',
+		'bioware',
+		'vehicle',
+		'accessory',
+		'armorMod',
+		'vehicleMod'
+	]);
 	// The row whose child picker is open.
 	let parent = $state<Row | null>(null);
 	let open = $state(false);
@@ -62,7 +73,15 @@
 				name: r.name,
 				sourceId: r.id,
 				...(choice ? { extra: choice } : {}),
-				...(into.parentId ? { parentId: into.parentId } : (extra?.() ?? {}))
+				...(into.parentId ? { parentId: into.parentId } : (extra?.() ?? {})),
+				...(PRICED.has(into.kind) &&
+				editor.purchase.discounted &&
+				editor.sheet.purchase.blackMarketDiscount
+					? { discounted: true }
+					: {}),
+				...(PRICED.has(into.kind) && editor.purchase.stolen && editor.sheet.purchase.stolenAllowance
+					? { stolen: true }
+					: {})
 			}
 		]);
 	}

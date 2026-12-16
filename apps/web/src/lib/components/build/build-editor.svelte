@@ -254,6 +254,23 @@
 			</div>
 		{:else if tab === 'Gear'}
 			<div class="space-y-6">
+				{#if sheet.purchase.blackMarketDiscount || sheet.purchase.stolenAllowance}
+					<div class="flex flex-wrap gap-4 text-sm" data-testid="purchase-options">
+						{#if sheet.purchase.blackMarketDiscount}
+							<label class="flex items-center gap-2">
+								<input type="checkbox" bind:checked={editor.purchase.discounted} />
+								Buy with the black market discount (10%)
+							</label>
+						{/if}
+						{#if sheet.purchase.stolenAllowance}
+							<label class="flex items-center gap-2">
+								<input type="checkbox" bind:checked={editor.purchase.stolen} />
+								Pay from stolen gear ({editor.build?.pools.stolen?.used ?? 0} of
+								{sheet.purchase.stolenAllowance}¥ used)
+							</label>
+						{/if}
+					</div>
+				{/if}
 				<ItemListSection
 					{editor}
 					title="Weapons"

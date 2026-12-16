@@ -36,6 +36,10 @@
 		'Log'
 	]);
 	let tab = $state<string>('Advance');
+	// Port of the purchase forms' Free, Black Market Discount and Markup options.
+	let buyFree = $state(false);
+	let buyDiscount = $state(false);
+	let buyMarkup = $state(0);
 	const nuyen = (n: number) => `${n.toLocaleString('en-US')}¥`;
 
 	let pickSkill = $state(false);
@@ -89,8 +93,11 @@
 					...(buyKind === 'cyberware' || buyKind === 'bioware'
 						? { grade: wareGrade(buyKind) }
 						: {}),
-					...(buyParent ? { parentId: buyParent.id } : {})
-				}
+					...(buyParent ? { parentId: buyParent.id } : {}),
+					...(buyDiscount && editor.sheet.purchase.blackMarketDiscount ? { discounted: true } : {})
+				},
+				...(buyFree ? { free: true } : {}),
+				...(buyMarkup ? { markup: buyMarkup } : {})
 			}
 		]);
 	}
@@ -533,6 +540,29 @@
 				{#if doc.magEnabled}<FociSection {editor} />{/if}
 			</div>
 		{:else if tab === 'Buy'}
+			<div class="mb-3 flex flex-wrap items-center gap-4 text-sm" data-testid="purchase-options">
+				<label class="flex items-center gap-2">
+					<input type="checkbox" bind:checked={buyFree} />
+					Free
+				</label>
+				{#if editor.sheet.purchase.blackMarketDiscount}
+					<label class="flex items-center gap-2">
+						<input type="checkbox" bind:checked={buyDiscount} />
+						Black market discount (10%)
+					</label>
+				{/if}
+				<label class="flex items-center gap-2">
+					Markup %
+					<input
+						type="number"
+						min="-99"
+						max="9999"
+						step="1"
+						class="h-9 w-20 rounded-md border bg-background px-2"
+						bind:value={buyMarkup}
+					/>
+				</label>
+			</div>
 			<div class="mb-3 flex items-center justify-end gap-2 text-sm">
 				<label for="career-grade">Grade for bought ware</label>
 				<select
