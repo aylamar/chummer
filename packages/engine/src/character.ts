@@ -420,6 +420,14 @@ export const lifestyle = z.object({
 	splitCost: z.boolean().default(false),
 	/** Paid by a trust fund: the lifestyle itself costs nothing. */
 	trustFund: z.boolean().default(false),
+	/** Port of Lifestyle.StyleType: advanced lifestyles buy comforts, area and security points. */
+	styleType: z.enum(['Standard', 'Advanced', 'BoltHole', 'Safehouse']).default('Standard'),
+	/** Points bought above the base lifestyle's minimum (Lifestyle.Comforts, Area, Security). */
+	comforts: int.default(0),
+	area: int.default(0),
+	security: int.default(0),
+	/** Extra lifestyle points, for lifestyles that allow them (Traveler). */
+	bonusLP: int.default(0),
 	qualities: z
 		.array(
 			z.object({

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Lifestyle costs with lifestyle qualities, roommates and LifestyleCost improvements.
-// Port of Chummer/Backend/Equipment/Lifestyle.cs: CostPreSplit and GetTotalMonthlyCost, and
-// LifestyleQuality.cs: Cost, Multiplier, BaseMultiplier and ConvertToLifestyleQualityType.
+// Port of Chummer/Backend/Equipment/Lifestyle.cs: CostPreSplit and GetTotalMonthlyCost, the
+// advanced lifestyle points (TotalComforts, TotalArea, TotalSecurity, their maxima and TotalLP),
+// and LifestyleQuality.cs: Cost, Multiplier, BaseMultiplier and ConvertToLifestyleQualityType.
 import { evaluate, needsEvaluation } from '@chummer/expr';
-import { textOf, type RulesIndex, type XmlNodeJson } from '@chummer/data';
+import { numberOf, textOf, type RulesIndex, type XmlNodeJson } from '@chummer/data';
 import type { Character } from './character.ts';
 import type { Improvement } from './improvement.ts';
 
@@ -21,6 +22,9 @@ const num = (s: string | undefined): number => {
 		return 0;
 	}
 };
+
+const lifestyleNode = (l: Lifestyle, rules: RulesIndex) =>
+	rules.find('lifestyle', '', l.baseLifestyle || l.name)?.node;
 
 interface QualityCost {
 	type: 'Positive' | 'Negative' | 'Contracts' | 'Entertainment';
@@ -52,19 +56,135 @@ function qualityCost(q: LifestyleQuality, rules: RulesIndex): QualityCost {
 
 /** The lifestyle's base cost (Lifestyle.Cost, from its record). */
 export function lifestyleBaseCost(l: Lifestyle, rules: RulesIndex): number {
-	const node: XmlNodeJson | undefined = rules.find(
-		'lifestyle',
-		'',
-		l.baseLifestyle || l.name
-	)?.node;
+	const node: XmlNodeJson | undefined = lifestyleNode(l, rules);
 	return num(textOf(node, 'cost'));
+}
+
+export const LIFESTYLE_CATEGORIES = ['comforts', 'area', 'security'] as const;
+export type LifestyleCategory = (typeof LIFESTYLE_CATEGORIES)[number];
+/** lifestyles.xml tables for each category: comforts, neighborhoods and securities. */
+const CATEGORY_TABLE: Record<LifestyleCategory, [string, string]> = {
+	comforts: ['comforts', 'comfort'],
+	area: ['neighborhoods', 'neighborhood'],
+	security: ['securities', 'security']
+};
+
+export interface LifestylePoints {
+	/** Comforts, area (neighborhood) and security: the base lifestyle's minimum, the points bought,
+	 * what qualities add, the total and the most it may reach. */
+	categories: Record<
+		LifestyleCategory,
+		{ base: number; points: number; qualities: number; total: number; maximum: number }
+	>;
+	/** The base lifestyle's lifestyle points (Lifestyle.LP). */
+	lp: number;
+	bonusLP: number;
+	allowBonusLP: boolean;
+	/** Points left (Lifestyle.TotalLP); below 0 is over budget. */
+	totalLP: number;
+}
+
+/**
+ * Advanced lifestyle points. Port of Lifestyle.Create (the comfort, neighborhood and security
+ * minimums and limits), TotalComforts, TotalComfortsMaximum (and the area and security ones) and
+ * TotalLP.
+ */
+export function lifestylePoints(l: Lifestyle, rules: RulesIndex): LifestylePoints {
+	const node = lifestyleNode(l, rules);
+	const base = l.baseLifestyle || l.name;
+	const files = rules.bundle.files['lifestyles.xml'] ?? {};
+	const qualities = l.qualities
+		.filter((q) => !q.builtIn)
+		.map((q) => rules.find('lifestyleQuality', q.sourceId, q.name)?.node);
+	const categories = {} as LifestylePoints['categories'];
+	for (const c of LIFESTYLE_CATEGORIES) {
+		const [section] = CATEGORY_TABLE[c];
+		const row = (files[section] ?? []).find((r) => r.name === base)?.node;
+		const fromQualities = qualities.reduce((n, q) => n + numberOf(q, c), 0);
+		const points = l[c];
+		const min = numberOf(row, 'minimum');
+		categories[c] = {
+			base: min,
+			points,
+			qualities: fromQualities,
+			total: min + points + fromQualities,
+			maximum:
+				numberOf(row, 'limit') + qualities.reduce((n, q) => n + numberOf(q, `${c}maximum`), 0)
+		};
+	}
+	const lp = numberOf(node, 'lp');
+	const lpCosts = qualities.map((q) => numberOf(q, 'lp'));
+	// HT 140: bonus LP (roommates, bonus LP and negative qualities) cannot exceed twice the base LP.
+	const totalLP =
+		lp -
+		l.comforts -
+		l.area -
+		l.security +
+		Math.min(l.roommates + l.bonusLP - lpCosts.reduce((n, x) => n + Math.min(x, 0), 0), 2 * lp) -
+		lpCosts.reduce((n, x) => n + Math.max(x, 0), 0);
+	return {
+		categories,
+		lp,
+		bonusLP: l.bonusLP,
+		allowBonusLP: (textOf(node, 'allowbonuslp') ?? '').toLowerCase() === 'true',
+		totalLP
+	};
+}
+
+export class LifestyleError extends Error {}
+
+export interface LifestyleCommand {
+	type: 'setLifestyle';
+	id: string;
+	styleType?: Lifestyle['styleType'];
+	comforts?: number;
+	area?: number;
+	security?: number;
+	bonusLP?: number;
+}
+
+/**
+ * Change a lifestyle's type and advanced points. Port of the advanced lifestyle form
+ * (frmSelectLifestyleAdvanced): points stay between 0 and the category's maximum, and the
+ * lifestyle points may not run out.
+ */
+export function applyLifestyleCommand(doc: Character, cmd: LifestyleCommand, rules: RulesIndex) {
+	const l = doc.lifestyles.find((x) => x.id === cmd.id);
+	if (!l) throw new LifestyleError('Unknown lifestyle.');
+	if (cmd.styleType !== undefined) {
+		if (!['Standard', 'Advanced', 'BoltHole', 'Safehouse'].includes(cmd.styleType))
+			throw new LifestyleError(`${String(cmd.styleType)} is not a kind of lifestyle.`);
+		l.styleType = cmd.styleType;
+	}
+	const whole = (v: unknown, what: string) => {
+		const n = Number(v);
+		if (!Number.isInteger(n) || n < 0 || n > 99)
+			throw new LifestyleError(`${what} must be a whole number from 0.`);
+		return n;
+	};
+	for (const c of LIFESTYLE_CATEGORIES)
+		if (cmd[c] !== undefined) l[c] = whole(cmd[c], c[0]!.toUpperCase() + c.slice(1));
+	if (cmd.bonusLP !== undefined) l.bonusLP = whole(cmd.bonusLP, 'Bonus LP');
+	if (l.styleType === 'Standard') {
+		// CHUMMER: standard lifestyles have no points; switching back drops them.
+		l.comforts = l.area = l.security = l.bonusLP = 0;
+		return;
+	}
+	const p = lifestylePoints(l, rules);
+	if (l.bonusLP && !p.allowBonusLP)
+		throw new LifestyleError(`${l.baseLifestyle || l.name} does not allow bonus LP.`);
+	for (const c of LIFESTYLE_CATEGORIES) {
+		const x = p.categories[c];
+		if (l[c] && x.total > x.maximum)
+			throw new LifestyleError(`${c[0]!.toUpperCase() + c.slice(1)} can be at most ${x.maximum}.`);
+	}
+	if (p.totalLP < 0) throw new LifestyleError('That needs more lifestyle points than there are.');
 }
 
 /**
  * Monthly cost of a lifestyle. Port of Lifestyle.cs: GetTotalMonthlyCost without the once-off
- * improvements. CHUMMER: advanced lifestyles' area, comforts and security points and the
- * once-off ("once" condition) LifestyleCost improvements are not ported; daily and weekly
- * increments are treated as months.
+ * improvements. CHUMMER: the once-off ("once" condition) LifestyleCost improvements are not
+ * ported; daily and weekly increments are treated as months.
  */
 export function lifestyleMonthlyCost(
 	doc: Character,
@@ -81,6 +201,16 @@ export function lifestyleMonthlyCost(
 		let multiplier = 1;
 		for (const q of qualities) if (q.baseMultiplier) multiplier *= 1 + q.baseMultiplier / 100;
 		if (multiplier !== 1) cost *= multiplier;
+		// Advanced lifestyle points: 10% each, plus the base lifestyle's cost per point.
+		const points = l.area + l.comforts + l.security;
+		if (points) {
+			const node = lifestyleNode(l, rules);
+			cost *= 1 + 0.1 * points;
+			cost +=
+				l.area * numberOf(node, 'costforarea') +
+				l.comforts * numberOf(node, 'costforcomforts') +
+				l.security * numberOf(node, 'costforsecurity');
+		}
 		const stage = (pick: (q: QualityCost) => boolean) => {
 			let m = 1;
 			let flat = 0;
@@ -107,8 +237,12 @@ export function lifestyleMonthlyCost(
 	const named = (i: Improvement) => !i.improvedName || i.improvedName === l.baseLifestyle;
 	for (const i of improvements) {
 		if (!i.enabled || i.condition === 'once' || !named(i)) continue;
-		// BasicLifestyleCost applies to standard lifestyles, which are all this port has.
-		if (i.type !== 'LifestyleCost' && i.type !== 'BasicLifestyleCost') continue;
+		// BasicLifestyleCost applies to standard lifestyles only.
+		if (
+			i.type !== 'LifestyleCost' &&
+			(i.type !== 'BasicLifestyleCost' || l.styleType !== 'Standard')
+		)
+			continue;
 		if (i.source === 'Quality' && dependents.has(i.sourceName)) dep += i.value;
 		else if (i.source === 'Heritage' || i.source === 'Metatype' || i.source === 'Metavariant')
 			meta += i.value;

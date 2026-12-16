@@ -600,6 +600,20 @@ function equipment(ch: Node, ctx: MapContext) {
 	};
 }
 
+/** Port of Lifestyle.ConvertToLifestyleType. */
+function lifestyleType(s: string | undefined): 'Standard' | 'Advanced' | 'BoltHole' | 'Safehouse' {
+	switch (s?.toUpperCase()) {
+		case 'BOLTHOLE':
+			return 'BoltHole';
+		case 'SAFEHOUSE':
+			return 'Safehouse';
+		case 'ADVANCED':
+			return 'Advanced';
+		default:
+			return 'Standard';
+	}
+}
+
 // --- Contacts, lifestyles, expenses and custom improvements ---------------------------------------
 
 function life(ch: Node, ctx: MapContext) {
@@ -637,6 +651,11 @@ function life(ch: Node, ctx: MapContext) {
 					? !bool(l, 'primarytenant')
 					: int(l, 'roommates') > 0,
 		trustFund: bool(l, 'trustfund'),
+		styleType: lifestyleType(text(l, 'type')),
+		comforts: int(l, 'comforts'),
+		area: int(l, 'area'),
+		security: int(l, 'security'),
+		bonusLP: int(l, 'bonuslp'),
 		qualities: list(l, 'lifestylequalities', 'lifestylequality').map((q) => ({
 			...item(q, ctx),
 			builtIn: text(q, 'lifestylequalitysource') === 'BuiltIn',

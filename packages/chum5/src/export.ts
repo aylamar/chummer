@@ -784,6 +784,11 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 					el('primarytenant', l.primaryTenant),
 					el('splitcostwithroommates', l.splitCost),
 					el('trustfund', l.trustFund),
+					el('type', l.styleType),
+					el('area', l.area),
+					el('comforts', l.comforts),
+					el('security', l.security),
+					el('bonuslp', l.bonusLP),
 					box(
 						'lifestylequalities',
 						l.qualities.map((q) =>

@@ -6,7 +6,7 @@ import { armorCapacityRemaining } from './capacity.ts';
 import { valueToDec } from './bonus.ts';
 import { buildSettings } from './build.ts';
 import { weaponStats, type WeaponRanges } from './weapons.ts';
-import { lifestyleMonthlyCost } from './lifestyles.ts';
+import { lifestyleMonthlyCost, lifestylePoints, type LifestylePoints } from './lifestyles.ts';
 import { evaluate, needsEvaluation, processFixedValues } from '@chummer/expr';
 import {
 	childNode,
@@ -203,6 +203,9 @@ export interface SheetLifestyle extends SheetItem {
 	baseLifestyle: string;
 	months: number;
 	cost: number;
+	styleType: Character['lifestyles'][number]['styleType'];
+	/** Advanced lifestyle points (comforts, area, security and LP). */
+	points: LifestylePoints;
 }
 
 export interface Sheet {
@@ -1021,7 +1024,9 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			...base(l),
 			baseLifestyle: l.baseLifestyle,
 			months: l.months,
-			cost: Math.round(lifestyleMonthlyCost(doc, l, rules, list) * 100) / 100
+			cost: Math.round(lifestyleMonthlyCost(doc, l, rules, list) * 100) / 100,
+			styleType: l.styleType,
+			points: lifestylePoints(l, rules)
 		};
 	});
 

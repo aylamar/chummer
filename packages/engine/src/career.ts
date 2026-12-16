@@ -109,6 +109,7 @@ export const FREE_CAREER_COMMANDS = [
 	'setMatrixDamage',
 	'setVehicleDamage',
 	'useDose',
+	'setLifestyle',
 	'setDrugActive',
 	'addCustomImprovement',
 	'updateCustomImprovement',

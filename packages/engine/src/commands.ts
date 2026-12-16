@@ -35,6 +35,12 @@ import { AmmoError, applyAmmoCommand, type AmmoCommand } from './ammo.ts';
 import { MatrixError, applyMatrixCommand, type MatrixCommand } from './matrix.ts';
 import { EffectError, applyEffectCommand, type EffectCommand } from './effects.ts';
 import { DrugError, applyDrugCommand, newDrug, type DrugCommand } from './drugs.ts';
+import {
+	LifestyleError,
+	applyLifestyleCommand,
+	lifestylePoints,
+	type LifestyleCommand
+} from './lifestyles.ts';
 
 export class CommandError extends Error {
 	override name = 'CommandError';
@@ -210,6 +216,7 @@ export type Command =
 	/** Custom improvements, custom limit modifiers and sustained spells (see effects.ts). */
 	| EffectCommand
 	| DrugCommand
+	| LifestyleCommand
 	/** Add or remove a named location that gear, armor, weapons or vehicles can be filed under. */
 	| { type: 'addLocation' | 'removeLocation'; list: LocationList; name: string }
 	/** Manual adjustments to street cred, notoriety and public awareness, and burnt street cred. */
@@ -522,6 +529,14 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 				applyEffectCommand(doc, cmd, ctx);
 			} catch (e) {
 				if (e instanceof EffectError) throw new CommandError(e.message);
+				throw e;
+			}
+			break;
+		case 'setLifestyle':
+			try {
+				applyLifestyleCommand(doc, cmd, rules);
+			} catch (e) {
+				if (e instanceof LifestyleError) throw new CommandError(e.message);
 				throw e;
 			}
 			break;
@@ -946,9 +961,13 @@ export function allowedTechniques(
 
 /**
  * Standard lifestyles take core lifestyle qualities and contracts only, as SelectLifestyleQuality
- * filters them (source SR5 or category Contracts). This port has only standard lifestyles.
+ * filters them (source SR5 or category Contracts); advanced ones take any.
  */
-export function lifestyleQualityAllowed(node: XmlNodeJson | undefined): boolean {
+export function lifestyleQualityAllowed(
+	node: XmlNodeJson | undefined,
+	styleType: Character['lifestyles'][number]['styleType'] = 'Standard'
+): boolean {
+	if (styleType !== 'Standard') return true;
 	return textOf(node, 'source') === 'SR5' || textOf(node, 'category') === 'Contracts';
 }
 
@@ -1471,9 +1490,12 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 		case 'lifestyleQuality': {
 			const l = doc.lifestyles.find((x) => x.id === cmd.parentId);
 			if (!l) throw new CommandError('Pick the lifestyle to add it to.');
-			if (!lifestyleQualityAllowed(node))
+			if (!lifestyleQualityAllowed(node, l.styleType))
 				throw new CommandError(`${rec.name} needs an advanced lifestyle.`);
 			l.qualities.push({ ...base, builtIn: false, free: false });
+			// The advanced lifestyle form refuses qualities the lifestyle points cannot pay for.
+			if (l.styleType !== 'Standard' && lifestylePoints(l, ctx.rules).totalLP < 0)
+				throw new CommandError(`${rec.name} needs more lifestyle points than there are.`);
 			return;
 		}
 		case 'lifestyle':
@@ -1488,6 +1510,11 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 				primaryTenant: true,
 				splitCost: false,
 				trustFund: false,
+				styleType: 'Standard',
+				comforts: 0,
+				area: 0,
+				security: 0,
+				bonusLP: 0,
 				qualities: []
 			});
 			return;

@@ -2,9 +2,9 @@
 import { RulesIndex } from '@chummer/data';
 import { describe, expect, it } from 'vitest';
 import { newCharacter, type Character } from './character.ts';
-import { applyCommands, CommandError, type Command } from './commands.ts';
+import { applyCommand, applyCommands, CommandError, type Command } from './commands.ts';
 import { improvement } from './improvement.ts';
-import { lifestyleMonthlyCost } from './lifestyles.ts';
+import { lifestyleMonthlyCost, lifestylePoints } from './lifestyles.ts';
 import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
 
 describe.skipIf(!haveCharacters)('lifestyle costs', () => {
@@ -109,5 +109,56 @@ describe.skipIf(!haveCharacters)('lifestyle costs', () => {
 		const id = one.lifestyles[0]!.qualities[0]!.id;
 		const removed = applyCommands(one, [{ type: 'removeItem', kind: 'lifestyleQuality', id }], ctx);
 		expect(removed.lifestyles[0]!.qualities).toEqual([]);
+	});
+
+	it('buys advanced lifestyle points within the maxima and the LP budget', () => {
+		let doc = low();
+		const id = doc.lifestyles[0]!.id;
+		const set = (d: Character, c: Partial<Extract<Command, { type: 'setLifestyle' }>>) =>
+			applyCommand(d, { type: 'setLifestyle', id, ...c }, ctx);
+		expect(() => set(doc, { comforts: 1 })).not.toThrow();
+		// Standard lifestyles keep no points.
+		expect(set(doc, { comforts: 1 }).lifestyles[0]!.comforts).toBe(0);
+		doc = set(doc, { styleType: 'Advanced', comforts: 1 });
+		const p = lifestylePoints(doc.lifestyles[0]!, rules);
+		// Low: 3 LP; comforts 2 to 3, area 2 to 3, security 2 to 3.
+		expect(p).toMatchObject({ lp: 3, totalLP: 2, allowBonusLP: false });
+		expect(p.categories.comforts).toEqual({
+			base: 2,
+			points: 1,
+			qualities: 0,
+			total: 3,
+			maximum: 3
+		});
+		// One point: 10% more.
+		expect(monthly(doc)).toBeCloseTo(2200);
+		expect(() => set(doc, { comforts: 2 })).toThrow('Comforts can be at most 3.');
+		doc = set(doc, { area: 1, security: 1 });
+		expect(lifestylePoints(doc.lifestyles[0]!, rules).totalLP).toBe(0);
+		expect(monthly(doc)).toBeCloseTo(2600);
+		// Armory needs an advanced lifestyle, and LP to pay for it.
+		expect(() => withQualities(doc, ['Armory'])).toThrow(CommandError);
+		doc = set(doc, { area: 0, security: 0 });
+		doc = withQualities(doc, ['Armory']);
+		expect(doc.lifestyles[0]!.qualities[0]!.name).toBe('Armory');
+		expect(() => set(doc, { bonusLP: 1 })).toThrow('Low does not allow bonus LP.');
+		expect(() => set(doc, { area: -1 })).toThrow(CommandError);
+		expect(() => set(doc, { styleType: 'Mansion' as never })).toThrow(CommandError);
+		expect(() => applyCommand(doc, { type: 'setLifestyle', id: 'nope', comforts: 1 }, ctx)).toThrow(
+			CommandError
+		);
+		doc = set(doc, { styleType: 'Standard' });
+		expect(doc.lifestyles[0]).toMatchObject({ comforts: 0, area: 0, security: 0 });
+	});
+
+	it('lets Traveler take bonus LP, capped at twice its LP', () => {
+		let doc = start([{ type: 'addItem', kind: 'lifestyle', name: 'Traveler' }]);
+		doc = applyCommand(
+			doc,
+			{ type: 'setLifestyle', id: doc.lifestyles[0]!.id, styleType: 'Advanced', bonusLP: 9 },
+			ctx
+		);
+		const p = lifestylePoints(doc.lifestyles[0]!, rules);
+		expect(p.totalLP).toBe(p.lp * 3);
 	});
 });
