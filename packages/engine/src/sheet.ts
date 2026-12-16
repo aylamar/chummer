@@ -204,6 +204,8 @@ export interface Sheet {
 	knowledgeSkills: SheetSkill[];
 	skillGroups: { name: string; rating: number }[];
 	qualities: SheetQuality[];
+	/** Critter powers: bought or from the metatype, and `free` ones items give (critterpowers). */
+	critterPowers: (SheetItem & { rating: number; free?: boolean })[];
 	magic?: {
 		kind: 'Magician' | 'Adept' | 'Mystic Adept' | 'Aspected' | 'Technomancer';
 		tradition?: string;
@@ -996,6 +998,39 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		};
 	}
 
+	// Port of AddImprovementCollection.critterpowers and optionalpowers: granted powers (grade -1)
+	// alongside the document's own, with CritterPowerLevel improvements added to the rating.
+	const powerLevels = (name: string) =>
+		list
+			.filter(
+				(i) => i.type === 'CritterPowerLevel' && i.enabled !== false && i.improvedName === name
+			)
+			.reduce((n, i) => n + i.value, 0);
+	const critterPowers: Sheet['critterPowers'] = [
+		...doc.critterPowers.map((c) => ({
+			...base(c),
+			rating: c.rating + powerLevels(c.name),
+			...(c.free ? { free: true } : {})
+		})),
+		...list
+			.filter((i) => i.type === 'CritterPower' && i.enabled !== false && i.improvedName)
+			.map((i, n) => {
+				const r = rules.find('critterPower', '', i.improvedName);
+				return {
+					...base({
+						id: `granted-${n}-${i.improvedName}`,
+						name: r?.name ?? i.improvedName,
+						category: textOf(r?.node, 'category'),
+						source: textOf(r?.node, 'source'),
+						page: textOf(r?.node, 'page'),
+						extra: i.target
+					}),
+					rating: i.rating + powerLevels(i.improvedName),
+					free: true
+				};
+			})
+	];
+
 	const sum = (type: 'Karma' | 'Nuyen') =>
 		doc.expenses.filter((e) => e.type === type).reduce((n, e) => n + e.amount, 0);
 
@@ -1021,6 +1056,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		knowledgeSkills,
 		skillGroups: doc.skillGroups.map((g) => ({ name: g.name, rating: g.base + g.karma })),
 		qualities,
+		critterPowers,
 		magic,
 		weapons,
 		armor,

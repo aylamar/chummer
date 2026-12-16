@@ -502,3 +502,81 @@ describe('life module handlers', () => {
 		expect(run(el('pushtextforqualitygroup', 'x', { group: 'SINner' })).warnings).toEqual([]);
 	});
 });
+
+describe('rare handlers (rare.ts)', () => {
+	it('penaltyfreesustain, actiondicepool and critter power levels', () => {
+		expect(
+			imps(el('penaltyfreesustain', [el('count', '(Rating - 1) / 2')]), { rating: 5 })
+		).toEqual([
+			{ type: 'PenaltyFreeSustain', name: '', value: Number.MAX_SAFE_INTEGER, rating: 2 }
+		]);
+		expect(imps(el('penaltyfreesustain', [el('force', '3')]))).toEqual([
+			{ type: 'PenaltyFreeSustain', name: '', value: 3 }
+		]);
+		expect(imps(el('actiondicepool', [el('name', 'Snoop'), el('val', '-1')]))).toEqual([
+			{ type: 'ActionDicePool', name: 'Snoop', value: -1 }
+		]);
+		expect(run(el('actiondicepool', [el('val', '1')])).warnings).toHaveLength(1);
+		expect(
+			imps(el('critterpowerlevels', [el('power', [el('name', 'Fear'), el('val', '2')])]))
+		).toEqual([{ type: 'CritterPowerLevel', name: 'Fear', value: 2 }]);
+		expect(imps(el('limitcritterpowercategory', 'Infected'))).toEqual([
+			{ type: 'LimitCritterPowerCategory', name: 'Infected' }
+		]);
+	});
+
+	it('critter powers and optional powers', () => {
+		expect(
+			imps(
+				el('critterpowers', [
+					el('power', 'Adaptive Coloration'),
+					el('power', 'Allergy', { select: 'Sunlight, Mild', rating: '2' }),
+					el('power', '')
+				])
+			)
+		).toEqual([
+			{ type: 'CritterPower', name: 'Adaptive Coloration', rating: 0 },
+			{ type: 'CritterPower', name: 'Allergy', target: 'Sunlight, Mild', rating: 2 }
+		]);
+		const optional = el('optionalpowers', [
+			el('optionalpower', 'Enhanced Senses', { select: 'Hearing' }),
+			el('optionalpower', 'Enhanced Senses', { select: 'Smell' })
+		]);
+		expect(imps(optional, { forcedValue: 'Enhanced Senses (Smell)' })).toEqual([
+			{ type: 'CritterPower', name: 'Enhanced Senses', target: 'Smell', rating: 0 }
+		]);
+		expect(run(optional).warnings).toHaveLength(1);
+		expect(imps(el('optionalpowers', [el('optionalpower', 'Fear')], { count: '2' }))).toHaveLength(
+			2
+		);
+	});
+
+	it('addspirit and limitspiritcategory', () => {
+		expect(imps(el('limitspiritcategory', [el('spirit', 'Spirit of Air')]))).toEqual([
+			{ type: 'LimitSpiritCategory', name: 'Spirit of Air' }
+		]);
+		expect(imps(el('addspirit', ''), { forcedValue: 'Spirit of Man, Spirit of Fire' })).toEqual([
+			{ type: 'AddSpirit', name: 'Spirit of Man' }
+		]);
+		const two = createImprovements(el('bonus', [el('addspirit', ''), el('addspirit', '')]), {
+			source: 'Quality',
+			sourceName: 'q',
+			rating: 1,
+			forcedValue: 'Spirit of Man, Spirit of Fire'
+		});
+		expect(two.improvements.map((i) => i.improvedName)).toEqual([
+			'Spirit of Man',
+			'Spirit of Fire'
+		]);
+		expect(two.selectedValue).toBe('Spirit of Man, Spirit of Fire');
+		expect(run(el('addspirit', ''))).toMatchObject({ improvements: [] });
+		expect(
+			run(el('limitspiritcategory', [el('spirit', 'A'), el('spirit', 'B')]), { forcedValue: 'C' })
+				.warnings
+		).toHaveLength(1);
+		expect(
+			run(el('addspirit', [el('addtoselected', 'False')]), { forcedValue: 'Spirit of Man' })
+				.selectedValue
+		).toBe('');
+	});
+});

@@ -14,6 +14,7 @@ import {
 	weaponSkillName
 } from './sheet.ts';
 import { itemPrompt } from './prompts.ts';
+import { spiritOptions } from './commands.ts';
 import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
 
 const imp = (type: ImprovementType, value: number, f: Partial<Improvement> = {}): Improvement =>
@@ -303,6 +304,62 @@ describe.skipIf(!haveCharacters)('buildSheet with the Chummer data', () => {
 			])
 		);
 		expect(s.magic!.metamagics.find((m) => m.name === 'Exorcism')!.source).toBeTruthy();
+	});
+
+	it('lists critter powers that qualities give, and limits spirits (Elementalist)', () => {
+		const doc = newCharacter({
+			buildMethod: 'Priority',
+			metatype: human,
+			priorities: { special: 'C', talent: 'Magician' },
+			magEnabled: true,
+			magician: true,
+			tradition: { name: 'Hermetic' },
+			qualities: [
+				{
+					id: 'q1',
+					sourceId: '',
+					name: 'Infected: Banshee',
+					type: 'Positive',
+					extra: 'Enhanced Senses (Smell)'
+				},
+				{ id: 'q2', sourceId: '', name: 'Elementalist (Air)', type: 'Positive' }
+			],
+			critterPowers: [{ id: 'c1', sourceId: '', name: 'Fear', rating: 1 }]
+		} as Parameters<typeof newCharacter>[0]);
+		const { improvements } = collectImprovements(doc, rules);
+		const s = buildSheet(doc, { rules, improvements });
+		expect(s.critterPowers[0]).toMatchObject({ name: 'Fear', rating: 1 });
+		expect(s.critterPowers.slice(1).every((c) => c.free)).toBe(true);
+		expect(s.critterPowers.map((c) => [c.name, c.extra])).toEqual(
+			expect.arrayContaining([
+				['Essence Drain', undefined],
+				['Vulnerability', 'Silver'],
+				['Enhanced Senses', 'Smell']
+			])
+		);
+		expect(spiritOptions(doc, rules).names.length).toBeGreaterThan(1);
+		expect(spiritOptions(doc, rules, improvements).names).toEqual(['Spirit of Air']);
+		const added = [
+			...improvements.filter((i) => i.type !== 'LimitSpiritCategory'),
+			improvement({
+				type: 'AddSpirit',
+				improvedName: 'Spirit of Man',
+				source: 'Quality',
+				sourceName: 'q'
+			})
+		];
+		expect(spiritOptions(doc, rules, added).names).toContain('Spirit of Man');
+		expect(
+			spiritOptions({ ...doc, magEnabled: false, resEnabled: true }, rules, added).names
+		).not.toContain('Spirit of Man');
+		const prompt = (name: string) => itemPrompt(rules.find('quality', '', name)!.node, doc, rules);
+		expect(prompt('Infected: Banshee')).toMatchObject({ kind: 'choice', label: 'Power' });
+		expect((prompt('Infected: Banshee') as { options: string[] }).options).toContain(
+			'Enhanced Senses (Smell)'
+		);
+		expect(prompt('Elementalist (Air)')).toBeUndefined();
+		expect((prompt('Dark Ally') as { options: string[] }).options).toContain('Spirit of Air');
+		expect(prompt('Apprentice')).toMatchObject({ kind: 'choice', label: 'Spirit' });
 	});
 
 	it('works out spell drain values', () => {

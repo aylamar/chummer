@@ -595,7 +595,7 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			break;
 		}
 		case 'addSpirit': {
-			const options = spiritOptions(doc, rules);
+			const options = spiritOptions(doc, rules, collectImprovements(doc, rules).improvements);
 			if (!options.names.includes(cmd.name))
 				throw new CommandError(
 					options.names.length
@@ -1256,7 +1256,8 @@ function mentorQuality(doc: Character, rules: RulesIndex, handler: string) {
  */
 export function spiritOptions(
 	doc: Character,
-	rules: RulesIndex
+	rules: RulesIndex,
+	improvements?: readonly Improvement[]
 ): { kind: 'Spirit' | 'Sprite'; names: string[] } {
 	const sprite = doc.resEnabled && !doc.magEnabled;
 	const file = sprite ? 'streams.xml' : 'traditions.xml';
@@ -1268,6 +1269,19 @@ export function spiritOptions(
 	const names = new Set<string>();
 	for (const c of childNode(rec?.node, 'spirits')?.c ?? []) if (c.t) names.add(c.t.trim());
 	for (const v of Object.values(t?.spirits ?? {})) if (v) names.add(v);
+	// CHUMMER: Chummer's spirit list control is not in the ported source. Following the
+	// improvement names, AddSpirit adds a spirit type and LimitSpiritCategory keeps only the
+	// limited types.
+	if (!sprite && improvements) {
+		for (const i of improvements)
+			if (i.type === 'AddSpirit' && i.enabled !== false && i.improvedName)
+				names.add(i.improvedName);
+		const limits = improvements.filter(
+			(i) => i.type === 'LimitSpiritCategory' && i.enabled !== false && i.improvedName
+		);
+		if (limits.length)
+			for (const n of [...names]) if (!limits.some((i) => i.improvedName === n)) names.delete(n);
+	}
 	return { kind: sprite ? 'Sprite' : 'Spirit', names: [...names] };
 }
 

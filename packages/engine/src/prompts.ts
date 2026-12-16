@@ -4,6 +4,7 @@
 // select again whenever the bonus runs (see createImprovements).
 import { childNode, childNodes, type RulesIndex, type XmlNodeJson } from '@chummer/data';
 import type { Character } from './character.ts';
+import { optionalPowerLabel } from './handlers/rare.ts';
 
 export type ItemPrompt =
 	| { kind: 'choice'; label: string; options: string[] }
@@ -79,6 +80,16 @@ export function skillOptions(node: XmlNodeJson, rules: RulesIndex): string[] {
 	return out.sort((x, y) => x.localeCompare(y));
 }
 
+/** Spirits in traditions.xml and, for addspirit, critters of category Spirits. */
+function allSpirits(rules: RulesIndex, critters: boolean): string[] {
+	const names = new Set<string>();
+	for (const r of rules.bundle.files['traditions.xml']?.spirits ?? []) names.add(r.name);
+	if (critters)
+		for (const r of rules.bundle.files['critters.xml']?.metatypes ?? [])
+			if (childNode(r.node, 'category')?.t === 'Spirits') names.add(r.name);
+	return [...names].sort((a, b) => a.localeCompare(b));
+}
+
 /** Port of Weapon.cs: RangeType, from the weapon's data <type>. */
 function weaponRangeType(w: Character['weapons'][number], rules: RulesIndex): string {
 	return childNode(rules.find('weapon', w.sourceId ?? '', w.name)?.node, 'type')?.t ?? 'Ranged';
@@ -114,6 +125,22 @@ export function itemPrompt(
 					// <discountqualities> is not offered.
 					const options = childNodes(c, 'quality').flatMap((q) => (q.t ? [q.t.trim()] : []));
 					return { kind: 'choice', label: 'Quality', options };
+				}
+				case 'addspirit':
+				case 'limitspiritcategory': {
+					// Port of AddImprovementCollection.AddSpiritOrSprite: the listed spirits, or every
+					// spirit in traditions.xml and every critter of category Spirits.
+					const listed = childNodes(c, 'spirit').flatMap((x) => (x.t ? [x.t.trim()] : []));
+					if (listed.length === 1) break;
+					const options = listed.length ? listed : allSpirits(rules, c.n === 'addspirit');
+					return { kind: 'choice', label: 'Spirit', options };
+				}
+				case 'optionalpowers': {
+					const options = childNodes(c, 'optionalpower').flatMap((x) =>
+						x.t ? [optionalPowerLabel(x.t.trim(), x.a?.select)] : []
+					);
+					if (options.length > 1) return { kind: 'choice', label: 'Power', options };
+					break;
 				}
 				case 'weaponspecificdice': {
 					// Port of CreateWeaponSpecificImprovement: the character's weapons of the type.
