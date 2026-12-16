@@ -488,6 +488,8 @@ come from the current data, so items whose data changed since the file was saved
 
 - missing: Text "Subway" from Quality (item ran no bonus)
 - extra: SkillDisable "Spellcasting" from Quality
+- extra: AddSpirit "Ally Spirit" from Spell
+- extra: AddSpirit "Watcher" from Spell
 
 ## Tenshi.chum5
 
