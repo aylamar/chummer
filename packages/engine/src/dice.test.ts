@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { describe, expect, it } from 'vitest';
+import { newCharacter } from './character.ts';
+import { DiceError, gremlinsRating, rerollMisses, rollDice } from './dice.ts';
+
+/** A d6 that rolls the given results in order. */
+const fixed = (...results: number[]) => {
+	let i = 0;
+	return () => {
+		if (i >= results.length) throw new Error('out of dice');
+		return results[i++]!;
+	};
+};
+
+describe('dice roller (DiceRoller.cs)', () => {
+	it('counts hits, glitches and critical glitches', () => {
+		const r = rollDice({ dice: 4 }, fixed(5, 6, 1, 3));
+		expect(r).toMatchObject({ hits: 2, glitch: false, criticalGlitch: false, sum: 15 });
+		expect(r.success).toBeUndefined();
+		const glitch = rollDice({ dice: 4, threshold: 2 }, fixed(1, 1, 5, 6));
+		expect(glitch).toMatchObject({ hits: 2, glitch: true, criticalGlitch: false, success: true });
+		const crit = rollDice({ dice: 3, threshold: 1 }, fixed(1, 1, 4));
+		expect(crit).toMatchObject({ hits: 0, glitch: true, criticalGlitch: true, success: false });
+	});
+
+	it('explodes sixes on the rule of six, but not in large pools', () => {
+		const r = rollDice({ dice: 2, ruleOf6: true }, fixed(6, 6, 2, 3));
+		expect(r.dice.map((d) => d.result)).toEqual([6, 6, 2, 3]);
+		expect(r.hits).toBe(2);
+		const large = rollDice({ dice: 2, ruleOf6: true, method: 'Large' }, fixed(6, 3));
+		expect(large.dice).toHaveLength(2);
+		expect(large.hits).toBe(2);
+		const huge = rollDice({ dice: 2, method: 'ReallyLarge' }, fixed(6, 1));
+		expect(huge).toMatchObject({ hits: 7, glitch: false });
+	});
+
+	it('applies cinematic gameplay, rush jobs, gremlins and variable glitches', () => {
+		expect(rollDice({ dice: 2, cinematic: true }, fixed(4, 3)).hits).toBe(1);
+		expect(rollDice({ dice: 4, rushJob: true }, fixed(2, 2, 5, 5)).glitch).toBe(true);
+		expect(rollDice({ dice: 6 }, fixed(1, 1, 5, 5, 5, 5)).glitch).toBe(false);
+		expect(rollDice({ dice: 6, gremlins: 1 }, fixed(1, 1, 5, 5, 5, 5)).glitch).toBe(true);
+		expect(rollDice({ dice: 4, variableGlitch: true }, fixed(1, 1, 5, 3, 4)).glitch).toBe(true);
+		expect(rollDice({ dice: 4, gremlins: 9 }, fixed(1, 5, 5, 5)).glitch).toBe(true);
+	});
+
+	it('rolls a bubble die one short of a glitch on an even pool', () => {
+		const r = rollDice({ dice: 4, bubbleDie: true }, fixed(1, 5, 5, 3, 1));
+		expect(r.dice.at(-1)).toMatchObject({ result: 1, bubble: true, hit: false });
+		expect(r.glitch).toBe(true);
+		expect(rollDice({ dice: 3, bubbleDie: true }, fixed(1, 5, 5)).dice).toHaveLength(3);
+	});
+
+	it('rerolls the misses and keeps an earlier glitch', () => {
+		const first = rollDice({ dice: 4 }, fixed(5, 2, 3, 4));
+		const again = rerollMisses(first, { dice: 4 }, fixed(5, 6, 1));
+		expect(again.dice.map((d) => d.result)).toEqual([5, 5, 6, 1]);
+		expect(again).toMatchObject({ hits: 3, glitch: false });
+		const glitched = rollDice({ dice: 4 }, fixed(1, 1, 3, 4));
+		expect(rerollMisses(glitched, { dice: 4 }, fixed(5, 5, 5, 5))).toMatchObject({
+			hits: 4,
+			glitch: true,
+			criticalGlitch: false
+		});
+		const bubbled = rollDice({ dice: 4, bubbleDie: true }, fixed(1, 5, 2, 3, 4));
+		const re = rerollMisses(bubbled, { dice: 4, bubbleDie: true }, fixed(5, 5, 1, 1));
+		expect(re.dice.filter((d) => d.bubble)).toHaveLength(1);
+		expect(re).toMatchObject({ hits: 3, glitch: true });
+		const allHits = rollDice({ dice: 2 }, fixed(5, 6));
+		expect(() => rerollMisses(allHits, { dice: 2 }, fixed())).toThrow(DiceError);
+	});
+
+	it('refuses bad pools and dice', () => {
+		expect(() => rollDice({ dice: 0 }, fixed())).toThrow('between 1 and 200');
+		expect(() => rollDice({ dice: 2, gremlins: -1 }, fixed())).toThrow('Gremlins');
+		expect(() => rollDice({ dice: 1 }, fixed(7))).toThrow('1 to 6');
+	});
+
+	it('reads the Gremlins rating from the qualities', () => {
+		const doc = newCharacter({
+			buildMethod: 'Karma',
+			metatype: { name: 'Human', category: 'Metahuman' }
+		});
+		expect(gremlinsRating(doc)).toBe(0);
+		const q = { id: 'g', name: 'Gremlins', type: 'Negative' } as never;
+		doc.qualities.push(q, { ...(q as object), id: 'g2' } as never);
+		expect(gremlinsRating(doc)).toBe(2);
+	});
+});
