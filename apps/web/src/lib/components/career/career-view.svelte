@@ -8,6 +8,7 @@
 	import PromptSheet from '../build/prompt-sheet.svelte';
 	import RecordPicker from '../build/record-picker.svelte';
 	import FociSection from '../build/foci-section.svelte';
+	import PowersProgramsSection from '../build/powers-programs-section.svelte';
 	import InitiationSection from '../build/initiation-section.svelte';
 	import SpiritsSection from '../build/spirits-section.svelte';
 	import ContactsSection from '../build/contacts-section.svelte';
@@ -476,6 +477,7 @@
 						{/each}
 					</ul>
 				</section>
+				<PowersProgramsSection {editor} />
 			</div>
 		{:else if tab === 'Magic' && costs}
 			<div class="space-y-6">

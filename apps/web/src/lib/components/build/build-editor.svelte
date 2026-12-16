@@ -14,6 +14,7 @@
 	import LifeModulesSection from './life-modules-section.svelte';
 	import MentorSection from './mentor-section.svelte';
 	import FociSection from './foci-section.svelte';
+	import PowersProgramsSection from './powers-programs-section.svelte';
 	import InitiationSection from './initiation-section.svelte';
 	import SpiritsSection from './spirits-section.svelte';
 	import PointsBar from './points-bar.svelte';
@@ -162,6 +163,7 @@
 						children: m.techniques.map((t) => ({ id: t.id, name: t.name }))
 					}))}
 				/>
+				<PowersProgramsSection {editor} />
 			</div>
 		{:else if tab === 'Magic' || tab === 'Resonance'}
 			<div class="space-y-6">

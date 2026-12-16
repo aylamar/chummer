@@ -350,10 +350,32 @@ test('bind a spirit and bond a focus', async ({ page }) => {
 
 	await tab(page, 'Gear');
 	await pick(page, 'Add gear', 'Power Focus');
+	await pick(page, 'Add gear', 'Masking Focus');
 	await tab(page, 'Magic');
 	await page.getByRole('button', { name: 'Bond Power Focus' }).click();
 	await settled(page);
 	await expect(page.getByTestId('foci')).toContainText('bonded');
+	await page.getByRole('button', { name: 'Unbond Power Focus' }).click();
+	await settled(page);
+	// Stack the two foci and bond the stack.
+	const stack = page.getByTestId('stack-foci');
+	await stack.getByRole('checkbox', { name: /Power Focus/ }).check();
+	await stack.getByRole('checkbox', { name: /Masking Focus/ }).check();
+	await stack.getByRole('button', { name: 'Stack foci' }).click();
+	await settled(page);
+	const stacked = page.getByTestId('stacked-focus');
+	await expect(stacked).toContainText('Stacked Focus: Power Focus, Masking Focus');
+	await stacked.getByRole('button', { name: /^Bond Stacked Focus/ }).click();
+	await settled(page);
+	await expect(stacked).toContainText('bonded');
+});
+
+test('install A.I. programs', async ({ page }) => {
+	await start(page, 'Ghost', 'Point buy (karma)');
+	await pick(page, 'Change', 'A.I.');
+	await tab(page, 'Qualities');
+	await pick(page, 'Add program', 'Browse');
+	await expect(page.getByTestId('ai-programs')).toContainText('Browse');
 });
 
 test('fit an accessory, an armor mod and a vehicle mod', async ({ page }) => {
