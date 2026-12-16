@@ -62,6 +62,23 @@
 	let notesText = $state('');
 	let newLocation = $state<Partial<Record<LocationList, string>>>({});
 	const send = (cmd: Parameters<Editor['send']>[0][number]) => void editor.send([cmd]);
+	// Port of the career screen's Fire button choices: single shot, bursts, full auto and
+	// suppressive fire, by the modes the weapon allows.
+	const shots = (modes: string[]) =>
+		[
+			{ n: 1, label: 'Single', ok: modes.includes('SS') || modes.includes('SA') },
+			{ n: 3, label: 'Burst', ok: modes.includes('SA') || modes.includes('BF') },
+			{ n: 6, label: 'Long burst', ok: modes.includes('BF') || modes.includes('FA') },
+			{ n: 10, label: 'Full auto', ok: modes.includes('FA') },
+			{ n: 20, label: 'Suppressive', ok: modes.includes('FA') }
+		].filter((s) => s.ok);
+	const flat = (list: Character['gear']): Character['gear'] =>
+		list.flatMap((g) => [g, ...flat(g.children)]);
+	const ammoStock = $derived(
+		flat(doc.gear).filter((g) => g.category === 'Ammunition' && g.qty > 0)
+	);
+	let ammoChoice = $state<Record<string, string>>({});
+	const sheetWeapon = (id: string) => editor.sheet.weapons.find((w) => w.id === id);
 	const kindOf = (g: Group, id: string): ListKind =>
 		g.kind === 'cyberware' && doc.cyberware.find((c) => c.id === id)?.kind === 'Bioware'
 			? 'bioware'
@@ -145,6 +162,86 @@
 								Notes{it.notes ? ' •' : ''}
 							</Button>
 						</div>
+						{#if g.kind === 'weapon'}
+							{@const sw = sheetWeapon(it.id)}
+							{#if sw && sw.type === 'Ranged' && sw.capacity > 0}
+								{@const clip = sw.clips[sw.activeClip]}
+								<div class="flex flex-wrap items-center gap-2 text-sm" data-testid="ammo-{it.id}">
+									<span class="font-medium tabular-nums" data-testid="rounds">
+										{clip?.rounds ?? 0}/{sw.capacity}
+									</span>
+									<span class="text-muted-foreground">
+										{clip?.ammo?.replace(/^Ammo: /, '') ?? (sw.requireAmmo ? 'Empty' : '')}
+									</span>
+									{#if sw.clips.length > 1}
+										<select
+											aria-label="Clip in use for {it.name}"
+											class="h-9 rounded-md border bg-background px-2"
+											value={sw.activeClip}
+											onchange={(e) =>
+												send({
+													type: 'setActiveClip',
+													id: it.id,
+													clip: Number(e.currentTarget.value)
+												})}
+										>
+											{#each sw.clips as c, i (i)}
+												<option value={i}>Clip {i + 1}: {c.rounds}</option>
+											{/each}
+										</select>
+									{/if}
+									{#each shots(sw.modes) as s (s.n)}
+										<Button
+											size="sm"
+											variant="outline"
+											type="button"
+											aria-label="Fire {s.label.toLowerCase()} ({s.n}) with {it.name}"
+											disabled={(clip?.rounds ?? 0) < s.n || editor.busy}
+											onclick={() => send({ type: 'fireWeapon', id: it.id, rounds: s.n })}
+										>
+											{s.label} ({s.n})
+										</Button>
+									{/each}
+									{#if sw.requireAmmo}
+										<select
+											aria-label="Ammunition for {it.name}"
+											class="h-9 max-w-48 rounded-md border bg-background px-2"
+											bind:value={() => ammoChoice[it.id] ?? '', (v) => (ammoChoice[it.id] = v)}
+										>
+											<option value="">{clip?.ammo ? 'Same rounds' : 'Choose rounds'}</option>
+											{#each ammoStock as a (a.id)}
+												<option value={a.id}>{a.name} ({a.qty})</option>
+											{/each}
+										</select>
+									{/if}
+									<Button
+										size="sm"
+										type="button"
+										aria-label="Reload {it.name}"
+										disabled={editor.busy}
+										onclick={() =>
+											send({
+												type: 'reloadWeapon',
+												id: it.id,
+												...(ammoChoice[it.id] ? { gearId: ammoChoice[it.id] } : {})
+											})}
+									>
+										Reload
+									</Button>
+									{#if clip?.ammo}
+										<Button
+											size="sm"
+											variant="ghost"
+											type="button"
+											aria-label="Unload {it.name}"
+											onclick={() => send({ type: 'unloadWeapon', id: it.id })}
+										>
+											Unload
+										</Button>
+									{/if}
+								</div>
+							{/if}
+						{/if}
 						{#if notesFor === it.id}
 							<form
 								class="space-y-2"

@@ -176,6 +176,33 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	await page.getByRole('link', { name: 'Karma, nuyen and advancement' }).click();
 	await expect(page).toHaveURL(/\/career$/);
 
+	// Buy a pistol and a box of rounds, then load and fire it.
+	await page.getByRole('tab', { name: 'Buy' }).click();
+	const dialog = page.getByRole('dialog');
+	await page.getByRole('button', { name: 'Buy weapon' }).click();
+	await dialog.getByRole('textbox').fill('Ares Predator V');
+	await dialog
+		.getByRole('button', { name: /^Ares Predator V/ })
+		.first()
+		.click();
+	await page.getByRole('button', { name: 'Buy gear' }).click();
+	await dialog.getByRole('textbox').fill('Ammo: Regular Ammo');
+	await dialog
+		.getByRole('button', { name: /^Ammo: Regular Ammo/ })
+		.first()
+		.click();
+	await page.getByRole('tab', { name: 'Gear' }).click();
+	const pistolAmmo = page.locator('[data-testid^="ammo-"]').filter({
+		has: page.getByRole('button', { name: 'Reload Ares Predator V' })
+	});
+	await pistolAmmo
+		.getByRole('combobox', { name: 'Ammunition for Ares Predator V' })
+		.selectOption({ label: 'Ammo: Regular Ammo (10)' });
+	await pistolAmmo.getByRole('button', { name: 'Reload Ares Predator V' }).click();
+	await expect(pistolAmmo.getByTestId('rounds')).toHaveText('10/15');
+	await pistolAmmo.getByRole('button', { name: 'Fire single (1) with Ares Predator V' }).click();
+	await expect(pistolAmmo.getByTestId('rounds')).toHaveText('9/15');
+
 	// Gear: file armor under a new location, take it off, and write a note.
 	await page.getByRole('tab', { name: 'Gear' }).click();
 	const inventory = page.getByTestId('inventory');

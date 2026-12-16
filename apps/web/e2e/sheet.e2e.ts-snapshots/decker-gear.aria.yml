@@ -1,15 +1,15 @@
 - tabpanel "Gear":
   - heading /Weapons\(\d+\)/ [level=3]
   - group: Unarmed Attack DV 7S · AP - · Reach 0 · Acc 7 4
-  - group: /Remington Roomsweeper DV 7P · AP -1 · SA · RC 0 · Acc 4 · Ammo 8\(m\) \d+/
-  - group: /Streetline Special DV 6P · AP - · SA · RC 0 · Acc 4 · Ammo 6\(c\) \d+/
-  - group: Retractable Climbing Claws DV 8P · AP -3 · Reach 0 · Acc Physical-1 4
-  - group: Retractable Climbing Claws DV 8P · AP -3 · Reach 0 · Acc Physical-1 4
-  - group: Retractable Climbing Claws DV 8P · AP -3 · Reach 0 · Acc Physical-1 4
-  - group: Retractable Climbing Claws DV 8P · AP -3 · Reach 0 · Acc Physical-1 4
+  - group: /Remington Roomsweeper DV 7P · AP -1 · SA · RC 4 · Acc 7 · Ammo 8\(m\) \d+/
+  - group: /Streetline Special DV 6P · AP - · SA · RC 4 · Acc 5 · Ammo 6\(c\) \d+/
+  - group: Retractable Climbing Claws DV 8P · AP -3 · Reach 0 · Acc 6 4
+  - group: Retractable Climbing Claws DV 8P · AP -3 · Reach 0 · Acc 6 4
+  - group: Retractable Climbing Claws DV 8P · AP -3 · Reach 0 · Acc 6 4
+  - group: Retractable Climbing Claws DV 8P · AP -3 · Reach 0 · Acc 6 4
   - group: Monofilament Chainsaw DV 8P · AP -6 · Reach 1 · Acc 3 0
   - group: Knife (Survival Kit) DV 8P · AP -1 · Reach 0 · Acc 5 4
-  - group: /Ares Predator V DV 8P · AP -1 · SA · RC 0 · Acc 5 · Ammo \d+\(c\) \d+/
+  - group: /Ares Predator V DV 8P · AP -1 · SA · RC 4 · Acc 8 · Ammo \d+\(c\) \d+/
   - heading "Armor(5)" [level=3]
   - list:
     - listitem: /Armor Jacket \(Nonconductivity, Thermal Damping, Electrochromic Clothing, Gel Packs\) \d+/
@@ -132,5 +132,5 @@
   - paragraph: Handling 3 · Speed 3 · Accel 1 · Body 4 · Armor 4 · Pilot 3 · Sensor 8
   - heading "Lifestyles(2)" [level=3]
   - list:
-    - listitem: /Redmond \(Medium\) 1 mo · \d+,\d+(\.\d+)?¥\/mo/
+    - listitem: /Redmond \(Medium\) 1 mo · \d+,\d+\.\d+¥\/mo/
     - listitem: /Grannies House 'Hollywood' \(Bolt Hole\) 1 mo · \d+,\d+¥\/mo/

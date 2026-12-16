@@ -28,6 +28,22 @@
 			.filter(Boolean)
 			.join(' · ');
 	const nuyen = (n: number) => `${n.toLocaleString('en-US')}¥`;
+	// Range bands as Chummer shows them: each band starts one metre past the last.
+	const rangeText = (r: NonNullable<SheetWeapon['ranges']>) =>
+		[
+			['S', Math.max(0, r.min), r.short],
+			['M', r.short + 1, r.medium],
+			['L', r.medium + 1, r.long],
+			['E', r.long + 1, r.extreme]
+		]
+			.filter(([, , to]) => (to as number) >= 0)
+			.map(([k, from, to]) => `${k} ${from}–${to}`)
+			.join(' · ');
+	const loaded = (w: SheetWeapon) => {
+		const c = w.clips[w.activeClip];
+		if (!c || (!c.rounds && !c.ammo)) return '';
+		return `Loaded ${c.rounds}/${w.capacity}${c.ammo ? ` ${c.ammo.replace(/^Ammo: /, '')}` : ''}`;
+	};
 </script>
 
 {#snippet gearList(items: SheetGear[], depth: number)}
@@ -70,6 +86,12 @@
 						</p>{/if}
 					{#each list as w (w.id)}
 						<PoolRow name={w.name} pool={w.pool} breakdown={w.breakdown} detail={weaponDetail(w)}>
+							{#if w.ranges}
+								<p class="mt-1 text-muted-foreground">
+									Range ({w.ranges.category}) {rangeText(w.ranges)}
+								</p>
+							{/if}
+							{#if loaded(w)}<p class="mt-1">{loaded(w)}</p>{/if}
 							{#if w.accessories.length}
 								<p class="mt-1 text-muted-foreground">{w.accessories.join(', ')}</p>
 							{/if}
