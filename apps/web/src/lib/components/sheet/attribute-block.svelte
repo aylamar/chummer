@@ -68,7 +68,7 @@
 							<abbr title={NAMES[t.abbrev] ?? 'Essence'} class="font-semibold no-underline">
 								{t.abbrev}
 							</abbr>
-							<span class="hidden sm:inline"> · {NAMES[t.abbrev] ?? 'Essence'}</span>
+							<span class="sr-only sm:not-sr-only"> · {NAMES[t.abbrev] ?? 'Essence'}</span>
 						</dt>
 						<dd class="text-2xl leading-tight font-bold tabular-nums">{t.total}</dd>
 						{#if t.aug}
