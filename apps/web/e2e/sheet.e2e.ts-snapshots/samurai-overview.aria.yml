@@ -86,9 +86,9 @@
   - term: Matrix (AR)
   - definition: 9 + 1d6
   - term: Matrix (cold sim)
-  - definition: 5 + 3d6
+  - definition: 8 + 3d6
   - term: Matrix (hot sim)
-  - definition: 5 + 4d6
+  - definition: 8 + 4d6
   - heading "Other values" [level=3]
   - term: Armor
   - definition: /\d+/
@@ -107,4 +107,6 @@
   - term: Street cred
   - definition: "0"
   - term: Notoriety
+  - definition: "3"
+  - term: Public awareness
   - definition: "0"

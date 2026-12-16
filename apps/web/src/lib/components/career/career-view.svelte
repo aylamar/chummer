@@ -12,6 +12,7 @@
 	import ContactsSection from '../build/contacts-section.svelte';
 	import IdentitySection from '../build/identity-section.svelte';
 	import InventorySection from './inventory-section.svelte';
+	import MatrixSection from './matrix-section.svelte';
 	import ReputationSection from './reputation-section.svelte';
 
 	let { initial }: { initial: EditorState } = $props();
@@ -649,7 +650,10 @@
 				</ul>
 			</section>
 		{:else if tab === 'Gear'}
-			<InventorySection {editor} />
+			<div class="space-y-6">
+				<MatrixSection {editor} />
+				<InventorySection {editor} />
+			</div>
 		{:else if tab === 'Contacts'}
 			<ContactsSection {editor} />
 		{:else if tab === 'Profile'}

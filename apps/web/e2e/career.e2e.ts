@@ -203,6 +203,26 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	await pistolAmmo.getByRole('button', { name: 'Fire single (1) with Ares Predator V' }).click();
 	await expect(pistolAmmo.getByTestId('rounds')).toHaveText('9/15');
 
+	// Matrix: buy a commlink, make it the active device, and mark matrix damage.
+	await page.getByRole('tab', { name: 'Buy' }).click();
+	await page.getByRole('button', { name: 'Buy gear' }).click();
+	await dialog.getByRole('textbox').fill('Meta Link');
+	await dialog
+		.getByRole('button', { name: /^Meta Link/ })
+		.first()
+		.click();
+	await page.getByRole('tab', { name: 'Gear' }).click();
+	// Glessner already carries a Meta Link; the new one is listed last.
+	const metaLink = page.getByTestId('matrix-devices').locator('li').last();
+	await expect(metaLink.getByTestId('asdf')).toContainText('Data P. 1');
+	await metaLink.getByRole('button', { name: 'Use Meta Link for matrix initiative' }).click();
+	await expect(page.getByTestId('matrix-devices').getByText('Active', { exact: true })).toHaveCount(
+		1
+	);
+	await expect(metaLink.getByText('Active', { exact: true })).toBeVisible();
+	await metaLink.getByRole('button', { name: 'Raise Matrix damage on Meta Link' }).click();
+	await expect(metaLink.getByTestId('matrix-cm')).toHaveText('1/9');
+
 	// Gear: file armor under a new location, take it off, and write a note.
 	await page.getByRole('tab', { name: 'Gear' }).click();
 	const inventory = page.getByTestId('inventory');

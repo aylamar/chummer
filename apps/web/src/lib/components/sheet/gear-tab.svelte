@@ -141,6 +141,25 @@
 		</Section>
 	{/if}
 
+	{#if sheet.matrixDevices.length}
+		<Section title="Matrix devices" count={sheet.matrixDevices.length}>
+			<ul class="space-y-2 text-sm" data-testid="matrix">
+				{#each sheet.matrixDevices as d (d.id)}
+					<li class="border-b pb-2 last:border-b-0">
+						<p class="font-medium">
+							{d.name}{d.active ? ' (active)' : ''}{d.homeNode ? ' (home node)' : ''}
+						</p>
+						<p class="text-xs text-muted-foreground tabular-nums">
+							DR {d.deviceRating} · A {d.attack} · S {d.sleaze} · DP {d.dataProcessing} · F {d.firewall}
+							· Programs {d.programs}/{d.programLimit}{d.overclocked ? ' · Overclocked' : ''}
+						</p>
+						<p class="text-xs tabular-nums">Matrix monitor {d.matrixCMFilled}/{d.matrixCM}</p>
+					</li>
+				{/each}
+			</ul>
+		</Section>
+	{/if}
+
 	{#if sheet.vehicles.length}
 		<Section title="Vehicles and drones" count={sheet.vehicles.length}>
 			<div class="space-y-3 text-sm">
