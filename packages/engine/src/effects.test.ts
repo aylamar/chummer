@@ -161,4 +161,43 @@ describe.skipIf(!haveCharacters)('custom effects', () => {
 		doc = applyCommand(doc, { type: 'dropSustained', id: doc.sustained[0]!.id }, ctx);
 		expect(doc.sustained).toEqual([]);
 	});
+
+	it('rejects malformed custom effects', () => {
+		const doc = start([]);
+		const bad: Command[] = [
+			{ type: 'addCustomImprovement', improvement: { name: 'x' } },
+			{
+				type: 'addCustomImprovement',
+				improvement: { name: 3 as unknown as string, type: 'PhysicalCM' }
+			},
+			{ type: 'addCustomImprovement', improvement: { name: 'x', type: 'PhysicalCM', value: NaN } },
+			{ type: 'addLimitModifier', name: 'x', limit: 'Social', bonus: 1.5 },
+			{ type: 'sustain', kind: 'ComplexForm', objectId: 'nope' },
+			{ type: 'sustain', kind: 'CritterPower', objectId: 'nope' }
+		];
+		for (const cmd of bad) expect(() => applyCommand(doc, cmd, ctx)).toThrow(CommandError);
+		const ok = applyCommand(
+			doc,
+			{
+				type: 'addCustomImprovement',
+				improvement: {
+					name: 'Notes only',
+					type: 'Initiative',
+					improvedName: 'x',
+					value: 1,
+					min: 1,
+					max: 2,
+					augmented: 1,
+					augmentedMax: 2,
+					rating: 1,
+					uniqueName: '',
+					condition: 'c',
+					group: 'g',
+					notes: 'kept'
+				}
+			},
+			ctx
+		);
+		expect(ok.customImprovements[0]).toMatchObject({ improvedName: 'x', notes: 'kept' });
+	});
 });

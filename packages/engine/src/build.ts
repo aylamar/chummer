@@ -331,6 +331,8 @@ export interface BuildCheck {
 		spells?: Pool;
 		complexForms?: Pool;
 		powerPoints?: Pool;
+		/** The Stolen Gear allowance, when the character has one. */
+		stolen?: Pool;
 	};
 	/** Karma spent, by what it was spent on. */
 	karmaSpent: { label: string; karma: number }[];
@@ -814,7 +816,14 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 			/* unreadable availability: not checked */
 		}
 	};
+	// Port of Character.cs: CalculateNuyenCreateMode: with a stolen gear allowance, stolen items are
+	// paid from it and the rest from the character's nuyen.
+	const stolenAllowance = valueOf(ctx.improvements, 'Nuyen', { improvedName: 'Stolen' }).value;
+	const stolenUsed = stolenAllowance
+		? nuyenOfItems(doc, rules, { improvements: ctx.improvements, stolen: 'only' })
+		: 0;
 	const nuyen = nuyenOfItems(doc, rules, {
+		...(stolenAllowance ? { stolen: 'exclude' as const } : {}),
 		improvements: ctx.improvements,
 		onRecord: checkAvail,
 		onGrade: (w) => {
@@ -831,6 +840,15 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	const pools: BuildCheck['pools'] = {
 		karma: { label: 'Karma', used: karmaUsed, available: settings.buildKarma },
 		nuyen: { label: 'Nuyen', used: Math.round(nuyen * 100) / 100, available: nuyenAvailable },
+		...(stolenAllowance
+			? {
+					stolen: {
+						label: 'Stolen gear',
+						used: Math.round(stolenUsed * 100) / 100,
+						available: stolenAllowance
+					}
+				}
+			: {}),
 		attributes: attributesPool,
 		special: specialPool,
 		skills: priority
@@ -888,6 +906,8 @@ export function nuyenOfItems(
 		onGrade?: (w: Cyberware) => void;
 		/** For LifestyleCost improvements (metatype, dependents and so on). */
 		improvements?: readonly Improvement[];
+		/** Port of CalculatedStolenTotalCost: count only stolen items, or only the rest. */
+		stolen?: 'only' | 'exclude';
 	} = {}
 ): number {
 	const record = (kind: ItemKind, it: { sourceId?: string; name: string; snapshot?: unknown }) =>
@@ -895,12 +915,20 @@ export function nuyenOfItems(
 			(it.snapshot as XmlNodeJson | undefined)) as XmlNodeJson | undefined;
 	const cost = (
 		kind: ItemKind,
-		it: { name: string; sourceId?: string; snapshot?: unknown },
+		it: {
+			name: string;
+			sourceId?: string;
+			snapshot?: unknown;
+			discounted?: boolean;
+			stolen?: boolean;
+		},
 		rating: number
 	) => {
 		const node = record(kind, it);
 		hooks.onRecord?.(it.name, node, rating);
-		return num(textOf(node, 'cost'), rating);
+		if (hooks.stolen && !!it.stolen !== (hooks.stolen === 'only')) return 0;
+		// Port of Gear.cs: OwnCostPreMultipliers: a black market discount takes 10% off.
+		return num(textOf(node, 'cost'), rating) * (it.discounted ? 0.9 : 1);
 	};
 	let nuyen = 0;
 	const gear = (g: Gear) => {
@@ -941,6 +969,7 @@ export function nuyenOfItems(
 		for (const w of v.weapons) weapon(w);
 		for (const g of v.gear) gear(g);
 	}
+	if (hooks.stolen === 'only') return nuyen;
 	// Port of Lifestyle.cs: TotalCost: the monthly cost times the months bought.
 	for (const l of doc.lifestyles)
 		nuyen += lifestyleMonthlyCost(doc, l, rules, hooks.improvements) * l.months;

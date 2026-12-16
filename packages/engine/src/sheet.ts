@@ -290,6 +290,8 @@ export interface Sheet {
 	}[];
 	/** Dice lost to sustaining (negative or 0). */
 	sustainingPenalty: number;
+	/** Purchase options the character's bonuses allow. */
+	purchase: { blackMarketDiscount: boolean; stolenAllowance: number };
 	customImprovements: Character['customImprovements'];
 	vehicles: SheetVehicle[];
 	lifestyles: SheetLifestyle[];
@@ -1247,6 +1249,10 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			return { ...x, name: from.find((o) => o.id === x.objectId)?.name ?? '' };
 		}),
 		sustainingPenalty: sustainPenalty,
+		purchase: {
+			blackMarketDiscount: list.some((i) => i.type === 'BlackMarketDiscount' && i.enabled),
+			stolenAllowance: valueOf(list, 'Nuyen', { created, improvedName: 'Stolen' }).value
+		},
 		customImprovements: doc.customImprovements,
 		vehicles,
 		lifestyles,

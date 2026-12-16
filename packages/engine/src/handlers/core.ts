@@ -528,6 +528,13 @@ registerHandler('qualitylevel', (node, ctx) =>
 	ctx.add('QualityLevel', node.a?.group ?? '', { value: ctx.int(innerText(node)) })
 );
 
+/**
+ * Port of AddImprovementCollection.blackmarketdiscount: the improved name is the category picked
+ * (options.xml blackmarketpipelinecategories).
+ * CHUMMER: no category prompt yet; the discount applies to any purchase.
+ */
+registerHandler('blackmarketdiscount', (_node, ctx) => ctx.add('BlackMarketDiscount', ''));
+
 /** Port of AddImprovementCollection.nuyenamt. */
 registerHandler('nuyenamt', (node, ctx) =>
 	// CHUMMER: the condition goes in the improved name, not the condition.

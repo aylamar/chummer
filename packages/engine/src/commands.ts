@@ -139,6 +139,10 @@ export type Command =
 			mount?: string;
 			/** Mentor spirits: the bonus choices, in the order mentorPrompts asks for them. */
 			choices?: string[];
+			/** Black market discount (needs a BlackMarketDiscount improvement). */
+			discounted?: boolean;
+			/** Paid from the stolen gear allowance (needs a Nuyen "Stolen" improvement). */
+			stolen?: boolean;
 	  }
 	| {
 			type: 'updateItem';
@@ -1076,6 +1080,46 @@ function vehicleModRating(
 	return int(asked, textOf(node, 'name') ?? 'Rating', 0, max);
 }
 
+const PRICED_KINDS = new Set<ListKind>([
+	'gear',
+	'weapon',
+	'armor',
+	'cyberware',
+	'bioware',
+	'vehicle',
+	'accessory',
+	'armorMod',
+	'vehicleMod'
+]);
+
+/**
+ * Port of the purchase forms' Black Market Discount and Stolen checkboxes: each needs the bonus
+ * that allows it (BlackMarketDiscount, or a Nuyen improvement named "Stolen").
+ * CHUMMER: Chummer limits the discount to the categories the bonus names; any discount counts here.
+ */
+function purchaseOptions(
+	doc: Character,
+	cmd: Extract<Command, { type: 'addItem' }>,
+	ctx: CommandContext
+): { discounted?: true; stolen?: true } {
+	if (!cmd.discounted && !cmd.stolen) return {};
+	if (!PRICED_KINDS.has(cmd.kind)) throw new CommandError('Only things bought with nuyen can be.');
+	const list = collectImprovements(doc, ctx.rules).improvements;
+	if (cmd.discounted && !list.some((i) => i.type === 'BlackMarketDiscount' && i.enabled))
+		throw new CommandError(
+			'A black market discount needs a quality such as Black Market Pipeline.'
+		);
+	if (
+		cmd.stolen &&
+		!list.some((i) => i.type === 'Nuyen' && i.improvedName === 'Stolen' && i.enabled)
+	)
+		throw new CommandError('Stolen gear needs a quality such as Stolen Gear.');
+	return {
+		...(cmd.discounted ? { discounted: true } : {}),
+		...(cmd.stolen ? { stolen: true } : {})
+	};
+}
+
 function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx: CommandContext) {
 	const kind = RECORD_KIND[cmd.kind];
 	if (!kind) throw new CommandError('Unknown kind of item.');
@@ -1108,7 +1152,8 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 		category: rec.category || undefined,
 		source: rec.source || undefined,
 		page: rec.page || undefined,
-		extra: cmd.extra ? String(cmd.extra).slice(0, 200) : undefined
+		extra: cmd.extra ? String(cmd.extra).slice(0, 200) : undefined,
+		...purchaseOptions(doc, cmd, ctx)
 	};
 	const wareParent =
 		(cmd.kind === 'cyberware' || cmd.kind === 'bioware') && cmd.parentId

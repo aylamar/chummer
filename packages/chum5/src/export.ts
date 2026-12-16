@@ -117,6 +117,8 @@ interface ItemLike {
 	page?: string;
 	notes?: string;
 	snapshot?: unknown;
+	discounted?: boolean;
+	stolen?: boolean;
 }
 
 export function exportChum5(doc: Character, opts: ExportOptions): string {
@@ -141,6 +143,8 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 			el('source', it.source ?? textOf(rec, 'source')),
 			el('page', it.page ?? textOf(rec, 'page')),
 			el('notes', it.notes),
+			...(it.discounted ? [el('discountedcost', true)] : []),
+			...(it.stolen ? [el('stolen', true)] : []),
 			...extras
 		];
 		const taken = new Set(own.map((e) => e.n));

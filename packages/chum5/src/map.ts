@@ -40,6 +40,8 @@ export interface MapContext {
 
 type Input = CharacterInput;
 type Item = {
+	discounted?: boolean;
+	stolen?: boolean;
 	id: string;
 	sourceId: string;
 	name: string;
@@ -77,7 +79,9 @@ function item(n: Node, ctx: MapContext): Item {
 		extra: opt(n, 'extra'),
 		source: opt(n, 'source'),
 		page: opt(n, 'page'),
-		notes: opt(n, 'notes')
+		notes: opt(n, 'notes'),
+		...(bool(n, 'discountedcost') ? { discounted: true } : {}),
+		...(bool(n, 'stolen') ? { stolen: true } : {})
 	};
 }
 

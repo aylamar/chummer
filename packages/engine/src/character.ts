@@ -43,7 +43,11 @@ const itemFields = {
 	page: optStr,
 	notes: optStr,
 	/** Imported XML for items the ruleset does not know; never dropped. */
-	snapshot: xmlNode.optional()
+	snapshot: xmlNode.optional(),
+	/** Bought with a black market discount: 10% off (ICanBlackMarketDiscount.DiscountCost). */
+	discounted: z.boolean().optional(),
+	/** Paid from a stolen gear allowance (IHasStolenProperty.Stolen). */
+	stolen: z.boolean().optional()
 };
 
 export const quality = z.object({

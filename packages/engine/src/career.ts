@@ -49,7 +49,16 @@ export type CareerCommand =
 			parentId?: string;
 	  }
 	/** Buy an item with nuyen; the item is an addItem command. */
-	| { type: 'buy'; item: Extract<Command, { type: 'addItem' }> }
+	/**
+	 * Buy an item with nuyen. Port of the purchase forms' Free checkbox (no charge) and Markup
+	 * (a percentage on top of the price).
+	 */
+	| {
+			type: 'buy';
+			item: Extract<Command, { type: 'addItem' }>;
+			free?: boolean;
+			markup?: number;
+	  }
 	/** Take a quality: positive ones cost karma, negative ones give none in play. */
 	| { type: 'takeQuality'; name: string; sourceId?: string; extra?: string }
 	/** Remove a quality: buying off a negative one costs karma. */
@@ -690,7 +699,11 @@ export function applyCareerCommand(
 			const after = nuyenOfItems(next, rules, {
 				improvements: collectImprovements(next, rules).improvements
 			});
-			const cost = Math.round((after - before) * 100) / 100;
+			const markup = career.markup ?? 0;
+			if (typeof markup !== 'number' || !Number.isFinite(markup) || markup < -99 || markup > 9999)
+				throw new CommandError('Enter a markup from -99% to 9,999%.');
+			const cost = Math.round((after - before) * (100 + markup)) / 100;
+			if (career.free) return next;
 			spend(next, ctx, {
 				type: 'Nuyen',
 				cost,
