@@ -111,6 +111,13 @@ describe.skipIf(!haveCharacters)('spirits and foci in the builder', () => {
 		expect(() => applyCommands(doc, [{ type: 'updateSpirit', id: 'nope' }], ctx)).toThrow(
 			CommandError
 		);
+		doc = applyCommands(doc, [{ type: 'updateSpirit', id, linkedCharacter: 'char-1' }], ctx);
+		expect(doc.spirits[0]!.linkedCharacter).toBe('char-1');
+		doc = applyCommands(doc, [{ type: 'updateSpirit', id, linkedCharacter: null }], ctx);
+		expect(doc.spirits[0]!.linkedCharacter).toBeUndefined();
+		expect(() =>
+			applyCommands(doc, [{ type: 'updateSpirit', id, linkedCharacter: '../x' }], ctx)
+		).toThrow('not a character id');
 		doc = applyCommands(doc, [{ type: 'removeSpirit', id }], ctx);
 		expect(doc.spirits).toEqual([]);
 	});

@@ -395,7 +395,9 @@ export const contact = z.object({
 	family: z.boolean().default(false),
 	blackmail: z.boolean().default(false),
 	free: z.boolean().default(false),
-	notes: optStr
+	notes: optStr,
+	/** Another character in the app that plays this contact (Chummer's linked character file). */
+	linkedCharacter: optStr
 });
 
 export const spirit = z.object({
@@ -408,7 +410,9 @@ export const spirit = z.object({
 	services: int.default(0),
 	bound: z.boolean().default(true),
 	fettered: z.boolean().default(false),
-	notes: optStr
+	notes: optStr,
+	/** Another character in the app that plays this spirit (Chummer's linked character file). */
+	linkedCharacter: optStr
 });
 
 export const lifestyle = z.object({

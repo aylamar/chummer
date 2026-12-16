@@ -205,11 +205,21 @@ export type Command =
 			location?: string;
 			connection?: number;
 			loyalty?: number;
+			/** A character id, or null to unlink. */
+			linkedCharacter?: string | null;
 	  } & ContactFlags)
 	| { type: 'removeContact'; id: string }
 	/** Bind a spirit (magicians) or register a sprite (technomancers). */
 	| { type: 'addSpirit'; name: string; force: number; services: number; fettered?: boolean }
-	| { type: 'updateSpirit'; id: string; force?: number; services?: number; fettered?: boolean }
+	| {
+			type: 'updateSpirit';
+			id: string;
+			force?: number;
+			services?: number;
+			fettered?: boolean;
+			/** A character id, or null to unlink. */
+			linkedCharacter?: string | null;
+	  }
 	| { type: 'removeSpirit'; id: string }
 	/** Bond a focus: a gear item of the Foci category. */
 	| { type: 'bondFocus'; gearId: string; target?: string }
@@ -386,6 +396,16 @@ const NO_TALENT: Partial<Character> = {
 	magician: false,
 	technomancer: false
 };
+
+/**
+ * Link a contact or spirit to another character, or unlink it with null. The engine only checks
+ * the shape of the id; the app checks that the character exists and the user may open it.
+ */
+function setLink(x: { linkedCharacter?: string }, id: string | null): void {
+	if (id === null || id === '') delete x.linkedCharacter;
+	else if (typeof id === 'string' && id.length <= 64 && /^[\w-]+$/.test(id)) x.linkedCharacter = id;
+	else throw new CommandError('That is not a character id.');
+}
 
 /** Walk nested items to find one by id. */
 function findNested<T extends { id: string }>(
@@ -802,6 +822,7 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			if (cmd.force !== undefined) s.force = int(cmd.force, 'Force', 1, 20);
 			if (cmd.services !== undefined) s.services = int(cmd.services, 'Services', 1, 50);
 			if (cmd.fettered !== undefined) s.fettered = s.kind === 'Spirit' && !!cmd.fettered;
+			if (cmd.linkedCharacter !== undefined) setLink(s, cmd.linkedCharacter);
 			break;
 		}
 		case 'removeSpirit':
@@ -866,6 +887,7 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			if (cmd.connection !== undefined) c.connection = int(cmd.connection, 'Connection', 1, 12);
 			if (cmd.loyalty !== undefined) c.loyalty = int(cmd.loyalty, 'Loyalty', 1, 6);
 			Object.assign(c, contactFlags(cmd));
+			if (cmd.linkedCharacter !== undefined) setLink(c, cmd.linkedCharacter);
 			break;
 		}
 		case 'removeContact':
