@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { ADMIN, CHARACTERS_DIR, login } from './helpers.ts';
@@ -32,6 +32,16 @@ test('import several characters, find them, and read the import report', async (
 		.first()
 		.click();
 	await expect(page.getByRole('heading', { name: 'Barrett', level: 1 })).toBeVisible();
+
+	// Export it back to a .chum5 file.
+	const download = page.waitForEvent('download');
+	await page.getByRole('link', { name: 'Export .chum5' }).click();
+	const file = await download;
+	expect(file.suggestedFilename()).toBe('Barrett.chum5');
+	const xml = readFileSync(await file.path(), 'utf8');
+	expect(xml).toContain('<appversion>5.255.949</appversion>');
+	expect(xml).toMatch(/<(name|alias)>Barrett<\//);
+
 	await page.getByRole('link', { name: /Import report/ }).click();
 	const report = page.getByTestId('import-report');
 	await expect(report).toContainText('Imported from Barrett.chum5 (saved by Chummer 5.202.29)');

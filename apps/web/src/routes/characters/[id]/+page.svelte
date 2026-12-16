@@ -34,6 +34,14 @@
 			{#if !c.career && c.mine}
 				<Button href="/characters/{c.id}/build">Continue building</Button>
 			{/if}
+			<Button
+				variant="outline"
+				href="/characters/{c.id}/export.chum5"
+				download
+				data-sveltekit-reload
+			>
+				Export .chum5
+			</Button>
 			{#if data.imported}
 				<Button variant="outline" href="/characters/{c.id}/import">
 					Import report{data.imported.unmatched
