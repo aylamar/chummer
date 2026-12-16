@@ -223,6 +223,19 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	await metaLink.getByRole('button', { name: 'Raise Matrix damage on Meta Link' }).click();
 	await expect(metaLink.getByTestId('matrix-cm')).toHaveText('1/9');
 
+	// Vehicles: buy a drone and mark damage on it.
+	await page.getByRole('tab', { name: 'Buy' }).click();
+	await page.getByRole('button', { name: 'Buy vehicle' }).click();
+	await dialog.getByRole('textbox').fill('MCT Fly-Spy');
+	await dialog
+		.getByRole('button', { name: /^MCT Fly-Spy/ })
+		.first()
+		.click();
+	await page.getByRole('tab', { name: 'Gear' }).click();
+	const drone = page.getByTestId('vehicles').locator('li').last();
+	await drone.getByRole('button', { name: /^Raise Damage on MCT Fly-Spy/ }).click();
+	await expect(drone.getByTestId('vehicle-cm')).toHaveText(/^1\//);
+
 	// Gear: file armor under a new location, take it off, and write a note.
 	await page.getByRole('tab', { name: 'Gear' }).click();
 	const inventory = page.getByTestId('inventory');

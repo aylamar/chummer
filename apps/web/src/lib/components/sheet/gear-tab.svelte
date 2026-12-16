@@ -166,10 +166,23 @@
 				{#each sheet.vehicles as v (v.id)}
 					<div class="border-b pb-2 last:border-b-0">
 						<p class="font-medium">{v.name}</p>
-						<p class="text-xs text-muted-foreground">
+						<p class="text-xs text-muted-foreground tabular-nums">
 							Handling {v.handling} · Speed {v.speed} · Accel {v.accel} · Body {v.body} · Armor {v.armor}
-							· Pilot {v.pilot} · Sensor {v.sensor}
+							· Pilot {v.pilot} · Sensor {v.sensor}{v.seats && v.seats !== '0'
+								? ` · Seats ${v.seats}`
+								: ''}
 						</p>
+						<p class="text-xs tabular-nums">
+							Condition {v.physicalCMFilled}/{v.physicalCM} · Matrix {v.matrixCMFilled}/{v.matrixCM}
+							· DR {v.deviceRating}
+						</p>
+						{#if v.autosofts.length}
+							<p class="text-xs">
+								Autosofts: {v.autosofts
+									.map((a) => `${a.name} ${a.rating} (pool ${a.pool})`)
+									.join(', ')}
+							</p>
+						{/if}
 						{#if v.mods.length}<p class="text-xs">Mods: {v.mods.join(', ')}</p>{/if}
 						{#each v.weapons as w (w.id)}
 							<p class="text-xs">{w.name}: {weaponDetail(w)}</p>

@@ -118,18 +118,28 @@
     - listitem: Swarm
     - listitem: Clearsight Autosoft R6
     - listitem: "[Model] Stealth Autosoft (All) R6"
+  - heading "Matrix devices(1)" [level=3]
+  - list:
+    - listitem:
+      - paragraph: Essy Motors DroneMaster
+      - paragraph: DR 3 · A 0 · S 0 · DP 4 · F 4 · Programs 3/3
+      - paragraph: /Matrix monitor 0\/\d+/
   - heading "Vehicles and drones(4)" [level=3]
   - paragraph: Harley-Davidson Nightmare
-  - paragraph: Handling 4/3 · Speed 5 · Accel 2 · Body 8 · Armor 8 · Pilot 2 · Sensor 3
+  - paragraph: Handling 4/3 · Speed 5 · Accel 2 · Body 8 · Armor 8 · Pilot 2 · Sensor 3 · Seats 2
+  - paragraph: /Condition 0\/\d+ · Matrix 0\/9 · DR 2/
   - paragraph: "Mods: Spoof Chips, Morphing License Plate, GridLink Override, Vehicle Tag Eraser"
   - paragraph: MCT Fly-Spy (Minidrone)
   - paragraph: Handling 4 · Speed 3 · Accel 2 · Body 1 · Armor 0 · Pilot 3 · Sensor 3
+  - paragraph: /Condition 0\/7 · Matrix 0\/\d+ · DR 3/
   - paragraph: "Mods: Realistic Features"
   - paragraph: MCT Fly-Spy (Minidrone)
   - paragraph: Handling 4 · Speed 3 · Accel 2 · Body 1 · Armor 0 · Pilot 3 · Sensor 3
+  - paragraph: /Condition 0\/7 · Matrix 0\/\d+ · DR 3/
   - paragraph: "Mods: Realistic Features"
   - paragraph: Telestrian Shamus
   - paragraph: Handling 3 · Speed 3 · Accel 1 · Body 4 · Armor 4 · Pilot 3 · Sensor 8
+  - paragraph: /Condition 0\/8 · Matrix 0\/\d+ · DR 3/
   - heading "Lifestyles(2)" [level=3]
   - list:
     - listitem: /Redmond \(Medium\) 1 mo · \d+,\d+\.\d+¥\/mo/
