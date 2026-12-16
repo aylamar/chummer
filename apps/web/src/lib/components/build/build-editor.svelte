@@ -1,5 +1,6 @@
 <!-- The character builder: sections as tabs, the points bar, and the finish step. -->
 <script lang="ts">
+	import EffectsSection from './effects-section.svelte';
 	import { goto } from '$app/navigation';
 	import { Alert, Button, Input, TabList } from '#lib/components/ui/index.ts';
 	import AttributesSection from './attributes-section.svelte';
@@ -46,6 +47,7 @@
 		...(magic ? [doc.resEnabled ? 'Resonance' : 'Magic'] : []),
 		'Gear',
 		'Contacts',
+		'Effects',
 		'Finish'
 	]);
 	let tab = $state<string>('Basics');
@@ -395,6 +397,8 @@
 			</div>
 		{:else if tab === 'Contacts'}
 			<ContactsSection {editor} />
+		{:else if tab === 'Effects'}
+			<EffectsSection {editor} />
 		{:else}
 			<div class="space-y-3" data-testid="finish">
 				{#if editor.build?.problems.length}

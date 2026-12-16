@@ -1,5 +1,6 @@
 <!-- Career mode: spend karma and nuyen, initiate, and keep the expense log with undo. -->
 <script lang="ts">
+	import EffectsSection from '../build/effects-section.svelte';
 	import type { ListKind } from '@chummer/engine';
 	import { Alert, Button, Input, TabList } from '#lib/components/ui/index.ts';
 	import { cn } from '#lib/utils.ts';
@@ -31,6 +32,7 @@
 		'Buy',
 		'Contacts',
 		'Profile',
+		'Effects',
 		'Log'
 	]);
 	let tab = $state<string>('Advance');
@@ -658,6 +660,8 @@
 			</div>
 		{:else if tab === 'Contacts'}
 			<ContactsSection {editor} />
+		{:else if tab === 'Effects'}
+			<EffectsSection {editor} />
 		{:else if tab === 'Profile'}
 			<div class="space-y-6">
 				<ReputationSection {editor} />

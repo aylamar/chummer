@@ -226,6 +226,20 @@ describe('creating and editing characters', () => {
 		expect(
 			mergeImprovements([], [imp('new-item')], doc as unknown as Character, new Set())
 		).toEqual([]);
+		// Custom improvements always come from the document, never from the import.
+		const custom = (sourceName: string): Improvement => ({
+			...imp(sourceName),
+			source: 'Custom',
+			custom: true
+		});
+		expect(
+			mergeImprovements(
+				[custom('c-1')],
+				[custom('c-1'), imp('aaaaaaaa-0000-4000-8000-000000000001')],
+				doc as unknown as Character,
+				new Set(['aaaaaaaa-0000-4000-8000-000000000001'])
+			)
+		).toEqual([custom('c-1')]);
 	});
 
 	it('lists records for pickers, hiding hidden ones', async () => {

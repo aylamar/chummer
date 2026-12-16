@@ -65,7 +65,8 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Saved improvements of items still owned, plus the engine's improvements of items added since the
- * import (ids not in `imported`). Without the import's ids, nothing is added.
+ * import (ids not in `imported`) and of the custom improvements. Without the import's ids, no
+ * item's improvements are added.
  */
 export function mergeImprovements(
 	saved: Improvement[],
@@ -75,9 +76,13 @@ export function mergeImprovements(
 ): Improvement[] {
 	const ids = itemIds(doc);
 	const added = (id: string) => imported.size > 0 && ids.has(id) && !imported.has(id);
+	// Custom improvements are the document's own choices, so the engine's copy always wins.
+	const custom = (i: Improvement) => i.custom || i.source === 'Custom';
 	return [
-		...saved.filter((i) => !GUID.test(i.sourceName) || ids.has(i.sourceName.toLowerCase())),
-		...collected.filter((i) => added(i.sourceName.toLowerCase()))
+		...saved.filter(
+			(i) => !custom(i) && (!GUID.test(i.sourceName) || ids.has(i.sourceName.toLowerCase()))
+		),
+		...collected.filter((i) => custom(i) || added(i.sourceName.toLowerCase()))
 	];
 }
 

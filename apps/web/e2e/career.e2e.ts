@@ -236,6 +236,21 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	await drone.getByRole('button', { name: /^Raise Damage on MCT Fly-Spy/ }).click();
 	await expect(drone.getByTestId('vehicle-cm')).toHaveText(/^1\//);
 
+	// Effects: a limit modifier and a custom improvement that can be switched off.
+	await page.getByRole('tab', { name: 'Effects' }).click();
+	const effects = page.getByTestId('effects');
+	await effects.getByLabel('Limit modifier name').fill('Formal wear');
+	await effects.getByLabel('Limit', { exact: true }).selectOption('Social');
+	await effects.getByRole('button', { name: 'Add modifier' }).click();
+	await expect(effects.getByTestId('limit-modifiers')).toContainText('Formal wear');
+	await effects.getByLabel('Improvement name').fill('Old injury');
+	await effects.getByLabel('Improvement type').selectOption('PhysicalCM');
+	await effects.getByRole('button', { name: 'Add improvement' }).click();
+	const toggle = effects.getByRole('checkbox', { name: 'Apply Old injury' });
+	await expect(toggle).toBeChecked();
+	await toggle.uncheck();
+	await expect(toggle).not.toBeChecked();
+
 	// Gear: file armor under a new location, take it off, and write a note.
 	await page.getByRole('tab', { name: 'Gear' }).click();
 	const inventory = page.getByTestId('inventory');
