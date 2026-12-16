@@ -15,6 +15,7 @@
 	import InventorySection from './inventory-section.svelte';
 	import MatrixSection from './matrix-section.svelte';
 	import VehiclesSection from './vehicles-section.svelte';
+	import DrugsSection from '../build/drugs-section.svelte';
 	import ReputationSection from './reputation-section.svelte';
 
 	let { initial }: { initial: EditorState } = $props();
@@ -686,6 +687,7 @@
 			<div class="space-y-6">
 				<MatrixSection {editor} />
 				<VehiclesSection {editor} />
+				<DrugsSection {editor} />
 				<InventorySection {editor} />
 			</div>
 		{:else if tab === 'Contacts'}

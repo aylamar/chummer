@@ -64,6 +64,7 @@ export const PICKER_KINDS = [
 	'echo',
 	'art',
 	'mentorSpirit',
+	'drug',
 	'skill',
 	'metatype',
 	'tradition',

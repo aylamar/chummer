@@ -15,6 +15,8 @@ import {
 	skillGroupList,
 	upgradeCosts,
 	wareGrades,
+	drugOptions,
+	type DrugOptions,
 	buildSettings,
 	type AnyCommand,
 	type UpgradeCosts,
@@ -68,6 +70,8 @@ export interface EditResult {
 	wareGrades: WareGrades;
 	/** Every skill group in the rules, with its member skills. */
 	skillGroupOptions: { name: string; skills: string[] }[];
+	/** Grades and components for the custom drug builder. */
+	drugOptions: DrugOptions;
 }
 
 export interface WareGrades {
@@ -161,7 +165,8 @@ export async function loadForEdit(
 		startingNuyen: nuyenState(doc, rules),
 		spiritOptions: spiritOptions(doc, rules, improvements),
 		wareGrades: wareGradeOptions(doc, rules, improvements),
-		skillGroupOptions: skillGroupList(rules)
+		skillGroupOptions: skillGroupList(rules),
+		drugOptions: drugOptions(rules)
 	};
 }
 
@@ -246,6 +251,7 @@ export async function editCharacter(
 		startingNuyen: nuyenState(doc, rules),
 		spiritOptions: spiritOptions(doc, rules, improvements),
 		wareGrades: wareGradeOptions(doc, rules, improvements),
-		skillGroupOptions: skillGroupList(rules)
+		skillGroupOptions: skillGroupList(rules),
+		drugOptions: drugOptions(rules)
 	};
 }

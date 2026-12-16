@@ -7,7 +7,8 @@ import type {
 	Character,
 	ItemPrompt,
 	Sheet,
-	UpgradeCosts
+	UpgradeCosts,
+	DrugOptions
 } from '@chummer/engine';
 
 /** A record from the picker API. */
@@ -45,6 +46,8 @@ export interface EditorState {
 	wareGrades?: { cyberware: string[]; bioware: string[] };
 	/** Every skill group in the rules, with its member skills. */
 	skillGroupOptions?: { name: string; skills: string[] }[];
+	/** Grades and components for the custom drug builder. */
+	drugOptions?: DrugOptions;
 }
 
 /** A lifestyle the starting nuyen roll can use: roll `dice`D6, times `multiplier` nuyen. */
@@ -72,6 +75,7 @@ export class Editor {
 	spiritOptions = $state<EditorState['spiritOptions']>(null);
 	wareGrades = $state<NonNullable<EditorState['wareGrades']>>({ cyberware: [], bioware: [] });
 	skillGroupOptions = $state<NonNullable<EditorState['skillGroupOptions']>>([]);
+	drugOptions = $state<DrugOptions>({ grades: ['Standard'], components: [] });
 	busy = $state(false);
 	/** Purchase options for the next item bought in the builder (black market, stolen). */
 	purchase = $state({ discounted: false, stolen: false });
@@ -91,6 +95,7 @@ export class Editor {
 		this.spiritOptions = initial.spiritOptions;
 		this.wareGrades = initial.wareGrades ?? { cyberware: [], bioware: [] };
 		this.skillGroupOptions = initial.skillGroupOptions ?? [];
+		if (initial.drugOptions) this.drugOptions = initial.drugOptions;
 	}
 
 	/** Send commands; resolves true when saved. Calls are queued so versions stay in order. */
@@ -124,6 +129,7 @@ export class Editor {
 				this.spiritOptions = body.spiritOptions ?? null;
 				if (body.wareGrades) this.wareGrades = body.wareGrades;
 				if (body.skillGroupOptions) this.skillGroupOptions = body.skillGroupOptions;
+				if (body.drugOptions) this.drugOptions = body.drugOptions;
 				return true;
 			} catch {
 				this.error = 'The server could not be reached. Check your connection and try again.';

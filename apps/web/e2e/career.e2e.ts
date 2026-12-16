@@ -236,6 +236,24 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	await drone.getByRole('button', { name: /^Raise Damage on MCT Fly-Spy/ }).click();
 	await expect(drone.getByTestId('vehicle-cm')).toHaveText(/^1\//);
 
+	// Drugs: buy two doses of Jazz, take one, and build a custom drug.
+	await page.getByRole('button', { name: 'Buy drug' }).click();
+	await dialog.getByRole('textbox').fill('Jazz');
+	await dialog.getByRole('button', { name: /^Jazz/ }).first().click();
+	const jazz = page.getByTestId('drug-Jazz');
+	await expect(jazz.getByTestId('drug-effects')).toContainText('Initiative dice +2');
+	await jazz.getByRole('button', { name: 'Take a dose' }).click();
+	await expect(jazz.getByTestId('drug-qty')).toHaveText('0');
+	await expect(jazz.getByRole('checkbox', { name: 'In effect' })).toBeChecked();
+	await page.getByRole('button', { name: 'Build a drug' }).click();
+	const builder = page.getByTestId('drug-builder');
+	await builder.getByRole('textbox', { name: 'Drug name' }).fill('Red Line');
+	await builder.getByRole('combobox', { name: 'Foundation' }).selectOption('Tank');
+	await builder.getByRole('combobox', { name: 'Block or enhancer' }).selectOption('Crush');
+	await builder.getByRole('button', { name: 'Add', exact: true }).click();
+	await builder.getByRole('button', { name: 'Buy the drug' }).click();
+	await expect(page.getByTestId('drug-Red Line')).toContainText('Tank, Crush');
+
 	// Effects: a limit modifier and a custom improvement that can be switched off.
 	await page.getByRole('tab', { name: 'Effects' }).click();
 	const effects = page.getByTestId('effects');
