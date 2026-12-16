@@ -28,3 +28,4 @@ export * from './lifestyles.ts';
 export * from './weapons.ts';
 export * from './ammo.ts';
 export * from './matrix.ts';
+export * from './vehicles.ts';

@@ -210,18 +210,25 @@ export function matrixConditionMonitor(g: Gear, input: MatrixInput): number {
 	);
 }
 
+const DEVICE_CATEGORIES = new Set([
+	'Commlinks',
+	'Commlink',
+	'Cyberdecks',
+	'Cyberterminals',
+	'Rigger Command Consoles'
+]);
+
 /**
- * Gear with matrix attributes worth showing: commlinks, decks, RCCs and anything with a device
- * rating or an attribute of its own.
+ * Gear worth listing as a matrix device: commlinks, decks, RCCs and anything that can form a
+ * persona or has an attribute array. CHUMMER: Chummer shows matrix attributes for any gear with a
+ * device rating (tags, sensors); this list keeps to the devices a character acts through.
  */
 export function isMatrixDevice(g: Gear, input: Pick<MatrixInput, 'node'>): boolean {
 	const node = input.node(g);
-	if (isProgram(g.category ?? textOf(node, 'category'))) return false;
 	return (
+		DEVICE_CATEGORIES.has(g.category ?? textOf(node, 'category') ?? '') ||
 		isCommlink(g, input) ||
-		['devicerating', 'attributearray', 'attack', 'sleaze', 'dataprocessing', 'firewall'].some(
-			(f) => textOf(node, f) !== undefined
-		)
+		textOf(node, 'attributearray') !== undefined
 	);
 }
 

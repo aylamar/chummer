@@ -201,6 +201,8 @@ export type Command =
 	/** Add or remove a named location that gear, armor, weapons or vehicles can be filed under. */
 	| { type: 'addLocation' | 'removeLocation'; list: LocationList; name: string }
 	/** Manual adjustments to street cred, notoriety and public awareness, and burnt street cred. */
+	/** Damage boxes on a vehicle's or drone's physical and matrix condition monitors. */
+	| { type: 'setVehicleDamage'; id: string; physical?: number; matrix?: number }
 	| {
 			type: 'setReputation';
 			streetCred?: number;
@@ -493,6 +495,14 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			// Port of Location.cs: Remove: items in a removed location go back to no location.
 			const items: { location?: string }[] = doc[cmd.list];
 			for (const it of items) if (it.location === name) it.location = undefined;
+			break;
+		}
+		case 'setVehicleDamage': {
+			const v = doc.vehicles.find((x) => x.id === cmd.id);
+			if (!v) throw new CommandError('Unknown vehicle.');
+			if (cmd.physical !== undefined)
+				v.physicalCMFilled = int(cmd.physical, 'Vehicle damage', 0, 99);
+			if (cmd.matrix !== undefined) v.matrixCMFilled = int(cmd.matrix, 'Matrix damage', 0, 99);
 			break;
 		}
 		case 'setReputation': {
@@ -977,6 +987,76 @@ function grantGear(doc: Character, node: XmlNodeJson, addedBy: string, ctx: Comm
 	}
 }
 
+/**
+ * The mods and gear a vehicle comes with. Port of Vehicle.cs: Create: each <mods><name> (with its
+ * rating and select attributes) and each <gears><gear>, all included in the vehicle's price.
+ * CHUMMER: built-in weapon mounts and weapons aren't added yet.
+ */
+function vehicleBuiltIns(node: XmlNodeJson, ctx: CommandContext) {
+	const mods: Character['vehicles'][number]['mods'] = [];
+	for (const m of childNodes(childNode(node, 'mods'), 'name')) {
+		const name = m.t?.trim() ?? '';
+		const rec = ctx.rules.find('vehicleMod', '', name);
+		if (!rec) continue;
+		mods.push({
+			id: ctx.newId(),
+			sourceId: rec.id.toLowerCase(),
+			name: rec.name,
+			category: rec.category || undefined,
+			source: rec.source || undefined,
+			page: rec.page || undefined,
+			extra: m.a?.select || undefined,
+			rating: Number(m.a?.rating ?? 0) || 0,
+			includedInParent: true,
+			equipped: true,
+			weapons: [],
+			cyberware: []
+		});
+	}
+	const gear: Gear[] = [];
+	for (const g of childNodes(childNode(node, 'gears'), 'gear')) {
+		const name = textOf(g, 'name') ?? '';
+		const rec = ctx.rules.find('gear', '', name);
+		if (!rec) continue;
+		gear.push({
+			id: ctx.newId(),
+			sourceId: rec.id.toLowerCase(),
+			name: rec.name,
+			category: rec.category || undefined,
+			source: rec.source || undefined,
+			page: rec.page || undefined,
+			extra: textOf(g, 'select') || undefined,
+			rating: numberOf(g, 'rating'),
+			qty: numberOf(g, 'qty', 1) || 1,
+			equipped: true,
+			wirelessOn: false,
+			includedInParent: true,
+			bonded: false,
+			children: []
+		});
+	}
+	return { mods, gear };
+}
+
+/**
+ * A vehicle mod's rating. Port of SelectVehicleMod: a <rating> of "body" or "Seats" caps the
+ * rating at the vehicle's Body or seats; "qty" mods (tires) go up to 20.
+ */
+function vehicleModRating(
+	node: XmlNodeJson,
+	v: Character['vehicles'][number],
+	asked: number | undefined,
+	fallback: number,
+	ctx: CommandContext
+): number {
+	const text = (textOf(node, 'rating') ?? '').trim().toLowerCase();
+	if (!['body', 'seats', 'qty'].includes(text)) return fallback;
+	const vNode = ctx.rules.find('vehicle', v.sourceId, v.name)?.node;
+	const max = text === 'qty' ? 20 : numberOf(vNode, text === 'body' ? 'body' : 'seats');
+	if (asked === undefined) return Math.min(1, max);
+	return int(asked, textOf(node, 'name') ?? 'Rating', 0, max);
+}
+
 function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx: CommandContext) {
 	const kind = RECORD_KIND[cmd.kind];
 	if (!kind) throw new CommandError('Unknown kind of item.');
@@ -994,8 +1074,12 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 		'armorMod',
 		'vehicleMod'
 	].includes(cmd.kind);
+	// Vehicle mods rated by the vehicle's Body or seats are checked in vehicleModRating.
+	const ratedByVehicle =
+		cmd.kind === 'vehicleMod' &&
+		['body', 'seats', 'qty'].includes((textOf(node, 'rating') ?? '').trim().toLowerCase());
 	const rating =
-		cmd.rating === undefined || !rated
+		cmd.rating === undefined || !rated || ratedByVehicle
 			? Math.max(minRating, maxRating ? 1 : 0)
 			: int(cmd.rating, rec.name, minRating, maxRating || 0);
 	const base = {
@@ -1240,10 +1324,9 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 			doc.vehicles.push({
 				...base,
 				location,
-				mods: [],
+				...vehicleBuiltIns(node, ctx),
 				weaponMounts: [],
 				weapons: [],
-				gear: [],
 				physicalCMFilled: 0,
 				matrixCMFilled: 0
 			});
@@ -1288,7 +1371,7 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 			if (!v) throw new CommandError('Pick the vehicle to fit it to.');
 			v.mods.push({
 				...base,
-				rating,
+				rating: vehicleModRating(node, v, cmd.rating, rating, ctx),
 				includedInParent: false,
 				equipped: true,
 				weapons: [],

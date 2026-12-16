@@ -97,7 +97,8 @@ export const FREE_CAREER_COMMANDS = [
 	'setOverclocked',
 	'setActiveCommlink',
 	'setHomeNode',
-	'setMatrixDamage'
+	'setMatrixDamage',
+	'setVehicleDamage'
 ] as const satisfies readonly Command['type'][];
 
 export type AnyCommand = Command | CareerCommand;

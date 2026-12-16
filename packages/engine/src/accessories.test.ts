@@ -134,7 +134,7 @@ describe.skipIf(!haveCharacters)('accessories and mods', () => {
 			ctx
 		);
 		expect(doc.armor[0]!.mods[0]).toMatchObject({ name: 'Fire Resistance', rating: 2 });
-		expect(doc.vehicles[0]!.mods[0]).toMatchObject({ name: 'Signature Dampening' });
+		expect(doc.vehicles[0]!.mods.at(-1)).toMatchObject({ name: 'Signature Dampening' });
 		for (const kind of ['armorMod', 'vehicleMod'] as const)
 			expect(() =>
 				applyCommands(

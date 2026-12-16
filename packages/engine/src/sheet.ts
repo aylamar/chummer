@@ -20,6 +20,7 @@ import {
 import { computeAttribute, type AttributeValues } from './attributes.ts';
 import type { Character, Cyberware, Gear, Weapon } from './character.ts';
 import { matrixDevices, type MatrixDevice } from './matrix.ts';
+import { vehicleStats, type VehicleStats } from './vehicles.ts';
 import { computeDerived, type ArmorInput, type DerivedValues } from './derived.ts';
 import {
 	roundAwayFromZero,
@@ -183,6 +184,13 @@ export interface SheetVehicle extends SheetItem {
 	armor: string;
 	sensor: string;
 	seats: string;
+	deviceRating: number;
+	drone: boolean;
+	physicalCM: number;
+	physicalCMFilled: number;
+	matrixCM: number;
+	matrixCMFilled: number;
+	autosofts: VehicleStats['autosofts'];
 	location?: string;
 	mods: string[];
 	weapons: SheetWeapon[];
@@ -922,17 +930,43 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	// Vehicles.
 	const vehicles: SheetVehicle[] = doc.vehicles.map((v) => {
 		const node = record('vehicle', v);
-		const f = (k: string) => textOf(node, k) ?? '';
+		const category = v.category ?? textOf(node, 'category') ?? '';
+		const st = vehicleStats({
+			category,
+			node,
+			mods: v.mods.map((m) => ({
+				name: m.name,
+				rating: m.rating,
+				equipped: m.equipped,
+				includedInParent: m.includedInParent,
+				node: record('vehicleMod', m)
+			})),
+			gear: flatGear(v.gear).map((g) => ({
+				name: g.name,
+				category: g.category ?? textOf(record('gear', g), 'category'),
+				rating: g.rating,
+				extra: g.extra
+			})),
+			physicalCMFilled: v.physicalCMFilled,
+			matrixCMFilled: v.matrixCMFilled
+		});
 		return {
-			...base({ ...v, category: v.category ?? f('category') }),
-			handling: f('handling'),
-			accel: f('accel'),
-			speed: f('speed'),
-			pilot: f('pilot'),
-			body: f('body'),
-			armor: f('armor'),
-			sensor: f('sensor'),
-			seats: f('seats'),
+			...base({ ...v, category }),
+			handling: st.handling,
+			accel: st.accel,
+			speed: st.speed,
+			pilot: String(st.pilot),
+			body: String(st.body),
+			armor: String(st.armor),
+			sensor: String(st.sensor),
+			seats: String(st.seats),
+			deviceRating: st.deviceRating,
+			drone: st.drone,
+			physicalCM: st.physicalCM,
+			physicalCMFilled: st.physicalCMFilled,
+			matrixCM: st.matrixCM,
+			matrixCMFilled: st.matrixCMFilled,
+			autosofts: st.autosofts,
 			location: v.location,
 			mods: v.mods.map((m) => m.name),
 			weapons: [
