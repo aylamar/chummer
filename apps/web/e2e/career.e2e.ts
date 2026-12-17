@@ -48,6 +48,7 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	await page.getByRole('combobox', { name: 'Specialization' }).fill('Testing');
 	const learnSpec = page.getByRole('button', { name: /^Learn for \d+$/ });
 	const specCost = Number((await learnSpec.textContent())!.match(/(\d+)/)![1]);
+	expect(specCost).toBe(7);
 	await learnSpec.click();
 	await expect(karma).toHaveText(String(51 - specCost));
 	await page.getByRole('tab', { name: 'Log' }).click();

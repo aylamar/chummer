@@ -196,6 +196,7 @@ function skills(ch: Node, ctx: MapContext) {
 				base: int(s, 'base'),
 				karma: int(s, 'karma'),
 				native: bool(s, 'isnativelanguage'),
+				...(bool(s, 'buywithkarma') ? { buyWithKarma: true } : {}),
 				specializations: specializations(s)
 			});
 			continue;
@@ -212,6 +213,7 @@ function skills(ch: Node, ctx: MapContext) {
 			name: specific ? `${name} (${specific})` : name,
 			base: int(s, 'base'),
 			karma: int(s, 'karma'),
+			...(bool(s, 'buywithkarma') ? { buyWithKarma: true } : {}),
 			specializations: specializations(s)
 		});
 	}

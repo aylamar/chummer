@@ -383,7 +383,7 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 	const activeSkill = (
 		s: Pick<
 			Character['skills'][number],
-			'sourceId' | 'name' | 'base' | 'karma' | 'specializations'
+			'sourceId' | 'name' | 'base' | 'karma' | 'specializations' | 'buyWithKarma'
 		>,
 		recName: string | undefined
 	) => {
@@ -398,6 +398,7 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 			el('karma', s.karma),
 			el('base', s.base),
 			el('notes', ''),
+			el('buywithkarma', !!s.buyWithKarma),
 			specific ? el('specific', specific) : undefined,
 			s.specializations.length ? specs(s.specializations) : undefined
 		]);
@@ -435,6 +436,7 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 				el('name', k.name),
 				el('type', k.type),
 				el('isnativelanguage', k.native),
+				el('buywithkarma', !!k.buyWithKarma),
 				k.specializations.length ? specs(k.specializations) : undefined
 			])
 		);
