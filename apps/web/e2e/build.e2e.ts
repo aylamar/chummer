@@ -55,6 +55,9 @@ async function priorities(page: Page, p: Record<string, string>) {
 	}
 }
 
+/** What a pool in the points bar has left, as shown. */
+const left = (page: Page, key: string) => page.getByTestId(`pool-${key}`).locator('div').last();
+
 async function finish(page: Page) {
 	await tab(page, 'Finish');
 	await expect(page.getByTestId('build-problems')).toHaveCount(0);
@@ -133,6 +136,21 @@ for (const { method, label } of METHODS) {
 		await page.getByLabel('Mister Johnson Family').check();
 		await expect(page.getByLabel('Mister Johnson Family')).toBeChecked();
 
+		// The points bar shows Chummer's arithmetic. Karma build: 800 - Ork 50 - 25 for nuyen
+		// - attributes 250 (BOD 4->7 90, AGI 1->5 70, REA 1->4 45, STR 3->5 45, at new rating x 5)
+		// - Automatics 30 and Pistols 20 (2 to learn, then new rating x 2) = 425. Life modules start
+		// at 750 and pay 15 for General UCAS plus 5 for its FreeNegativeQualities with no SINner
+		// taken. Nuyen: Ares Alpha 2,650 + Armor Jacket 1,000 + Wired Reflexes 1 39,000 = 42,650
+		// from 275,000 (resources B) or 50,000 (25 karma x 2,000).
+		await settled(page);
+		const expected = {
+			Priority: ['25', '232,350'],
+			SumtoTen: ['25', '232,350'],
+			Karma: ['425', '7,350'],
+			LifeModule: ['355', '7,350']
+		}[method];
+		await expect(left(page, 'karma')).toHaveText(expected[0]);
+		await expect(left(page, 'nuyen')).toHaveText(expected[1]);
 		await finish(page);
 		await expect(page.getByTestId('character-name')).toHaveText(`Razor ${method}`);
 	});
@@ -186,6 +204,20 @@ for (const { method, label } of METHODS) {
 
 		await tab(page, 'Gear');
 		await pick(page, 'Add lifestyle', 'Low');
+		// Karma build: 800 - Elf 40 - Magician 30 - 2 for nuyen - WIL 1->5 70 - LOG 1->4 45
+		// - MAG 1->5 70 - Spellcasting 42 - Summoning 20 - two spells at 5 = 471. Life modules: 750,
+		// General UCAS 15 + 5, and its free LOG level makes LOG 2->5 cost 60. With priorities the
+		// two spells come from the ten free ones of Magician A.
+		await settled(page);
+		const expected = {
+			Priority: ['25', '4,000'],
+			SumtoTen: ['25', '4,000'],
+			Karma: ['471', '2,000'],
+			LifeModule: ['386', '2,000']
+		}[method];
+		await expect(left(page, 'karma')).toHaveText(expected[0]);
+		await expect(left(page, 'nuyen')).toHaveText(expected[1]);
+		if (usesPriorities(method)) await expect(left(page, 'spells')).toHaveText('8');
 
 		await finish(page);
 		await page.getByRole('tab', { name: 'Magic' }).click();
