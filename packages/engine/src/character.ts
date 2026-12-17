@@ -291,6 +291,8 @@ export const skill = z.object({
 	name: str,
 	base: int.default(0),
 	karma: int.default(0),
+	/** Port of Skill.BuyWithKarma: specializations are bought with karma, not skill points. */
+	buyWithKarma: z.boolean().optional(),
 	specializations: z
 		.array(
 			z.object({
@@ -312,6 +314,8 @@ export const knowledgeSkill = z.object({
 	karma: int.default(0),
 	/** Native language. */
 	native: z.boolean().default(false),
+	/** Port of Skill.BuyWithKarma: specializations are bought with karma, not knowledge points. */
+	buyWithKarma: z.boolean().optional(),
 	specializations: z
 		.array(
 			z.object({

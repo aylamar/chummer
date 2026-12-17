@@ -35,8 +35,24 @@ import {
 import type { Sheet } from './sheet.ts';
 import { roundAwayFromZero } from './essence.ts';
 import { lifestyleMonthlyCost } from './lifestyles.ts';
+import {
+	armorTotalCost,
+	gearTotalCost,
+	itemRecord,
+	vehicleTotalCost,
+	wareTotalCost,
+	weaponTotalCost,
+	type ItemCostContext
+} from './item-costs.ts';
 import { requirementsMet, type RequirementView } from './requirements.ts';
 import { requirementView } from './requirement-view.ts';
+import {
+	activeSkillKarmaCost,
+	attributeKarmaCost,
+	knowledgeSkillKarmaCost,
+	skillGroupKarmaCost,
+	skillPointCost
+} from './karma-costs.ts';
 
 export interface KarmaCosts {
 	attribute: number;
@@ -244,12 +260,14 @@ export function initiationCost(
 	settings: BuildSettings
 ): number {
 	const cost = settings.karma.initiationFlat + grade * settings.karma.initiation;
-	let multiplier = 1;
-	// CHUMMER: CharacterSettings defaults; settings.xml does not carry these percentages.
-	if (opts.group) multiplier -= 0.1;
-	if (opts.ordeal) multiplier -= opts.technomancer ? 0.2 : 0.1;
-	if (opts.schooling) multiplier -= 0.1;
-	return Math.round(cost * multiplier);
+	// CHUMMER: CharacterSettings defaults; settings.xml does not carry these percentages. Worked
+	// in whole percent so 0.9 does not pick up binary noise before rounding up.
+	let percent = 100;
+	if (opts.group) percent -= 10;
+	if (opts.ordeal) percent -= opts.technomancer ? 20 : 10;
+	if (opts.schooling) percent -= 10;
+	// InitiationGrade.KarmaCost rounds with StandardRound, which rounds up.
+	return Math.ceil((cost * percent) / 100);
 }
 
 /**
@@ -476,7 +494,7 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	for (const a of allAttrs) {
 		const c = choice(a.abbrev);
 		const from = a.totalBase;
-		attributeKarma += karmaForLevels(from, from + c.karma, k.attribute);
+		attributeKarma += attributeKarmaCost(a.abbrev, from, c.karma, k, list, o);
 		if (a.value > a.totalMaximum) problems.push(`${a.abbrev} is above its maximum.`);
 	}
 	spend('Attributes', attributeKarma);
@@ -513,44 +531,76 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	const talentSkillValue = numberOf(talent, 'skillval');
 	const talentSkills = new Set(p.talentSkills.slice(0, numberOf(talent, 'skillqty')));
 
-	// Skills.
+	// Skills. Port of Skill.cs: CurrentSpCost and CurrentKarmaCost, SkillGroup.cs: CurrentSpCost
+	// and CurrentKarmaCost, and KnowledgeSkill.cs: CurrentSpCost and CurrentKarmaCost.
 	let skillPoints = 0;
 	let skillKarma = 0;
 	let specKarma = 0;
-	// Port of Skill.CurrentKarmaCost: karma levels start above the free levels (SkillLevel).
-	const freeLevels = (name: string) =>
-		Math.round(valueOf(list, 'SkillLevel', { ...o, improvedName: name }).value);
 	const specKarmaOf = (skill: SpecializedSkill | undefined, knowledge: boolean) =>
 		specializationKarma(skill ?? { totalBaseRating: 0 }, knowledge, k, list);
+	const groupOf = (name: string | undefined) =>
+		name ? doc.skillGroups.find((g) => g.name === name) : undefined;
+	const groupMembers = (name: string) => sheet.skills.filter((x) => x.group === name);
+	// The lowest rating among a group's skills: the group's own rating.
+	const groupUpper = (name: string) => {
+		const members = groupMembers(name);
+		return members.length ? Math.min(...members.map((m) => m.totalBaseRating)) : 0;
+	};
 	for (const s of doc.skills) {
+		const sk = sheet.skills.find((x) => x.name === s.name);
 		const free = talentSkills.has(s.name) ? talentSkillValue : 0;
-		skillPoints += Math.max(0, s.base - free);
-		const from = s.base + freeLevels(s.name);
-		skillKarma += karmaForLevels(
-			from,
-			from + s.karma,
-			k.improveActiveSkill,
-			from === 0 ? k.newActiveSkill : 0
+		const group = groupOf(sk?.group);
+		const freeBase =
+			free + Math.round(valueOf(list, 'SkillBase', { ...o, improvedName: s.name }).value);
+		// Port of Skill.ForcedBuyWithKarma: a skill raised only with karma pays for its
+		// specializations with karma; so does one whose group has points (SpecializationsBreakSkillGroups).
+		const paidSpecs = s.specializations.filter((sp) => !sp.free).length;
+		const specsWithKarma =
+			!priority ||
+			!!s.buyWithKarma ||
+			(s.karma > 0 && Math.max(0, s.base - free) + freeBase === 0) ||
+			!!(group && (group.base > 0 || group.karma > 0));
+		skillPoints += skillPointCost(
+			{
+				name: s.name,
+				category: sk?.category,
+				basePoints: Math.max(0, s.base - free),
+				specializations: specsWithKarma ? 0 : paidSpecs,
+				knowledge: false
+			},
+			list,
+			o
 		);
-		for (const sp of s.specializations)
-			if (!sp.free) {
-				if (priority && s.base > 0) skillPoints += 1;
-				else
-					specKarma += specKarmaOf(
-						sheet.skills.find((x) => x.name === s.name),
-						false
-					);
-			}
+		if (sk)
+			skillKarma += activeSkillKarmaCost(
+				{
+					name: s.name,
+					category: sk.category,
+					lower: sk.totalBaseRating - s.karma - (group?.karma ?? 0),
+					totalBaseRating: sk.totalBaseRating,
+					group: group && sk.group ? { karma: group.karma, upper: groupUpper(sk.group) } : undefined
+				},
+				k,
+				list,
+				o
+			);
+		if (specsWithKarma) for (let n = 0; n < paidSpecs; n++) specKarma += specKarmaOf(sk, false);
 	}
 	let groupPoints = 0;
 	let groupKarma = 0;
 	for (const g of doc.skillGroups) {
 		groupPoints += g.base;
-		groupKarma += karmaForLevels(
-			g.base,
-			g.base + g.karma,
-			k.improveSkillGroup,
-			g.base === 0 ? k.newSkillGroup : 0
+		const members = groupMembers(g.name);
+		groupKarma += skillGroupKarmaCost(
+			{
+				name: g.name,
+				categories: [...new Set(members.map((m) => m.category))],
+				karma: g.karma,
+				upper: members.length ? groupUpper(g.name) : g.base + g.karma
+			},
+			k,
+			list,
+			o
 		);
 	}
 	spend('Active skills', skillKarma);
@@ -573,26 +623,41 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	let knowledgeKarma = 0;
 	for (const s of doc.knowledgeSkills) {
 		if (s.native) continue;
-		knowledgePoints += s.base;
-		knowledgeKarma += karmaForLevels(
-			s.base,
-			s.base + s.karma,
-			k.improveKnowledgeSkill,
-			s.base === 0 ? k.newKnowledgeSkill : 0
+		const sk = sheet.knowledgeSkills.find((x) => x.id === s.id);
+		const paidSpecs = s.specializations.filter((sp) => !sp.free).length;
+		const specsWithKarma = !!s.buyWithKarma || s.base === 0;
+		knowledgePoints += skillPointCost(
+			{
+				name: s.name,
+				category: sk?.category,
+				basePoints: s.base,
+				specializations: specsWithKarma ? 0 : paidSpecs,
+				knowledge: true
+			},
+			list,
+			o
 		);
-		for (const sp of s.specializations)
-			if (!sp.free) {
-				if (s.base > 0) knowledgePoints += 1;
-				else
-					specKarma += specKarmaOf(
-						sheet.knowledgeSkills.find((x) => x.id === s.id),
-						true
-					);
-			}
+		if (sk)
+			knowledgeKarma += knowledgeSkillKarmaCost(
+				{
+					name: s.name,
+					category: sk.category,
+					lower: sk.totalBaseRating - s.karma,
+					totalBaseRating: sk.totalBaseRating
+				},
+				k,
+				list,
+				o
+			);
+		if (specsWithKarma) for (let n = 0; n < paidSpecs; n++) specKarma += specKarmaOf(sk, true);
 	}
 	const knowledgeFree =
-		fill(settings.knowledgePointsExpression) + valueOf(list, 'FreeKnowledgeSkills', o).value;
-	// Knowledge points over the free amount are bought with karma at the new-skill cost.
+		standardRound(fill(settings.knowledgePointsExpression)) +
+		standardRound(valueOf(list, 'FreeKnowledgeSkills', o).value);
+	// Port of SkillsSection.cs: SkillPointsSpentOnKnoskills: with priorities, knowledge points over
+	// the free amount come out of the active skill points.
+	const knowledgeSpill = priority ? Math.max(0, knowledgePoints - knowledgeFree) : 0;
+	skillPoints += knowledgeSpill;
 	spend('Knowledge skills', knowledgeKarma);
 	spend('Specializations', specKarma);
 
@@ -873,12 +938,21 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 		);
 
 	// Nuyen.
-	if (doc.nuyenBP > settings.nuyenMaxKarma)
-		problems.push(`At most ${settings.nuyenMaxKarma} karma can be turned into nuyen.`);
+	// Port of Character.cs: TotalNuyenMaximumBP (NuyenMaxBP improvements, e.g. Born Rich) and
+	// TotalStartingNuyen: karma turned into nuyen (up to that maximum), plus Nuyen improvements
+	// other than the Stolen allowance (e.g. In Debt).
+	const nuyenMaxKarma = Math.max(
+		settings.nuyenMaxKarma + valueOf(ctx.improvements, 'NuyenMaxBP').value,
+		0
+	);
+	if (doc.nuyenBP > nuyenMaxKarma)
+		problems.push(`At most ${nuyenMaxKarma} karma can be turned into nuyen.`);
 	spend('Nuyen', doc.nuyenBP);
 	const nuyenAvailable =
 		(priority ? numberOf(row('Resources', p.resources), 'resources') : 0) +
-		doc.nuyenBP * k.nuyenPerKarma;
+		Math.min(doc.nuyenBP, nuyenMaxKarma) * k.nuyenPerKarma +
+		valueOf(ctx.improvements, 'Nuyen').value -
+		valueOf(ctx.improvements, 'Nuyen', { improvedName: 'Stolen' }).value;
 	const tooRare: string[] = [];
 	const checkAvail = (name: string, node: XmlNodeJson | undefined, rating: number) => {
 		const avail = textOf(node, 'avail');
@@ -895,9 +969,13 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	const stolenUsed = stolenAllowance
 		? nuyenOfItems(doc, rules, { improvements: ctx.improvements, stolen: 'only' })
 		: 0;
+	const attributeTotal = (abbrev: string) =>
+		[...sheet.attributes, ...sheet.specialAttributes].find((a) => a.abbrev === abbrev)
+			?.totalValue ?? 0;
 	const nuyen = nuyenOfItems(doc, rules, {
 		...(stolenAllowance ? { stolen: 'exclude' as const } : {}),
 		improvements: ctx.improvements,
+		attributeTotal,
 		onRecord: checkAvail,
 		onGrade: (w) => {
 			if (settings.bannedGrades.includes(w.grade))
@@ -938,7 +1016,11 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 					available: numberOf(row('Skills', p.skills), 'skillgroups')
 				}
 			: undefined,
-		knowledge: { label: 'Knowledge points', used: knowledgePoints, available: knowledgeFree },
+		knowledge: {
+			label: 'Knowledge points',
+			used: knowledgePoints - knowledgeSpill,
+			available: knowledgeFree
+		},
 		contacts: { label: 'Contact points', used: contactUsed, available: contactFree },
 		spells: freeSpells
 			? { label: 'Free spells', used: Math.min(paidSpells, freeSpells), available: freeSpells }
@@ -955,8 +1037,9 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	for (const pool of Object.values(pools))
 		if (pool && pool !== pools.knowledge && pool.used > pool.available + 1e-9)
 			problems.push(`${pool.label}: ${pool.used} used of ${pool.available}.`);
-	// Knowledge points beyond the free ones are paid with karma, one per point.
-	if (knowledgePoints > knowledgeFree) {
+	// CHUMMER: a karma build cannot spend more knowledge points than it has; past the free ones
+	// they are charged as karma, one per point.
+	if (!priority && knowledgePoints > knowledgeFree) {
 		const extra = (knowledgePoints - knowledgeFree) * k.newKnowledgeSkill;
 		spend('Extra knowledge points', extra);
 		pools.karma.used += extra;
@@ -993,9 +1076,9 @@ export function aiProgramKarma(
 }
 
 /**
- * Nuyen cost of every item the character owns: gear (by <costfor> units), ware times its grade's
- * cost multiplier, weapons and accessories, armor and mods, vehicles and mods, and lifestyle months.
- * Items included in their parent cost nothing.
+ * Nuyen cost of every item the character owns: gear, ware, weapons, armor, vehicles and drugs,
+ * then lifestyle months and 10,000 nuyen for each initiation grade with schooling.
+ * Port of Character.cs: CalculateNuyenCreateMode, with each item's TotalCost (item-costs.ts).
  */
 export function nuyenOfItems(
 	doc: Character,
@@ -1003,81 +1086,96 @@ export function nuyenOfItems(
 	hooks: {
 		onRecord?: (name: string, node: XmlNodeJson | undefined, rating: number) => void;
 		onGrade?: (w: Cyberware) => void;
-		/** For LifestyleCost improvements (metatype, dependents and so on). */
+		/** For LifestyleCost, GenetechCostMultiplier and DealerConnection improvements. */
 		improvements?: readonly Improvement[];
 		/** Port of CalculatedStolenTotalCost: count only stolen items, or only the rest. */
 		stolen?: 'only' | 'exclude';
+		/** Attribute totals for costs that name an attribute. */
+		attributeTotal?: (abbrev: string) => number;
 	} = {}
 ): number {
-	const record = (kind: ItemKind, it: { sourceId?: string; name: string; snapshot?: unknown }) =>
-		(rules.find(kind, it.sourceId ?? '', it.name)?.node ??
-			(it.snapshot as XmlNodeJson | undefined)) as XmlNodeJson | undefined;
-	const cost = (
-		kind: ItemKind,
-		it: {
-			name: string;
-			sourceId?: string;
-			snapshot?: unknown;
-			discounted?: boolean;
-			stolen?: boolean;
-		},
-		rating: number
-	) => {
-		const node = record(kind, it);
-		hooks.onRecord?.(it.name, node, rating);
-		if (hooks.stolen && !!it.stolen !== (hooks.stolen === 'only')) return 0;
-		// Port of Gear.cs: OwnCostPreMultipliers: a black market discount takes 10% off.
-		return num(textOf(node, 'cost'), rating) * (it.discounted ? 0.9 : 1);
+	const ctx: ItemCostContext = {
+		rules,
+		improvements: hooks.improvements,
+		attributeTotal: hooks.attributeTotal
 	};
+	const stolen = hooks.stolen;
+	// Availability and grade checks walk every item, whether or not it is paid for here.
+	if (hooks.onRecord || hooks.onGrade) visitItems(doc, rules, hooks);
 	let nuyen = 0;
-	const gear = (g: Gear) => {
-		// <costfor> is how many units the cost buys (ammunition comes in boxes of 10).
-		const per = numberOf(record('gear', g), 'costfor', 1) || 1;
-		if (!g.includedInParent) nuyen += (cost('gear', g, g.rating) * g.qty) / per;
-		for (const c of g.children) gear(c);
-	};
-	const gradeCost = (w: Cyberware) => {
-		const g = rules.find(w.kind === 'Bioware' ? 'biowareGrade' : 'cyberwareGrade', '', w.grade);
-		hooks.onGrade?.(w);
-		return g ? numberOf(g.node, 'cost', 1) : 1;
-	};
-	const ware = (w: Cyberware, multiplier = gradeCost(w)) => {
-		if (!w.includedInParent)
-			nuyen += cost(w.kind === 'Bioware' ? 'bioware' : 'cyberware', w, w.rating) * multiplier;
-		for (const c of w.children) ware(c, multiplier);
-		for (const g of w.gear) gear(g);
-	};
-	const weapon = (w: Weapon) => {
-		if (!w.includedInParent) nuyen += cost('weapon', w, 0);
-		for (const a of w.accessories) if (!a.includedInParent) nuyen += cost('accessory', a, a.rating);
-		for (const u of w.underbarrel) weapon(u);
-		// Loaded rounds are still the character's ammunition.
-		for (const c of w.clips ?? []) if (c.ammo) gear(c.ammo);
-	};
-	for (const g of doc.gear) gear(g);
+	for (const g of doc.gear) nuyen += gearTotalCost(g, ctx, undefined, stolen);
 	// The "Stacked Focus" item costs what its foci cost (cmdCreateStackedFocus_Click).
-	for (const s of doc.stackedFoci) for (const g of s.gear) gear(g);
-	for (const w of doc.cyberware) ware(w);
-	for (const w of doc.weapons) weapon(w);
-	for (const a of doc.armor) {
-		nuyen += cost('armor', a, a.rating);
-		for (const m of a.mods) if (!m.includedInParent) nuyen += cost('armorMod', m, m.rating);
-		for (const g of a.gear) gear(g);
+	for (const s of doc.stackedFoci)
+		for (const g of s.gear) nuyen += gearTotalCost(g, ctx, undefined, stolen);
+	for (const w of doc.cyberware) nuyen += wareTotalCost(w, ctx, undefined, undefined, stolen);
+	for (const w of doc.weapons) {
+		nuyen += weaponTotalCost(w, ctx, stolen);
+		// CHUMMER: loaded rounds are still the character's ammunition, so they keep their cost.
+		const clips = (x: Weapon): Gear[] => [
+			...(x.clips ?? []).flatMap((c) => (c.ammo ? [c.ammo] : [])),
+			...x.underbarrel.flatMap(clips)
+		];
+		for (const a of clips(w)) nuyen += gearTotalCost(a, ctx, undefined, stolen);
 	}
-	for (const v of doc.vehicles) {
-		nuyen += cost('vehicle', v, 0);
-		for (const m of v.mods) if (!m.includedInParent) nuyen += cost('vehicleMod', m, m.rating);
-		for (const w of v.weapons) weapon(w);
-		for (const g of v.gear) gear(g);
-	}
+	for (const a of doc.armor) nuyen += armorTotalCost(a, ctx, stolen);
+	for (const v of doc.vehicles) nuyen += vehicleTotalCost(v, ctx, stolen);
 	// Port of Drug.TotalCost: the cost per dose times the doses.
 	for (const d of doc.drugs) {
-		if (hooks.stolen && !!d.stolen !== (hooks.stolen === 'only')) continue;
+		if (stolen && !!d.stolen !== (stolen === 'only')) continue;
 		nuyen += drugStats(d, rules).totalCost;
 	}
-	if (hooks.stolen === 'only') return nuyen;
+	if (stolen === 'only') return nuyen;
 	// Port of Lifestyle.cs: TotalCost: the monthly cost times the months bought.
 	for (const l of doc.lifestyles)
 		nuyen += lifestyleMonthlyCost(doc, l, rules, hooks.improvements) * l.months;
+	// CalculateNuyenCreateMode: initiation schooling costs 10,000 nuyen a grade.
+	nuyen += 10000 * doc.initiationGrades.filter((g) => g.schooling).length;
 	return nuyen;
+}
+
+/** Call the availability and grade hooks for every item, as the old cost walk did. */
+function visitItems(
+	doc: Character,
+	rules: RulesIndex,
+	hooks: {
+		onRecord?: (name: string, node: XmlNodeJson | undefined, rating: number) => void;
+		onGrade?: (w: Cyberware) => void;
+	}
+) {
+	const seen = (
+		kind: ItemKind,
+		it: { name: string; sourceId?: string; snapshot?: unknown },
+		rating: number
+	) => hooks.onRecord?.(it.name, itemRecord(rules, kind, it), rating);
+	const gear = (g: Gear) => {
+		seen('gear', g, g.rating);
+		g.children.forEach(gear);
+	};
+	const ware = (w: Cyberware) => {
+		hooks.onGrade?.(w);
+		seen(w.kind === 'Bioware' ? 'bioware' : 'cyberware', w, w.rating);
+		w.children.forEach(ware);
+		w.gear.forEach(gear);
+	};
+	const weapon = (w: Weapon) => {
+		seen('weapon', w, 0);
+		for (const a of w.accessories) seen('accessory', a, a.rating);
+		w.underbarrel.forEach(weapon);
+		for (const c of w.clips ?? []) if (c.ammo) gear(c.ammo);
+	};
+	doc.gear.forEach(gear);
+	for (const s of doc.stackedFoci) s.gear.forEach(gear);
+	doc.cyberware.forEach(ware);
+	doc.weapons.forEach(weapon);
+	for (const a of doc.armor) {
+		seen('armor', a, a.rating);
+		for (const m of a.mods) seen('armorMod', m, m.rating);
+		a.gear.forEach(gear);
+	}
+	for (const v of doc.vehicles) {
+		seen('vehicle', v, 0);
+		for (const m of v.mods) seen('vehicleMod', m, m.rating);
+		v.weapons.forEach(weapon);
+		v.gear.forEach(gear);
+	}
 }

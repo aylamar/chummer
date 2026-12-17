@@ -307,7 +307,11 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 		expect(initiationCost(2, { technomancer: false, group: true, schooling: true }, settings)).toBe(
 			13
 		);
-		expect(initiationCost(3, { technomancer: true, ordeal: true }, settings)).toBe(15);
+		// 19 * 0.8 = 15.2: StandardRound rounds up.
+		expect(initiationCost(3, { technomancer: true, ordeal: true }, settings)).toBe(16);
+		// 13 * 0.9 = 11.7 rounds up; 70 * 0.9 = 63 exactly, with no binary noise pushing it to 64.
+		expect(initiationCost(1, { technomancer: false, group: true }, settings)).toBe(12);
+		expect(initiationCost(20, { technomancer: false, schooling: true }, settings)).toBe(63);
 	});
 
 	it('allows free edits, manual expenses and refuses creation-only or bad commands', () => {
