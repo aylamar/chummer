@@ -49,9 +49,11 @@ import { requirementView } from './requirement-view.ts';
 import {
 	activeSkillKarmaCost,
 	attributeKarmaCost,
+	complexFormKarmaCost,
 	knowledgeSkillKarmaCost,
 	skillGroupKarmaCost,
-	skillPointCost
+	skillPointCost,
+	spellKarmaCost
 } from './karma-costs.ts';
 
 export interface KarmaCosts {
@@ -764,15 +766,35 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	spend('Negative qualities', -negative);
 
 	// Spells, complex forms, power points.
+	// Free spells pay for spells first, then rituals, then preparations, each at its own
+	// SpellKarmaCost. Port of CharacterCreate.CalculateBP.
+	// CHUMMER: SpellLimit, FreeSpellsATT and FreeSpellsSkill improvements, touch-only spells and
+	// Mastery qualities bought with spell points are not applied yet.
 	const freeSpells = priority ? numberOf(talent, 'spells') : 0;
-	const paidSpells = doc.spells.filter((s) => !s.freeBonus).length;
-	spend('Spells', Math.max(0, paidSpells - freeSpells) * k.spell);
+	const bought = doc.spells.filter((s) => !s.freeBonus && s.grade === 0);
+	const paidSpells = bought.length;
+	let freeLeft = freeSpells;
+	let spellKarma = 0;
+	for (const [kind, test] of [
+		['Spells', (s: (typeof bought)[number]) => !s.alchemical && s.category !== 'Rituals'],
+		['Rituals', (s: (typeof bought)[number]) => !s.alchemical && s.category === 'Rituals'],
+		['Preparations', (s: (typeof bought)[number]) => s.alchemical]
+	] as const) {
+		const n = bought.filter(test).length;
+		const free = Math.min(n, freeLeft);
+		freeLeft -= free;
+		spellKarma += (n - free) * spellKarmaCost(kind, k, list, o);
+	}
+	spend('Spells', spellKarma);
 	// Mystic adepts buy power points with karma. Port of CharacterCreate.CalculateBP.
 	// CHUMMER: the PrioritySpellsAsAdeptPowers option (off by default) is not applied.
 	const mystic = doc.adept && doc.magician;
 	spend('Power points', mystic ? doc.magSplitAdept * k.mysticAdeptPowerPoint : 0);
 	const freeForms = priority ? numberOf(talent, 'cfp') : 0;
-	spend('Complex forms', Math.max(0, doc.complexForms.length - freeForms) * k.newComplexForm);
+	spend(
+		'Complex forms',
+		Math.max(0, doc.complexForms.length - freeForms) * complexFormKarmaCost(k, list, o)
+	);
 	// Martial arts: the style's cost (7 by default), which includes its first technique, then
 	// KarmaTechnique for each further one. Port of CharacterCreate.CalculateBP.
 	spend(

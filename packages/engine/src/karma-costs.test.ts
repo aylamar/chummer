@@ -12,11 +12,13 @@ import {
 	activeSkillRangeCost,
 	attributeKarmaCost,
 	attributeUpgradeKarmaCost,
+	complexFormKarmaCost,
 	knowledgeSkillKarmaCost,
 	skillGroupKarmaCost,
 	skillGroupUpgradeKarmaCost,
 	skillPointCost,
-	skillUpgradeKarmaCost
+	skillUpgradeKarmaCost,
+	spellKarmaCost
 } from './karma-costs.ts';
 import { buildSheet } from './sheet.ts';
 import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
@@ -160,6 +162,19 @@ describe('karma costs', () => {
 			])
 		).toBe(6);
 	});
+	it('prices new spells and complex forms like SpellKarmaCost and ComplexFormKarmaCost', () => {
+		const k = { spell: 5, newComplexForm: 4 };
+		const slinger = [imp('NewSpellKarmaCost', 'Spells', -1)];
+		expect(spellKarmaCost('Spells', k, slinger)).toBe(4);
+		expect(spellKarmaCost('Rituals', k, slinger)).toBe(5);
+		expect(spellKarmaCost('Rituals', k, [imp('NewSpellKarmaCost', '', -2)])).toBe(3);
+		// 5 x 0.5 = 2.5 rounds up; the cost never drops below 0.
+		expect(spellKarmaCost('Spells', k, [imp('NewSpellKarmaCostMultiplier', 'Spells', 50)])).toBe(3);
+		expect(spellKarmaCost('Spells', k, [imp('NewSpellKarmaCost', 'Spells', -9)])).toBe(0);
+		expect(complexFormKarmaCost(k, [])).toBe(4);
+		expect(complexFormKarmaCost(k, [imp('NewComplexFormKarmaCost', '', -1)])).toBe(3);
+		expect(complexFormKarmaCost(k, [imp('NewComplexFormKarmaCostMultiplier', '', 150)])).toBe(6);
+	});
 });
 
 describe.skipIf(!haveCharacters)('karma costs in a build', () => {
@@ -246,6 +261,51 @@ describe.skipIf(!haveCharacters)('karma costs in a build', () => {
 		const r = run(marked, []);
 		expect(r.check.pools.skills?.used).toBe(3);
 		expect(r.spent.Specializations).toBe(7);
+	});
+
+	it('charges spells past the free ones at SpellKarmaCost, rituals and preparations apart', () => {
+		const mage = applyCommands(
+			newCharacter({ buildMethod: 'Priority', metatype: human }),
+			[
+				{ type: 'setPriority', category: 'special', value: 'A' },
+				{ type: 'setTalent', talent: 'Magician' },
+				{ type: 'setTradition', name: 'Hermetic' },
+				{ type: 'setSkill', name: 'Spellcasting', base: 1 }
+			],
+			ctx
+		);
+		const spell = (name: string): Command => ({ type: 'addItem', kind: 'spell', name });
+		const free = run(mage, []).check.pools.spells!.available;
+		const names = [
+			'Manabolt',
+			'Stunbolt',
+			'Powerbolt',
+			'Manaball',
+			'Stunball',
+			'Powerball',
+			'Heal',
+			'Detect Life',
+			'Increase Reflexes',
+			'Armor',
+			'Levitate',
+			'Clairvoyance',
+			'Mind Probe',
+			'Physical Barrier'
+		].slice(0, free + 2);
+		const cmds = names.map(spell);
+		expect(run(mage, cmds).spent.Spells).toBe(10);
+		const slinger = run(mage, [
+			{ type: 'addItem', kind: 'quality', name: 'Dedicated Spellslinger' },
+			...cmds
+		]);
+		expect(slinger.spent.Spells).toBe(8);
+		// The ritual is not a "Spells" spell, so Dedicated Spellslinger does not discount it.
+		const ritual = run(mage, [
+			{ type: 'addItem', kind: 'quality', name: 'Dedicated Spellslinger' },
+			...cmds,
+			spell('Ward')
+		]);
+		expect(ritual.spent.Spells).toBe(8 + 5);
 	});
 
 	it('uses the cost improvements for career upgrades', () => {

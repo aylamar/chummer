@@ -359,3 +359,53 @@ export function skillPointCost(
 	cost = finish(cost, multiplier, extra);
 	return Math.max(cost, 0);
 }
+
+/** Multiply the cost by each improvement's value / 100, then StandardRound, and never below 0. */
+function costWithMultipliers(base: number, multipliers: readonly Improvement[]): number {
+	let multiplier = 1;
+	for (const i of multipliers) multiplier *= i.value / 100;
+	return Math.max(0, standardRound(multiplier !== 1 ? base * multiplier : base));
+}
+
+/**
+ * Karma for a new spell of a category ("Spells", "Rituals" or "Preparations"): KarmaSpell plus
+ * NewSpellKarmaCost improvements, times NewSpellKarmaCostMultiplier improvements.
+ * Port of Chummer/Backend/Characters/Character.cs: SpellKarmaCost.
+ */
+export function spellKarmaCost(
+	category: string,
+	k: Pick<KarmaCosts, 'spell'>,
+	improvements: readonly Improvement[],
+	o: CostOptions = {}
+): number {
+	const base =
+		k.spell +
+		valueOf(improvements, 'NewSpellKarmaCost', {
+			created: o.created,
+			improvedName: category,
+			includeNonImproved: true
+		}).value;
+	return costWithMultipliers(
+		base,
+		forName(improvements, 'NewSpellKarmaCostMultiplier', category, o)
+	);
+}
+
+/**
+ * Karma for a new complex form: KarmaNewComplexForm plus NewComplexFormKarmaCost improvements,
+ * times NewComplexFormKarmaCostMultiplier improvements.
+ * Port of Chummer/Backend/Characters/Character.cs: ComplexFormKarmaCost.
+ */
+export function complexFormKarmaCost(
+	k: Pick<KarmaCosts, 'newComplexForm'>,
+	improvements: readonly Improvement[],
+	o: CostOptions = {}
+): number {
+	const base =
+		k.newComplexForm +
+		valueOf(improvements, 'NewComplexFormKarmaCost', { created: o.created }).value;
+	return costWithMultipliers(
+		base,
+		valueOf(improvements, 'NewComplexFormKarmaCostMultiplier', { created: o.created }).used
+	);
+}

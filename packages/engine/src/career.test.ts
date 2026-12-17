@@ -241,6 +241,26 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 		expect(balances(doc).karma).toBe(107);
 	});
 
+	it('charges new spells at SpellKarmaCost for their kind', () => {
+		let doc = applyCareerCommand(
+			mage(),
+			{ type: 'addExpense', kind: 'Karma', amount: 50, reason: 'Run' },
+			ctx
+		);
+		doc = applyCommand(
+			doc,
+			{ type: 'addItem', kind: 'quality', name: 'Dedicated Spellslinger' },
+			ctx
+		);
+		const start = balances(doc).karma;
+		expect(upgradeCosts(doc, sheetOf(doc), rules).spell).toBe(4);
+		doc = applyCareerCommand(doc, { type: 'learnSpell', name: 'Manabolt' }, ctx);
+		expect(balances(doc).karma).toBe(start - 4);
+		// Rituals are not "Spells", so the discount does not reach them.
+		doc = applyCareerCommand(doc, { type: 'learnSpell', name: 'Ward' }, ctx);
+		expect(balances(doc).karma).toBe(start - 4 - 5);
+	});
+
 	it('learns spells and buys gear, refusing what it cannot afford', () => {
 		let doc = mage();
 		expect(() =>

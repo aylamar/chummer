@@ -23,8 +23,10 @@ import { valueOf } from './improvement.ts';
 import { lifestyleMonthlyCost } from './lifestyles.ts';
 import {
 	attributeUpgradeKarmaCost,
+	complexFormKarmaCost,
 	skillGroupUpgradeKarmaCost,
-	skillUpgradeKarmaCost
+	skillUpgradeKarmaCost,
+	spellKarmaCost
 } from './karma-costs.ts';
 import { requirementView } from './requirement-view.ts';
 import type { RequirementView } from './requirements.ts';
@@ -238,8 +240,8 @@ export function upgradeCosts(doc: Character, sheet: Sheet, rules: RulesIndex): U
 		skills,
 		knowledgeSkills,
 		skillGroups,
-		spell: k.spell,
-		complexForm: k.newComplexForm,
+		spell: spellKarmaCost('Spells', k, improvements, o),
+		complexForm: complexFormKarmaCost(k, improvements, o),
 		technique: k.technique,
 		metamagic: k.metamagic,
 		powerPoint: k.mysticAdeptPowerPoint,
@@ -526,10 +528,21 @@ export function applyCareerCommand(
 				},
 				{ ...ctx, newId: () => (ids[ids.length] = ctx.newId()) }
 			);
+			// Port of CharacterCareer.cs: tsbAddSpell_Click (SpellKarmaCost of the spell's kind) and
+			// the complex form equivalent (ComplexFormKarmaCost).
 			const k = buildSettings(doc, rules).karma;
+			const { improvements } = collectImprovements(doc, rules);
+			const added = spell ? next.spells.find((s) => s.id === ids[0]) : undefined;
+			const kind = added?.alchemical
+				? 'Preparations'
+				: added?.category === 'Rituals'
+					? 'Rituals'
+					: 'Spells';
 			spend(next, ctx, {
 				type: 'Karma',
-				cost: spell ? k.spell : k.newComplexForm,
+				cost: spell
+					? spellKarmaCost(kind, k, improvements, { created: true })
+					: complexFormKarmaCost(k, improvements, { created: true }),
 				reason: `Learn ${career.name}`,
 				undo: { kind: spell ? 'AddSpell' : 'AddComplexForm', objectId: ids[0]! }
 			});
