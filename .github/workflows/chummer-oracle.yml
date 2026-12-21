@@ -132,6 +132,12 @@ jobs:
           cd chummer5a
           dotnet test Chummer.Tests/Chummer.Tests.csproj --configuration Release --no-build \
             --filter "FullyQualifiedName~ChummerWebOracle" --logger "console;verbosity=normal"
+      - name: Show what Chummer loaded
+        if: always()
+        run: |
+          echo "Dumped: $(find oracle -name '*.xml' | wc -l), failed: $(find oracle -name '*.error.txt' | wc -l)"
+          for f in $(find oracle -name '*.error.txt'); do echo "== $f"; head -c 2000 "$f"; echo; done
+          tail -n 5 oracle/progress.log || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -177,6 +183,8 @@ jobs:
         run: |
           if [ -f packages/chum5/reports/oracle-accuracy.md ]; then
             head -c 60000 packages/chum5/reports/oracle-accuracy.md >> "$GITHUB_STEP_SUMMARY"
+            # Also in the log, which can be read where the artifact store is out of reach.
+            cat packages/chum5/reports/oracle-accuracy.md
           fi
       - uses: actions/upload-artifact@v4
         if: always()
