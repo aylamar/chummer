@@ -99,17 +99,23 @@ jobs:
           git checkout -q FETCH_HEAD
       - name: Add the oracle test
         run: cp tools/chummer-oracle/ChummerWebOracle.cs chummer5a/Chummer.Tests/
+      # Chummer's global.json pins the .NET 8 SDK; the commands below run inside chummer5a so it applies.
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - uses: microsoft/setup-msbuild@v2
       - uses: actions/cache@v4
         with:
           path: ~/.nuget/packages
           key: nuget-${{ steps.pin.outputs.commit }}
+      # Chummer.Tests refers to Chummer through $(SolutionDir), and Chummer is a .NET Framework
+      # WinForms app, so it is built with Visual Studio's MSBuild as Chummer's developers do.
       - name: Build Chummer and its tests
+        working-directory: chummer5a
         run: |
-          dotnet restore chummer5a/Chummer.sln --no-warn NU1605 --verbosity quiet
-          dotnet build chummer5a/Chummer.Tests/Chummer.Tests.csproj --configuration Release --no-restore --verbosity minimal
+          msbuild Chummer.Tests/Chummer.Tests.csproj -restore -m -v:minimal -nologo \
+            -p:Configuration=Release -p:Platform=AnyCPU "-p:SolutionDir=$(cygpath -w "$PWD")\\" \
+            -p:NoWarn=NU1605 -p:RunAnalyzers=false
       - uses: actions/download-artifact@v4
         with:
           name: oracle-input
@@ -120,7 +126,8 @@ jobs:
           for d in oracle-input/*/; do inputs="$inputs;$(cygpath -w "$PWD/$d")"; done
           export CHUMMER_ORACLE_INPUT="$inputs"
           export CHUMMER_ORACLE_OUTPUT="$(cygpath -w "$PWD/oracle")"
-          dotnet test chummer5a/Chummer.Tests/Chummer.Tests.csproj --configuration Release --no-build \
+          cd chummer5a
+          dotnet test Chummer.Tests/Chummer.Tests.csproj --configuration Release --no-build \
             --filter "FullyQualifiedName~ChummerWebOracle" --logger "console;verbosity=normal"
       - uses: actions/upload-artifact@v4
         with:
