@@ -13,6 +13,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Xml;
 using Chummer.Backend.Attributes;
 using Chummer.Backend.Equipment;
@@ -28,7 +29,7 @@ namespace Chummer.Tests
 
         private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
-        [TestMethod, Timeout(30 * 60 * 1000, CooperativeCancellation = true)]
+        [TestMethod, Timeout(80 * 60 * 1000, CooperativeCancellation = true)]
         public void DumpComputedValues()
         {
             string strInputs = Environment.GetEnvironmentVariable("CHUMMER_ORACLE_INPUT");
@@ -36,6 +37,8 @@ namespace Chummer.Tests
             if (string.IsNullOrEmpty(strInputs) || string.IsNullOrEmpty(strOutput))
                 Assert.Inconclusive("CHUMMER_ORACLE_INPUT and CHUMMER_ORACLE_OUTPUT are not set.");
             int intFailed = 0;
+            Directory.CreateDirectory(strOutput);
+            string strLog = Path.Combine(strOutput, "progress.log");
             foreach (string strInput in strInputs.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 DirectoryInfo objInput = new DirectoryInfo(strInput);
@@ -44,10 +47,18 @@ namespace Chummer.Tests
                 foreach (FileInfo objFile in objInput.GetFiles("*.chum5").OrderBy(x => x.Name, StringComparer.Ordinal))
                 {
                     string strTarget = Path.Combine(strOut, Path.GetFileNameWithoutExtension(objFile.Name) + ".xml");
+                    File.AppendAllText(strLog, DateTime.UtcNow.ToString("HH:mm:ss", Invariant) + " " + objFile.FullName + Environment.NewLine);
                     try
                     {
-                        Character objCharacter = Utils.SafelyRunSynchronously(
-                            t => UnitTestUtils.LoadCharacterAsync(objFile, token: t), TestContext.CancellationToken);
+                        // The synchronous load, as Chummer's own load tests use it: waiting on the
+                        // async one from the test thread can deadlock on Chummer's synchronization
+                        // context. Each file gets five minutes.
+                        Character objCharacter;
+                        using (CancellationTokenSource objTimeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken))
+                        {
+                            objTimeout.CancelAfter(TimeSpan.FromMinutes(5));
+                            objCharacter = UnitTestUtils.LoadCharacter(objFile, token: objTimeout.Token);
+                        }
                         try
                         {
                             using (XmlWriter objWriter = XmlWriter.Create(strTarget, new XmlWriterSettings { Indent = true, Encoding = new UTF8Encoding(false) }))

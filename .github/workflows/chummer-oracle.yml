@@ -76,7 +76,7 @@ jobs:
     name: Run Chummer
     needs: inputs
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     defaults:
       run:
         shell: bash
@@ -123,6 +123,7 @@ jobs:
           name: oracle-input
           path: oracle-input
       - name: Load every character in Chummer
+        timeout-minutes: 90
         run: |
           inputs="$(cygpath -w "$PWD/chummer5a/Chummer.Tests/TestFiles")"
           for d in oracle-input/*/; do inputs="$inputs;$(cygpath -w "$PWD/$d")"; done
@@ -132,6 +133,7 @@ jobs:
           dotnet test Chummer.Tests/Chummer.Tests.csproj --configuration Release --no-build \
             --filter "FullyQualifiedName~ChummerWebOracle" --logger "console;verbosity=normal"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: chummer-oracle
           path: oracle
