@@ -136,8 +136,10 @@ jobs:
         if: always()
         run: |
           echo "Dumped: $(find oracle -name '*.xml' | wc -l), failed: $(find oracle -name '*.error.txt' | wc -l)"
-          for f in $(find oracle -name '*.error.txt'); do echo "== $f"; head -c 2000 "$f"; echo; done
-          tail -n 5 oracle/progress.log || true
+          cat oracle/progress.log || true
+          find oracle -name '*.error.txt' -print0 | while IFS= read -r -d '' f; do
+            echo "== $f"; head -c 1500 "$f"; echo
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

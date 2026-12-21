@@ -14,6 +14,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Xml;
 using Chummer.Backend.Attributes;
 using Chummer.Backend.Equipment;
@@ -47,17 +48,23 @@ namespace Chummer.Tests
                 foreach (FileInfo objFile in objInput.GetFiles("*.chum5").OrderBy(x => x.Name, StringComparer.Ordinal))
                 {
                     string strTarget = Path.Combine(strOut, Path.GetFileNameWithoutExtension(objFile.Name) + ".xml");
-                    File.AppendAllText(strLog, DateTime.UtcNow.ToString("HH:mm:ss", Invariant) + " " + objFile.FullName + Environment.NewLine);
+                    DateTime datStart = DateTime.UtcNow;
+                    string strResult = "ok";
                     try
                     {
-                        // The synchronous load, as Chummer's own load tests use it: waiting on the
-                        // async one from the test thread can deadlock on Chummer's synchronization
-                        // context. Each file gets five minutes.
+                        // The synchronous load, as Chummer's own load tests use it, on a pool thread
+                        // so that Chummer's locks never wait on the test thread. A load that takes
+                        // more than 90 seconds is given up (the run has some 250 files).
                         Character objCharacter;
                         using (CancellationTokenSource objTimeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken))
                         {
-                            objTimeout.CancelAfter(TimeSpan.FromMinutes(5));
-                            objCharacter = UnitTestUtils.LoadCharacter(objFile, token: objTimeout.Token);
+                            Task<Character> tskLoad = Task.Run(() => UnitTestUtils.LoadCharacter(objFile, token: objTimeout.Token));
+                            if (!tskLoad.Wait(TimeSpan.FromSeconds(90)))
+                            {
+                                objTimeout.Cancel();
+                                throw new TimeoutException("Loading took more than 90 seconds.");
+                            }
+                            objCharacter = tskLoad.Result;
                         }
                         try
                         {
@@ -74,7 +81,10 @@ namespace Chummer.Tests
                         intFailed++;
                         Console.WriteLine("Could not dump " + objFile.FullName + ": " + e);
                         File.WriteAllText(strTarget + ".error.txt", e.ToString());
+                        strResult = e.GetBaseException().GetType().Name;
                     }
+                    File.AppendAllText(strLog, string.Format(Invariant, "{0:F1}s {1} {2}{3}",
+                        (DateTime.UtcNow - datStart).TotalSeconds, strResult, objFile.FullName, Environment.NewLine));
                 }
             }
             Console.WriteLine("Oracle written to " + strOutput + (intFailed > 0 ? ", " + intFailed + " failed" : string.Empty));
