@@ -131,6 +131,19 @@ export interface BuildSettings {
 	enforceCapacity: boolean;
 	contactPointsExpression: string;
 	knowledgePointsExpression: string;
+	/** Sheet settings: the essence format's decimals, DoNotRoundEssenceInternally, LimbCount,
+	 * ExcludeLimbSlot, CyberlimbAttributeBonusCap, DontUseCyberlimbCalculation,
+	 * FreeMartialArtSpecialization and RedlinerExcludes. */
+	sheet: {
+		essenceDecimals: number;
+		dontRoundEssenceInternally: boolean;
+		limbCount: number;
+		excludeLimbSlots: string[];
+		cyberlimbAttributeBonusCap: number;
+		dontUseCyberlimbCalculation: boolean;
+		freeMartialArtSpecialization: boolean;
+		redlinerExcludes: string[];
+	};
 	karma: KarmaCosts;
 }
 
@@ -214,6 +227,19 @@ export function buildSettings(doc: Character, rules: RulesIndex): BuildSettings 
 			contactPointsExpression: textOf(n, 'contactpointsexpression') ?? '{CHAUnaug} * 3',
 			knowledgePointsExpression:
 				textOf(n, 'knowledgepointsexpression') ?? '({INTUnaug} + {LOGUnaug}) * 2',
+			sheet: {
+				// Port of CharacterSettings.EssenceDecimals: the decimals of EssenceFormat.
+				essenceDecimals: (textOf(n, 'essenceformat') ?? '#,0.00').split('.')[1]?.length ?? 0,
+				dontRoundEssenceInternally: textOf(n, 'donotroundessenceinternally') === 'True',
+				limbCount: numberOf(n, 'limbcount', 6),
+				excludeLimbSlots: textOf(n, 'excludelimbslot') ? [textOf(n, 'excludelimbslot')!] : [],
+				cyberlimbAttributeBonusCap: numberOf(n, 'cyberlimbattributebonuscap', 4),
+				dontUseCyberlimbCalculation: textOf(n, 'dontusecyberlimbcalculation') === 'True',
+				freeMartialArtSpecialization: textOf(n, 'freemartialartspecialization') === 'True',
+				redlinerExcludes: childNode(n, 'redlinerexclusion')
+					? childNodes(childNode(n, 'redlinerexclusion'), 'limb').map((l) => l.t ?? '')
+					: ['skull', 'torso']
+			},
 			karma: {
 				attribute: kc('karmaattribute', DEFAULT_KARMA.attribute),
 				quality: kc('karmaquality', DEFAULT_KARMA.quality),

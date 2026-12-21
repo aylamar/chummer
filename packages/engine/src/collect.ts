@@ -11,6 +11,7 @@ import type { Character, Cyberware, Gear } from './character.ts';
 import { improvement, type Improvement } from './improvement.ts';
 import { lifeModuleNode } from './lifemodules.ts';
 import { redliner, type CountedLimb } from './redliner.ts';
+import { buildSettings } from './build.ts';
 import type { ImprovementSource } from './improvement-types.ts';
 import './handlers/index.ts';
 
@@ -184,7 +185,10 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 		};
 	};
 	improvements.push(
-		...redliner(improvements, doc.cyberware.map(limb), { created: doc.created }).improvements
+		...redliner(improvements, doc.cyberware.map(limb), {
+			created: doc.created,
+			exclude: buildSettings(doc, rules).sheet.redlinerExcludes
+		}).improvements
 	);
 	// Port of ImprovementManager: custom improvements the user added count like any other.
 	const drugs = drugImprovements(doc, rules, { lookup, flags });

@@ -88,7 +88,8 @@ export function cyberlimbTotals(
 			// plugged into anything, so it does not count.
 			if (top && w.plugsIntoModularMount) continue;
 			if (isLimb(w)) {
-				if (ctx.excludeLimbSlots?.includes(w.limbSlot)) continue;
+				// CHUMMER: ExcludeLimbSlot is one string, tested with string.Contains.
+				if (w.limbSlot && ctx.excludeLimbSlots?.some((e) => e.includes(w.limbSlot))) continue;
 				count += w.limbSlotCount;
 				total += limbAttributeTotal(w, abbrev, ctx) * w.limbSlotCount;
 			} else walk(w.children, false);

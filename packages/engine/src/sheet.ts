@@ -53,6 +53,14 @@ export interface SheetSettings extends EssenceSettings {
 	limbCount?: number;
 	/** Martial arts give their specialization option for free (FreeMartialArtSpecialization). */
 	freeMartialArtSpecialization?: boolean;
+	/** ExcludeLimbSlot: limb slots that do not count towards the cyberlimb average. */
+	excludeLimbSlots?: string[];
+	/** CyberlimbAttributeBonusCap, 4 by default. */
+	cyberlimbAttributeBonusCap?: number;
+	/** DontUseCyberlimbCalculation: cyberlimbs do not change STR and AGI. */
+	dontUseCyberlimbCalculation?: boolean;
+	/** RedlinerExcludes: limb slots Redliner does not count. */
+	redlinerExcludes?: string[];
 }
 
 export interface SheetContext {
@@ -408,7 +416,12 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	let list = ctx.improvements;
 	const created = doc.created;
 	const o = { created };
-	const settings = ctx.settings ?? {};
+	// The settings file's sheet options, unless the caller gives its own.
+	const fromRules = buildSettings(doc, rules).sheet;
+	const settings: SheetSettings = {
+		...fromRules,
+		...ctx.settings
+	};
 	const record = (kind: ItemKind, it: { sourceId?: string; name: string; snapshot?: unknown }) =>
 		(rules.find(kind, it.sourceId ?? '', it.name)?.node ??
 			(it.snapshot as XmlNodeJson | undefined)) as XmlNodeJson | undefined;
@@ -483,7 +496,10 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		};
 	};
 	const limbs = doc.cyberware.map(toLimb);
-	const redlinerBonus = redliner(list, limbs, { created }).bonus;
+	const redlinerBonus = redliner(list, limbs, {
+		created,
+		exclude: settings.redlinerExcludes
+	}).bonus;
 	const maxLimbs = (settings.limbCount ?? 6) + valueOf(list, 'AddLimb', o).value;
 
 	// Attributes.
@@ -569,19 +585,22 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 				ai: doc.ai,
 				metatypeCategory: doc.metatype.category,
 				depthTotal: abbrev === 'EDG' && doc.ai ? attrTotal('DEP') : undefined,
-				cyberlimbs: limbAttr
-					? (m) =>
-							cyberlimbTotals(limbs, limbAttr, {
-								maxLimbs,
-								...m,
-								bonus:
-									redlinerBonus +
-									standardRound(
-										valueOf(list, 'CyberlimbAttributeBonus', { created, improvedName: limbAttr })
-											.value
-									)
-							})
-					: undefined
+				cyberlimbs:
+					limbAttr && !settings.dontUseCyberlimbCalculation
+						? (m) =>
+								cyberlimbTotals(limbs, limbAttr, {
+									maxLimbs,
+									excludeLimbSlots: settings.excludeLimbSlots,
+									bonusCap: settings.cyberlimbAttributeBonusCap,
+									...m,
+									bonus:
+										redlinerBonus +
+										standardRound(
+											valueOf(list, 'CyberlimbAttributeBonus', { created, improvedName: limbAttr })
+												.value
+										)
+								})
+						: undefined
 			}
 		);
 		totals.set(abbrev, v.totalValue);

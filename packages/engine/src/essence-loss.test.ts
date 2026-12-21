@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { RulesIndex } from '@chummer/data';
 import { newCharacter, type Character } from './character.ts';
+import { buildSettings } from './build.ts';
 import { collectImprovements } from './collect.ts';
 import { applyCommands, type Command } from './commands.ts';
 import { essenceLossImprovements, isEssenceLoss } from './essence-loss.ts';
@@ -165,5 +166,38 @@ describe.skipIf(!haveCharacters)('Essence loss and Redliner on a sheet', () => {
 		// goes from (3 + 3 + 4 x 1) / 6 = 2 to (4 + 4 + 4 x 2) / 6 = 3.
 		expect(attr(plain, 'STR').totalValue).toBe(2);
 		expect(attr(red, 'STR').totalValue).toBe(3);
+	});
+
+	it('reads the sheet options from the settings file', () => {
+		const d = newCharacter({ buildMethod: 'Priority', metatype: human });
+		expect(buildSettings(d, rules).sheet).toEqual({
+			essenceDecimals: 2,
+			dontRoundEssenceInternally: false,
+			limbCount: 6,
+			excludeLimbSlots: [],
+			cyberlimbAttributeBonusCap: 4,
+			dontUseCyberlimbCalculation: false,
+			freeMartialArtSpecialization: false,
+			redlinerExcludes: ['skull', 'torso']
+		});
+		// A caller's settings still win: with the cyberlimb calculation off, arms leave STR alone.
+		const arms = applyCommands(
+			d,
+			[
+				{ type: 'addItem', kind: 'cyberware', name: 'Obvious Full Arm', extra: 'Left' },
+				{ type: 'addItem', kind: 'cyberware', name: 'Obvious Full Arm', extra: 'Right' }
+			],
+			ctx
+		);
+		const { improvements } = collectImprovements(arms, rules);
+		const off = buildSheet(arms, {
+			rules,
+			improvements,
+			settings: { dontUseCyberlimbCalculation: true }
+		});
+		expect(attr(off, 'STR').totalValue).toBe(1);
+		// A limb count of 2 makes the two arms the whole body: STR is the arms' 3.
+		const two = buildSheet(arms, { rules, improvements, settings: { limbCount: 2 } });
+		expect(attr(two, 'STR').totalValue).toBe(3);
 	});
 });
