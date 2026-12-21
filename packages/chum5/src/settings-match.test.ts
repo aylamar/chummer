@@ -195,7 +195,7 @@ describe.skipIf(!have)('imported sample characters', () => {
 		expect(nuyenOfItems(only, r)).toBe(40000);
 		// Items with a fixed cost keep none.
 		expect(character.cyberware.every((w) => w.cost === undefined)).toBe(true);
-		const xml = exportChum5(character, { rules: r, improvements: [] });
+		const xml = exportChum5(character, { rules: r, improvements: [], karma: 0, nuyen: 0 });
 		expect(xml).toMatch(/<name>Psyche<\/name>[\s\S]*?<cost>200<\/cost>/);
 	});
 });

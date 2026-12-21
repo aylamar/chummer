@@ -78,6 +78,8 @@ export interface Gear {
 	page?: string;
 	notes?: string;
 	snapshot?: XmlNode;
+	/** The price picked for a Variable(min-max) cost. */
+	cost?: string;
 	discounted?: boolean;
 	stolen?: boolean;
 	rating: number;
@@ -140,6 +142,8 @@ export interface Cyberware {
 	page?: string;
 	notes?: string;
 	snapshot?: XmlNode;
+	/** The price picked for a Variable(min-max) cost. */
+	cost?: string;
 	discounted?: boolean;
 	stolen?: boolean;
 	kind: 'Cyberware' | 'Bioware';
@@ -200,6 +204,8 @@ export interface Weapon {
 	page?: string;
 	notes?: string;
 	snapshot?: XmlNode;
+	/** The price picked for a Variable(min-max) cost. */
+	cost?: string;
 	discounted?: boolean;
 	stolen?: boolean;
 	equipped: boolean;

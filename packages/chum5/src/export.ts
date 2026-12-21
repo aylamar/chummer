@@ -5,6 +5,7 @@
 import { childNode, textOf, type ItemKind, type RulesIndex, type XmlNodeJson } from '@chummer/data';
 import {
 	ATTRIBUTE_NAMES,
+	buildSettings,
 	type Character,
 	type Cyberware,
 	type Gear,
@@ -119,6 +120,7 @@ interface ItemLike {
 	page?: string;
 	notes?: string;
 	snapshot?: unknown;
+	cost?: string;
 	discounted?: boolean;
 	stolen?: boolean;
 }
@@ -178,6 +180,32 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 		el('location', name ? (locationIds[list]?.get(name) ?? name) : '');
 
 	// --- Equipment -----------------------------------------------------------------------------
+	/**
+	 * A device's matrix attributes. One with an attribute array that was never swapped has none in
+	 * the document; Gear.Create splits the array into them and Save writes them, and Load reads
+	 * them back (an empty one stays empty), so the export writes the array's values.
+	 */
+	const matrixEls = (g: Gear): El[] => {
+		const array = g.matrixAttributes
+			? undefined
+			: textOf(recordOf('gear', g), 'attributearray')?.split(',');
+		const m =
+			g.matrixAttributes ??
+			(array && {
+				attack: array[0] ?? '',
+				sleaze: array[1] ?? '',
+				dataProcessing: array[2] ?? '',
+				firewall: array[3] ?? ''
+			});
+		return m
+			? [
+					el('attack', m.attack),
+					el('sleaze', m.sleaze),
+					el('dataprocessing', m.dataProcessing),
+					el('firewall', m.firewall)
+				]
+			: [];
+	};
 	const gear = (g: Gear, list: keyof Character['locations'] = 'gear'): El =>
 		item('gear', 'gear', g, [
 			el('rating', g.rating),
@@ -187,14 +215,7 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 			loc(list, g.location),
 			el('includedinparent', g.includedInParent),
 			el('bonded', g.bonded),
-			...(g.matrixAttributes
-				? [
-						el('attack', g.matrixAttributes.attack),
-						el('sleaze', g.matrixAttributes.sleaze),
-						el('dataprocessing', g.matrixAttributes.dataProcessing),
-						el('firewall', g.matrixAttributes.firewall)
-					]
-				: []),
+			...matrixEls(g),
 			el('overclocked', overclocked(g.overclocked)),
 			el('matrixcmfilled', g.matrixCMFilled ?? 0),
 			el('active', !!g.activeCommlink),
@@ -488,10 +509,34 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 			el('order', 0),
 			el('notes', i.notes)
 		]);
+	// Port of AddImprovementCollection.AddQuality and addgear: a SpecificQuality or Gear
+	// improvement names the quality or gear an item added by its id, which is how Chummer (and the
+	// import) know whose it is.
+	const granted = new Map<string, string[]>();
+	for (const [type, list] of [
+		['SpecificQuality', doc.qualities],
+		['Gear', doc.gear]
+	] as const)
+		for (const x of list)
+			if (x.addedBy) {
+				const key = `${type}|${x.addedBy}`;
+				granted.set(key, [...(granted.get(key) ?? []), x.id]);
+			}
+	const qualityFor = (i: Improvement) =>
+		(i.type === 'SpecificQuality' || i.type === 'Gear') && !i.improvedName
+			? (granted.get(`${i.type}|${i.sourceName}`)?.shift() ?? '')
+			: i.improvedName;
 	const improvementEls = [
 		...opts.improvements
 			.filter((i) => !i.custom)
-			.map((i) => improvementEl({ ...i, custom: false, enabled: i.enabled !== false })),
+			.map((i) =>
+				improvementEl({
+					...i,
+					improvedName: qualityFor(i),
+					custom: false,
+					enabled: i.enabled !== false
+				})
+			),
 		...doc.customImprovements.map((c) =>
 			improvementEl({
 				...c,
@@ -526,7 +571,9 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 	const character = box('character', [
 		el('appversion', EXPORT_APP_VERSION),
 		el('gameedition', 'SR5'),
-		el('settings', doc.settings),
+		// The setting the engine built with, by id, as Chummer keys its built-in settings: Chummer
+		// would swap an unknown key such as "default.xml" for its closest match.
+		el('settings', buildSettings(doc, rules).id || doc.settings),
 		el('buildmethod', doc.buildMethod),
 		el('created', doc.created),
 		el('essenceatspecialstart', doc.essenceAtSpecialStart),

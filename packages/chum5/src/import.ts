@@ -220,6 +220,25 @@ export function importChum5(input: Uint8Array | string, opts: ImportOptions = {}
 		throw new ImportError('The character could not be read', { cause: e });
 	}
 
+	// Qualities and gear an item added: the item's SpecificQuality or Gear improvement names them
+	// by id (AddImprovementCollection.AddQuality and addgear), so they go with the item.
+	const grantedBy = new Map(
+		saved
+			.filter((i) => (i.type === 'SpecificQuality' || i.type === 'Gear') && i.improvedName)
+			.filter((i) => i.sourceName)
+			.map((i) => [`${i.type}|${i.improvedName.toLowerCase()}`, i.sourceName])
+	);
+	const owner = <T extends { id: string; addedBy?: string }>(type: string, x: T): T => {
+		const by = x.addedBy ?? grantedBy.get(`${type}|${x.id.toLowerCase()}`);
+		return by && by !== x.addedBy ? { ...x, addedBy: by } : x;
+	};
+	if (grantedBy.size)
+		character = {
+			...character,
+			qualities: character.qualities.map((q) => owner('SpecificQuality', q)),
+			gear: character.gear.map((g) => owner('Gear', g))
+		};
+
 	// Settings: Chummer swaps a setting it cannot find (such as the old "default.xml") for the
 	// closest built-in one.
 	const settingsRecords = rules?.bundle.files['settings.xml']?.settings ?? [];

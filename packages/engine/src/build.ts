@@ -95,6 +95,8 @@ export interface KarmaCosts {
 }
 
 export interface BuildSettings {
+	/** The settings record's id ('' when settings.xml has none). */
+	id: string;
 	name: string;
 	buildMethod: Character['buildMethod'];
 	/** Karma to build with (Chummer's BuildPoints). */
@@ -201,6 +203,7 @@ export function buildSettings(doc: Character, rules: RulesIndex): BuildSettings 
 	return applyHouseRules(stockSettings(), doc.houseRules);
 	function stockSettings(): BuildSettings {
 		return {
+			id: rec?.id ?? '',
 			name: rec?.name.trim() ?? SETTINGS_FOR_METHOD[doc.buildMethod],
 			buildMethod,
 			buildKarma: numberOf(n, 'buildpoints', doc.buildMethod === 'Karma' ? 800 : 25),

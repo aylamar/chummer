@@ -155,6 +155,6 @@ export function resolveSettings(
 		}
 	}
 	const standard = records.find((r) => r.id === '223a11ff-80e0-428b-89a9-6ef1c243b8b6');
-	const record = best ?? standard ?? records[0];
+	const record = best ?? standard ?? records[0]!;
 	return { record, replaced: true };
 }
