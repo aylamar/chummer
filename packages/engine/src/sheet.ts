@@ -1436,7 +1436,7 @@ export function spellDv(
 	let n = Number(rest) + bonus;
 	if (limited) n -= 2;
 	if (extended) n += 2;
-	n = roundAwayFromZero(n, 0);
+	n = standardRound(n);
 	if (force) return n > 0 ? `F+${n}` : n < 0 ? `F${n}` : 'F';
 	return String(Math.max(n, 2));
 }
@@ -1468,7 +1468,7 @@ export function weaponAccuracy(
 		)
 			bonus += i.value;
 	}
-	bonus = roundAwayFromZero(bonus, 0);
+	bonus = standardRound(bonus);
 	if (!bonus || !/^-?\d+$/.test(accuracy.trim())) return accuracy;
 	return String(Number(accuracy) + bonus);
 }
@@ -1545,7 +1545,7 @@ export function reputation(
 	list: readonly Improvement[]
 ): Pick<Sheet, 'streetCred' | 'notoriety' | 'publicAwareness' | 'reputation'> {
 	const o = { created: doc.created };
-	const v = (type: ImprovementType) => roundAwayFromZero(valueOf(list, type, o).value, 0);
+	const v = (type: ImprovementType) => standardRound(valueOf(list, type, o).value);
 	let careerKarma = 0;
 	for (const e of doc.expenses)
 		if (e.type === 'Karma' && e.amount > 0 && !e.refund) careerKarma += Math.round(e.amount);

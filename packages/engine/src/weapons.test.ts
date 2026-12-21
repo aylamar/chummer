@@ -194,4 +194,63 @@ describe.skipIf(!haveCharacters)('weapon statistics (Weapon.cs)', () => {
 		expect(replaced.ap).toBe('-half');
 		expect(replaced.ranges!.short).toBe(7.5);
 	});
+
+	it('rounds fractional bonuses up like StandardRound', () => {
+		const dv = (value: number) =>
+			improvement({
+				type: 'WeaponCategoryDV',
+				source: 'Quality',
+				sourceName: 'q',
+				improvedName: 'Heavy Pistols',
+				value
+			});
+		// 8 + 0.2 is 9 and 8 - 0.2 is 8 in Chummer: StandardRound is a ceiling for positive numbers.
+		expect(
+			stats('Ares Predator V', 'Heavy Pistols', 'Pistols', { improvements: [dv(0.2)] }).damage
+		).toBe('9P');
+		expect(
+			stats('Ares Predator V', 'Heavy Pistols', 'Pistols', { improvements: [dv(-0.2)] }).damage
+		).toBe('8P');
+	});
+
+	it('loads real special ammunition', () => {
+		const ammo = (name: string) => ({
+			node: node('gear', `Ammo: ${name}`),
+			rating: 0,
+			children: []
+		});
+		// Stick-n-Shock: -2 DV, stun electricity, AP replaced by -5.
+		expect(
+			stats('Ares Predator V', 'Heavy Pistols', 'Pistols', { ammo: ammo('Stick-n-Shock') })
+		).toMatchObject({ damage: '6S(e)', ap: '-5' });
+		// Explosive rounds add 1 DV and -1 AP.
+		expect(
+			stats('Ares Predator V', 'Heavy Pistols', 'Pistols', { ammo: ammo('Explosive Rounds') })
+		).toMatchObject({ damage: '9P', ap: '-2' });
+		// Flechette rounds in an ordinary gun: +2 DV, flechette damage, +5 AP.
+		expect(
+			stats('Ares Predator V', 'Heavy Pistols', 'Pistols', { ammo: ammo('Flechette Rounds') })
+		).toMatchObject({ damage: '10P(f)', ap: '+4' });
+		// Grey Goo Penetrator replaces damage and AP, and category DV still counts on top.
+		const goo = stats('Ares Predator V', 'Heavy Pistols', 'Pistols', {
+			ammo: ammo('Grey Goo Penetrator'),
+			improvements: [
+				improvement({
+					type: 'WeaponCategoryDV',
+					source: 'Quality',
+					sourceName: 'q',
+					improvedName: 'Heavy Pistols',
+					value: 1
+				})
+			]
+		});
+		expect(goo).toMatchObject({ damage: '10P', ap: '-8' });
+	});
+
+	it('keeps splash and flechette text on grenades and shotguns', () => {
+		expect(stats('Grenade: Fragmentation', 'Gear', 'Throwing Weapons').damage).toBe(
+			'18P(f) (-1/m)'
+		);
+		expect(stats('Grenade: High Explosive', 'Gear', 'Throwing Weapons').damage).toBe('16P (-2/m)');
+	});
 });

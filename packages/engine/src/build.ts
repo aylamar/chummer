@@ -314,7 +314,7 @@ export function contactPoints(
 	let n = c.connection + c.loyalty + (c.family ? 1 : 0) + (c.blackmail ? 2 : 0);
 	n += valueOf(improvements, 'ContactKarmaDiscount').value;
 	n = Math.max(n, 2 + valueOf(improvements, 'ContactKarmaMinimum').value);
-	return roundAwayFromZero(n, 0);
+	return standardRound(n);
 }
 
 /**
@@ -361,8 +361,8 @@ export function specializationKarma(
 		1
 	);
 	return multiplier !== 1
-		? roundAwayFromZero(price * multiplier + extra, 0)
-		: price + roundAwayFromZero(extra, 0);
+		? standardRound(price * multiplier + extra)
+		: price + standardRound(extra);
 }
 
 /** Priority letters to sum-to-ten values. */
@@ -753,11 +753,8 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 					.filter((c) => c.type === 'Enemy' && !c.free)
 					.reduce((n, c) => n + c.connection + c.loyalty, 0) * k.enemy
 			: 0;
-	const freePositive = roundAwayFromZero(
-		valueOf(list, 'FreePositiveQualities').value * k.quality,
-		0
-	);
-	const freeNegative = roundAwayFromZero(valueOf(list, 'FreeNegativeQualities').value, 0);
+	const freePositive = standardRound(valueOf(list, 'FreePositiveQualities').value * k.quality);
+	const freeNegative = standardRound(valueOf(list, 'FreeNegativeQualities').value);
 	positiveLimit += groupContactKarma - freePositive;
 	positive = positiveLimit;
 	if (settings.exceedPositiveQualitiesCostDoubled && positive > settings.qualityKarmaLimit)

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Weapon statistics with accessories, wireless bonuses and loaded ammunition.
-import { evaluate, needsEvaluation } from '@chummer/expr';
+import { evaluate, needsEvaluation, standardRound } from '@chummer/expr';
 import { childNode, textOf, type XmlNodeJson } from '@chummer/data';
-import { roundAwayFromZero } from './essence.ts';
 import { valueOf, type Improvement } from './improvement.ts';
 import type { ImprovementType } from './improvement-types.ts';
 
@@ -248,7 +247,8 @@ export function weaponDamage(input: WeaponStatsInput, includeAmmo = true): strin
 	const value = evalNumber(damage, input, input.rating);
 	// CHUMMER: Chummer shows NaN for damage it can't evaluate ("Grenade"); the book text is kept.
 	if (value === undefined) return raw;
-	let total = roundAwayFromZero(value + (replaced ? 0 : improve), 0);
+	// Port of CalculatedDamage: WeaponCategoryDV and the like count even when the damage is replaced.
+	let total = standardRound(value + improve);
 	if (input.name === 'Unarmed Attack (Smashing Blow)') total *= 2;
 	return `${total}${type}${extra}`;
 }
@@ -269,14 +269,14 @@ export function weaponAp(input: WeaponStatsInput, includeAmmo = true): string {
 	let improve = 0;
 	const o = { created: input.created };
 	if (unarmedApplies(input))
-		improve += roundAwayFromZero(valueOf(input.improvements, 'UnarmedAP', o).value, 0);
-	improve += roundAwayFromZero(categoryImprovements(input, 'WeaponCategoryAP'), 0);
+		improve += standardRound(valueOf(input.improvements, 'UnarmedAP', o).value);
+	improve += standardRound(categoryImprovements(input, 'WeaponCategoryAP'));
 	if (ap === '-') ap = '0';
 	if (bonus) ap += bonus;
 	if (ap.includes('//')) return ap.replace('//', '/');
 	const value = evalNumber(ap, input, input.rating);
 	if (value === undefined) return ap;
-	const total = roundAwayFromZero(value, 0) + improve;
+	const total = standardRound(value) + improve;
 	return total === 0 ? '-' : total > 0 ? `+${total}` : String(total);
 }
 
@@ -330,17 +330,14 @@ export function weaponRc(input: WeaponStatsInput, includeAmmo = true): string {
 	}
 	for (const v of groups)
 		if (Number.isFinite(v)) {
-			const r = roundAwayFromZero(v, 0);
+			const r = standardRound(v);
 			rcBase += r;
 			rcFull += r;
 		}
-	for (const v of deployGroups) if (Number.isFinite(v)) rcFull += roundAwayFromZero(v, 0);
+	for (const v of deployGroups) if (Number.isFinite(v)) rcFull += standardRound(v);
 	let str = input.strength ?? input.attr('STR');
 	if (input.category === 'Throwing Weapons' || input.skill === 'Throwing Weapons')
-		str += roundAwayFromZero(
-			valueOf(input.improvements, 'ThrowSTR', { created: input.created }).value,
-			0
-		);
+		str += standardRound(valueOf(input.improvements, 'ThrowSTR', { created: input.created }).value);
 	// Port of DivAwayFromZero(3), plus the 1 everyone gets.
 	const strRc = Math.sign(str) * Math.ceil(Math.abs(str) / 3);
 	rcBase += strRc + 1;
@@ -426,7 +423,7 @@ export function weaponAccuracyTotal(input: WeaponStatsInput, includeAmmo = true)
 		)
 			improve += i.value;
 	}
-	return String(roundAwayFromZero(value, 0) + roundAwayFromZero(improve, 0));
+	return String(standardRound(value) + standardRound(improve));
 }
 
 const MODE_ORDER = ['SS', 'SA', 'BF', 'FA', 'Special'];
@@ -483,7 +480,7 @@ export function weaponAmmo(input: WeaponStatsInput): string {
 			let value = evalNumber(expr, input, input.rating);
 			if (value === undefined) return ammo;
 			if (bonusPercent) value += (value * bonusPercent) / 100;
-			return `${prepend}${roundAwayFromZero(value, 0)}${ammo.slice(at)}`;
+			return `${prepend}${standardRound(value)}${ammo.slice(at)}`;
 		})
 		.join(' ');
 }
