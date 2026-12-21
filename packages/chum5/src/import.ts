@@ -12,6 +12,7 @@ import { engineImprovements, itemBonuses, savedImprovements } from './improvemen
 import { RulesIndex, linkCharacter, type UnmatchedItem } from './link.ts';
 import { decodeLzma } from './lzma.ts';
 import { mapCharacter } from './map.ts';
+import { resolveSettings, savedSettings } from './settings-match.ts';
 import { parseVersion, upgradeDocument, upgradeXmlText, type UpgradeNotes } from './upgrade.ts';
 import { list, text, type Node } from './xml.ts';
 
@@ -217,6 +218,17 @@ export function importChum5(input: Uint8Array | string, opts: ImportOptions = {}
 		character = parseCharacter(mapped);
 	} catch (e) {
 		throw new ImportError('The character could not be read', { cause: e });
+	}
+
+	// Settings: Chummer swaps a setting it cannot find (such as the old "default.xml") for the
+	// closest built-in one.
+	const settingsRecords = rules?.bundle.files['settings.xml']?.settings ?? [];
+	const resolved = resolveSettings(savedSettings(root), settingsRecords);
+	if (resolved?.replaced) {
+		upgrades.changes.push(
+			`Settings "${character.settings}" replaced with "${resolved.record.name.trim()}", the closest built-in setting`
+		);
+		character = { ...character, settings: resolved.record.id };
 	}
 
 	// Books: the character's sources against the ruleset's books and enabled list.

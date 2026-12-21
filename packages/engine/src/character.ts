@@ -44,6 +44,8 @@ const itemFields = {
 	notes: optStr,
 	/** Imported XML for items the ruleset does not know; never dropped. */
 	snapshot: xmlNode.optional(),
+	/** The price picked for an item whose record costs Variable(min-max), as Chummer saves it. */
+	cost: optStr,
 	/** Bought with a black market discount: 10% off (ICanBlackMarketDiscount.DiscountCost). */
 	discounted: z.boolean().optional(),
 	/** Paid from a stolen gear allowance (IHasStolenProperty.Stolen). */

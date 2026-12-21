@@ -24,7 +24,7 @@ export interface ItemCostContext {
 	attributeTotal?: (abbrev: string) => number;
 }
 
-type Item = { name: string; sourceId?: string; snapshot?: unknown };
+type Item = { name: string; sourceId?: string; snapshot?: unknown; cost?: string };
 
 /** The data record of an item, or the copy saved with it when the ruleset no longer has it. */
 export function itemRecord(rules: RulesIndex, kind: ItemKind, it: Item): XmlNodeJson | undefined {
@@ -39,7 +39,7 @@ export function itemRecord(rules: RulesIndex, kind: ItemKind, it: Item): XmlNode
 export function costText(rules: RulesIndex, kind: ItemKind, it: Item): string {
 	const text = textOf(itemRecord(rules, kind, it), 'cost') ?? '';
 	if (!text.startsWith('Variable(')) return text;
-	const saved = textOf(it.snapshot as XmlNodeJson | undefined, 'cost');
+	const saved = it.cost ?? textOf(it.snapshot as XmlNodeJson | undefined, 'cost');
 	if (saved && !saved.startsWith('Variable(') && Number.isFinite(Number(saved))) return saved;
 	return text.replace(/^Variable\((\d+(?:\.\d+)?)-[^)]*\)$/, '$1');
 }

@@ -147,6 +147,7 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 			el('notes', it.notes),
 			...(it.discounted ? [el('discountedcost', true)] : []),
 			...(it.stolen ? [el('stolen', true)] : []),
+			...(it.cost ? [el('cost', it.cost)] : []),
 			...extras
 		];
 		const taken = new Set(own.map((e) => e.n));
