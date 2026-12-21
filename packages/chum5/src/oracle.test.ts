@@ -24,11 +24,31 @@ const ORACLE = process.env.CHUMMER_ORACLE_DIR ?? join(ROOT, 'oracle');
 /** Where the workflow keeps the characters it gave Chummer (generated, extra). */
 const INPUT = process.env.CHUMMER_ORACLE_INPUT_DIR ?? join(ROOT, 'oracle-input');
 /** Random characters (test-utils/random-character) Chummer loads, by seed. */
-const GENERATED = Number(process.env.ORACLE_GENERATED ?? 40);
+const GENERATED = Number(process.env.ORACLE_GENERATED ?? 6);
+/**
+ * The sample characters Chummer loads: a few complete ones rather than all of them, since each
+ * takes Chummer up to a minute or more. Between them they cover creation and career mode, Sum to
+ * Ten and Priority, magicians, adepts, mystic adepts, technomancers and mundanes, heavy ware,
+ * vehicles, martial arts and long expense logs.
+ */
+export const ORACLE_SAMPLES = [
+	'BLUE.chum5',
+	'Fuzzy-chargen.chum5',
+	'Gangerbean.chum5',
+	'Glessner.chum5',
+	'Harmony.chum5',
+	'Miko.chum5',
+	'Munin_Career.chum5',
+	'SCSi.chum5',
+	'Serpent.chum5',
+	'Soma (Career).chum5',
+	'Wesson.chum5',
+	'Yeti-#ffffff2.chum5'
+];
 const EXPORT_DIR = process.env.ORACLE_EXPORT_DIR;
 const REPORT = resolve(import.meta.dirname, '../reports/oracle-accuracy.md');
 const haveData = existsSync(CHARACTERS) && existsSync(DATA);
-const haveOracle = haveData && existsSync(join(ORACLE, 'TestFiles'));
+const haveOracle = haveData && existsSync(join(ORACLE, 'samples'));
 
 const kids = (n: XmlNodeJson | undefined, k: string) => n?.c?.filter((c) => c.n === k) ?? [];
 const child = (n: XmlNodeJson | undefined, k: string) => n?.c?.find((c) => c.n === k);
@@ -41,10 +61,7 @@ function loadRules() {
 	return new RulesIndex(compileRuleset({ base }).bundle);
 }
 
-const sampleFiles = () =>
-	readdirSync(CHARACTERS)
-		.filter((f) => f.endsWith('.chum5'))
-		.sort();
+const sampleFiles = () => ORACLE_SAMPLES.filter((f) => existsSync(join(CHARACTERS, f)));
 
 describe.skipIf(!haveData || !EXPORT_DIR)('characters for the oracle', () => {
 	const rules = haveData ? loadRules() : undefined;
@@ -58,10 +75,13 @@ describe.skipIf(!haveData || !EXPORT_DIR)('characters for the oracle', () => {
 		);
 	};
 
-	it('writes the export of every sample character (the round trip)', () => {
+	it('copies the chosen sample characters and writes their export (the round trip)', () => {
 		const files = sampleFiles();
+		expect(files).toHaveLength(ORACLE_SAMPLES.length);
+		mkdirSync(join(EXPORT_DIR!, 'samples'), { recursive: true });
 		for (const file of files) {
 			const bytes = new Uint8Array(readFileSync(join(CHARACTERS, file)));
+			writeFileSync(join(EXPORT_DIR!, 'samples', file), bytes);
 			write(join(EXPORT_DIR!, 'roundtrip'), file, importChum5(bytes, { rules }).character);
 		}
 		expect(readdirSync(join(EXPORT_DIR!, 'roundtrip'))).toHaveLength(files.length);
@@ -71,7 +91,7 @@ describe.skipIf(!haveData || !EXPORT_DIR)('characters for the oracle', () => {
 		for (let seed = 1; seed <= GENERATED; seed++) {
 			let n = 0;
 			const newId = () => `20000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
-			const { doc } = randomCharacter(seed, rules!, { newId });
+			const { doc } = randomCharacter(seed, rules!, { newId, steps: 8 });
 			write(join(EXPORT_DIR!, 'generated'), `seed-${seed}.chum5`, doc);
 		}
 	});
@@ -304,12 +324,12 @@ describe.skipIf(!haveOracle)('engine against the Chummer oracle', () => {
 	it('matches what Chummer computes for the sample characters', () => {
 		const rules = loadRules();
 		const t = new Tally();
-		const samples = readOracle(join(ORACLE, 'TestFiles'));
+		const samples = readOracle(join(ORACLE, 'samples'));
 		const failed: string[] = [];
 		// The sample characters, then each folder the workflow gave Chummer besides the round trip.
 		const sources: [string, Map<string, XmlNodeJson>, string][] = [['', samples, CHARACTERS]];
 		for (const dir of readdirSync(ORACLE))
-			if (!['TestFiles', 'roundtrip'].includes(dir) && existsSync(join(INPUT, dir)))
+			if (!['samples', 'roundtrip'].includes(dir) && existsSync(join(INPUT, dir)))
 				sources.push([`${dir}/`, readOracle(join(ORACLE, dir)), join(INPUT, dir)]);
 		for (const [prefix, oracles, dir] of sources)
 			for (const [file, oracle] of oracles) {

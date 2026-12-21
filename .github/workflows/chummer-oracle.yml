@@ -76,7 +76,7 @@ jobs:
     name: Run Chummer
     needs: inputs
     runs-on: windows-latest
-    timeout-minutes: 120
+    timeout-minutes: 70
     defaults:
       run:
         shell: bash
@@ -123,9 +123,9 @@ jobs:
           name: oracle-input
           path: oracle-input
       - name: Load every character in Chummer
-        timeout-minutes: 90
+        timeout-minutes: 45
         run: |
-          inputs="$(cygpath -w "$PWD/chummer5a/Chummer.Tests/TestFiles")"
+          inputs=""
           for d in oracle-input/*/; do inputs="$inputs;$(cygpath -w "$PWD/$d")"; done
           export CHUMMER_ORACLE_INPUT="$inputs"
           export CHUMMER_ORACLE_OUTPUT="$(cygpath -w "$PWD/oracle")"

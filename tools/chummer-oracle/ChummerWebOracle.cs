@@ -30,7 +30,7 @@ namespace Chummer.Tests
 
         private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
-        [TestMethod, Timeout(80 * 60 * 1000, CooperativeCancellation = true)]
+        [TestMethod, Timeout(40 * 60 * 1000, CooperativeCancellation = true)]
         public void DumpComputedValues()
         {
             string strInputs = Environment.GetEnvironmentVariable("CHUMMER_ORACLE_INPUT");
