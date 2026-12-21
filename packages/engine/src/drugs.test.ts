@@ -147,7 +147,7 @@ describe.skipIf(!haveCharacters)('drugs (Drugs.cs)', () => {
 
 	it('sums limits, initiative, speed and duration, with duration improvements', () => {
 		let doc = start([
-			{ type: 'addItem', kind: 'quality', name: 'Black Market Pipeline' },
+			{ type: 'addItem', kind: 'quality', name: 'Black Market Pipeline', extra: 'Drugs' },
 			{
 				type: 'addItem',
 				kind: 'drug',

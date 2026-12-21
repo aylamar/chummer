@@ -171,6 +171,15 @@ export function itemPrompt(
 						return { kind: 'choice', label: 'Attribute', options: attributeOptions(each[0]!, doc) };
 					break;
 				}
+				case 'blackmarketdiscount': {
+					// Port of AddImprovementCollection.blackmarketdiscount: the categories in
+					// options.xml blackmarketpipelinecategories.
+					const options = (rules.bundle.files['options.xml']?.blackmarketpipelinecategories ?? [])
+						.map((r) => r.name)
+						.filter(Boolean);
+					if (options.length) return { kind: 'choice', label: 'Black market category', options };
+					break;
+				}
 				case 'selectquality': {
 					// CHUMMER: the list is not filtered by each quality's requirements, and
 					// <discountqualities> is not offered.

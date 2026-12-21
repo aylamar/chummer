@@ -1216,7 +1216,10 @@ const PRICED_KINDS = new Set<ListKind>([
 /**
  * Port of the purchase forms' Black Market Discount and Stolen checkboxes: each needs the bonus
  * that allows it (BlackMarketDiscount, or a Nuyen improvement named "Stolen").
- * CHUMMER: Chummer limits the discount to the categories the bonus names; any discount counts here.
+ * The discount is limited to categories whose blackmarket attribute names a BlackMarketDiscount
+ * improvement's improved name: port of Character.cs: GenerateBlackMarketMappings and
+ * RefreshBlackMarketDiscounts. A weapon accessory goes by its weapon's category.
+ * CHUMMER: RefreshBlackMarketDiscounts does not check drugs, so any drug can be discounted.
  */
 function purchaseOptions(
 	doc: Character,
@@ -1226,19 +1229,72 @@ function purchaseOptions(
 	if (!cmd.discounted && !cmd.stolen) return {};
 	if (!PRICED_KINDS.has(cmd.kind)) throw new CommandError('Only things bought with nuyen can be.');
 	const list = collectImprovements(doc, ctx.rules).improvements;
-	if (cmd.discounted && !list.some((i) => i.type === 'BlackMarketDiscount' && i.enabled))
+	const discounts = list.filter((i) => i.type === 'BlackMarketDiscount' && i.enabled);
+	if (cmd.discounted && !discounts.length)
 		throw new CommandError(
 			'A black market discount needs a quality such as Black Market Pipeline.'
 		);
+	// Like the purchase forms' checkbox, which is off for a category the discount does not cover,
+	// the discount is dropped rather than refused.
+	let discounted = !!cmd.discounted;
+	if (discounted && cmd.kind !== 'drug') {
+		const category = blackMarketCategory(doc, cmd, ctx);
+		const names = new Set(discounts.map((i) => i.improvedName));
+		if (category !== undefined && !blackMarketCategories(ctx, cmd.kind, names).has(category))
+			discounted = false;
+	}
 	if (
 		cmd.stolen &&
 		!list.some((i) => i.type === 'Nuyen' && i.improvedName === 'Stolen' && i.enabled)
 	)
 		throw new CommandError('Stolen gear needs a quality such as Stolen Gear.');
 	return {
-		...(cmd.discounted ? { discounted: true } : {}),
+		...(discounted ? { discounted: true } : {}),
 		...(cmd.stolen ? { stolen: true } : {})
 	};
+}
+
+/** The category lists that RefreshBlackMarketDiscounts maps for each kind of item. */
+const BLACK_MARKET_LISTS: Partial<Record<ListKind, readonly [string, string]>> = {
+	armor: ['armor.xml', 'categories'],
+	armorMod: ['armor.xml', 'modcategories'],
+	bioware: ['bioware.xml', 'categories'],
+	cyberware: ['cyberware.xml', 'categories'],
+	gear: ['gear.xml', 'categories'],
+	vehicle: ['vehicles.xml', 'categories'],
+	vehicleMod: ['vehicles.xml', 'modcategories'],
+	weapon: ['weapons.xml', 'categories'],
+	accessory: ['weapons.xml', 'categories']
+};
+
+/** Port of Character.cs: GenerateBlackMarketMappings. */
+function blackMarketCategories(
+	ctx: CommandContext,
+	kind: ListKind,
+	names: ReadonlySet<string>
+): Set<string> {
+	const out = new Set<string>();
+	const where = BLACK_MARKET_LISTS[kind];
+	if (!where) return out;
+	for (const r of ctx.rules.bundle.files[where[0]]?.[where[1]] ?? []) {
+		const keys = (r.node.a?.blackmarket ?? '').split(',').map((x) => x.trim());
+		if (keys.some((k) => k && names.has(k))) out.add(r.name);
+	}
+	return out;
+}
+
+/** The category the discount is checked against, or undefined when it cannot be told. */
+function blackMarketCategory(
+	doc: Character,
+	cmd: Extract<Command, { type: 'addItem' }>,
+	ctx: CommandContext
+): string | undefined {
+	if (cmd.kind === 'accessory') {
+		const weapon = cmd.parentId ? findItem(doc, 'weapon', cmd.parentId)?.item : undefined;
+		return (weapon as { category?: string } | undefined)?.category;
+	}
+	const kind = RECORD_KIND[cmd.kind];
+	return kind ? (ctx.rules.find(kind, cmd.sourceId ?? '', cmd.name)?.category ?? '') : undefined;
 }
 
 function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx: CommandContext) {
