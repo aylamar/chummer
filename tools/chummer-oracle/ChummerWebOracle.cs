@@ -14,7 +14,6 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Xml;
 using Chummer.Backend.Attributes;
 using Chummer.Backend.Equipment;
@@ -52,19 +51,15 @@ namespace Chummer.Tests
                     string strResult = "ok";
                     try
                     {
-                        // The synchronous load, as Chummer's own load tests use it, on a pool thread
-                        // so that Chummer's locks never wait on the test thread. A load that takes
-                        // more than 90 seconds is given up (the run has some 250 files).
+                        // The synchronous load on the test thread, as Chummer's own load tests use
+                        // it: Chummer's locks rely on the synchronization context the test assembly
+                        // sets up there, so loading on a pool thread hangs. A load that takes more
+                        // than 90 seconds is cancelled.
                         Character objCharacter;
                         using (CancellationTokenSource objTimeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken))
                         {
-                            Task<Character> tskLoad = Task.Run(() => UnitTestUtils.LoadCharacter(objFile, token: objTimeout.Token));
-                            if (!tskLoad.Wait(TimeSpan.FromSeconds(90)))
-                            {
-                                objTimeout.Cancel();
-                                throw new TimeoutException("Loading took more than 90 seconds.");
-                            }
-                            objCharacter = tskLoad.Result;
+                            objTimeout.CancelAfter(TimeSpan.FromSeconds(90));
+                            objCharacter = UnitTestUtils.LoadCharacter(objFile, token: objTimeout.Token);
                         }
                         try
                         {

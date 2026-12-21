@@ -126,7 +126,10 @@ jobs:
         timeout-minutes: 45
         run: |
           inputs=""
-          for d in oracle-input/*/; do inputs="$inputs;$(cygpath -w "$PWD/$d")"; done
+          # The sample characters first, so a slow run still covers them.
+          for d in samples roundtrip generated extra; do
+            if [ -d "oracle-input/$d" ]; then inputs="$inputs;$(cygpath -w "$PWD/oracle-input/$d")"; fi
+          done
           export CHUMMER_ORACLE_INPUT="$inputs"
           export CHUMMER_ORACLE_OUTPUT="$(cygpath -w "$PWD/oracle")"
           cd chummer5a
