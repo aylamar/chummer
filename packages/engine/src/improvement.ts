@@ -76,7 +76,8 @@ export interface ValueOfResult {
 type Getter = (i: Improvement) => number;
 
 /** The improvements of one type that apply, filtered the way MetaValueOfCoreAsync filters them. */
-function considered(
+/** The enabled improvements of a type that apply, before any stacking. */
+export function considered(
 	list: readonly Improvement[],
 	type: ImprovementType,
 	o: ValueOfOptions

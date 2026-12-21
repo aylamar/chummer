@@ -10,6 +10,8 @@ import { createImprovements, type BonusInput } from './bonus.ts';
 import type { Character, Cyberware, Gear } from './character.ts';
 import { improvement, type Improvement } from './improvement.ts';
 import { lifeModuleNode } from './lifemodules.ts';
+import { redliner, type CountedLimb } from './redliner.ts';
+import { buildSettings } from './build.ts';
 import type { ImprovementSource } from './improvement-types.ts';
 import './handlers/index.ts';
 
@@ -173,6 +175,21 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 				rating: submersion
 			})
 		);
+	// Redliner and Cyber-Singularity Seeker bonuses from the cyberlimbs.
+	const limb = (w: Cyberware): CountedLimb => {
+		const node = recordOf(w.kind === 'Bioware' ? 'bioware' : 'cyberware', w);
+		return {
+			limbSlot: textOf(node, 'limbslot') ?? '',
+			limbSlotCount: Number(textOf(node, 'limbslotcount') ?? 1) || 1,
+			children: w.children.map(limb)
+		};
+	};
+	improvements.push(
+		...redliner(improvements, doc.cyberware.map(limb), {
+			created: doc.created,
+			exclude: buildSettings(doc, rules).sheet.redlinerExcludes
+		}).improvements
+	);
 	// Port of ImprovementManager: custom improvements the user added count like any other.
 	const drugs = drugImprovements(doc, rules, { lookup, flags });
 	improvements.push(...drugs.improvements);

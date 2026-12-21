@@ -180,6 +180,7 @@ export function listRecords(
 				prompt:
 					doc && kind !== 'mentorSpirit'
 						? itemPrompt(r.node, doc, rules, {
+								skills: view?.skills,
 								parentSide,
 								sides:
 									view && textOf(r.node, 'selectside') !== undefined

@@ -5,7 +5,7 @@ its improvements collected from the document and the ruleset, then compared with
 improvements Chummer saved for the same items. Unlike the engine accuracy report, the bonuses
 come from the current data, so items whose data changed since the file was saved differ too.
 
-**871 of 996 improvements match (87.4%).**
+**872 of 997 improvements match (87.5%).**
 
 ## Apex Predator.chum5
 
@@ -19,7 +19,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## BLUE.chum5
 
-37 of 38 matched.
+38 of 39 matched.
 
 - missing: Smartlink from Cyberware
 - extra: DisableQuality "Celerity" from Cyberware

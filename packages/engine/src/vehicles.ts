@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Vehicle and drone stats with their modifications, condition monitors and autosofts.
-import { evaluate, needsEvaluation, processFixedValues } from '@chummer/expr';
+import { evaluate, needsEvaluation, processFixedValues, standardRound } from '@chummer/expr';
 import { childNode, textOf, type XmlNodeJson } from '@chummer/data';
 import { divAwayFromZero } from './derived.ts';
-import { roundAwayFromZero } from './essence.ts';
 import { isProgram } from './matrix.ts';
 
 export interface VehicleModInput {
@@ -58,8 +57,7 @@ export function parseVehicleBonus(
 ): number {
 	if (!text) return 0;
 	const trimmed = text.trim();
-	if (trimmed !== '' && Number.isFinite(Number(trimmed)))
-		return roundAwayFromZero(Number(trimmed), 0);
+	if (trimmed !== '' && Number.isFinite(Number(trimmed))) return standardRound(Number(trimmed));
 	const signed = trimmed.startsWith('+') || trimmed.startsWith('-');
 	if (signed !== bonus) return 0;
 	const value = String(total);
@@ -71,7 +69,7 @@ export function parseVehicleBonus(
 		.replace(/\bRating\b/g, String(rating));
 	try {
 		const v = needsEvaluation(filled) ? evaluate(filled) : Number(filled);
-		return Number.isFinite(v) ? Math.trunc(roundAwayFromZero(v, 0)) : 0;
+		return Number.isFinite(v) ? standardRound(v) : 0;
 	} catch {
 		return 0;
 	}

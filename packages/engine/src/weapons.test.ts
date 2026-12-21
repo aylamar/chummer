@@ -150,9 +150,73 @@ describe.skipIf(!haveCharacters)('weapon statistics (Weapon.cs)', () => {
 
 	it('works out thrown weapon ranges from strength', () => {
 		const s = stats('Shuriken', 'Throwing Weapons', 'Throwing Weapons');
-		expect(s.damage).toBe('5P');
-		expect(s.ranges?.category).toBe('Shuriken');
-		expect(s.ranges!.extreme).toBeGreaterThan(s.ranges!.short);
+		// ({STR}+1)P with STR 4; ranges.xml Shuriken: STR, STR*2, STR*5, STR*7.
+		expect(s).toMatchObject({
+			damage: '5P',
+			ranges: { category: 'Shuriken', min: 0, short: 4, medium: 8, long: 20, extreme: 28 }
+		});
+	});
+
+	it('adds ThrowSTR to thrown damage and ThrowRangeSTR and ThrowRange to range', () => {
+		const imp = (type: 'ThrowSTR' | 'ThrowRangeSTR' | 'ThrowRange', value: number) =>
+			improvement({ type, source: 'Power', sourceName: type, improvedName: '', value });
+		// Port of Weapon.ProcessAttributesInXPath: STR 4 + ThrowSTR 1 = 5, and 5 + ThrowRangeSTR 2 = 7
+		// for range; ThrowRange adds metres to every band (Weapon.GetRange).
+		const s = stats('Shuriken', 'Throwing Weapons', 'Throwing Weapons', {
+			improvements: [imp('ThrowSTR', 1), imp('ThrowRangeSTR', 2), imp('ThrowRange', 1)]
+		});
+		expect(s).toMatchObject({
+			damage: '6P',
+			ranges: { min: 1, short: 8, medium: 15, long: 36, extreme: 50 }
+		});
+		// Other weapons ignore them.
+		const knife = stats('Combat Knife', 'Blades', 'Blades', {
+			improvements: [imp('ThrowSTR', 1)]
+		});
+		expect(knife.damage).toBe('6P');
+	});
+
+	it('swaps clips and ranges for accessories, and skips unequipped ones', () => {
+		const shotgun = (over: Partial<AccessoryInput> = {}) =>
+			stats('Remington 990', 'Shotguns', 'Longarms', {
+				accessories: [acc('Drum Magazine, 24-round', over)]
+			});
+		expect(shotgun()).toMatchObject({ ammo: '24(d)', capacity: 24 });
+		expect(shotgun({ equipped: false })).toMatchObject({ ammo: '8(c)', capacity: 8 });
+		// Shotguns have a flechette range too (alternaterange).
+		expect(shotgun().alternateRanges).toMatchObject({
+			category: 'Shotguns (flechette)',
+			short: 15,
+			extreme: 60
+		});
+		// Several clips: "4x2(m)" keeps its multiplier, and a clip holds 2.
+		expect(stats('Mitsubishi Yakusoku MRL', 'Missile Launchers', 'Heavy Weapons')).toMatchObject({
+			ammo: '4x2(m)',
+			capacity: 2,
+			damage: 'Missile'
+		});
+	});
+
+	it('applies the weapon’s own wireless bonus only when wireless is on', () => {
+		const whip = (wirelessOn: boolean) =>
+			stats('Monofilament Whip', 'Exotic Melee Weapons', 'Exotic Melee Weapon', { wirelessOn })
+				.accuracy;
+		expect(whip(true)).toBe('7');
+		expect(whip(false)).toBe('5');
+	});
+
+	it('adds WeaponAccuracy by name and WeaponSkillAccuracy by weapon or skill', () => {
+		const imp = (type: 'WeaponAccuracy' | 'WeaponSkillAccuracy', improvedName: string) =>
+			improvement({ type, source: 'Quality', sourceName: improvedName, improvedName, value: 1 });
+		const predator = (...improvements: ReturnType<typeof imp>[]) =>
+			stats('Ares Predator V', 'Heavy Pistols', 'Pistols', { improvements }).accuracy;
+		expect(predator()).toBe('5');
+		expect(predator(imp('WeaponAccuracy', '[contains]predator'))).toBe('6');
+		expect(predator(imp('WeaponAccuracy', '[contains]Colt'))).toBe('5');
+		expect(
+			predator(imp('WeaponSkillAccuracy', 'Pistols'), imp('WeaponSkillAccuracy', 'Ares Predator V'))
+		).toBe('7');
+		expect(predator(imp('WeaponSkillAccuracy', 'Automatics'))).toBe('5');
 	});
 
 	it('replaces damage, adds modes and changes range from bonus nodes', () => {
@@ -193,5 +257,81 @@ describe.skipIf(!haveCharacters)('weapon statistics (Weapon.cs)', () => {
 		expect(replaced.modes).toEqual(['SS']);
 		expect(replaced.ap).toBe('-half');
 		expect(replaced.ranges!.short).toBe(7.5);
+	});
+
+	it('rounds fractional bonuses up like StandardRound', () => {
+		const dv = (value: number) =>
+			improvement({
+				type: 'WeaponCategoryDV',
+				source: 'Quality',
+				sourceName: 'q',
+				improvedName: 'Heavy Pistols',
+				value
+			});
+		// 8 + 0.2 is 9 and 8 - 0.2 is 8 in Chummer: StandardRound is a ceiling for positive numbers.
+		expect(
+			stats('Ares Predator V', 'Heavy Pistols', 'Pistols', { improvements: [dv(0.2)] }).damage
+		).toBe('9P');
+		expect(
+			stats('Ares Predator V', 'Heavy Pistols', 'Pistols', { improvements: [dv(-0.2)] }).damage
+		).toBe('8P');
+	});
+
+	it('loads real special ammunition', () => {
+		const ammo = (name: string) => ({
+			node: node('gear', `Ammo: ${name}`),
+			rating: 0,
+			children: []
+		});
+		// Stick-n-Shock: -2 DV, stun electricity, AP replaced by -5.
+		expect(
+			stats('Ares Predator V', 'Heavy Pistols', 'Pistols', { ammo: ammo('Stick-n-Shock') })
+		).toMatchObject({ damage: '6S(e)', ap: '-5' });
+		// Explosive rounds add 1 DV and -1 AP.
+		expect(
+			stats('Ares Predator V', 'Heavy Pistols', 'Pistols', { ammo: ammo('Explosive Rounds') })
+		).toMatchObject({ damage: '9P', ap: '-2' });
+		// Flechette rounds in an ordinary gun: +2 DV, flechette damage, +5 AP.
+		expect(
+			stats('Ares Predator V', 'Heavy Pistols', 'Pistols', { ammo: ammo('Flechette Rounds') })
+		).toMatchObject({ damage: '10P(f)', ap: '+4' });
+		// Grey Goo Penetrator replaces damage and AP, and category DV still counts on top.
+		const goo = stats('Ares Predator V', 'Heavy Pistols', 'Pistols', {
+			ammo: ammo('Grey Goo Penetrator'),
+			improvements: [
+				improvement({
+					type: 'WeaponCategoryDV',
+					source: 'Quality',
+					sourceName: 'q',
+					improvedName: 'Heavy Pistols',
+					value: 1
+				})
+			]
+		});
+		expect(goo).toMatchObject({ damage: '10P', ap: '-8' });
+	});
+
+	it('keeps splash and flechette text on grenades and shotguns', () => {
+		expect(stats('Grenade: Fragmentation', 'Gear', 'Throwing Weapons').damage).toBe(
+			'18P(f) (-1/m)'
+		);
+		expect(stats('Grenade: High Explosive', 'Gear', 'Throwing Weapons').damage).toBe('16P (-2/m)');
+	});
+
+	it('gives an underbarrel weapon its parent’s built-in smartgun accuracy', () => {
+		const launcher = (parentSmartguns: AccessoryInput[]) =>
+			stats('Ares Alpha Grenade Launcher', 'Underbarrel Weapons', 'Heavy Weapons', {
+				parentSmartguns
+			}).accuracy;
+		// Weapon.GetTotalAccuracy: 4, plus the Alpha's built-in smartgun's 2.
+		expect(launcher([])).toBe('4');
+		expect(launcher([acc('Smartgun System, Internal')])).toBe('6');
+		// The best non-stacking bonus wins; the smartgun and a sight don't add up.
+		expect(
+			stats('Ares Alpha Grenade Launcher', 'Underbarrel Weapons', 'Heavy Weapons', {
+				accessories: [acc('Laser Sight'), acc('Personalized Grip')],
+				parentSmartguns: [acc('Smartgun System, Internal')]
+			}).accuracy
+		).toBe('7');
 	});
 });

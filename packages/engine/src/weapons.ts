@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Weapon statistics with accessories, wireless bonuses and loaded ammunition.
-import { evaluate, needsEvaluation } from '@chummer/expr';
+import { evaluate, needsEvaluation, standardRound } from '@chummer/expr';
 import { childNode, textOf, type XmlNodeJson } from '@chummer/data';
-import { roundAwayFromZero } from './essence.ts';
 import { valueOf, type Improvement } from './improvement.ts';
 import type { ImprovementType } from './improvement-types.ts';
 
@@ -47,6 +46,11 @@ export interface WeaponStatsInput {
 	ranges: { name: string; node: XmlNodeJson }[];
 	/** Cyberware and vehicle weapons use their own strength; others the character's. */
 	strength?: number;
+	/**
+	 * An underbarrel weapon that came with its parent and has the same range type inherits the
+	 * parent's built-in, equipped smartgun accessories (Weapon.cs: GetTotalAccuracy).
+	 */
+	parentSmartguns?: AccessoryInput[];
 }
 
 /** Range band upper limits in metres; `min` is the closest the weapon can fire. */
@@ -81,10 +85,35 @@ const withRating = (s: string, rating: number) =>
 	s.replace(/\{Rating\}/g, String(rating)).replace(/\bRating\b/g, String(rating));
 const trimPlus = (s: string) => s.replace(/^\+/, '');
 
+const thrown = (input: WeaponStatsInput) =>
+	input.category === 'Throwing Weapons' || input.skill === 'Throwing Weapons';
+
+/**
+ * Port of Weapon.cs: ProcessAttributesInXPath. A weapon's STR is its own strength (cyberware and
+ * vehicle weapons) or the character's, plus ThrowSTR for thrown weapons, and ThrowRangeSTR too
+ * when working out range.
+ */
+function attrOf(input: WeaponStatsInput, abbrev: string, forRange = false): number {
+	if (abbrev !== 'STR') return input.attr(abbrev);
+	let str = input.strength ?? input.attr('STR');
+	if (thrown(input)) {
+		const o = { created: input.created };
+		let bonus = valueOf(input.improvements, 'ThrowSTR', o).value;
+		if (forRange) bonus += valueOf(input.improvements, 'ThrowRangeSTR', o).value;
+		str += standardRound(bonus);
+	}
+	return str;
+}
+
 /** Port of Chummer's ProcessRatingStringAsDec: fill attributes and Rating, then evaluate. */
-function evalNumber(text: string, input: WeaponStatsInput, rating: number): number | undefined {
+function evalNumber(
+	text: string,
+	input: WeaponStatsInput,
+	rating: number,
+	forRange = false
+): number | undefined {
 	const filled = withRating(text, rating).replace(/\{(\w+)\}/g, (_, a: string) =>
-		String(input.attr(a))
+		String(attrOf(input, a, forRange))
 	);
 	try {
 		return needsEvaluation(filled) ? evaluate(filled) : Number(filled);
@@ -193,7 +222,7 @@ function splitDamageType(text: string): { rest: string; type: string; extra: str
 export function weaponDamage(input: WeaponStatsInput, includeAmmo = true): string {
 	const raw = textOf(input.node, 'damage') ?? '';
 	let damage = withRating(raw, input.rating).replace(/\{(\w+)\}/g, (_, a: string) =>
-		String(input.attr(a))
+		String(attrOf(input, a))
 	);
 	const min = /min\(([^)]*)\)/.exec(damage);
 	if (min) {
@@ -248,7 +277,8 @@ export function weaponDamage(input: WeaponStatsInput, includeAmmo = true): strin
 	const value = evalNumber(damage, input, input.rating);
 	// CHUMMER: Chummer shows NaN for damage it can't evaluate ("Grenade"); the book text is kept.
 	if (value === undefined) return raw;
-	let total = roundAwayFromZero(value + (replaced ? 0 : improve), 0);
+	// Port of CalculatedDamage: WeaponCategoryDV and the like count even when the damage is replaced.
+	let total = standardRound(value + improve);
 	if (input.name === 'Unarmed Attack (Smashing Blow)') total *= 2;
 	return `${total}${type}${extra}`;
 }
@@ -269,14 +299,14 @@ export function weaponAp(input: WeaponStatsInput, includeAmmo = true): string {
 	let improve = 0;
 	const o = { created: input.created };
 	if (unarmedApplies(input))
-		improve += roundAwayFromZero(valueOf(input.improvements, 'UnarmedAP', o).value, 0);
-	improve += roundAwayFromZero(categoryImprovements(input, 'WeaponCategoryAP'), 0);
+		improve += standardRound(valueOf(input.improvements, 'UnarmedAP', o).value);
+	improve += standardRound(categoryImprovements(input, 'WeaponCategoryAP'));
 	if (ap === '-') ap = '0';
 	if (bonus) ap += bonus;
 	if (ap.includes('//')) return ap.replace('//', '/');
 	const value = evalNumber(ap, input, input.rating);
 	if (value === undefined) return ap;
-	const total = roundAwayFromZero(value, 0) + improve;
+	const total = standardRound(value) + improve;
 	return total === 0 ? '-' : total > 0 ? `+${total}` : String(total);
 }
 
@@ -330,17 +360,12 @@ export function weaponRc(input: WeaponStatsInput, includeAmmo = true): string {
 	}
 	for (const v of groups)
 		if (Number.isFinite(v)) {
-			const r = roundAwayFromZero(v, 0);
+			const r = standardRound(v);
 			rcBase += r;
 			rcFull += r;
 		}
-	for (const v of deployGroups) if (Number.isFinite(v)) rcFull += roundAwayFromZero(v, 0);
-	let str = input.strength ?? input.attr('STR');
-	if (input.category === 'Throwing Weapons' || input.skill === 'Throwing Weapons')
-		str += roundAwayFromZero(
-			valueOf(input.improvements, 'ThrowSTR', { created: input.created }).value,
-			0
-		);
+	for (const v of deployGroups) if (Number.isFinite(v)) rcFull += standardRound(v);
+	const str = attrOf(input, 'STR');
 	// Port of DivAwayFromZero(3), plus the 1 everyone gets.
 	const strRc = Math.sign(str) * Math.ceil(Math.abs(str) / 3);
 	rcBase += strRc + 1;
@@ -385,6 +410,11 @@ export function weaponAccuracyTotal(input: WeaponStatsInput, includeAmmo = true)
 			}
 		}
 	}
+	// Port of GetTotalAccuracy: underbarrel weapons inherit the parent's built-in smartgun.
+	for (const a of input.parentSmartguns ?? []) {
+		const own = textOf(a.node, 'accuracy');
+		if (own) nonStacking.push(withRating(own, a.rating));
+	}
 	if (nonStacking.length) {
 		let best = nonStacking[0]!;
 		let bestValue = evalNumber(best, input, input.rating) ?? 0;
@@ -426,7 +456,7 @@ export function weaponAccuracyTotal(input: WeaponStatsInput, includeAmmo = true)
 		)
 			improve += i.value;
 	}
-	return String(roundAwayFromZero(value, 0) + roundAwayFromZero(improve, 0));
+	return String(standardRound(value) + standardRound(improve));
 }
 
 const MODE_ORDER = ['SS', 'SA', 'BF', 'FA', 'Special'];
@@ -483,7 +513,7 @@ export function weaponAmmo(input: WeaponStatsInput): string {
 			let value = evalNumber(expr, input, input.rating);
 			if (value === undefined) return ammo;
 			if (bonusPercent) value += (value * bonusPercent) / 100;
-			return `${prepend}${roundAwayFromZero(value, 0)}${ammo.slice(at)}`;
+			return `${prepend}${standardRound(value)}${ammo.slice(at)}`;
 		})
 		.join(' ');
 }
@@ -538,14 +568,13 @@ function rangesFor(input: WeaponStatsInput, alternate: boolean): WeaponRanges | 
 		}
 	const modifier = 1 + (bonus ? (evalNumber(bonus, input, input.rating) ?? 0) : 0) / 100;
 	const multiplier = Number(textOf(input.node, 'rangemultiply') ?? 1) || 1;
-	const thrown = input.category === 'Throwing Weapons' || input.skill === 'Throwing Weapons';
-	const throwRange = thrown
+	const throwRange = thrown(input)
 		? valueOf(input.improvements, 'ThrowRange', { created: input.created }).value
 		: 0;
 	const band = (key: string) => {
 		const text = textOf(rec.node, key);
 		if (text === undefined) return -1;
-		const v = evalNumber(text, input, input.rating);
+		const v = evalNumber(text, input, input.rating, true);
 		if (v === undefined) return -1;
 		return Math.round((v + throwRange) * multiplier * modifier * 100) / 100;
 	};

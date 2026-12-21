@@ -25,6 +25,12 @@ import {
 	type Node
 } from './xml.ts';
 
+/** Character.EssenceAtSpecialStart; decimal.MinValue (no special attribute yet) means unset. */
+function essenceAtSpecialStart(ch: Node): number | undefined {
+	const v = num(ch, 'essenceatspecialstart', Number.NaN);
+	return Number.isFinite(v) && v > -1e9 ? v : undefined;
+}
+
 export interface MapContext {
 	/** Name of a data record by id, for skills that are saved by id alone. */
 	recordName?: (file: string, id: string) => string | undefined;
@@ -240,7 +246,11 @@ function qualities(ch: Node, ctx: MapContext): NonNullable<Input['qualities']> {
 			origin: text(q, 'qualitysource') ?? 'Selected',
 			contributesToLimit: bool(q, 'contributetolimit', true),
 			contributesToBP: bool(q, 'contributetobp', true),
-			free: bool(q, 'free')
+			// Port of AddImprovementCollection.cs: AddQuality: a quality an item adds without
+			// contributetobp="True" is saved with a BP of 0 and costs nothing.
+			free:
+				bool(q, 'free') ||
+				(text(q, 'qualitysource') === 'Improvement' && num(q, 'bp', Number.NaN) === 0)
 		};
 	});
 }
@@ -828,6 +838,7 @@ function mapCharacterFields(ch: Node, ctx: MapContext): Input {
 		settings: text(ch, 'settings') || 'default.xml',
 		buildMethod: buildMethod(ch, ctx),
 		created: bool(ch, 'created'),
+		essenceAtSpecialStart: essenceAtSpecialStart(ch),
 		identity: identity(ch),
 		metatype: metatype(ch),
 		priorities: priorities(ch),

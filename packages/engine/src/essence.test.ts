@@ -156,7 +156,6 @@ describe.skipIf(!haveCharacters)('essence matches Chummer for the sample charact
 			const ess = computeEssence({
 				improvements,
 				created,
-				attributeTotal: () => 0,
 				essenceMaximum: essMax,
 				cyberwareEssence: wares.map((w) => wareEssence(w, ctx))
 			});

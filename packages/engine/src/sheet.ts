@@ -7,7 +7,7 @@ import { valueToDec } from './bonus.ts';
 import { buildSettings } from './build.ts';
 import { weaponStats, type WeaponRanges } from './weapons.ts';
 import { lifestyleMonthlyCost, lifestylePoints, type LifestylePoints } from './lifestyles.ts';
-import { evaluate, needsEvaluation, processFixedValues } from '@chummer/expr';
+import { evaluate, needsEvaluation, processFixedValues, standardRound } from '@chummer/expr';
 import {
 	childNode,
 	childNodes,
@@ -23,12 +23,20 @@ import { matrixDevices, type MatrixDevice } from './matrix.ts';
 import { drugStats, type DrugStats } from './drugs.ts';
 import { sustainingPenalty } from './effects.ts';
 import { vehicleStats, type VehicleStats } from './vehicles.ts';
-import { computeDerived, type ArmorInput, type DerivedValues } from './derived.ts';
+import {
+	attributeEssence,
+	computeDerived,
+	type ArmorInput,
+	type DerivedValues
+} from './derived.ts';
+import { essenceLossImprovements, isEssenceLoss } from './essence-loss.ts';
+import { redliner } from './redliner.ts';
 import {
 	roundAwayFromZero,
 	wareEssence,
 	wareEssencePrototypeInvariant,
 	type WareEssence,
+	type EssenceContext,
 	type EssenceSettings
 } from './essence.ts';
 import { valueOf, type Improvement } from './improvement.ts';
@@ -45,6 +53,14 @@ export interface SheetSettings extends EssenceSettings {
 	limbCount?: number;
 	/** Martial arts give their specialization option for free (FreeMartialArtSpecialization). */
 	freeMartialArtSpecialization?: boolean;
+	/** ExcludeLimbSlot: limb slots that do not count towards the cyberlimb average. */
+	excludeLimbSlots?: string[];
+	/** CyberlimbAttributeBonusCap, 4 by default. */
+	cyberlimbAttributeBonusCap?: number;
+	/** DontUseCyberlimbCalculation: cyberlimbs do not change STR and AGI. */
+	dontUseCyberlimbCalculation?: boolean;
+	/** RedlinerExcludes: limb slots Redliner does not count. */
+	redlinerExcludes?: string[];
 }
 
 export interface SheetContext {
@@ -397,10 +413,15 @@ const numeric = (text: string | undefined, rating = 0): number => {
 /** Build the whole sheet for a character. */
 export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	const { rules } = ctx;
-	const list = ctx.improvements;
+	let list = ctx.improvements;
 	const created = doc.created;
 	const o = { created };
-	const settings = ctx.settings ?? {};
+	// The settings file's sheet options, unless the caller gives its own.
+	const fromRules = buildSettings(doc, rules).sheet;
+	const settings: SheetSettings = {
+		...fromRules,
+		...ctx.settings
+	};
 	const record = (kind: ItemKind, it: { sourceId?: string; name: string; snapshot?: unknown }) =>
 		(rules.find(kind, it.sourceId ?? '', it.name)?.node ??
 			(it.snapshot as XmlNodeJson | undefined)) as XmlNodeJson | undefined;
@@ -475,53 +496,15 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		};
 	};
 	const limbs = doc.cyberware.map(toLimb);
+	const redlinerBonus = redliner(list, limbs, {
+		created,
+		exclude: settings.redlinerExcludes
+	}).bonus;
 	const maxLimbs = (settings.limbCount ?? 6) + valueOf(list, 'AddLimb', o).value;
 
 	// Attributes.
 	const totals = new Map<string, number>();
 	const attrTotal = (a: string) => totals.get(a.toUpperCase()) ?? totals.get(a) ?? 0;
-	const computeOne = (abbrev: string): SheetAttribute => {
-		const choice = doc.attributes[abbrev as keyof Character['attributes']] ?? { base: 0, karma: 0 };
-		const limbAttr = abbrev === 'AGI' || abbrev === 'STR' ? abbrev : undefined;
-		const v = computeAttribute(
-			{
-				abbrev,
-				metatypeMin: limit(abbrev, 'min', 1),
-				metatypeMax: limit(abbrev, 'max', 6),
-				metatypeAugMax: limit(abbrev, 'aug', 10),
-				base: choice.base,
-				karma: choice.karma,
-				shapeshifter: doc.metatype.category === 'Shapeshifter'
-			},
-			{
-				improvements: list,
-				created,
-				critter: doc.critter,
-				ai: doc.ai,
-				metatypeCategory: doc.metatype.category,
-				depthTotal: abbrev === 'EDG' && doc.ai ? attrTotal('DEP') : undefined,
-				cyberlimbs: limbAttr
-					? (m) =>
-							cyberlimbTotals(limbs, limbAttr, {
-								maxLimbs,
-								...m,
-								bonus: valueOf(list, 'CyberlimbAttributeBonus', { created, improvedName: limbAttr })
-									.value
-							})
-					: undefined
-			}
-		);
-		totals.set(abbrev, v.totalValue);
-		return { ...v, augmented: v.totalValue - v.value };
-	};
-	const specialNames = [
-		...(doc.depEnabled ? ['DEP'] : []),
-		...(doc.magEnabled ? ['MAG'] : []),
-		...(doc.resEnabled ? ['RES'] : [])
-	];
-	const specialAttributes = specialNames.map(computeOne);
-	const attributes = CORE_ATTRIBUTES.map(computeOne);
-
 	// Essence.
 	const gradeEssence = (w: Cyberware) => {
 		const g = rules.find(w.kind === 'Bioware' ? 'biowareGrade' : 'cyberwareGrade', '', w.grade);
@@ -545,8 +528,92 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			children: w.children.map((c) => toEssence(c, grade))
 		};
 	};
-	const essenceCtx = { improvements: list, created, attributeTotal: attrTotal, settings };
+	const essenceCtx: EssenceContext = {
+		improvements: list,
+		created,
+		attributeTotal: attrTotal,
+		settings
+	};
 	const essenceOf = (w: Cyberware) => wareEssence(toEssence(w), essenceCtx);
+
+	// Essence loss takes MAG, RES and DEP down: drop any saved copy and work it out again from the
+	// Essence left, so it follows the implants the character has now.
+	if (doc.magEnabled || doc.resEnabled || doc.depEnabled) {
+		const withoutLoss = list.filter((i) => !isEssenceLoss(i));
+		const lossCtx = { ...essenceCtx, improvements: withoutLoss };
+		const essenceInput = {
+			improvements: withoutLoss,
+			created,
+			essenceMaximum: limit('ESS', 'max', 6),
+			cyberwareEssence: doc.cyberware.map((w) => wareEssence(toEssence(w), lossCtx))
+		};
+		list = [
+			...withoutLoss,
+			...essenceLossImprovements({
+				essence: {
+					MAG: attributeEssence(essenceInput, 'MAG'),
+					RES: attributeEssence(essenceInput, 'RES'),
+					DEP: attributeEssence(essenceInput, 'DEP')
+				},
+				metatypeMaximum: limit('ESS', 'max', 6),
+				essenceAtSpecialStart: doc.essenceAtSpecialStart,
+				improvements: withoutLoss,
+				created,
+				essenceDecimals: settings.essenceDecimals,
+				dontRoundEssenceInternally: settings.dontRoundEssenceInternally
+			})
+		];
+		essenceCtx.improvements = list;
+	}
+	const computeOne = (abbrev: string): SheetAttribute => {
+		const choice = doc.attributes[abbrev as keyof Character['attributes']] ?? { base: 0, karma: 0 };
+		const limbAttr = abbrev === 'AGI' || abbrev === 'STR' ? abbrev : undefined;
+		const v = computeAttribute(
+			{
+				abbrev,
+				metatypeMin: limit(abbrev, 'min', 1),
+				metatypeMax: limit(abbrev, 'max', 6),
+				metatypeAugMax: limit(abbrev, 'aug', 10),
+				base: choice.base,
+				karma: choice.karma,
+				shapeshifter: doc.metatype.category === 'Shapeshifter'
+			},
+			{
+				improvements: list,
+				created,
+				critter: doc.critter,
+				ai: doc.ai,
+				metatypeCategory: doc.metatype.category,
+				depthTotal: abbrev === 'EDG' && doc.ai ? attrTotal('DEP') : undefined,
+				cyberlimbs:
+					limbAttr && !settings.dontUseCyberlimbCalculation
+						? (m) =>
+								cyberlimbTotals(limbs, limbAttr, {
+									maxLimbs,
+									excludeLimbSlots: settings.excludeLimbSlots,
+									bonusCap: settings.cyberlimbAttributeBonusCap,
+									...m,
+									bonus:
+										redlinerBonus +
+										standardRound(
+											valueOf(list, 'CyberlimbAttributeBonus', { created, improvedName: limbAttr })
+												.value
+										)
+								})
+						: undefined
+			}
+		);
+		totals.set(abbrev, v.totalValue);
+		return { ...v, augmented: v.totalValue - v.value };
+	};
+	const specialNames = [
+		...(doc.depEnabled ? ['DEP'] : []),
+		...(doc.magEnabled ? ['MAG'] : []),
+		...(doc.resEnabled ? ['RES'] : [])
+	];
+	const specialAttributes = specialNames.map(computeOne);
+	const attributes = CORE_ATTRIBUTES.map(computeOne);
+
 	// Port of Character.cs: PrototypeTranshuman (from ImprovementManager's PrototypeTranshuman case)
 	// and PrototypeTranshumanEssenceUsed.
 	const protoImprovements = list.filter((i) => i.type === 'PrototypeTranshuman' && i.enabled);
@@ -844,10 +911,20 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		name: r.name,
 		node: r.node
 	}));
-	const toWeapon = (w: Weapon): SheetWeapon => {
+	const rangeType = (w: Weapon) =>
+		textOf(record('weapon', w), 'type') === 'Melee' ? 'Melee' : 'Ranged';
+	const toWeapon = (w: Weapon, parent?: Weapon): SheetWeapon => {
 		const node = record('weapon', w);
 		const category = w.category ?? textOf(node, 'category') ?? '';
-		const type = textOf(node, 'type') === 'Melee' ? 'Melee' : 'Ranged';
+		const type = rangeType(w);
+		// Underbarrel weapons that come with their parent weapon (and are of the same type) inherit
+		// the parent weapon's built-in smartgun features.
+		const parentSmartguns =
+			parent && w.includedInParent && rangeType(parent) === type
+				? parent.accessories.filter(
+						(a) => a.name.startsWith('Smartgun') && a.includedInParent && a.equipped
+					)
+				: [];
 		const useSkill = textOf(node, 'useskill');
 		let skill =
 			useSkill ??
@@ -871,10 +948,12 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			breakdown.push({ label, value });
 			pool += value;
 		};
-		// Port of Weapon.HasWirelessSmartgun (without the underbarrel inheritance).
+		// Port of Weapon.HasWirelessSmartgun.
 		const smartgun =
 			w.wirelessOn &&
-			w.accessories.some((a) => a.name.startsWith('Smartgun') && a.equipped && a.wirelessOn);
+			[...w.accessories, ...parentSmartguns].some(
+				(a) => a.name.startsWith('Smartgun') && a.equipped && a.wirelessOn
+			);
 		if (smartgun) add('Smartlink', valueOf(list, 'Smartlink', o).value);
 		add('Category', valueOf(list, 'WeaponCategoryDice', { ...o, improvedName: category }).value);
 		add(
@@ -913,7 +992,14 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			improvements: list,
 			created,
 			settings: weaponSettings,
-			ranges: rangeRecords
+			ranges: rangeRecords,
+			parentSmartguns: parentSmartguns.map((a) => ({
+				name: a.name,
+				rating: a.rating,
+				equipped: a.equipped,
+				wirelessOn: a.wirelessOn,
+				node: record('accessory', a)
+			}))
 		});
 		return {
 			...base({ ...w, category }),
@@ -944,7 +1030,10 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			accessories: w.accessories.map((a) => a.name)
 		};
 	};
-	const weapons = doc.weapons.flatMap((w) => [toWeapon(w), ...w.underbarrel.map(toWeapon)]);
+	const weapons = doc.weapons.flatMap((w) => [
+		toWeapon(w),
+		...w.underbarrel.map((u) => toWeapon(u, w))
+	]);
 
 	// Armor for the sheet.
 	const armor: SheetArmor[] = doc.armor.map((a, i) => ({
@@ -1013,7 +1102,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 				...v.weapons,
 				...v.weaponMounts.flatMap((m) => m.weapons),
 				...v.mods.flatMap((m) => m.weapons)
-			].map(toWeapon),
+			].map((w) => toWeapon(w)),
 			gear: v.gear.map(toGear)
 		};
 	});
@@ -1369,7 +1458,7 @@ export function spellDv(
 	let n = Number(rest) + bonus;
 	if (limited) n -= 2;
 	if (extended) n += 2;
-	n = roundAwayFromZero(n, 0);
+	n = standardRound(n);
 	if (force) return n > 0 ? `F+${n}` : n < 0 ? `F${n}` : 'F';
 	return String(Math.max(n, 2));
 }
@@ -1401,7 +1490,7 @@ export function weaponAccuracy(
 		)
 			bonus += i.value;
 	}
-	bonus = roundAwayFromZero(bonus, 0);
+	bonus = standardRound(bonus);
 	if (!bonus || !/^-?\d+$/.test(accuracy.trim())) return accuracy;
 	return String(Number(accuracy) + bonus);
 }
@@ -1478,7 +1567,7 @@ export function reputation(
 	list: readonly Improvement[]
 ): Pick<Sheet, 'streetCred' | 'notoriety' | 'publicAwareness' | 'reputation'> {
 	const o = { created: doc.created };
-	const v = (type: ImprovementType) => roundAwayFromZero(valueOf(list, type, o).value, 0);
+	const v = (type: ImprovementType) => standardRound(valueOf(list, type, o).value);
 	let careerKarma = 0;
 	for (const e of doc.expenses)
 		if (e.type === 'Karma' && e.amount > 0 && !e.refund) careerKarma += Math.round(e.amount);

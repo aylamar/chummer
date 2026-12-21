@@ -131,6 +131,19 @@ export interface BuildSettings {
 	enforceCapacity: boolean;
 	contactPointsExpression: string;
 	knowledgePointsExpression: string;
+	/** Sheet settings: the essence format's decimals, DoNotRoundEssenceInternally, LimbCount,
+	 * ExcludeLimbSlot, CyberlimbAttributeBonusCap, DontUseCyberlimbCalculation,
+	 * FreeMartialArtSpecialization and RedlinerExcludes. */
+	sheet: {
+		essenceDecimals: number;
+		dontRoundEssenceInternally: boolean;
+		limbCount: number;
+		excludeLimbSlots: string[];
+		cyberlimbAttributeBonusCap: number;
+		dontUseCyberlimbCalculation: boolean;
+		freeMartialArtSpecialization: boolean;
+		redlinerExcludes: string[];
+	};
 	karma: KarmaCosts;
 }
 
@@ -214,6 +227,19 @@ export function buildSettings(doc: Character, rules: RulesIndex): BuildSettings 
 			contactPointsExpression: textOf(n, 'contactpointsexpression') ?? '{CHAUnaug} * 3',
 			knowledgePointsExpression:
 				textOf(n, 'knowledgepointsexpression') ?? '({INTUnaug} + {LOGUnaug}) * 2',
+			sheet: {
+				// Port of CharacterSettings.EssenceDecimals: the decimals of EssenceFormat.
+				essenceDecimals: (textOf(n, 'essenceformat') ?? '#,0.00').split('.')[1]?.length ?? 0,
+				dontRoundEssenceInternally: textOf(n, 'donotroundessenceinternally') === 'True',
+				limbCount: numberOf(n, 'limbcount', 6),
+				excludeLimbSlots: textOf(n, 'excludelimbslot') ? [textOf(n, 'excludelimbslot')!] : [],
+				cyberlimbAttributeBonusCap: numberOf(n, 'cyberlimbattributebonuscap', 4),
+				dontUseCyberlimbCalculation: textOf(n, 'dontusecyberlimbcalculation') === 'True',
+				freeMartialArtSpecialization: textOf(n, 'freemartialartspecialization') === 'True',
+				redlinerExcludes: childNode(n, 'redlinerexclusion')
+					? childNodes(childNode(n, 'redlinerexclusion'), 'limb').map((l) => l.t ?? '')
+					: ['skull', 'torso']
+			},
 			karma: {
 				attribute: kc('karmaattribute', DEFAULT_KARMA.attribute),
 				quality: kc('karmaquality', DEFAULT_KARMA.quality),
@@ -288,7 +314,7 @@ export function contactPoints(
 	let n = c.connection + c.loyalty + (c.family ? 1 : 0) + (c.blackmail ? 2 : 0);
 	n += valueOf(improvements, 'ContactKarmaDiscount').value;
 	n = Math.max(n, 2 + valueOf(improvements, 'ContactKarmaMinimum').value);
-	return roundAwayFromZero(n, 0);
+	return standardRound(n);
 }
 
 /**
@@ -335,8 +361,8 @@ export function specializationKarma(
 		1
 	);
 	return multiplier !== 1
-		? roundAwayFromZero(price * multiplier + extra, 0)
-		: price + roundAwayFromZero(extra, 0);
+		? standardRound(price * multiplier + extra)
+		: price + standardRound(extra);
 }
 
 /** Priority letters to sum-to-ten values. */
@@ -727,11 +753,8 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 					.filter((c) => c.type === 'Enemy' && !c.free)
 					.reduce((n, c) => n + c.connection + c.loyalty, 0) * k.enemy
 			: 0;
-	const freePositive = roundAwayFromZero(
-		valueOf(list, 'FreePositiveQualities').value * k.quality,
-		0
-	);
-	const freeNegative = roundAwayFromZero(valueOf(list, 'FreeNegativeQualities').value, 0);
+	const freePositive = standardRound(valueOf(list, 'FreePositiveQualities').value * k.quality);
+	const freeNegative = standardRound(valueOf(list, 'FreeNegativeQualities').value);
 	positiveLimit += groupContactKarma - freePositive;
 	positive = positiveLimit;
 	if (settings.exceedPositiveQualitiesCostDoubled && positive > settings.qualityKarmaLimit)

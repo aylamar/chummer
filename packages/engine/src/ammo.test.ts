@@ -105,4 +105,86 @@ describe.skipIf(!haveCharacters)('weapon clips (Weapon.Reload)', () => {
 			/Choose ammunition/
 		);
 	});
+
+	it('refills charges, keeps several clips and empties a clip without a stock', () => {
+		let doc = newCharacter({
+			buildMethod: 'Karma',
+			metatype: { name: 'Human', category: 'Metahuman' }
+		});
+		doc = applyCommands(
+			doc,
+			[
+				{ type: 'addItem', kind: 'weapon', name: 'Stun Baton' },
+				{ type: 'addItem', kind: 'weapon', name: 'Shiawase Arms Monsoon' }
+			],
+			ctx
+		);
+		const [baton, monsoon] = doc.weapons;
+		// requireammo False: charges refill to the full 10 without any ammunition.
+		doc = applyCommand(doc, { type: 'reloadWeapon', id: baton!.id }, ctx);
+		expect(doc.weapons[0]!.clips).toEqual([{ rounds: 10 }]);
+		doc = applyCommand(doc, { type: 'fireWeapon', id: baton!.id, rounds: 10 }, ctx);
+		expect(() => applyCommand(doc, { type: 'fireWeapon', id: baton!.id, rounds: 1 }, ctx)).toThrow(
+			/The clip is empty/
+		);
+		// Weapon.AmmoSlots: the Monsoon holds two clips at once.
+		doc = applyCommand(doc, { type: 'setActiveClip', id: monsoon!.id, clip: 1 }, ctx);
+		expect(doc.weapons[1]!.activeClip).toBe(1);
+		expect(doc.weapons[1]!.clips).toHaveLength(6);
+		// Unloading an empty clip puts nothing back.
+		doc = applyCommand(doc, { type: 'unloadWeapon', id: monsoon!.id }, ctx);
+		expect(doc.gear).toEqual([]);
+	});
+
+	it('loads vehicle weapons from the vehicle’s own gear, even inside a container', () => {
+		const doc = armed();
+		const rounds = doc.gear.find((g) => g.name === 'Ammo: Regular Ammo')!;
+		const mounted = structuredClone(doc.weapons[0]!);
+		mounted.id = 'vw';
+		doc.vehicles.push({
+			id: 'v1',
+			sourceId: '',
+			name: 'Ford Americar',
+			mods: [],
+			weapons: [],
+			weaponMounts: [
+				{
+					id: 'm1',
+					sourceId: '',
+					name: 'Weapon Mount',
+					includedInParent: false,
+					options: [],
+					weapons: [mounted],
+					mods: []
+				}
+			],
+			gear: [
+				{
+					...structuredClone(rounds),
+					id: 'box',
+					name: 'Ammo: Regular Ammo',
+					qty: 0,
+					children: [{ ...structuredClone(rounds), id: 'inner', qty: 30 }]
+				}
+			],
+			physicalCMFilled: 0,
+			matrixCMFilled: 0
+		} as Character['vehicles'][number]);
+		expect(allWeapons(doc).map((x) => x.weapon.id)).toEqual([doc.weapons[0]!.id, 'vw']);
+		// The character's own stock can't feed the mounted gun.
+		expect(() =>
+			applyCommand(doc, { type: 'reloadWeapon', id: 'vw', gearId: rounds.id }, ctx)
+		).toThrow(/not in the inventory/);
+		// An empty box can't be loaded.
+		expect(() => applyCommand(doc, { type: 'reloadWeapon', id: 'vw', gearId: 'box' }, ctx)).toThrow(
+			/No Ammo: Regular Ammo is left/
+		);
+		let next = applyCommand(doc, { type: 'reloadWeapon', id: 'vw', gearId: 'inner' }, ctx);
+		expect(next.vehicles[0]!.weaponMounts[0]!.weapons[0]!.clips[0]!.rounds).toBe(15);
+		expect(next.vehicles[0]!.gear[0]!.children[0]!.qty).toBe(15);
+		expect(next.gear.find((g) => g.id === rounds.id)!.qty).toBe(40);
+		next = applyCommand(next, { type: 'unloadWeapon', id: 'vw' }, ctx);
+		// Unloaded rounds go back onto the first matching stock: the box.
+		expect(next.vehicles[0]!.gear[0]!.qty).toBe(15);
+	});
 });

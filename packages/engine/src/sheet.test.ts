@@ -142,6 +142,46 @@ describe.skipIf(!haveCharacters)('buildSheet with the Chummer data', () => {
 		expect(s.magic).toBeUndefined();
 	});
 
+	it('lets a built-in underbarrel weapon use its parent’s smartgun', () => {
+		const alpha = (includedInParent: boolean) =>
+			sheetOf(
+				{
+					weapons: [
+						{
+							id: 'w1',
+							sourceId: '',
+							name: 'Ares Alpha',
+							wirelessOn: true,
+							accessories: [
+								{
+									id: 'a1',
+									sourceId: '',
+									name: 'Smartgun System, Internal',
+									includedInParent: true,
+									wirelessOn: true
+								}
+							],
+							underbarrel: [
+								{
+									id: 'w2',
+									sourceId: '',
+									name: 'Ares Alpha Grenade Launcher',
+									includedInParent,
+									wirelessOn: true
+								}
+							]
+						}
+					]
+				},
+				[imp('Smartlink', 2)]
+			).weapons.find((w) => w.name === 'Ares Alpha Grenade Launcher')!;
+		// Port of Weapon.HasWirelessSmartgun and GetTotalAccuracy.
+		expect(alpha(true).accuracy).toBe('6');
+		expect(alpha(true).breakdown.map((b) => b.label)).toContain('Smartlink');
+		expect(alpha(false).accuracy).toBe('4');
+		expect(alpha(false).breakdown.map((b) => b.label)).not.toContain('Smartlink');
+	});
+
 	it('builds a magician: talent minimum, drain and spells', () => {
 		const s = sheetOf({
 			priorities: { special: 'C', talent: 'Magician' },
