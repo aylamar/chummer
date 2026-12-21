@@ -26,6 +26,7 @@ const CHARACTER = `\uFEFF<?xml version="1.0" encoding="utf-8"?>
   <name>Rook Tester</name>
   <alias>Rook</alias>
   <created>True</created>
+  <essenceatspecialstart>5.5</essenceatspecialstart>
   <buildmethod>Priority</buildmethod>
   <magenabled>True</magenabled>
   <adept>True</adept>
@@ -55,6 +56,8 @@ const CHARACTER = `\uFEFF<?xml version="1.0" encoding="utf-8"?>
   <qualities>
     <quality><guid>b0000000-0000-0000-0000-000000000001</guid><name>Adept</name><qualitytype>Positive</qualitytype><qualitysource>Metatype</qualitysource><source>SR5</source></quality>
     <quality><guid>b0000000-0000-0000-0000-000000000002</guid><name>Lost Quality</name><qualitytype>Weird</qualitytype><qualitysource>Selected</qualitysource><contributetolimit>False</contributetolimit></quality>
+    <quality><guid>b0000000-0000-0000-0000-000000000003</guid><name>Wanted</name><qualitytype>Negative</qualitytype><qualitysource>Improvement</qualitysource><bp>0</bp><contributetolimit>False</contributetolimit></quality>
+    <quality><guid>b0000000-0000-0000-0000-000000000004</guid><name>Allergy</name><qualitytype>Negative</qualitytype><qualitysource>Improvement</qualitysource><bp>-10</bp></quality>
   </qualities>
   <powers><power><guid>c0000000-0000-0000-0000-000000000001</guid><name>Improved Reflexes</name><rating>2</rating><discounted>True</discounted></power></powers>
   <spells><spell><guid>c0000000-0000-0000-0000-000000000002</guid><name>Stunbolt</name><limited>True</limited></spell></spells>
@@ -257,8 +260,13 @@ describe('importChum5', () => {
 	it('reads qualities and magic', () => {
 		expect(c.qualities.map((q) => [q.name, q.type, q.origin, q.contributesToLimit])).toEqual([
 			['Adept', 'Positive', 'Heritage', true],
-			['Lost Quality', 'Positive', 'Selected', false]
+			['Lost Quality', 'Positive', 'Selected', false],
+			['Wanted', 'Negative', 'Improvement', false],
+			['Allergy', 'Negative', 'Improvement', true]
 		]);
+		expect(c.essenceAtSpecialStart).toBe(5.5);
+		// An item's quality saved with a BP of 0 is free; one with its karma counts.
+		expect(c.qualities.map((q) => q.free)).toEqual([false, false, true, false]);
 		expect(c.powers[0]).toMatchObject({
 			name: 'Improved Reflexes',
 			rating: 2,
@@ -421,7 +429,7 @@ describe('importChum5', () => {
 				'Language Japanese marked as a native language'
 			])
 		);
-		expect(report.counts).toMatchObject({ qualities: 2, cyberware: 4, weapons: 3, gear: 3 });
+		expect(report.counts).toMatchObject({ qualities: 4, cyberware: 4, weapons: 3, gear: 3 });
 		expect(
 			report.warnings.filter((w) => w.startsWith('Read ')),
 			report.warnings.join()

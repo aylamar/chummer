@@ -246,7 +246,11 @@ function qualities(ch: Node, ctx: MapContext): NonNullable<Input['qualities']> {
 			origin: text(q, 'qualitysource') ?? 'Selected',
 			contributesToLimit: bool(q, 'contributetolimit', true),
 			contributesToBP: bool(q, 'contributetobp', true),
-			free: bool(q, 'free')
+			// Port of AddImprovementCollection.cs: AddQuality: a quality an item adds without
+			// contributetobp="True" is saved with a BP of 0 and costs nothing.
+			free:
+				bool(q, 'free') ||
+				(text(q, 'qualitysource') === 'Improvement' && num(q, 'bp', Number.NaN) === 0)
 		};
 	});
 }

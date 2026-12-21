@@ -7,7 +7,7 @@ differ where the data has changed since, and files saved with a custom "default.
 setting (a different contact multiplier, starting nuyen or quality limits) differ where
 those options differ from the stock setting.
 
-**17 of 54 values match (31.5%).**
+**18 of 54 values match (33.3%).**
 
 ## Apex Predator.chum5
 
@@ -20,17 +20,17 @@ those options differ from the stock setting.
 
 ## Barrett.chum5
 
-- karma left: engine 66, Chummer 3 (Positive qualities 25, Negative qualities -88, Martial arts 12, Nuyen 10)
+- karma left: engine 56, Chummer 3 (Positive qualities 25, Negative qualities -78, Martial arts 12, Nuyen 10)
 - nuyen left: engine 117.50, Chummer 617.5
 
 ## Bastion.chum5
 
-- karma left: engine 1, Chummer 0 (Attributes 5, Active skills 2, Specializations 7, Positive qualities 34, Negative qualities -34, Nuyen 10)
+- karma left: engine -9, Chummer 0 (Attributes 5, Active skills 2, Specializations 7, Positive qualities 34, Negative qualities -24, Nuyen 10)
 - nuyen left: engine -20.20, Chummer 0
 
 ## Blindfire.chum5
 
-- karma left: engine 28, Chummer 3 (Attributes 20, Positive qualities 25, Negative qualities -50, Nuyen 2)
+- karma left: engine 18, Chummer 3 (Attributes 20, Positive qualities 25, Negative qualities -40, Nuyen 2)
 - nuyen left: engine -1000.00, Chummer 300
 
 ## Davis Jones.chum5
@@ -53,7 +53,7 @@ those options differ from the stock setting.
 
 ## Ghile Mear.chum5
 
-- karma left: engine 3, Chummer 0 (Active skills 2, Specializations 7, Positive qualities 25, Negative qualities -35, Martial arts 17, Nuyen 6)
+- karma left: engine -7, Chummer 0 (Active skills 2, Specializations 7, Positive qualities 25, Negative qualities -25, Martial arts 17, Nuyen 6)
 - nuyen left: engine 10780.00, Chummer 13780
 
 ## Harmony.chum5
@@ -75,7 +75,7 @@ those options differ from the stock setting.
 
 ## Munin.chum5
 
-- karma left: engine 15, Chummer 2 (Active skills 12, Knowledge skills 2, Positive qualities 31, Negative qualities -45, Nuyen 10)
+- karma left: engine 22, Chummer 2 (Active skills 12, Knowledge skills 2, Positive qualities 24, Negative qualities -45, Nuyen 10)
 
 ## Ocelot2.0.chum5
 
@@ -92,7 +92,6 @@ those options differ from the stock setting.
 
 ## SCSi.chum5
 
-- karma left: engine 10, Chummer 0 (Attributes 25, Positive qualities 25, Negative qualities -35)
 - nuyen left: engine 20055.00, Chummer 55
 
 ## Skink.chum5
@@ -117,7 +116,7 @@ those options differ from the stock setting.
 
 ## prime.chum5
 
-- karma left: engine 2, Chummer 5 (Positive qualities 35, Negative qualities -44, Foci 3, Contacts 4, Nuyen 25)
+- karma left: engine -8, Chummer 5 (Positive qualities 35, Negative qualities -34, Foci 3, Contacts 4, Nuyen 25)
 - nuyen left: engine -120000.00, Chummer 10000
 
 ## resub.chum5
