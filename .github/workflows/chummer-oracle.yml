@@ -143,6 +143,12 @@ jobs:
           find oracle -name '*.error.txt' -print0 | while IFS= read -r -d '' f; do
             echo "== $f"; head -c 1500 "$f"; echo
           done
+          # The whole dump, compressed, for machines that can reach the logs but not the
+          # artifact store: copy the line between the markers into oracle.b64, then
+          # base64 -d oracle.b64 | tar xz
+          echo "----- BEGIN ORACLE TAR.GZ BASE64 -----"
+          tar czf - oracle | base64 -w0; echo
+          echo "----- END ORACLE TAR.GZ BASE64 -----"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

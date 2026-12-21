@@ -208,7 +208,8 @@ function compareCharacter(
 	for (const s of kids(skills, 'knowledgeskill')) {
 		const mine = knowledge.get(text(s, 'guid') ?? '');
 		const name = text(s, 'name') ?? '';
-		if (!mine) continue;
+		// CHUMMER: a native language has no pool; Chummer reports int.MaxValue.
+		if (!mine || text(s, 'pool') === '2147483647') continue;
 		t.add('knowledge pool', file, name, mine.pool, text(s, 'pool'));
 	}
 
@@ -291,20 +292,26 @@ function compareRoundTrip(t: Tally, file: string, exported: XmlNodeJson, origina
 		}
 		const seen = new Map<string, number>();
 		for (const c of own) {
-			// Items are matched by guid where they have one, else by position.
-			const id = text(c, 'guid') ?? text(c, 'abbrev') ?? text(c, 'name');
-			const k = seen.get(c.n) ?? 0;
-			seen.set(c.n, k + 1);
-			flat(c, `${path}/${c.n}[${id ?? k}]`, out);
+			// The export gives items new ids, so items are matched by kind and name (with a count
+			// for repeats), else by position, and the ids themselves are not compared.
+			if (c.n === 'guid') continue;
+			const name = text(c, 'name') ?? text(c, 'abbrev') ?? text(c, 'key');
+			const id = name === undefined ? c.n : `${text(c, 'kind') ?? c.n}:${name}`;
+			const k = seen.get(id) ?? 0;
+			seen.set(id, k + 1);
+			flat(c, `${path}/${c.n}[${name === undefined ? k : k ? `${name}#${k + 1}` : name}]`, out);
 		}
 	};
 	const a = new Map<string, string>();
 	const b = new Map<string, string>();
 	flat(original, '', a);
 	flat(exported, '', b);
+	const same = (x: string | undefined, y: string) =>
+		x === y || (x !== undefined && x !== '' && y !== '' && Number(x) === Number(y));
 	for (const [k, v] of a) {
 		if (k.endsWith('/file[0]') || k.includes('/settings[')) continue;
-		t.add('round trip', file, k, b.get(k) ?? 'missing', v);
+		const e = b.get(k);
+		t.add('round trip', file, k, e ?? 'missing', v, same(e, v));
 	}
 }
 
