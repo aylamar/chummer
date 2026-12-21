@@ -58,7 +58,7 @@ a cause are marked "known".
 
 - karma left: engine -7, Chummer 0 (Active skills 2, Specializations 7, Positive qualities 25, Negative qualities -25, Martial arts 17, Nuyen 6)
 - nuyen left: engine 10780.00, Chummer 13780
-- known: Reakt costs 73,000 in the pinned data and 75,000 in the save. Chummer keeps the saved <cost> of an item (Gear.Load and the like); the engine reads the ruleset.
+- known: Not fully traced. Reakt costs 73,000 in the pinned data and 75,000 in the save, and Chummer keeps the saved <cost> of an item (Cyberware.Load), but that would leave Chummer 2,000 less, not 3,000 more; every other item costs what the save implies. The Chummer oracle will settle it.
 
 ## Harmony.chum5
 

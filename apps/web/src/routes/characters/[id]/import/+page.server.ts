@@ -26,7 +26,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 						improvements: {
 							saved: imp.report.improvements.saved,
 							matched: imp.report.improvements.matched
-						}
+						},
+						totals: imp.report.totals ?? null
 					}
 				}
 			: null

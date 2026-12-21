@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Card } from '#lib/components/ui/index.ts';
+	import { Button, Card } from '#lib/components/ui/index.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -22,6 +22,25 @@
 	};
 	const kindLabel = (k: string) => KIND_LABELS[k] ?? k.charAt(0).toUpperCase() + k.slice(1);
 	const itemCount = $derived(imp ? Object.values(imp.report.counts).reduce((a, b) => a + b, 0) : 0);
+	const totals = $derived(imp?.report.totals ?? null);
+	const fmt = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 3 });
+	let copied = $state(false);
+	/** Plain text of the check, for pasting into a bug report. */
+	function reportText(): string {
+		if (!imp || !totals) return '';
+		return [
+			`Import totals check: ${imp.fileName}` +
+				(imp.appVersion ? ` (saved by Chummer ${imp.appVersion})` : ''),
+			`${totals.compared - totals.differences.length} of ${totals.compared} totals match.`,
+			...totals.differences.map(
+				(d) => `- ${d.label}: Chummer Web ${fmt(d.engine)}, Chummer ${fmt(d.chummer)}`
+			)
+		].join('\n');
+	}
+	async function copyReport() {
+		await navigator.clipboard.writeText(reportText());
+		copied = true;
+	}
 </script>
 
 <svelte:head><title>Import report · {c.name} · Chummer Web</title></svelte:head>
@@ -86,6 +105,47 @@
 				</p>
 			</Card>
 		</section>
+		{#if totals}
+			<section class="space-y-3" data-testid="totals-check">
+				<h2 class="text-lg font-semibold">Totals check</h2>
+				<Card class="space-y-3 text-sm">
+					<p>
+						{totals.compared - totals.differences.length} of {totals.compared} totals match what Chummer
+						saved in the file.
+					</p>
+					{#if totals.differences.length}
+						<p class="text-muted-foreground">
+							These were worked out differently when the character was imported. A file saved by an
+							older Chummer version can differ where the rules data has changed since.
+						</p>
+						<div class="overflow-x-auto">
+							<table class="w-full text-left">
+								<thead class="text-muted-foreground">
+									<tr>
+										<th class="py-1 pr-3 font-medium">Total</th>
+										<th class="py-1 pr-3 text-right font-medium">Chummer Web</th>
+										<th class="py-1 text-right font-medium">Chummer</th>
+									</tr>
+								</thead>
+								<tbody>
+									{#each totals.differences as d (d.label)}
+										<tr class="border-t">
+											<td class="py-1 pr-3">{d.label}</td>
+											<td class="py-1 pr-3 text-right tabular-nums">{fmt(d.engine)}</td>
+											<td class="py-1 text-right tabular-nums">{fmt(d.chummer)}</td>
+										</tr>
+									{/each}
+								</tbody>
+							</table>
+						</div>
+						<div class="flex flex-wrap items-center gap-3">
+							<Button variant="outline" onclick={copyReport}>Copy for a bug report</Button>
+							{#if copied}<span class="text-muted-foreground" role="status">Copied.</span>{/if}
+						</div>
+					{/if}
+				</Card>
+			</section>
+		{/if}
 	{/if}
 
 	{#if !imp}

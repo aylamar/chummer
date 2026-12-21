@@ -38,7 +38,7 @@ const KNOWN: Record<string, string> = {
 	'Mittens Chargen.chum5':
 		'Seven specializations on skills bought only with karma: current Chummer forces them to karma (Skill.ForcedBuyWithKarma), the save paid them with skill points.',
 	'Ghile Mear.chum5':
-		'Reakt costs 73,000 in the pinned data and 75,000 in the save. Chummer keeps the saved <cost> of an item (Gear.Load and the like); the engine reads the ruleset.',
+		'Not fully traced. Reakt costs 73,000 in the pinned data and 75,000 in the save, and Chummer keeps the saved <cost> of an item (Cyberware.Load), but that would leave Chummer 2,000 less, not 3,000 more; every other item costs what the save implies. The Chummer oracle will settle it.',
 	'Davis Jones.chum5': 'Saved by Chummer 5.183, the oldest sample; not traced further.'
 };
 

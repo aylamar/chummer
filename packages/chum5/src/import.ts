@@ -12,6 +12,7 @@ import { engineImprovements, itemBonuses, savedImprovements } from './improvemen
 import { RulesIndex, linkCharacter, type UnmatchedItem } from './link.ts';
 import { decodeLzma } from './lzma.ts';
 import { mapCharacter } from './map.ts';
+import { checkTotals, type TotalsCheck } from './totals-check.ts';
 import { resolveSettings, savedSettings } from './settings-match.ts';
 import { parseVersion, upgradeDocument, upgradeXmlText, type UpgradeNotes } from './upgrade.ts';
 import { list, text, type Node } from './xml.ts';
@@ -41,6 +42,8 @@ export interface ImportReport {
 		extra: Improvement[];
 	};
 	warnings: string[];
+	/** The engine's totals against the ones Chummer saved (needs a ruleset). */
+	totals?: TotalsCheck;
 }
 
 export interface ImportResult {
@@ -290,6 +293,12 @@ export function importChum5(input: Uint8Array | string, opts: ImportOptions = {}
 		},
 		warnings
 	};
+	if (rules)
+		try {
+			report.totals = checkTotals(root, character, rules);
+		} catch (e) {
+			warnings.push(`The totals could not be checked: ${e instanceof Error ? e.message : e}`);
+		}
 	const expected = savedCounts(root);
 	for (const [k, n] of Object.entries(expected))
 		if (report.counts[k] !== n)
