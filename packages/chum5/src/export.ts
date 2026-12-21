@@ -528,6 +528,7 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 		el('settings', doc.settings),
 		el('buildmethod', doc.buildMethod),
 		el('created', doc.created),
+		el('essenceatspecialstart', doc.essenceAtSpecialStart),
 		el('metatype', doc.metatype.name),
 		el('metatypeid', doc.metatype.sourceId),
 		el('metatypecategory', doc.metatype.category),

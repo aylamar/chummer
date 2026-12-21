@@ -173,8 +173,13 @@ function attributeExpression(expr: string, attr: (a: string) => number): number 
 	return evaluate(text);
 }
 
+export type EssenceInput = Pick<
+	DerivedInput,
+	'improvements' | 'created' | 'essenceMaximum' | 'cyberwareEssence'
+>;
+
 /** Essence after the metatype maximum, penalties and implants. Port of Character.cs: Essence. */
-export function computeEssence(input: DerivedInput): number {
+export function computeEssence(input: EssenceInput): number {
 	const list = input.improvements;
 	const o = { created: input.created };
 	if (has(list, 'CyborgEssence', o)) return 0.1;
@@ -186,7 +191,7 @@ export function computeEssence(input: DerivedInput): number {
 }
 
 /** Essence with the attribute-specific penalties (Essence(true, "MAG")). */
-export function attributeEssence(input: DerivedInput, abbrev: string): number {
+export function attributeEssence(input: EssenceInput, abbrev: string): number {
 	const types: Record<string, ImprovementType> = {
 		MAG: 'EssencePenaltyMAGOnlyT100',
 		MAGADEPT: 'EssencePenaltyMAGOnlyT100',

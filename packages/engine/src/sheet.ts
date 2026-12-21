@@ -7,7 +7,7 @@ import { valueToDec } from './bonus.ts';
 import { buildSettings } from './build.ts';
 import { weaponStats, type WeaponRanges } from './weapons.ts';
 import { lifestyleMonthlyCost, lifestylePoints, type LifestylePoints } from './lifestyles.ts';
-import { evaluate, needsEvaluation, processFixedValues } from '@chummer/expr';
+import { evaluate, needsEvaluation, processFixedValues, standardRound } from '@chummer/expr';
 import {
 	childNode,
 	childNodes,
@@ -23,12 +23,20 @@ import { matrixDevices, type MatrixDevice } from './matrix.ts';
 import { drugStats, type DrugStats } from './drugs.ts';
 import { sustainingPenalty } from './effects.ts';
 import { vehicleStats, type VehicleStats } from './vehicles.ts';
-import { computeDerived, type ArmorInput, type DerivedValues } from './derived.ts';
+import {
+	attributeEssence,
+	computeDerived,
+	type ArmorInput,
+	type DerivedValues
+} from './derived.ts';
+import { essenceLossImprovements, isEssenceLoss } from './essence-loss.ts';
+import { redliner } from './redliner.ts';
 import {
 	roundAwayFromZero,
 	wareEssence,
 	wareEssencePrototypeInvariant,
 	type WareEssence,
+	type EssenceContext,
 	type EssenceSettings
 } from './essence.ts';
 import { valueOf, type Improvement } from './improvement.ts';
@@ -397,7 +405,7 @@ const numeric = (text: string | undefined, rating = 0): number => {
 /** Build the whole sheet for a character. */
 export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	const { rules } = ctx;
-	const list = ctx.improvements;
+	let list = ctx.improvements;
 	const created = doc.created;
 	const o = { created };
 	const settings = ctx.settings ?? {};
@@ -475,11 +483,72 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		};
 	};
 	const limbs = doc.cyberware.map(toLimb);
+	const redlinerBonus = redliner(list, limbs, { created }).bonus;
 	const maxLimbs = (settings.limbCount ?? 6) + valueOf(list, 'AddLimb', o).value;
 
 	// Attributes.
 	const totals = new Map<string, number>();
 	const attrTotal = (a: string) => totals.get(a.toUpperCase()) ?? totals.get(a) ?? 0;
+	// Essence.
+	const gradeEssence = (w: Cyberware) => {
+		const g = rules.find(w.kind === 'Bioware' ? 'biowareGrade' : 'cyberwareGrade', '', w.grade);
+		return g ? numberOf(g.node, 'ess', 1) : 1;
+	};
+	const toEssence = (w: Cyberware, grade = gradeEssence(w)): WareEssence => {
+		const node = ware(w).node;
+		return {
+			sourceId: w.sourceId,
+			ess: textOf(node, 'ess') ?? '0',
+			rating: w.rating,
+			minRating: numeric(textOf(node, 'minrating'), w.rating),
+			kind: w.kind,
+			category: w.category ?? textOf(node, 'category'),
+			gradeEssence: grade,
+			essenceDiscount: w.essenceDiscount,
+			forceGrade: textOf(node, 'forcegrade'),
+			geneware: childNode(node, 'isgeneware') !== undefined,
+			addToParentEss: childNode(node, 'addtoparentess') !== undefined,
+			prototypeTranshuman: w.prototypeTranshuman,
+			children: w.children.map((c) => toEssence(c, grade))
+		};
+	};
+	const essenceCtx: EssenceContext = {
+		improvements: list,
+		created,
+		attributeTotal: attrTotal,
+		settings
+	};
+	const essenceOf = (w: Cyberware) => wareEssence(toEssence(w), essenceCtx);
+
+	// Essence loss takes MAG, RES and DEP down: drop any saved copy and work it out again from the
+	// Essence left, so it follows the implants the character has now.
+	if (doc.magEnabled || doc.resEnabled || doc.depEnabled) {
+		const withoutLoss = list.filter((i) => !isEssenceLoss(i));
+		const lossCtx = { ...essenceCtx, improvements: withoutLoss };
+		const essenceInput = {
+			improvements: withoutLoss,
+			created,
+			essenceMaximum: limit('ESS', 'max', 6),
+			cyberwareEssence: doc.cyberware.map((w) => wareEssence(toEssence(w), lossCtx))
+		};
+		list = [
+			...withoutLoss,
+			...essenceLossImprovements({
+				essence: {
+					MAG: attributeEssence(essenceInput, 'MAG'),
+					RES: attributeEssence(essenceInput, 'RES'),
+					DEP: attributeEssence(essenceInput, 'DEP')
+				},
+				metatypeMaximum: limit('ESS', 'max', 6),
+				essenceAtSpecialStart: doc.essenceAtSpecialStart,
+				improvements: withoutLoss,
+				created,
+				essenceDecimals: settings.essenceDecimals,
+				dontRoundEssenceInternally: settings.dontRoundEssenceInternally
+			})
+		];
+		essenceCtx.improvements = list;
+	}
 	const computeOne = (abbrev: string): SheetAttribute => {
 		const choice = doc.attributes[abbrev as keyof Character['attributes']] ?? { base: 0, karma: 0 };
 		const limbAttr = abbrev === 'AGI' || abbrev === 'STR' ? abbrev : undefined;
@@ -505,8 +574,12 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 							cyberlimbTotals(limbs, limbAttr, {
 								maxLimbs,
 								...m,
-								bonus: valueOf(list, 'CyberlimbAttributeBonus', { created, improvedName: limbAttr })
-									.value
+								bonus:
+									redlinerBonus +
+									standardRound(
+										valueOf(list, 'CyberlimbAttributeBonus', { created, improvedName: limbAttr })
+											.value
+									)
 							})
 					: undefined
 			}
@@ -522,31 +595,6 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	const specialAttributes = specialNames.map(computeOne);
 	const attributes = CORE_ATTRIBUTES.map(computeOne);
 
-	// Essence.
-	const gradeEssence = (w: Cyberware) => {
-		const g = rules.find(w.kind === 'Bioware' ? 'biowareGrade' : 'cyberwareGrade', '', w.grade);
-		return g ? numberOf(g.node, 'ess', 1) : 1;
-	};
-	const toEssence = (w: Cyberware, grade = gradeEssence(w)): WareEssence => {
-		const node = ware(w).node;
-		return {
-			sourceId: w.sourceId,
-			ess: textOf(node, 'ess') ?? '0',
-			rating: w.rating,
-			minRating: numeric(textOf(node, 'minrating'), w.rating),
-			kind: w.kind,
-			category: w.category ?? textOf(node, 'category'),
-			gradeEssence: grade,
-			essenceDiscount: w.essenceDiscount,
-			forceGrade: textOf(node, 'forcegrade'),
-			geneware: childNode(node, 'isgeneware') !== undefined,
-			addToParentEss: childNode(node, 'addtoparentess') !== undefined,
-			prototypeTranshuman: w.prototypeTranshuman,
-			children: w.children.map((c) => toEssence(c, grade))
-		};
-	};
-	const essenceCtx = { improvements: list, created, attributeTotal: attrTotal, settings };
-	const essenceOf = (w: Cyberware) => wareEssence(toEssence(w), essenceCtx);
 	// Port of Character.cs: PrototypeTranshuman (from ImprovementManager's PrototypeTranshuman case)
 	// and PrototypeTranshumanEssenceUsed.
 	const protoImprovements = list.filter((i) => i.type === 'PrototypeTranshuman' && i.enabled);

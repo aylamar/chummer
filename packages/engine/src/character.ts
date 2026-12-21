@@ -581,6 +581,11 @@ export const character = z.object({
 	houseRules: z.record(z.string(), z.union([z.number(), z.boolean(), z.string()])).default({}),
 	buildMethod: z.enum(BUILD_METHODS),
 	/** Career mode once creation is finished. */
+	/**
+	 * Essence when the character gained MAG, RES or DEP (Character.EssenceAtSpecialStart), which sets
+	 * how far Essence loss lowers their minimum. Unset means the metatype's maximum Essence.
+	 */
+	essenceAtSpecialStart: z.number().optional(),
 	created: z.boolean().default(false),
 
 	identity: z
