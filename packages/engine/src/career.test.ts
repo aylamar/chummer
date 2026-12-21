@@ -171,11 +171,7 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 		doc = applyCommand(doc, { type: 'addItem', kind: 'quality', name: 'Erased' }, ctx);
 		expect(sheetOf(doc).publicAwareness).toBe(1);
 		// Below 1 it is left alone.
-		doc = applyCareerCommand(
-			doc,
-			{ type: 'setReputation', publicAwareness: -before - 2 },
-			ctx
-		);
+		doc = applyCareerCommand(doc, { type: 'setReputation', publicAwareness: -before - 2 }, ctx);
 		expect(sheetOf(doc).publicAwareness).toBeLessThan(1);
 	});
 

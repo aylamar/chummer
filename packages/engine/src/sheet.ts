@@ -1581,8 +1581,7 @@ export function reputation(
 		calculatedAwareness += Math.floor((streetCred + notoriety) / 3);
 	// Port of Character.TotalPublicAwareness: an Erased improvement caps it at 1.
 	let publicAwareness = doc.publicAwareness + calculatedAwareness;
-	if (publicAwareness >= 1 && valueOf(list, 'Erased', o).used.length)
-		publicAwareness = 1;
+	if (publicAwareness >= 1 && valueOf(list, 'Erased', o).used.length) publicAwareness = 1;
 	return {
 		streetCred,
 		notoriety,
