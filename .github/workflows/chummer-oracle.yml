@@ -112,10 +112,12 @@ jobs:
       # WinForms app, so it is built with Visual Studio's MSBuild as Chummer's developers do.
       - name: Build Chummer and its tests
         working-directory: chummer5a
+        shell: pwsh
         run: |
-          msbuild Chummer.Tests/Chummer.Tests.csproj -restore -m -v:minimal -nologo \
-            -p:Configuration=Release -p:Platform=AnyCPU "-p:SolutionDir=$(cygpath -w "$PWD")\\" \
+          msbuild Chummer.Tests/Chummer.Tests.csproj -restore -m -v:minimal -nologo `
+            -p:Configuration=Release -p:Platform=AnyCPU "-p:SolutionDir=$PWD\" `
             -p:NoWarn=NU1605 -p:RunAnalyzers=false
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/download-artifact@v4
         with:
           name: oracle-input
