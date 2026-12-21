@@ -241,6 +241,26 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 		expect(balances(doc).karma).toBe(107);
 	});
 
+	it('charges new spells at SpellKarmaCost for their kind', () => {
+		let doc = applyCareerCommand(
+			mage(),
+			{ type: 'addExpense', kind: 'Karma', amount: 50, reason: 'Run' },
+			ctx
+		);
+		doc = applyCommand(
+			doc,
+			{ type: 'addItem', kind: 'quality', name: 'Dedicated Spellslinger' },
+			ctx
+		);
+		const start = balances(doc).karma;
+		expect(upgradeCosts(doc, sheetOf(doc), rules).spell).toBe(4);
+		doc = applyCareerCommand(doc, { type: 'learnSpell', name: 'Manabolt' }, ctx);
+		expect(balances(doc).karma).toBe(start - 4);
+		// Rituals are not "Spells", so the discount does not reach them.
+		doc = applyCareerCommand(doc, { type: 'learnSpell', name: 'Ward' }, ctx);
+		expect(balances(doc).karma).toBe(start - 4 - 5);
+	});
+
 	it('learns spells and buys gear, refusing what it cannot afford', () => {
 		let doc = mage();
 		expect(() =>
@@ -307,7 +327,11 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 		expect(initiationCost(2, { technomancer: false, group: true, schooling: true }, settings)).toBe(
 			13
 		);
-		expect(initiationCost(3, { technomancer: true, ordeal: true }, settings)).toBe(15);
+		// 19 * 0.8 = 15.2: StandardRound rounds up.
+		expect(initiationCost(3, { technomancer: true, ordeal: true }, settings)).toBe(16);
+		// 13 * 0.9 = 11.7 rounds up; 70 * 0.9 = 63 exactly, with no binary noise pushing it to 64.
+		expect(initiationCost(1, { technomancer: false, group: true }, settings)).toBe(12);
+		expect(initiationCost(20, { technomancer: false, schooling: true }, settings)).toBe(63);
 	});
 
 	it('allows free edits, manual expenses and refuses creation-only or bad commands', () => {

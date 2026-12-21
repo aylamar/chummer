@@ -21,6 +21,13 @@ import type { AttributeName, Character } from './character.ts';
 import { collectImprovements } from './collect.ts';
 import { valueOf } from './improvement.ts';
 import { lifestyleMonthlyCost } from './lifestyles.ts';
+import {
+	attributeUpgradeKarmaCost,
+	complexFormKarmaCost,
+	skillGroupUpgradeKarmaCost,
+	skillUpgradeKarmaCost,
+	spellKarmaCost
+} from './karma-costs.ts';
 import { requirementView } from './requirement-view.ts';
 import type { RequirementView } from './requirements.ts';
 import {
@@ -187,24 +194,24 @@ export interface UpgradeCosts {
 export function upgradeCosts(doc: Character, sheet: Sheet, rules: RulesIndex): UpgradeCosts {
 	const k = buildSettings(doc, rules).karma;
 	const improvements = collectImprovements(doc, rules).improvements;
+	const o = { created: true };
 	const attributes: Record<string, number> = {};
-	// Port of CharacterAttrib.UpgradeKarmaCost (without karma cost improvements).
+	// Port of CharacterAttrib.UpgradeKarmaCost.
 	for (const a of [...sheet.attributes, ...sheet.specialAttributes])
-		attributes[a.abbrev] =
-			a.value >= a.totalMaximum ? -1 : a.value === 0 ? k.attribute : (a.value + 1) * k.attribute;
+		attributes[a.abbrev] = attributeUpgradeKarmaCost(
+			a.abbrev,
+			a.value,
+			a.totalMaximum,
+			k,
+			improvements,
+			o
+		);
 	// Port of Skill.UpgradeKarmaCost and KnowledgeSkill.UpgradeKarmaCost.
-	const skillCost = (s: Sheet['skills'][number], create: number, improve: number) =>
-		s.totalBaseRating >= s.ratingMaximum
-			? -1
-			: s.totalBaseRating === 0
-				? create
-				: (s.totalBaseRating + 1) * improve;
 	const skills: Record<string, number> = {};
-	for (const s of sheet.skills)
-		skills[s.name] = skillCost(s, k.newActiveSkill, k.improveActiveSkill);
+	for (const s of sheet.skills) skills[s.name] = skillUpgradeKarmaCost(s, k, improvements, o);
 	const knowledgeSkills: Record<string, number> = {};
 	for (const s of sheet.knowledgeSkills)
-		knowledgeSkills[s.id] = skillCost(s, k.newKnowledgeSkill, k.improveKnowledgeSkill);
+		knowledgeSkills[s.id] = skillUpgradeKarmaCost(s, k, improvements, o);
 	// Port of SkillGroup.UpgradeKarmaCost: the group's rating is its lowest member's.
 	const skillGroups: Record<string, number> = {};
 	for (const g of rules.bundle.files['skills.xml']?.skillgroups ?? []) {
@@ -212,15 +219,20 @@ export function upgradeCosts(doc: Character, sheet: Sheet, rules: RulesIndex): U
 			(r) => textOf(r.node, 'skillgroup') === g.name
 		);
 		if (!members.length) continue;
-		const ratings = members.map(
-			(m) => sheet.skills.find((s) => s.name === m.name)?.totalBaseRating ?? 0
+		const own = members.map((m) => sheet.skills.find((s) => s.name === m.name));
+		skillGroups[g.name] = skillGroupUpgradeKarmaCost(
+			{
+				name: g.name,
+				categories: [
+					...new Set(members.map((m) => textOf(m.node, 'category') ?? '').filter(Boolean))
+				],
+				rating: Math.min(...own.map((s) => s?.totalBaseRating ?? 0)),
+				ratingMaximum: Math.min(...own.map((s) => s?.ratingMaximum ?? 12))
+			},
+			k,
+			improvements,
+			o
 		);
-		const rating = Math.min(...ratings);
-		const max = Math.min(
-			...members.map((m) => sheet.skills.find((s) => s.name === m.name)?.ratingMaximum ?? 12)
-		);
-		skillGroups[g.name] =
-			rating === 0 ? k.newSkillGroup : rating < max ? (rating + 1) * k.improveSkillGroup : -1;
 	}
 	const grade = doc.initiationGrades.length;
 	return {
@@ -228,8 +240,8 @@ export function upgradeCosts(doc: Character, sheet: Sheet, rules: RulesIndex): U
 		skills,
 		knowledgeSkills,
 		skillGroups,
-		spell: k.spell,
-		complexForm: k.newComplexForm,
+		spell: spellKarmaCost('Spells', k, improvements, o),
+		complexForm: complexFormKarmaCost(k, improvements, o),
 		technique: k.technique,
 		metamagic: k.metamagic,
 		powerPoint: k.mysticAdeptPowerPoint,
@@ -516,10 +528,21 @@ export function applyCareerCommand(
 				},
 				{ ...ctx, newId: () => (ids[ids.length] = ctx.newId()) }
 			);
+			// Port of CharacterCareer.cs: tsbAddSpell_Click (SpellKarmaCost of the spell's kind) and
+			// the complex form equivalent (ComplexFormKarmaCost).
 			const k = buildSettings(doc, rules).karma;
+			const { improvements } = collectImprovements(doc, rules);
+			const added = spell ? next.spells.find((s) => s.id === ids[0]) : undefined;
+			const kind = added?.alchemical
+				? 'Preparations'
+				: added?.category === 'Rituals'
+					? 'Rituals'
+					: 'Spells';
 			spend(next, ctx, {
 				type: 'Karma',
-				cost: spell ? k.spell : k.newComplexForm,
+				cost: spell
+					? spellKarmaCost(kind, k, improvements, { created: true })
+					: complexFormKarmaCost(k, improvements, { created: true }),
 				reason: `Learn ${career.name}`,
 				undo: { kind: spell ? 'AddSpell' : 'AddComplexForm', objectId: ids[0]! }
 			});

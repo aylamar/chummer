@@ -108,6 +108,35 @@ describe.skipIf(!haveCharacters)('checkBuild', () => {
 		expect(over.karmaSpent.find((s) => s.label === 'Extra knowledge points')?.karma).toBe(2);
 	});
 
+	it('adds Nuyen improvements and NuyenMaxBP to the starting nuyen, and charges schooling', () => {
+		const d = newCharacter({ buildMethod: 'Priority', metatype: human });
+		const base = check(d, [{ type: 'setNuyenKarma', karma: 10 }]);
+		const rich = check(d, [
+			{ type: 'addItem', kind: 'quality', name: 'Born Rich' },
+			{ type: 'setNuyenKarma', karma: 20 }
+		]);
+		// Born Rich lets 30 karma become nuyen; without it 20 is over the limit of 10.
+		expect(rich.problems.join(' ')).not.toContain('can be turned into nuyen');
+		expect(rich.pools.nuyen.available - base.pools.nuyen.available).toBe(10 * 2000);
+		expect(check(d, [{ type: 'setNuyenKarma', karma: 20 }]).problems.join(' ')).toContain(
+			'At most 10 karma can be turned into nuyen.'
+		);
+		// Over the limit, only the allowed karma turns into nuyen (TotalStartingNuyen).
+		expect(check(d, [{ type: 'setNuyenKarma', karma: 20 }]).pools.nuyen.available).toBe(
+			base.pools.nuyen.available
+		);
+		const debt = check(d, [{ type: 'addItem', kind: 'quality', name: 'In Debt', rating: 1 }]);
+		const { improvements } = collectImprovements(
+			applyCommands(d, [{ type: 'addItem', kind: 'quality', name: 'In Debt', rating: 1 }], ctx),
+			rules
+		);
+		const owed = improvements
+			.filter((i) => i.type === 'Nuyen' && i.improvedName !== 'Stolen')
+			.reduce((n, i) => n + i.value, 0);
+		expect(owed).toBeGreaterThan(0);
+		expect(debt.pools.nuyen.available).toBe(check(d).pools.nuyen.available + owed);
+	});
+
 	it('checks adept power points and skills above 6', () => {
 		const d = newCharacter({ buildMethod: 'Priority', metatype: human });
 		const t = text(d, [
@@ -284,6 +313,9 @@ describe.skipIf(!haveCharacters)('checkBuild', () => {
 		);
 		const [one, two] = mage.initiationGrades;
 		expect([one!.grade, two!.grade]).toEqual([1, 2]);
+		// Schooling costs 10,000 nuyen a grade (CalculateNuyenCreateMode).
+		const schooled = applyCommands(mage, [{ type: 'addInitiationGrade', schooling: true }], ctx);
+		expect(check(schooled).pools.nuyen.used - check(mage).pools.nuyen.used).toBe(10000);
 		const meta = (name: string, parentId = one!.id): Command => ({
 			type: 'addItem',
 			kind: 'metamagic',
@@ -292,8 +324,8 @@ describe.skipIf(!haveCharacters)('checkBuild', () => {
 		});
 		const spent = (doc: Character) =>
 			check(doc).karmaSpent.find((i) => i.label === 'Initiation')?.karma ?? 0;
-		// Grade 1: 10 + 3; grade 2 in a group: (10 + 6) * 0.9.
-		expect(spent(mage)).toBe(13 + 14);
+		// Grade 1: 10 + 3; grade 2 in a group: (10 + 6) * 0.9 = 14.4, rounded up.
+		expect(spent(mage)).toBe(13 + 15);
 		const withMeta = applyCommands(
 			mage,
 			[meta('Improved Astral Form'), meta('Noble Sacrifice')],
@@ -303,7 +335,7 @@ describe.skipIf(!haveCharacters)('checkBuild', () => {
 			[1, false],
 			[1, true]
 		]);
-		expect(spent(withMeta)).toBe(27 + 15);
+		expect(spent(withMeta)).toBe(28 + 15);
 		expect(() => applyCommands(mage, [meta('Power Point')], ctx)).toThrow(
 			'Power Point is not for magicians.'
 		);
@@ -320,7 +352,7 @@ describe.skipIf(!haveCharacters)('checkBuild', () => {
 		});
 		const centered = applyCommands(mage, [art(one!.id), meta('Centering')], ctx);
 		expect(centered.arts).toMatchObject([{ name: 'Centering', grade: 1 }]);
-		expect(spent(centered)).toBe(27);
+		expect(spent(centered)).toBe(28);
 		expect(() => applyCommands(mage, [art('nope')], ctx)).toThrow(
 			'Pick the initiation grade to add it to.'
 		);
