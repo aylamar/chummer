@@ -38,6 +38,7 @@ import { AmmoError, applyAmmoCommand, type AmmoCommand } from './ammo.ts';
 import { MatrixError, applyMatrixCommand, type MatrixCommand } from './matrix.ts';
 import { EffectError, applyEffectCommand, type EffectCommand } from './effects.ts';
 import { DrugError, applyDrugCommand, newDrug, type DrugCommand } from './drugs.ts';
+import { includedWeaponParts, vehicleWeapons } from './included-items.ts';
 import {
 	LifestyleError,
 	applyLifestyleCommand,
@@ -1131,9 +1132,9 @@ function grantGear(doc: Character, node: XmlNodeJson, addedBy: string, ctx: Comm
 }
 
 /**
- * The mods and gear a vehicle comes with. Port of Vehicle.cs: Create: each <mods><name> (with its
- * rating and select attributes) and each <gears><gear>, all included in the vehicle's price.
- * CHUMMER: built-in weapon mounts and weapons aren't added yet.
+ * The mods, gear, weapon mounts and weapons a vehicle comes with. Port of Vehicle.cs: Create:
+ * each <mods><name> (with its rating and select attributes), each <gears><gear>, then the weapon
+ * mounts and weapons (vehicleWeapons), all included in the vehicle's price.
  */
 function vehicleBuiltIns(node: XmlNodeJson, ctx: CommandContext) {
 	const mods: Character['vehicles'][number]['mods'] = [];
@@ -1178,7 +1179,8 @@ function vehicleBuiltIns(node: XmlNodeJson, ctx: CommandContext) {
 			children: []
 		});
 	}
-	return { mods, gear };
+	const weaponMounts = vehicleWeapons(node, mods, ctx);
+	return { mods, gear, weaponMounts };
 }
 
 /**
@@ -1543,8 +1545,7 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 				location,
 				includedInParent: false,
 				wirelessOn: false,
-				accessories: [],
-				underbarrel: [],
+				...includedWeaponParts(node, ctx),
 				clips: [],
 				activeClip: 0
 			});
@@ -1600,9 +1601,8 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 			doc.vehicles.push({
 				...base,
 				location,
-				...vehicleBuiltIns(node, ctx),
-				weaponMounts: [],
 				weapons: [],
+				...vehicleBuiltIns(node, ctx),
 				physicalCMFilled: 0,
 				matrixCMFilled: 0
 			});
