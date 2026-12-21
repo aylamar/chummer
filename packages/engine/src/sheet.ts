@@ -911,10 +911,20 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		name: r.name,
 		node: r.node
 	}));
-	const toWeapon = (w: Weapon): SheetWeapon => {
+	const rangeType = (w: Weapon) =>
+		textOf(record('weapon', w), 'type') === 'Melee' ? 'Melee' : 'Ranged';
+	const toWeapon = (w: Weapon, parent?: Weapon): SheetWeapon => {
 		const node = record('weapon', w);
 		const category = w.category ?? textOf(node, 'category') ?? '';
-		const type = textOf(node, 'type') === 'Melee' ? 'Melee' : 'Ranged';
+		const type = rangeType(w);
+		// Underbarrel weapons that come with their parent weapon (and are of the same type) inherit
+		// the parent weapon's built-in smartgun features.
+		const parentSmartguns =
+			parent && w.includedInParent && rangeType(parent) === type
+				? parent.accessories.filter(
+						(a) => a.name.startsWith('Smartgun') && a.includedInParent && a.equipped
+					)
+				: [];
 		const useSkill = textOf(node, 'useskill');
 		let skill =
 			useSkill ??
@@ -938,10 +948,12 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			breakdown.push({ label, value });
 			pool += value;
 		};
-		// Port of Weapon.HasWirelessSmartgun (without the underbarrel inheritance).
+		// Port of Weapon.HasWirelessSmartgun.
 		const smartgun =
 			w.wirelessOn &&
-			w.accessories.some((a) => a.name.startsWith('Smartgun') && a.equipped && a.wirelessOn);
+			[...w.accessories, ...parentSmartguns].some(
+				(a) => a.name.startsWith('Smartgun') && a.equipped && a.wirelessOn
+			);
 		if (smartgun) add('Smartlink', valueOf(list, 'Smartlink', o).value);
 		add('Category', valueOf(list, 'WeaponCategoryDice', { ...o, improvedName: category }).value);
 		add(
@@ -980,7 +992,14 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			improvements: list,
 			created,
 			settings: weaponSettings,
-			ranges: rangeRecords
+			ranges: rangeRecords,
+			parentSmartguns: parentSmartguns.map((a) => ({
+				name: a.name,
+				rating: a.rating,
+				equipped: a.equipped,
+				wirelessOn: a.wirelessOn,
+				node: record('accessory', a)
+			}))
 		});
 		return {
 			...base({ ...w, category }),
@@ -1011,7 +1030,10 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			accessories: w.accessories.map((a) => a.name)
 		};
 	};
-	const weapons = doc.weapons.flatMap((w) => [toWeapon(w), ...w.underbarrel.map(toWeapon)]);
+	const weapons = doc.weapons.flatMap((w) => [
+		toWeapon(w),
+		...w.underbarrel.map((u) => toWeapon(u, w))
+	]);
 
 	// Armor for the sheet.
 	const armor: SheetArmor[] = doc.armor.map((a, i) => ({
@@ -1080,7 +1102,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 				...v.weapons,
 				...v.weaponMounts.flatMap((m) => m.weapons),
 				...v.mods.flatMap((m) => m.weapons)
-			].map(toWeapon),
+			].map((w) => toWeapon(w)),
 			gear: v.gear.map(toGear)
 		};
 	});

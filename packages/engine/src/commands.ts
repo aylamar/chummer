@@ -1297,6 +1297,7 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 	const parent = requirementParent(doc, ctx.rules, cmd.kind, cmd.parentId);
 	if (cmd.kind !== 'mentorSpirit') {
 		const prompt = itemPrompt(node, doc, ctx.rules, {
+			skills: view.skills,
 			parentSide: wareParent?.location,
 			sides: textOf(node, 'selectside') !== undefined ? allowedSides(node, view, parent) : undefined
 		});

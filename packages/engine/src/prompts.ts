@@ -51,32 +51,78 @@ export function attributeOptions(node: XmlNodeJson, doc: Character): string[] {
 	return out;
 }
 
+/** A skill the character has, with its rating before cyberware (Skill.TotalBaseRating). */
+export interface PromptSkill {
+	name: string;
+	totalBaseRating: number;
+}
+
 /**
- * Port of ImprovementManager.DoSelectSkill for active skills: skills.xml filtered by the node's
- * skillcategory, excludecategory, skillgroup, excludeskillgroup, limittoskill and limittoattribute.
+ * Port of ImprovementManager.DoSelectSkill and SelectSkill.cs: BuildSkillList for active skills:
+ * skills.xml filtered by the node's skillcategory (or skillcategories), excludecategory,
+ * skillgroup, excludeskillgroup, limittoskill, excludeskill and limittoattribute. With
+ * minimumrating or maximumrating, only skills whose TotalBaseRating is in range are offered, and
+ * exotic skills only as the specific ones the character has.
  */
-export function skillOptions(node: XmlNodeJson, rules: RulesIndex): string[] {
+export function skillOptions(
+	node: XmlNodeJson,
+	rules: RulesIndex,
+	skills: readonly PromptSkill[] = []
+): string[] {
 	const a = node.a ?? {};
-	const only = new Set(list(a.skillcategory));
+	const listed = childNodes(childNode(node, 'skillcategories'), 'category').map((c) => c.t ?? '');
+	const only = new Set(a.skillcategory ? list(a.skillcategory) : listed);
 	const exclude = new Set(list(a.excludecategory));
 	const group = new Set(list(a.skillgroup));
 	const excludeGroup = new Set(list(a.excludeskillgroup));
 	const names = new Set(list(a.select || a.limittoskill));
+	const excludeNames = new Set(list(a.excludeskill));
 	const attrs = new Set(list(a.limittoattribute));
-	const out: string[] = [];
-	for (const r of rules.bundle.files['skills.xml']?.skills ?? []) {
-		const n = r.node;
-		if (childNode(n, 'hide')) continue;
+	// CHUMMER: ValueToInt also evaluates expressions with the item's rating; the data only uses numbers.
+	const min = Number(a.minimumrating) || 0;
+	const max = a.maximumrating !== undefined ? Number(a.maximumrating) : Infinity;
+	const limited = min > 0 || max < Infinity;
+	const rating = new Map(skills.map((s) => [s.name, s.totalBaseRating]));
+	const inRange = (name: string) => {
+		const r = rating.get(name);
+		return r === undefined ? min <= 0 : r >= min && r <= max;
+	};
+	const allowed = (n: XmlNodeJson, name: string) => {
 		const category = childNode(n, 'category')?.t ?? '';
 		const skillGroup = childNode(n, 'skillgroup')?.t ?? '';
-		if (only.size && !only.has(category)) continue;
-		if (exclude.has(category)) continue;
-		if (group.size && !group.has(skillGroup)) continue;
-		if (excludeGroup.has(skillGroup)) continue;
-		if (names.size && !names.has(r.name)) continue;
-		if (attrs.size && !attrs.has(childNode(n, 'attribute')?.t ?? '')) continue;
+		if (only.size && !only.has(category)) return false;
+		if (exclude.has(category)) return false;
+		if (group.size && !group.has(skillGroup)) return false;
+		if (excludeGroup.has(skillGroup)) return false;
+		if (names.size && !names.has(name)) return false;
+		if (excludeNames.has(name)) return false;
+		if (attrs.size && !attrs.has(childNode(n, 'attribute')?.t ?? '')) return false;
+		return true;
+	};
+	const records = rules.bundle.files['skills.xml']?.skills ?? [];
+	const out: string[] = [];
+	for (const r of records) {
+		const n = r.node;
+		if (childNode(n, 'hide')) continue;
+		const exotic = childNode(n, 'exotic')?.t === 'True';
+		if (exotic && min > 0) continue;
+		if (!allowed(n, r.name)) continue;
+		if (limited && !inRange(r.name)) continue;
 		out.push(r.name);
 	}
+	// Add in any exotic skills the character has if we need a minimum rating.
+	if (min > 0)
+		for (const s of skills) {
+			const at = s.name.indexOf(' (');
+			if (at === -1) continue;
+			const base = records.find(
+				(r) => r.name === s.name.slice(0, at) && childNode(r.node, 'exotic')?.t === 'True'
+			);
+			// SelectSkill checks an exotic skill's base name (Skill.Name) against the name filters.
+			if (!base || !inRange(s.name) || out.includes(s.name) || !allowed(base.node, base.name))
+				continue;
+			out.push(s.name);
+		}
 	return out.sort((x, y) => x.localeCompare(y));
 }
 
@@ -103,7 +149,12 @@ export function itemPrompt(
 	node: XmlNodeJson | undefined,
 	doc: Character,
 	rules: RulesIndex,
-	opts: { parentSide?: string; sides?: readonly string[] } = {}
+	opts: {
+		parentSide?: string;
+		sides?: readonly string[];
+		/** The character's active skills, for minimumrating and maximumrating. */
+		skills?: readonly PromptSkill[];
+	} = {}
 ): ItemPrompt | undefined {
 	for (const block of ['bonus', 'firstlevelbonus']) {
 		for (const c of childNode(node, block)?.c ?? []) {
@@ -159,7 +210,7 @@ export function itemPrompt(
 							label: 'Knowledge skill',
 							suggestions: doc.knowledgeSkills.map((k) => k.name)
 						};
-					return { kind: 'choice', label: 'Skill', options: skillOptions(c, rules) };
+					return { kind: 'choice', label: 'Skill', options: skillOptions(c, rules, opts.skills) };
 				}
 			}
 		}

@@ -46,6 +46,11 @@ export interface WeaponStatsInput {
 	ranges: { name: string; node: XmlNodeJson }[];
 	/** Cyberware and vehicle weapons use their own strength; others the character's. */
 	strength?: number;
+	/**
+	 * An underbarrel weapon that came with its parent and has the same range type inherits the
+	 * parent's built-in, equipped smartgun accessories (Weapon.cs: GetTotalAccuracy).
+	 */
+	parentSmartguns?: AccessoryInput[];
 }
 
 /** Range band upper limits in metres; `min` is the closest the weapon can fire. */
@@ -80,10 +85,35 @@ const withRating = (s: string, rating: number) =>
 	s.replace(/\{Rating\}/g, String(rating)).replace(/\bRating\b/g, String(rating));
 const trimPlus = (s: string) => s.replace(/^\+/, '');
 
+const thrown = (input: WeaponStatsInput) =>
+	input.category === 'Throwing Weapons' || input.skill === 'Throwing Weapons';
+
+/**
+ * Port of Weapon.cs: ProcessAttributesInXPath. A weapon's STR is its own strength (cyberware and
+ * vehicle weapons) or the character's, plus ThrowSTR for thrown weapons, and ThrowRangeSTR too
+ * when working out range.
+ */
+function attrOf(input: WeaponStatsInput, abbrev: string, forRange = false): number {
+	if (abbrev !== 'STR') return input.attr(abbrev);
+	let str = input.strength ?? input.attr('STR');
+	if (thrown(input)) {
+		const o = { created: input.created };
+		let bonus = valueOf(input.improvements, 'ThrowSTR', o).value;
+		if (forRange) bonus += valueOf(input.improvements, 'ThrowRangeSTR', o).value;
+		str += standardRound(bonus);
+	}
+	return str;
+}
+
 /** Port of Chummer's ProcessRatingStringAsDec: fill attributes and Rating, then evaluate. */
-function evalNumber(text: string, input: WeaponStatsInput, rating: number): number | undefined {
+function evalNumber(
+	text: string,
+	input: WeaponStatsInput,
+	rating: number,
+	forRange = false
+): number | undefined {
 	const filled = withRating(text, rating).replace(/\{(\w+)\}/g, (_, a: string) =>
-		String(input.attr(a))
+		String(attrOf(input, a, forRange))
 	);
 	try {
 		return needsEvaluation(filled) ? evaluate(filled) : Number(filled);
@@ -192,7 +222,7 @@ function splitDamageType(text: string): { rest: string; type: string; extra: str
 export function weaponDamage(input: WeaponStatsInput, includeAmmo = true): string {
 	const raw = textOf(input.node, 'damage') ?? '';
 	let damage = withRating(raw, input.rating).replace(/\{(\w+)\}/g, (_, a: string) =>
-		String(input.attr(a))
+		String(attrOf(input, a))
 	);
 	const min = /min\(([^)]*)\)/.exec(damage);
 	if (min) {
@@ -335,9 +365,7 @@ export function weaponRc(input: WeaponStatsInput, includeAmmo = true): string {
 			rcFull += r;
 		}
 	for (const v of deployGroups) if (Number.isFinite(v)) rcFull += standardRound(v);
-	let str = input.strength ?? input.attr('STR');
-	if (input.category === 'Throwing Weapons' || input.skill === 'Throwing Weapons')
-		str += standardRound(valueOf(input.improvements, 'ThrowSTR', { created: input.created }).value);
+	const str = attrOf(input, 'STR');
 	// Port of DivAwayFromZero(3), plus the 1 everyone gets.
 	const strRc = Math.sign(str) * Math.ceil(Math.abs(str) / 3);
 	rcBase += strRc + 1;
@@ -381,6 +409,11 @@ export function weaponAccuracyTotal(input: WeaponStatsInput, includeAmmo = true)
 				else nonStacking.push(v);
 			}
 		}
+	}
+	// Port of GetTotalAccuracy: underbarrel weapons inherit the parent's built-in smartgun.
+	for (const a of input.parentSmartguns ?? []) {
+		const own = textOf(a.node, 'accuracy');
+		if (own) nonStacking.push(withRating(own, a.rating));
 	}
 	if (nonStacking.length) {
 		let best = nonStacking[0]!;
@@ -535,14 +568,13 @@ function rangesFor(input: WeaponStatsInput, alternate: boolean): WeaponRanges | 
 		}
 	const modifier = 1 + (bonus ? (evalNumber(bonus, input, input.rating) ?? 0) : 0) / 100;
 	const multiplier = Number(textOf(input.node, 'rangemultiply') ?? 1) || 1;
-	const thrown = input.category === 'Throwing Weapons' || input.skill === 'Throwing Weapons';
-	const throwRange = thrown
+	const throwRange = thrown(input)
 		? valueOf(input.improvements, 'ThrowRange', { created: input.created }).value
 		: 0;
 	const band = (key: string) => {
 		const text = textOf(rec.node, key);
 		if (text === undefined) return -1;
-		const v = evalNumber(text, input, input.rating);
+		const v = evalNumber(text, input, input.rating, true);
 		if (v === undefined) return -1;
 		return Math.round((v + throwRange) * multiplier * modifier * 100) / 100;
 	};
