@@ -164,6 +164,21 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 		).toThrow(CommandError);
 	});
 
+	it('caps public awareness at 1 with Erased, as Character.TotalPublicAwareness does', () => {
+		let doc = applyCareerCommand(mage(), { type: 'setReputation', publicAwareness: 4 }, ctx);
+		const before = sheetOf(doc).publicAwareness;
+		expect(before).toBeGreaterThan(1);
+		doc = applyCommand(doc, { type: 'addItem', kind: 'quality', name: 'Erased' }, ctx);
+		expect(sheetOf(doc).publicAwareness).toBe(1);
+		// Below 1 it is left alone.
+		doc = applyCareerCommand(
+			doc,
+			{ type: 'setReputation', publicAwareness: -before - 2 },
+			ctx
+		);
+		expect(sheetOf(doc).publicAwareness).toBeLessThan(1);
+	});
+
 	it('tracks skill group state and refuses to raise a broken group', () => {
 		let doc = mage();
 		const created = applyCommands(

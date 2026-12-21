@@ -1579,8 +1579,10 @@ export function reputation(
 	let calculatedAwareness = v('PublicAwareness');
 	if (buildSettings(doc, rules).useCalculatedPublicAwareness)
 		calculatedAwareness += Math.floor((streetCred + notoriety) / 3);
-	// CHUMMER: the Erased quality's cap of 1 is not modelled.
-	const publicAwareness = doc.publicAwareness + calculatedAwareness;
+	// Port of Character.TotalPublicAwareness: an Erased improvement caps it at 1.
+	let publicAwareness = doc.publicAwareness + calculatedAwareness;
+	if (publicAwareness >= 1 && valueOf(list, 'Erased', o).used.length)
+		publicAwareness = 1;
 	return {
 		streetCred,
 		notoriety,
