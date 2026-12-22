@@ -5,6 +5,7 @@ import { newCharacter, type Character } from './character.ts';
 import { applyCommand, applyCommands, type Command } from './commands.ts';
 import { nuyenOfItems } from './build.ts';
 import { collectImprovements } from './collect.ts';
+import { buildSheet } from './sheet.ts';
 import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
 
 describe.skipIf(!haveCharacters)('items that come with a weapon or vehicle', () => {
@@ -89,5 +90,78 @@ describe.skipIf(!haveCharacters)('items that come with a weapon or vehicle', () 
 		const [mount] = doc.vehicles[0]!.weaponMounts;
 		expect(mount!.name).toBe('Heavy [SR5]');
 		expect(mount!.weapons.map((w) => w.name)).toEqual(['Stoner-Ares M202']);
+	});
+});
+
+describe.skipIf(!haveCharacters)('cyberware weapons', () => {
+	const rules = new RulesIndex(dataBundle());
+	let n = 0;
+	const ctx = { rules, newId: () => `w-${++n}`, now: () => '2080-01-01' };
+
+	it("adds a ware's weapon, uses its cyberlimb's STR and AGI, and removes it with the ware", () => {
+		// BLUE.chum5 and SCSi.chum5 check the same against Chummer (oracle): their climbing claws use
+		// the cyberlimb's STR for damage and AGI for the Unarmed Combat pool.
+		const doc = applyCommands(
+			newCharacter({ buildMethod: 'Karma', metatype: { name: 'Human', category: 'Metahuman' } }),
+			[
+				{ type: 'setSkill', name: 'Unarmed Combat', base: 0, karma: 2 },
+				{ type: 'addItem', kind: 'cyberware', name: 'Obvious Full Arm', extra: 'Left' }
+			],
+			ctx
+		);
+		const arm = doc.cyberware[0]!;
+		// Customized Strength is rated {STRMinimum}+1 to {STRMaximum}: 4 to 6 on a human's arm.
+		const custom = (rating: number): Command => ({
+			type: 'addItem',
+			kind: 'cyberware',
+			name: 'Customized Strength',
+			rating,
+			parentId: arm.id
+		});
+		expect(() => applyCommand(doc, custom(3), ctx)).toThrow('from 4 to 6');
+		expect(() => applyCommand(doc, custom(7), ctx)).toThrow('from 4 to 6');
+		const armed = applyCommands(
+			doc,
+			[
+				{
+					type: 'addItem',
+					kind: 'cyberware',
+					name: 'Customized Strength',
+					rating: 6,
+					parentId: arm.id
+				},
+				{
+					type: 'addItem',
+					kind: 'cyberware',
+					name: 'Customized Agility',
+					rating: 5,
+					parentId: arm.id
+				},
+				{
+					type: 'addItem',
+					kind: 'cyberware',
+					name: 'Retractable Climbing Claws (Hands)',
+					parentId: arm.id
+				}
+			],
+			ctx
+		);
+		const claws = armed.weapons[0]!;
+		expect(claws).toMatchObject({
+			name: 'Retractable Climbing Claws',
+			includedInParent: true,
+			cyberwareId: arm.children.at(-1)?.id ?? armed.cyberware[0]!.children.at(-1)!.id
+		});
+		const sheet = buildSheet(armed, {
+			rules,
+			improvements: collectImprovements(armed, rules).improvements
+		});
+		const weapon = sheet.weapons.find((w) => w.name === claws.name)!;
+		// (STR+1)P with the arm's STR 6; Unarmed Combat 2 with the arm's AGI 5.
+		expect(weapon.damage).toBe('7P');
+		expect(weapon.pool).toBe(7);
+		expect(sheet.attributes.find((a) => a.abbrev === 'STR')!.totalValue).toBeLessThan(6);
+		const removed = applyCommand(armed, { type: 'removeItem', kind: 'cyberware', id: arm.id }, ctx);
+		expect(removed.weapons).toEqual([]);
 	});
 });

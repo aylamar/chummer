@@ -41,7 +41,7 @@ import {
 } from './essence.ts';
 import { valueOf, type Improvement } from './improvement.ts';
 import type { ImprovementType } from './improvement-types.ts';
-import { cyberlimbTotals, type LimbWare } from './limbs.ts';
+import { cyberlimbTotals, limbAttributeTotal, type LimbContext, type LimbWare } from './limbs.ts';
 import { computeSkill, type SkillValues } from './skills.ts';
 
 export const CORE_ATTRIBUTES = ['BOD', 'AGI', 'REA', 'STR', 'CHA', 'INT', 'LOG', 'WIL', 'EDG'];
@@ -501,6 +501,33 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		exclude: settings.redlinerExcludes
 	}).bonus;
 	const maxLimbs = (settings.limbCount ?? 6) + valueOf(list, 'AddLimb', o).value;
+	const limbContexts = new Map<'AGI' | 'STR', LimbContext>();
+	/**
+	 * Port of Weapon.cs: ProcessAttributesInXPath and GetDicePool for Weapon.Cyberware: a cyberware
+	 * weapon uses the STR and AGI of the cyberware it belongs to, or of the first parent that has
+	 * them (a cyberlimb), and the character's where none does.
+	 */
+	const cyberwareWeaponAttributes = (id: string): { STR: number; AGI: number } | undefined => {
+		const path: Cyberware[] = [];
+		const find = (list: readonly Cyberware[]): boolean =>
+			list.some((w) => {
+				path.push(w);
+				if (w.id === id || find(w.children)) return true;
+				path.pop();
+				return false;
+			});
+		if (!find(doc.cyberware)) return undefined;
+		const total = (w: Cyberware, abbrev: 'AGI' | 'STR') => {
+			const ctx = limbContexts.get(abbrev);
+			return ctx ? limbAttributeTotal(toLimb(w), abbrev, ctx) : 0;
+		};
+		for (const w of path.reverse()) {
+			const STR = total(w, 'STR');
+			const AGI = total(w, 'AGI');
+			if (STR || AGI) return { STR: STR || attrTotal('STR'), AGI: AGI || attrTotal('AGI') };
+		}
+		return undefined;
+	};
 
 	// Attributes.
 	const totals = new Map<string, number>();
@@ -587,8 +614,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 				depthTotal: abbrev === 'EDG' && doc.ai ? attrTotal('DEP') : undefined,
 				cyberlimbs:
 					limbAttr && !settings.dontUseCyberlimbCalculation
-						? (m) =>
-								cyberlimbTotals(limbs, limbAttr, {
+						? (m) => {
+								const limbCtx: LimbContext = {
 									maxLimbs,
 									excludeLimbSlots: settings.excludeLimbSlots,
 									bonusCap: settings.cyberlimbAttributeBonusCap,
@@ -599,7 +626,10 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 											valueOf(list, 'CyberlimbAttributeBonus', { created, improvedName: limbAttr })
 												.value
 										)
-								})
+								};
+								limbContexts.set(limbAttr, limbCtx);
+								return cyberlimbTotals(limbs, limbAttr, limbCtx);
+							}
 						: undefined
 			}
 		);
@@ -946,13 +976,34 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		if (useSkill && textOf(node, 'useskillspec'))
 			skill = `${useSkill} (${textOf(node, 'useskillspec')})`;
 		const s = skillNamed(skill);
+		const limbAttrs = w.cyberwareId ? cyberwareWeaponAttributes(w.cyberwareId) : undefined;
+		const attr = limbAttrs
+			? (a: string) =>
+					a.toUpperCase() === 'STR' || a.toUpperCase() === 'AGI'
+						? limbAttrs[a.toUpperCase() as 'STR' | 'AGI']
+						: attrTotal(a)
+			: attrTotal;
 		const breakdown: PoolPart[] = [];
-		let pool = s?.pool ?? 0;
-		if (s) breakdown.push({ label: skill, value: s.pool });
-		const spec = s?.specializations.find((x) => x.name === w.name || x.name === category);
+		// Skill.PoolOtherAttribute: the skill's pool with the cyberlimb's attribute in place of the
+		// character's.
+		const limbShift =
+			s && limbAttrs && (s.attribute === 'STR' || s.attribute === 'AGI') && s.pool > 0
+				? limbAttrs[s.attribute] - attrTotal(s.attribute)
+				: 0;
+		let pool = s ? s.pool + limbShift : 0;
+		if (s) breakdown.push({ label: skill, value: pool });
+		// Port of Weapon.GetDicePool: the specialization is looked up by name, then category,
+		// then the weapon's own <spec> and <spec2> (e.g. Semi-Automatics for the Ares Predator V).
+		const specNamed = (n: string | undefined) =>
+			n ? s?.specializations.find((x) => x.name === n) : undefined;
+		const spec =
+			specNamed(w.name) ??
+			specNamed(category) ??
+			specNamed(textOf(node, 'spec')) ??
+			specNamed(textOf(node, 'spec2'));
 		if (spec && pool > 0) {
-			breakdown.push({ label: `Specialization (${spec.name})`, value: spec.pool - pool });
-			pool = spec.pool;
+			breakdown.push({ label: `Specialization (${spec.name})`, value: spec.pool - s!.pool });
+			pool += spec.pool - s!.pool;
 		}
 		const add = (label: string, value: number) => {
 			if (!value) return;
@@ -998,7 +1049,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 							.map((g) => ({ node: record('gear', g), rating: g.rating }))
 					}
 				: undefined,
-			attr: attrTotal,
+			attr,
 			physicalLimit: derived.limitPhysical,
 			improvements: list,
 			created,

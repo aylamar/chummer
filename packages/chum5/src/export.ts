@@ -264,6 +264,7 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 			loc(list, w.location),
 			el('activeammo', w.activeAmmo),
 			el('includedinparent', w.includedInParent),
+			...(w.cyberwareId ? [el('cyberware', true), el('parentid', w.cyberwareId)] : []),
 			el('wirelesson', w.wirelessOn),
 			box(
 				'accessories',

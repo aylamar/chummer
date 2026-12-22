@@ -5,7 +5,15 @@
 // ImprovementManager.CreateImprovements).
 import { customImprovements } from './effects.ts';
 import { drugImprovements } from './drugs.ts';
-import { childNode, childNodes, numberOf, textOf, type ItemKind, type RulesIndex, type XmlNodeJson } from '@chummer/data';
+import {
+	childNode,
+	childNodes,
+	numberOf,
+	textOf,
+	type ItemKind,
+	type RulesIndex,
+	type XmlNodeJson
+} from '@chummer/data';
 import { createImprovements, type BonusInput } from './bonus.ts';
 import type { Character, Cyberware, Gear } from './character.ts';
 import { improvement, type Improvement } from './improvement.ts';

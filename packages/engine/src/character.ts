@@ -213,6 +213,11 @@ export interface Weapon {
 	/** Name of the active firing mode / ammo, for the sheet. */
 	activeAmmo?: string;
 	includedInParent: boolean;
+	/**
+	 * Weapon.ParentID for a cyberware weapon (Weapon.Cyberware): the cyberware it is part of,
+	 * whose cyberlimb STR and AGI it uses.
+	 */
+	cyberwareId?: string;
 	wirelessOn: boolean;
 	accessories: z.infer<typeof weaponAccessory>[];
 	underbarrel: Weapon[];
@@ -236,6 +241,7 @@ export const weapon: z.ZodType<Weapon, unknown> = z.lazy(() =>
 		location: optStr,
 		activeAmmo: optStr,
 		includedInParent: z.boolean().default(false),
+		cyberwareId: optStr,
 		wirelessOn: z.boolean().default(false),
 		accessories: z.array(weaponAccessory).default([]),
 		underbarrel: z.array(weapon).default([]),

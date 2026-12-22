@@ -469,6 +469,8 @@ function weapon(n: Node, ctx: MapContext): WeaponInput {
 		location: opt(n, 'location'),
 		activeAmmo: opt(n, 'activeammo'),
 		includedInParent: bool(n, 'included') || bool(n, 'includedinparent'),
+		// Weapon.Cyberware weapons save the id of the cyberware they belong to as <parentid>.
+		cyberwareId: bool(n, 'cyberware') ? opt(n, 'parentid') : undefined,
 		wirelessOn: bool(n, 'wirelesson'),
 		accessories: list(n, 'accessories', 'accessory').map((a) => ({
 			...item(a, ctx),
