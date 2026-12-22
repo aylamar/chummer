@@ -6,7 +6,9 @@ the values Chummer saved. The settings are picked as Chummer picks them on load:
 "default.xml" is swapped for the closest built-in setting. The saved totals come from the
 Chummer version that saved each file, so characters saved by older versions against older
 data can differ where the rules or the data have changed since. Differences traced to such
-a cause are marked "known".
+a cause are marked "known". For how the engine compares with the pinned Chummer itself,
+which loads a smaller set of characters and reports karma spent by category and nuyen left,
+see `oracle-accuracy.md`.
 
 **25 of 54 values match (46.3%).**
 

@@ -285,6 +285,17 @@ function compareCharacter(
 			0
 		);
 		t.add('karma', file, 'attributes', spent.get('Attributes') ?? 0, attrKarma);
+		// Dumps from before these were added have neither.
+		const totals = child(oracle, 'totals');
+		for (const [tag, label] of [
+			['metatypebp', 'Metatype'],
+			['nuyenbp', 'Nuyen']
+		] as const) {
+			const want = text(totals, tag);
+			const mine = spent.get(label) ?? 0;
+			if (want !== undefined)
+				t.add('karma', file, label.toLowerCase(), mine, want, near(mine, num(want), 0.5));
+		}
 		// Chummer counts specializations in each skill's karma cost.
 		t.add(
 			'karma',
