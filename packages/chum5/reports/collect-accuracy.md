@@ -5,7 +5,7 @@ its improvements collected from the document and the ruleset, then compared with
 improvements Chummer saved for the same items. Unlike the engine accuracy report, the bonuses
 come from the current data, so items whose data changed since the file was saved differ too.
 
-**872 of 997 improvements match (87.5%).**
+**915 of 1042 improvements match (87.8%).**
 
 ## Apex Predator.chum5
 
@@ -67,7 +67,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Bastion.chum5
 
-25 of 33 matched.
+28 of 36 matched.
 
 - missing: RestrictedGear from Quality
 - missing: CyberwareTotalEssMultiplier from Bioware value=90
@@ -112,8 +112,10 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Davis Jones.chum5
 
-9 of 13 matched.
+9 of 15 matched.
 
+- missing: SkillBase "Binding" from Heritage value=5 (item ran no bonus)
+- missing: SkillBase "Summoning" from Heritage value=5 (item ran no bonus)
 - missing: Skill "Tracking" from Quality value=2
 - missing: SpellCategory "Combat" from Quality value=2
 - missing: LimitModifier "Social" from Armor value=1
@@ -133,7 +135,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Draught.chum5
 
-22 of 25 matched.
+23 of 26 matched.
 
 - missing: Smartlink from Cyberware
 - missing: AdeptPowerPoints from MentorSpirit value=1
@@ -209,7 +211,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Ghile Mear.chum5
 
-32 of 36 matched.
+33 of 37 matched.
 
 - missing: AdeptPowerPoints from MentorSpirit value=1
 - missing: DrainValue from MentorSpirit value=-1
@@ -228,7 +230,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Glessner.chum5
 
-25 of 26 matched.
+27 of 28 matched.
 
 - missing: Text "Los Angeles" from Quality (item ran no bonus)
 - extra: SkillAttribute "LOG" from Quality value=2
@@ -237,14 +239,14 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Harmony.chum5
 
-27 of 27 matched.
+29 of 29 matched.
 
 - extra: SpellCategory "Health" from Tradition value=2
 - extra: SpellCategory "Combat" from Tradition value=-2
 
 ## Miko.chum5
 
-17 of 19 matched.
+19 of 21 matched.
 
 - missing: AdeptPowerPoints from MentorSpirit value=1
 - missing: DrainValue from MentorSpirit value=-1
@@ -252,7 +254,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Mittens Chargen.chum5
 
-39 of 45 matched.
+41 of 47 matched.
 
 - missing: SkillCategoryKarmaCost "Street" from Quality value=-1
 - missing: Smartlink from Cyberware
@@ -286,7 +288,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Munin.chum5
 
-28 of 31 matched.
+30 of 33 matched.
 
 - missing: SkillCategoryKarmaCost "Academic" from Quality value=-1
 - missing: SkillCategoryKarmaCostMultiplier "Academic" from Quality value=50
@@ -301,7 +303,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Munin_Career.chum5
 
-32 of 35 matched.
+34 of 37 matched.
 
 - missing: SkillCategoryKarmaCost "Academic" from Quality value=-1
 - missing: SkillCategoryKarmaCostMultiplier "Academic" from Quality value=50
@@ -316,7 +318,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Ocelot2.0.chum5
 
-21 of 24 matched.
+22 of 25 matched.
 
 - missing: AdeptPowerPoints from MentorSpirit value=1
 - missing: DrainValue from MentorSpirit value=-1
@@ -326,7 +328,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Pañcama.chum5
 
-21 of 23 matched.
+22 of 24 matched.
 
 - missing: CMThresholdOffset from Power value=2 (item ran no bonus)
 - missing: Text "Puget Sound ORCA" from Quality (item ran no bonus)
@@ -338,7 +340,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Popstar.chum5
 
-30 of 34 matched.
+31 of 35 matched.
 
 - missing: WeaponSkillAccuracy "Automatics" from Power value=1 (item ran no bonus)
 - missing: AdeptPowerFreeLevels "Enhanced Accuracy (skill)" from MentorSpirit
@@ -353,7 +355,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Rez0luti0n2.0.chum5
 
-15 of 16 matched.
+18 of 19 matched.
 
 - missing: Text "Horizon Employees " from Quality
 - extra: Skill "Computer" from Quality value=2
@@ -362,7 +364,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## SCSi.chum5
 
-26 of 30 matched.
+29 of 33 matched.
 
 - missing: Smartlink from Cyberware
 - missing: LimitModifier "44966442-fd16-495d-8f26-d399da0a684a" from Armor value=1 (item ran no bonus)
@@ -385,7 +387,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Serpent.chum5
 
-41 of 43 matched.
+44 of 46 matched.
 
 - missing: Text "Stoner-Ares M202" from Gear (item ran no bonus)
 - missing: LimitModifier "e523d9ae-5235-4408-949b-ebbfef5cc7ca" from Gear value=1 (item ran no bonus)
@@ -417,7 +419,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Skink.chum5
 
-21 of 22 matched.
+22 of 23 matched.
 
 - missing: UnarmedDVPhysical from Power (item ran no bonus)
 - extra: SkillCategory "Social Active" from Quality value=-2
@@ -428,7 +430,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Soma (Career).chum5
 
-19 of 31 matched.
+21 of 33 matched.
 
 - missing: ActiveSkillKarmaCost from Quality value=-1
 - missing: ActiveSkillKarmaCost from Quality value=2
@@ -457,7 +459,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Soma.chum5
 
-18 of 27 matched.
+20 of 29 matched.
 
 - missing: ActiveSkillKarmaCost from Quality value=-1
 - missing: ActiveSkillKarmaCost from Quality value=2
@@ -492,7 +494,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Tenshi.chum5
 
-20 of 23 matched.
+22 of 25 matched.
 
 - missing: SpellCategory "Health" from MentorSpirit value=1
 - missing: AdeptPowerPoints from MentorSpirit value=1
@@ -518,7 +520,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Wesson.chum5
 
-16 of 17 matched.
+17 of 18 matched.
 
 - missing: Smartlink from Gear
 - extra: BlockSpellDescriptor "Spell" from Quality
@@ -527,7 +529,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Yeti-#ffffff2.chum5
 
-10 of 14 matched.
+13 of 17 matched.
 
 - missing: Attribute "BOD" from Quality
 - missing: Attribute "AGI" from Quality
@@ -539,7 +541,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## prime.chum5
 
-40 of 43 matched.
+41 of 44 matched.
 
 - missing: Text "Spurs" from Gear
 - missing: Text "Spurs" from Gear
@@ -563,7 +565,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## resub.chum5
 
-27 of 33 matched.
+29 of 35 matched.
 
 - missing: Attribute "BOD" from Quality
 - missing: Attribute "AGI" from Quality

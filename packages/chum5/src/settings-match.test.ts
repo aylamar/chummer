@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { compileRuleset, type DataRecord } from '@chummer/data';
+import { nuyenOfItems } from '@chummer/engine';
+import { describe, expect, it } from 'vitest';
+import { exportChum5 } from './export.ts';
+import { importChum5 } from './import.ts';
+import { RulesIndex } from './link.ts';
+import {
+	resolveSettings,
+	savedSettings,
+	settingsMatchScore,
+	type SavedSettings
+} from './settings-match.ts';
+
+const ROOT = resolve(import.meta.dirname, '../../../.fixtures');
+const DATA = join(ROOT, 'data');
+const CHARACTERS = join(ROOT, 'characters');
+const have = existsSync(DATA) && existsSync(CHARACTERS);
+
+const saved = (over: Partial<SavedSettings> = {}): SavedSettings => ({
+	key: 'default.xml',
+	buildMethod: 'Priority',
+	created: false,
+	legacyMaxKarma: 25,
+	legacyMaxNuyen: 10,
+	books: ['SR5'],
+	customData: [],
+	...over
+});
+
+describe('savedSettings', () => {
+	it('reads the settings key, build method, legacy maximums, books and custom data', () => {
+		const ch = {
+			n: 'character',
+			c: [
+				{ n: 'settings', t: 'default.xml' },
+				{ n: 'buildmethod', t: 'SumtoTen' },
+				{ n: 'created', t: 'False' },
+				{ n: 'maxkarma', t: '35' },
+				{ n: 'maxnuyen', t: '25' },
+				{
+					n: 'sources',
+					c: [
+						{ n: 'source', t: 'SR5' },
+						{ n: 'source', t: 'RG' }
+					]
+				},
+				{
+					n: 'customdatadirectorynames',
+					c: [{ n: 'directoryname', t: 'ShadowNET Rules' }]
+				}
+			]
+		};
+		expect(savedSettings(ch)).toEqual({
+			key: 'default.xml',
+			buildMethod: 'SumtoTen',
+			created: false,
+			legacyMaxKarma: 35,
+			legacyMaxNuyen: 25,
+			books: ['SR5', 'RG'],
+			customData: ['ShadowNET Rules']
+		});
+	});
+
+	it("uses the stock setting's maximums when the save has none", () => {
+		const s = savedSettings({ n: 'character', c: [] });
+		expect([s.legacyMaxKarma, s.legacyMaxNuyen, s.created]).toEqual([25, 10, false]);
+	});
+});
+
+describe.skipIf(!have)('settings of the built-in options', () => {
+	const records = (): DataRecord[] => {
+		const bundle = compileRuleset({
+			base: { 'settings.xml': readFileSync(join(DATA, 'settings.xml'), 'utf8') }
+		}).bundle;
+		return bundle.files['settings.xml']!.settings!;
+	};
+	const pick = (s: SavedSettings) => resolveSettings(s, records())!;
+
+	it('keeps a known setting', () => {
+		const r = pick(saved({ key: '33e5317f-12aa-416e-816e-3b8b6ad95712' }));
+		expect(r.replaced).toBe(false);
+		expect(r.record.name.trim()).toBe('Prime Runner');
+	});
+
+	it('swaps a known setting whose build method differs from a character in creation', () => {
+		const r = pick(saved({ key: '223a11ff-80e0-428b-89a9-6ef1c243b8b6', buildMethod: 'Karma' }));
+		expect(r.replaced).toBe(true);
+		expect(r.record.name.trim()).toBe('Point Buy');
+	});
+
+	it('keeps a known setting of a created character whatever the build method', () => {
+		const r = pick(
+			saved({ key: '223a11ff-80e0-428b-89a9-6ef1c243b8b6', buildMethod: 'Karma', created: true })
+		);
+		expect(r.replaced).toBe(false);
+	});
+
+	it('matches an old Prime Runner save by its build karma and nuyen maximum', () => {
+		const r = pick(saved({ legacyMaxKarma: 35, legacyMaxNuyen: 25 }));
+		expect(r.replaced).toBe(true);
+		expect(r.record.name.trim()).toBe('Prime Runner');
+	});
+
+	it('weighs missing books above the build karma', () => {
+		// Sum-to-Ten Improved brings a custom data pack; plain Sum-to-Ten wins without one.
+		const r = pick(saved({ buildMethod: 'SumtoTen', legacyMaxKarma: 35, legacyMaxNuyen: 25 }));
+		expect(r.record.name.trim()).toBe('Sum-to-Ten');
+		// With the books of Full House, its Sum-to-Ten variant fits best.
+		const fullHouse = records().find((x) => x.name.trim() === 'Full House (Sum-to-Ten)')!;
+		const books = (fullHouse.node as { c?: { n: string; c?: { t?: string }[] }[] })
+			.c!.find((c) => c.n === 'books')!
+			.c!.map((b) => b.t ?? '');
+		expect(pick(saved({ buildMethod: 'SumtoTen', books })).record.name.trim()).toBe(
+			'Full House (Sum-to-Ten)'
+		);
+	});
+
+	it('scores created characters by their build method and capped differences', () => {
+		const [standard] = records();
+		const option = {
+			record: standard!,
+			buildMethod: 'Karma',
+			builtIn: true,
+			buildKarma: 800,
+			nuyenMaximumBP: 235,
+			books: ['SR5'],
+			customData: ['A', 'B']
+		};
+		const s = saved({ created: true, customData: ['B', 'C'] });
+		// Build method (-4), karma (-2), nuyen (-2); custom data: A missing (-2*5), B moved
+		// (-1*5), C not offered (-1*2*5).
+		expect(2147483647 - settingsMatchScore(s, option)).toBe(4 + 2 + 2 + 10 + 5 + 10);
+		// In creation: half the range off for another build method on the same side of the priority
+		// tables, the distance of the karma and nuyen maximums, and the custom data at baseline 7.
+		const inCreation = { ...s, created: false, buildMethod: 'LifeModule', customData: [] };
+		expect(2147483647 - settingsMatchScore(inCreation, option)).toBe(
+			Math.floor(2147483647 / 2) + Math.ceil(Math.hypot(775, 225)) + 2 ** 2 * 7
+		);
+	});
+
+	it('returns nothing without settings records', () => {
+		expect(resolveSettings(saved(), [])).toBeUndefined();
+	});
+});
+
+describe.skipIf(!have)('imported sample characters', () => {
+	const rules = () => {
+		const base: Record<string, string> = {};
+		for (const f of readdirSync(DATA))
+			if (f.endsWith('.xml')) base[f] = readFileSync(join(DATA, f), 'utf8');
+		return new RulesIndex(compileRuleset({ base }).bundle);
+	};
+
+	it('get the setting Chummer swaps in for "default.xml", with a note', () => {
+		const r = rules();
+		const { character, report } = importChum5(
+			new Uint8Array(readFileSync(join(CHARACTERS, 'Apex Predator.chum5'))),
+			{ rules: r }
+		);
+		const record = r.bundle.files['settings.xml']!.settings!.find(
+			(s) => s.id === character.settings
+		);
+		expect(record?.name.trim()).toBe('Full House (Sum-to-Ten)');
+		expect(report.upgrades.changes).toContain(
+			'Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting'
+		);
+	});
+
+	it('keep the price picked for a Variable cost, and export it again', () => {
+		const r = rules();
+		const { character } = importChum5(
+			new Uint8Array(readFileSync(join(CHARACTERS, 'SCSi.chum5'))),
+			{ rules: r }
+		);
+		const gland = character.cyberware.find((w) => w.name.startsWith('Chemical Gland'))!;
+		const psyche = gland.gear[0]!;
+		expect(psyche.name).toBe('Psyche');
+		expect(psyche.cost).toBe('200');
+		// The gland costs 20,000 + 99 x its chemical's cost, plus the chemical (Chummer: 40,000).
+		const only = {
+			...character,
+			gear: [],
+			weapons: [],
+			armor: [],
+			vehicles: [],
+			lifestyles: [],
+			drugs: [],
+			stackedFoci: [],
+			initiationGrades: [],
+			cyberware: [gland]
+		};
+		expect(nuyenOfItems(only, r)).toBe(40000);
+		// Items with a fixed cost keep none.
+		expect(character.cyberware.every((w) => w.cost === undefined)).toBe(true);
+		const xml = exportChum5(character, { rules: r, improvements: [], karma: 0, nuyen: 0 });
+		expect(xml).toMatch(/<name>Psyche<\/name>[\s\S]*?<cost>200<\/cost>/);
+	});
+});

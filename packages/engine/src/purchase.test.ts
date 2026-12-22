@@ -25,10 +25,36 @@ describe.skipIf(!haveCharacters)('purchase options', () => {
 	it('takes 10% off with a black market discount, which needs Black Market Pipeline', () => {
 		const knife = { type: 'addItem', kind: 'weapon', name: 'Combat Knife' } as const;
 		expect(() => start([{ ...knife, discounted: true }])).toThrow(CommandError);
-		const doc = start([
-			{ type: 'addItem', kind: 'quality', name: 'Black Market Pipeline' },
-			{ ...knife, discounted: true }
+		const pipeline = (extra: string) =>
+			({ type: 'addItem', kind: 'quality', name: 'Black Market Pipeline', extra }) as const;
+		expect(() =>
+			start([{ type: 'addItem', kind: 'quality', name: 'Black Market Pipeline' }])
+		).toThrow(/black market category/);
+		// Port of GenerateBlackMarketMappings: only categories whose blackmarket attribute names the
+		// category picked for the quality.
+		expect(
+			start([pipeline('Cyberware'), { ...knife, discounted: true }]).weapons[0]!.discounted
+		).toBe(undefined);
+		const doc = start([pipeline('Weapons'), { ...knife, discounted: true }]);
+		// A weapon accessory goes by its weapon's category.
+		const pistol = start([
+			pipeline('Weapons'),
+			{ type: 'addItem', kind: 'weapon', name: 'Ares Predator V' }
 		]);
+		const scope = applyCommand(
+			pistol,
+			{
+				type: 'addItem',
+				kind: 'accessory',
+				name: 'Imaging Scope',
+				parentId: pistol.weapons[0]!.id,
+				discounted: true
+			},
+			ctx
+		);
+		expect(scope.weapons[0]!.accessories.find((a) => a.name === 'Imaging Scope')!.discounted).toBe(
+			true
+		);
 		expect(doc.weapons[0]!.discounted).toBe(true);
 		expect(worth(doc)).toBeCloseTo(300 * 0.9);
 		expect(buildSheet(doc, { rules, improvements: imps(doc) }).purchase.blackMarketDiscount).toBe(

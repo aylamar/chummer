@@ -5,13 +5,21 @@
 // ImprovementManager.CreateImprovements).
 import { customImprovements } from './effects.ts';
 import { drugImprovements } from './drugs.ts';
-import { childNode, textOf, type ItemKind, type RulesIndex, type XmlNodeJson } from '@chummer/data';
+import {
+	childNode,
+	childNodes,
+	numberOf,
+	textOf,
+	type ItemKind,
+	type RulesIndex,
+	type XmlNodeJson
+} from '@chummer/data';
 import { createImprovements, type BonusInput } from './bonus.ts';
 import type { Character, Cyberware, Gear } from './character.ts';
 import { improvement, type Improvement } from './improvement.ts';
 import { lifeModuleNode } from './lifemodules.ts';
 import { redliner, type CountedLimb } from './redliner.ts';
-import { buildSettings } from './build.ts';
+import { buildSettings, priorityRow } from './build.ts';
 import type { ImprovementSource } from './improvement-types.ts';
 import './handlers/index.ts';
 
@@ -175,6 +183,7 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 				rating: submersion
 			})
 		);
+	improvements.push(...talentSkillImprovements(doc, rules));
 	// Redliner and Cyber-Singularity Seeker bonuses from the cyberlimbs.
 	const limb = (w: Cyberware): CountedLimb => {
 		const node = recordOf(w.kind === 'Bioware' ? 'bioware' : 'cyberware', w);
@@ -196,4 +205,32 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 	warnings.push(...drugs.warnings);
 	improvements.push(...customImprovements(doc));
 	return { improvements, warnings };
+}
+
+/**
+ * The free skill levels of a priority talent: a SkillBase improvement of the talent's skillval on
+ * each chosen skill (up to skillqty), or else a SkillGroupBase improvement of its skillgroupval on
+ * the chosen group. Port of Chummer/Forms/Character Creation Forms/SelectMetatypePriority.cs:
+ * the talent skill handling with AddFreeSkills (improvement source Heritage).
+ */
+function talentSkillImprovements(doc: Character, rules: RulesIndex): Improvement[] {
+	const p = doc.priorities;
+	if ((doc.buildMethod !== 'Priority' && doc.buildMethod !== 'SumtoTen') || !p?.talent) return [];
+	const row = priorityRow(rules, 'Talent', p.special, buildSettings(doc, rules).priorityTable);
+	const talent = childNodes(childNode(row, 'talents'), 'talent').find(
+		(t) => textOf(t, 'value') === p.talent
+	);
+	if (!talent) return [];
+	const skillVal = numberOf(talent, 'skillval');
+	const groupVal = numberOf(talent, 'skillgroupval');
+	const type = skillVal > 0 ? 'SkillBase' : 'SkillGroupBase';
+	const value = skillVal > 0 ? skillVal : groupVal;
+	const qty = skillVal > 0 ? numberOf(talent, 'skillqty') : numberOf(talent, 'skillgroupqty', 1);
+	if (value <= 0) return [];
+	return p.talentSkills
+		.filter(Boolean)
+		.slice(0, qty)
+		.map((name) =>
+			improvement({ type, source: 'Heritage', sourceName: '', improvedName: name, value })
+		);
 }

@@ -13,6 +13,7 @@ Saved by Chummer 5.202.24. 90 items read; 151 linked by id, 11 by name, 0 kept a
 - custom data: SR Missions Animal Prices
 - upgraded: Quality Adept now comes from the priority (Heritage)
 - upgraded: Language ASL marked as a native language
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
 ## BLUE.chum5
 
@@ -21,6 +22,7 @@ Saved by Chummer 5.202.0. 144 items read; 211 linked by id, 25 by name, 2 kept a
 - not in the ruleset: accessory "Silencer"
 - not in the ruleset: accessory "Silencer"
 - upgraded: Language English marked as a native language
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
 ## Barrett.chum5
 
@@ -29,6 +31,7 @@ Saved by Chummer 5.202.29. 106 items read; 172 linked by id, 24 by name, 0 kept 
 - custom data: Adapsin Applied as Multiplier, Not Grade
 - custom data: Rainforest Carbine Missions Errata
 - upgraded: Language English marked as a native language
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
 ## Bastion.chum5
 
@@ -38,6 +41,7 @@ Saved by Chummer 5.202.29. 94 items read; 162 linked by id, 12 by name, 0 kept a
 - custom data: Rainforest Carbine Missions Errata
 - upgraded: Quality Technomancer now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
 ## Blindfire.chum5
 
@@ -47,6 +51,7 @@ Saved by Chummer 5.202.24. 107 items read; 166 linked by id, 13 by name, 0 kept 
 - custom data: ShadowNET Rules
 - custom data: SR Missions Animal Prices
 - upgraded: Language English marked as a native language
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
 ## Davis Jones.chum5
 
@@ -54,6 +59,7 @@ Saved by Chummer 5.183.0. 37 items read; 77 linked by id, 29 by name, 0 kept as 
 
 - upgraded: Quality Magician now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
 ## Draught.chum5
 
@@ -62,6 +68,7 @@ Saved by Chummer 5.202.0. 82 items read; 146 linked by id, 16 by name, 1 kept as
 - not in the ruleset: accessory "Silencer"
 - upgraded: Quality Enchanter now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
+- upgraded: Settings "default.xml" replaced with "Shadowrun Missions Chicago", the closest built-in setting
 
 ## Fuzzy-chargen.chum5
 
@@ -70,6 +77,7 @@ Saved by Chummer 5.202.37. 112 items read; 181 linked by id, 23 by name, 0 kept 
 - custom data: Adapsin Applied as Multiplier, Not Grade
 - upgraded: Language French: Québécois marked as a native language
 - upgraded: Language English marked as a native language
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
 ## Gangerbean.chum5
 
@@ -79,6 +87,7 @@ Saved by Chummer 5.202.24. 117 items read; 182 linked by id, 15 by name, 0 kept 
 - custom data: Rainforest Carbine Missions Errata
 - upgraded: Quality Adept now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
 ## Gentle Earthquake.chum5
 
@@ -86,6 +95,7 @@ Saved by Chummer 5.202.53. 80 items read; 143 linked by id, 11 by name, 0 kept a
 
 - custom data: ShadowNET Rules
 - upgraded: Language English marked as a native language
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
 ## Ghile Mear.chum5
 
@@ -94,6 +104,7 @@ Saved by Chummer 5.202.10. 59 items read; 132 linked by id, 4 by name, 0 kept as
 - custom data: SR Missions Animal Prices
 - upgraded: Quality Adept now comes from the priority (Heritage)
 - upgraded: Language Irish Gaelic marked as a native language
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
 ## Glessner.chum5
 
@@ -101,6 +112,7 @@ Saved by Chummer 5.202.0. 107 items read; 142 linked by id, 12 by name, 0 kept a
 
 - upgraded: Quality Magician now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
+- upgraded: Settings "default.xml" replaced with "Shadowrun Missions Chicago", the closest built-in setting
 
 ## Harmony.chum5
 
@@ -108,6 +120,7 @@ Saved by Chummer 5.202.0. 60 items read; 121 linked by id, 17 by name, 0 kept as
 
 - upgraded: Quality Mystic Adept now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
 ## Miko.chum5
 
@@ -115,6 +128,7 @@ Saved by Chummer 5.202.44. 80 items read; 145 linked by id, 12 by name, 0 kept a
 
 - custom data: ShadowNET Rules
 - upgraded: Quality Magician now comes from the priority (Heritage)
+- upgraded: Settings "default.xml" replaced with "Shadowrun Missions Chicago", the closest built-in setting
 
 ## Mittens Chargen.chum5
 
@@ -123,12 +137,14 @@ Saved by Chummer 5.202.33. 127 items read; 197 linked by id, 21 by name, 1 kept 
 - not in the ruleset: weapon "Bite (Vulpine Form)"
 - custom data: ShadowNET Rules
 - upgraded: Quality Explorer now comes from the priority (Heritage)
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
 ## Monomax (approved) 3.chum5
 
 Saved by Chummer 5.202.0. 130 items read; 193 linked by id, 12 by name, 0 kept as snapshots. Engine improvements: 25 of 27 match.
 
 - upgraded: Language Greek marked as a native language
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
 ## Munin.chum5
 
@@ -139,6 +155,7 @@ Saved by Chummer 5.202.58. 63 items read; 128 linked by id, 8 by name, 0 kept as
 - custom data: ShadowNET Rules
 - upgraded: Quality Magician now comes from the priority (Heritage)
 - upgraded: Language German marked as a native language
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
 ## Munin_Career.chum5
 
@@ -149,6 +166,7 @@ Saved by Chummer 5.202.58. 87 items read; 134 linked by id, 10 by name, 0 kept a
 - custom data: ShadowNET Rules
 - upgraded: Quality Magician now comes from the priority (Heritage)
 - upgraded: Language German marked as a native language
+- upgraded: Settings "default.xml" replaced with "Shadowrun Missions Chicago", the closest built-in setting
 
 ## Ocelot2.0.chum5
 
@@ -158,6 +176,7 @@ Saved by Chummer 5.202.29. 51 items read; 122 linked by id, 4 by name, 0 kept as
 - custom data: Rainforest Carbine Missions Errata
 - upgraded: Quality Adept now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
 ## Pañcama.chum5
 
@@ -166,6 +185,7 @@ Saved by Chummer 5.202.0. 87 items read; 140 linked by id, 7 by name, 1 kept as 
 - not in the ruleset: accessory "Silencer"
 - upgraded: Quality Adept now comes from the priority (Heritage)
 - upgraded: Language Tamil marked as a native language
+- upgraded: Settings "default.xml" replaced with "Shadowrun Missions Chicago", the closest built-in setting
 
 ## Popstar.chum5
 
@@ -173,6 +193,7 @@ Saved by Chummer 5.202.0. 103 items read; 167 linked by id, 24 by name, 0 kept a
 
 - upgraded: Quality Adept now comes from the priority (Heritage)
 - upgraded: Language Russian marked as a native language
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 - needs a choice: Inspired: pick a specialization
 
 ## Rez0luti0n2.0.chum5
@@ -183,6 +204,7 @@ Saved by Chummer 5.202.35. 55 items read; 116 linked by id, 12 by name, 0 kept a
 - custom data: ShadowNET Rules
 - upgraded: Quality Technomancer now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
 ## SCSi.chum5
 
@@ -192,6 +214,7 @@ Saved by Chummer 5.202.0. 115 items read; 187 linked by id, 20 by name, 0 kept a
 - custom data: ShadowNET Rules
 - upgraded: Quality Technomancer now comes from the priority (Heritage)
 - upgraded: Language City Speak marked as a native language
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
 ## Serpent.chum5
 
@@ -204,6 +227,7 @@ Saved by Chummer 5.202.21. 202 items read; 260 linked by id, 44 by name, 3 kept 
 - custom data: SR Missions 1.4 Rules
 - upgraded: Quality Technomancer now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
+- upgraded: Settings "default.xml" replaced with "Shadowrun Missions Chicago", the closest built-in setting
 
 ## Skink.chum5
 
@@ -214,6 +238,7 @@ Saved by Chummer 5.202.24. 49 items read; 117 linked by id, 3 by name, 0 kept as
 - custom data: SR Missions Animal Prices
 - upgraded: Quality Adept now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
 ## Soma (Career).chum5
 
@@ -221,6 +246,7 @@ Saved by Chummer 5.202.0. 77 items read; 128 linked by id, 17 by name, 0 kept as
 
 - upgraded: Quality Mystic Adept now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
+- upgraded: Settings "default.xml" replaced with "Shadowrun Missions Chicago", the closest built-in setting
 
 ## Soma.chum5
 
@@ -228,6 +254,7 @@ Saved by Chummer 5.202.0. 50 items read; 117 linked by id, 12 by name, 0 kept as
 
 - upgraded: Quality Mystic Adept now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
 ## Spirit_Warden.chum5
 
@@ -235,6 +262,7 @@ Saved by Chummer 5.202.51. 35 items read; 105 linked by id, 8 by name, 0 kept as
 
 - custom data: ShadowNET Rules
 - upgraded: Quality Magician now comes from the priority (Heritage)
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
 ## Tenshi.chum5
 
@@ -243,6 +271,7 @@ Saved by Chummer 5.202.36. 62 items read; 128 linked by id, 18 by name, 0 kept a
 - custom data: Adapsin Applied as Multiplier, Not Grade
 - upgraded: Quality Magician now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
 ## Ushi Resub.chum5
 
@@ -251,6 +280,7 @@ Saved by Chummer 5.202.28. 73 items read; 140 linked by id, 7 by name, 0 kept as
 - custom data: ShadowNET Rules
 - upgraded: Quality Adept now comes from the priority (Heritage)
 - upgraded: Language Japanese marked as a native language
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
 ## Wesson.chum5
 
@@ -259,6 +289,7 @@ Saved by Chummer 5.202.44. 97 items read; 159 linked by id, 17 by name, 0 kept a
 - custom data: ShadowNET Rules
 - upgraded: Quality Adept now comes from the priority (Heritage)
 - upgraded: Added English as the native language
+- upgraded: Settings "default.xml" replaced with "Shadowrun Missions Chicago", the closest built-in setting
 
 ## Yeti-#ffffff2.chum5
 
@@ -266,6 +297,7 @@ Saved by Chummer 5.202.55. 27 items read; 91 linked by id, 6 by name, 0 kept as 
 
 - upgraded: Quality Technomancer now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
+- upgraded: Settings "default.xml" replaced with "Shadowrun Missions Chicago", the closest built-in setting
 
 ## prime.chum5
 
@@ -274,6 +306,7 @@ Saved by Chummer 5.202.58. 102 items read; 169 linked by id, 8 by name, 0 kept a
 - custom data: ShadowNET Rules
 - upgraded: Quality Adept now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
 ## resub.chum5
 
@@ -281,3 +314,4 @@ Saved by Chummer 5.202.58. 59 items read; 124 linked by id, 10 by name, 0 kept a
 
 - custom data: ShadowNET Rules
 - upgraded: Quality Mystic Adept now comes from the priority (Heritage)
+- upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting

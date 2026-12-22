@@ -3,10 +3,10 @@
   - group: Unarmed Attack DV 7S · AP - · Reach 0 · Acc 7 4
   - group: /Remington Roomsweeper DV 7P · AP -1 · SA · RC 4 · Acc 7 · Ammo 8\(m\) \d+/
   - group: /Streetline Special DV 6P · AP - · SA · RC 4 · Acc 5 · Ammo 6\(c\) \d+/
-  - group: Retractable Climbing Claws DV 8P · AP -3 · Reach 0 · Acc 6 4
-  - group: Retractable Climbing Claws DV 8P · AP -3 · Reach 0 · Acc 6 4
-  - group: Retractable Climbing Claws DV 8P · AP -3 · Reach 0 · Acc 6 4
-  - group: Retractable Climbing Claws DV 8P · AP -3 · Reach 0 · Acc 6 4
+  - group: Retractable Climbing Claws DV 9P · AP -3 · Reach 0 · Acc 6 5
+  - group: Retractable Climbing Claws DV 9P · AP -3 · Reach 0 · Acc 6 5
+  - group: Retractable Climbing Claws DV 9P · AP -3 · Reach 0 · Acc 6 5
+  - group: Retractable Climbing Claws DV 9P · AP -3 · Reach 0 · Acc 6 5
   - group: Monofilament Chainsaw DV 8P · AP -6 · Reach 1 · Acc 3 0
   - group: Knife (Survival Kit) DV 8P · AP -1 · Reach 0 · Acc 5 4
   - group: /Ares Predator V DV 8P · AP -1 · SA · RC 4 · Acc 8 · Ammo \d+\(c\) \d+/

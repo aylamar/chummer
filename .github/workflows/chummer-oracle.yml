@@ -1,0 +1,208 @@
+# Differential test against Chummer itself: builds the pinned Chummer5a on Windows, loads the
+# sample characters, this repository's exports of them and generated characters, and writes what
+# Chummer computes for each. The compare job then checks the engine against those values and
+# publishes packages/chum5/reports/oracle-accuracy.md. See tools/chummer-oracle/README.md.
+name: Chummer oracle
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'packages/**'
+      - 'tools/chummer-oracle/**'
+      - 'tools/fetch-fixtures/**'
+      - '.github/workflows/chummer-oracle.yml'
+  push:
+    branches: [master]
+    paths:
+      - 'packages/**'
+      - 'tools/chummer-oracle/**'
+      - 'tools/fetch-fixtures/**'
+      - '.github/workflows/chummer-oracle.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oracle-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+
+jobs:
+  inputs:
+    name: Characters for Chummer to load
+    runs-on: ubuntu-latest
+    steps:
+      # The repository uses SHA-256 object IDs, which actions/checkout does not support yet.
+      - name: Checkout
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          git fetch -q --depth 1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Cache Chummer fixtures
+        uses: actions/cache@v4
+        with:
+          path: .fixtures
+          key: fixtures-${{ hashFiles('tools/fetch-fixtures/fetch.mjs') }}
+      - run: pnpm fixtures
+      - name: Export the sample characters and generate characters
+        env:
+          ORACLE_EXPORT_DIR: ${{ github.workspace }}/oracle-input
+        run: pnpm --filter @chummer/chum5 exec vitest run src/oracle.test.ts --coverage.enabled=false
+      - name: Extra characters (optional)
+        env:
+          EXTRA_URL: ${{ secrets.ORACLE_EXTRA_CHARACTERS_URL }}
+        if: env.EXTRA_URL != ''
+        run: |
+          mkdir -p oracle-input/extra
+          curl -fsSL "$EXTRA_URL" -o extra.zip
+          unzip -j -o extra.zip '*.chum5' -d oracle-input/extra
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oracle-input
+          path: oracle-input
+          retention-days: 14
+
+  chummer:
+    name: Run Chummer
+    needs: inputs
+    runs-on: windows-latest
+    timeout-minutes: 70
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          git fetch -q --depth 1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+      - name: Pinned Chummer commit
+        id: pin
+        run: echo "commit=$(sed -n "s/^export const CHUMMER_COMMIT = '\([0-9a-f]*\)';/\1/p" tools/fetch-fixtures/fetch.mjs)" >> "$GITHUB_OUTPUT"
+      - name: Checkout Chummer5a
+        run: |
+          git init -q chummer5a
+          cd chummer5a
+          git remote add origin https://github.com/chummer5a/chummer5a.git
+          git fetch -q --depth 1 origin "${{ steps.pin.outputs.commit }}"
+          git checkout -q FETCH_HEAD
+      - name: Add the oracle test
+        run: cp tools/chummer-oracle/ChummerWebOracle.cs chummer5a/Chummer.Tests/
+      # Chummer's global.json pins the .NET 8 SDK; the commands below run inside chummer5a so it applies.
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: microsoft/setup-msbuild@v2
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ steps.pin.outputs.commit }}
+      # Chummer.Tests refers to Chummer through $(SolutionDir), and Chummer is a .NET Framework
+      # WinForms app, so it is built with Visual Studio's MSBuild as Chummer's developers do.
+      - name: Build Chummer and its tests
+        working-directory: chummer5a
+        shell: pwsh
+        run: |
+          msbuild Chummer.Tests/Chummer.Tests.csproj -restore -m -v:minimal -nologo `
+            -p:Configuration=Release -p:Platform=AnyCPU "-p:SolutionDir=$PWD\" `
+            -p:NoWarn=NU1605 -p:RunAnalyzers=false
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/download-artifact@v4
+        with:
+          name: oracle-input
+          path: oracle-input
+      - name: Load every character in Chummer
+        timeout-minutes: 45
+        run: |
+          inputs=""
+          # The sample characters first, so a slow run still covers them.
+          for d in samples roundtrip generated extra; do
+            if [ -d "oracle-input/$d" ]; then inputs="$inputs;$(cygpath -w "$PWD/oracle-input/$d")"; fi
+          done
+          export CHUMMER_ORACLE_INPUT="$inputs"
+          export CHUMMER_ORACLE_OUTPUT="$(cygpath -w "$PWD/oracle")"
+          cd chummer5a
+          dotnet test Chummer.Tests/Chummer.Tests.csproj --configuration Release --no-build \
+            --filter "FullyQualifiedName~ChummerWebOracle" --logger "console;verbosity=normal"
+      - name: Show what Chummer loaded
+        if: always()
+        run: |
+          echo "Dumped: $(find oracle -name '*.xml' | wc -l), failed: $(find oracle -name '*.error.txt' | wc -l)"
+          cat oracle/progress.log || true
+          find oracle -name '*.error.txt' -print0 | while IFS= read -r -d '' f; do
+            echo "== $f"; head -c 1500 "$f"; echo
+          done
+          # The whole dump, compressed, for machines that can reach the logs but not the
+          # artifact store: copy the line between the markers into oracle.b64, then
+          # base64 -d oracle.b64 | tar xz
+          echo "----- BEGIN ORACLE TAR.GZ BASE64 -----"
+          tar czf - oracle | base64 -w0; echo
+          echo "----- END ORACLE TAR.GZ BASE64 -----"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chummer-oracle
+          path: oracle
+          retention-days: 30
+
+  compare:
+    name: Compare the engine with Chummer
+    needs: chummer
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          git fetch -q --depth 1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Cache Chummer fixtures
+        uses: actions/cache@v4
+        with:
+          path: .fixtures
+          key: fixtures-${{ hashFiles('tools/fetch-fixtures/fetch.mjs') }}
+      - run: pnpm fixtures
+      - uses: actions/download-artifact@v4
+        with:
+          name: chummer-oracle
+          path: .fixtures/oracle
+      - uses: actions/download-artifact@v4
+        with:
+          name: oracle-input
+          path: .fixtures/oracle-input
+      - name: Compare
+        env:
+          # Fails the run if the engine drifts below this share of matching values (98.2% on 22 Dec).
+          ORACLE_MIN: '0.97'
+        run: pnpm --filter @chummer/chum5 exec vitest run src/oracle.test.ts --coverage.enabled=false
+      - name: Report
+        if: always()
+        run: |
+          if [ -f packages/chum5/reports/oracle-accuracy.md ]; then
+            head -c 60000 packages/chum5/reports/oracle-accuracy.md >> "$GITHUB_STEP_SUMMARY"
+            # Also in the log, which can be read where the artifact store is out of reach.
+            cat packages/chum5/reports/oracle-accuracy.md
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oracle-accuracy
+          path: packages/chum5/reports/oracle-accuracy.md
+          retention-days: 30

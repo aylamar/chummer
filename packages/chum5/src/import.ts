@@ -12,6 +12,8 @@ import { engineImprovements, itemBonuses, savedImprovements } from './improvemen
 import { RulesIndex, linkCharacter, type UnmatchedItem } from './link.ts';
 import { decodeLzma } from './lzma.ts';
 import { mapCharacter } from './map.ts';
+import { checkTotals, type TotalsCheck } from './totals-check.ts';
+import { resolveSettings, savedSettings } from './settings-match.ts';
 import { parseVersion, upgradeDocument, upgradeXmlText, type UpgradeNotes } from './upgrade.ts';
 import { list, text, type Node } from './xml.ts';
 
@@ -40,6 +42,8 @@ export interface ImportReport {
 		extra: Improvement[];
 	};
 	warnings: string[];
+	/** The engine's totals against the ones Chummer saved (needs a ruleset). */
+	totals?: TotalsCheck;
 }
 
 export interface ImportResult {
@@ -219,6 +223,36 @@ export function importChum5(input: Uint8Array | string, opts: ImportOptions = {}
 		throw new ImportError('The character could not be read', { cause: e });
 	}
 
+	// Qualities and gear an item added: the item's SpecificQuality or Gear improvement names them
+	// by id (AddImprovementCollection.AddQuality and addgear), so they go with the item.
+	const grantedBy = new Map(
+		saved
+			.filter((i) => (i.type === 'SpecificQuality' || i.type === 'Gear') && i.improvedName)
+			.filter((i) => i.sourceName)
+			.map((i) => [`${i.type}|${i.improvedName.toLowerCase()}`, i.sourceName])
+	);
+	const owner = <T extends { id: string; addedBy?: string }>(type: string, x: T): T => {
+		const by = x.addedBy ?? grantedBy.get(`${type}|${x.id.toLowerCase()}`);
+		return by && by !== x.addedBy ? { ...x, addedBy: by } : x;
+	};
+	if (grantedBy.size)
+		character = {
+			...character,
+			qualities: character.qualities.map((q) => owner('SpecificQuality', q)),
+			gear: character.gear.map((g) => owner('Gear', g))
+		};
+
+	// Settings: Chummer swaps a setting it cannot find (such as the old "default.xml") for the
+	// closest built-in one.
+	const settingsRecords = rules?.bundle.files['settings.xml']?.settings ?? [];
+	const resolved = resolveSettings(savedSettings(root), settingsRecords);
+	if (resolved?.replaced) {
+		upgrades.changes.push(
+			`Settings "${character.settings}" replaced with "${resolved.record.name.trim()}", the closest built-in setting`
+		);
+		character = { ...character, settings: resolved.record.id };
+	}
+
 	// Books: the character's sources against the ruleset's books and enabled list.
 	const sources = character.sources.filter((s) => !s.startsWith('custom:'));
 	const bundle = rules?.bundle;
@@ -259,6 +293,12 @@ export function importChum5(input: Uint8Array | string, opts: ImportOptions = {}
 		},
 		warnings
 	};
+	if (rules)
+		try {
+			report.totals = checkTotals(root, character, rules);
+		} catch (e) {
+			warnings.push(`The totals could not be checked: ${e instanceof Error ? e.message : e}`);
+		}
 	const expected = savedCounts(root);
 	for (const [k, n] of Object.entries(expected))
 		if (report.counts[k] !== n)

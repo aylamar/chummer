@@ -41,7 +41,7 @@ import {
 } from './essence.ts';
 import { valueOf, type Improvement } from './improvement.ts';
 import type { ImprovementType } from './improvement-types.ts';
-import { cyberlimbTotals, type LimbWare } from './limbs.ts';
+import { cyberlimbTotals, limbAttributeTotal, type LimbContext, type LimbWare } from './limbs.ts';
 import { computeSkill, type SkillValues } from './skills.ts';
 
 export const CORE_ATTRIBUTES = ['BOD', 'AGI', 'REA', 'STR', 'CHA', 'INT', 'LOG', 'WIL', 'EDG'];
@@ -411,6 +411,32 @@ const numeric = (text: string | undefined, rating = 0): number => {
 };
 
 /** Build the whole sheet for a character. */
+const TALENT_FIELD: Record<string, string> = { MAG: 'magic', RES: 'resonance', DEP: 'depth' };
+
+/**
+ * The minimum of MAG, RES or DEP that the talent picked in the special priority sets, as text,
+ * or undefined. Port of the talent handling in Chummer/Forms/Creation/SelectMetatypePriority.cs,
+ * which sets the attribute's MetatypeMinimum (saved as <metatypemin>).
+ */
+export function talentMinimum(
+	doc: Character,
+	rules: RulesIndex,
+	abbrev: string
+): string | undefined {
+	const letter = doc.priorities?.special?.[0];
+	const talent = doc.priorities?.talent;
+	const field = TALENT_FIELD[abbrev];
+	if (!letter || !talent || !field) return undefined;
+	const rows = rules.bundle.files['priorities.xml']?.priorities ?? [];
+	const row = rows.find(
+		(r) => textOf(r.node, 'category') === 'Talent' && textOf(r.node, 'value') === letter
+	);
+	const node = childNodes(childNode(row?.node, 'talents'), 'talent').find(
+		(t) => textOf(t, 'value') === talent
+	);
+	return textOf(node, field);
+}
+
 export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	const { rules } = ctx;
 	let list = ctx.improvements;
@@ -454,23 +480,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 						textOf(v, 'name') === doc.metatype.metavariant?.name
 				)
 			: undefined;
-	// The talent picked in the special priority sets the minimum of MAG, RES or DEP.
-	// Port of the talent handling in Chummer/Forms/Creation/SelectMetatypePriority.cs.
-	const talentNode = (() => {
-		const letter = doc.priorities?.special?.[0];
-		const talent = doc.priorities?.talent;
-		if (!letter || !talent) return undefined;
-		const rows = rules.bundle.files['priorities.xml']?.priorities ?? [];
-		const row = rows.find(
-			(r) => textOf(r.node, 'category') === 'Talent' && textOf(r.node, 'value') === letter
-		);
-		return childNodes(childNode(row?.node, 'talents'), 'talent').find(
-			(t) => textOf(t, 'value') === talent
-		);
-	})();
-	const TALENT_FIELD: Record<string, string> = { MAG: 'magic', RES: 'resonance', DEP: 'depth' };
 	const limit = (abbrev: string, kind: 'min' | 'max' | 'aug', fallback: number) => {
-		const talentValue = kind === 'min' ? textOf(talentNode, TALENT_FIELD[abbrev] ?? '') : undefined;
+		const talentValue = kind === 'min' ? talentMinimum(doc, rules, abbrev) : undefined;
 		if (talentValue !== undefined) return numeric(talentValue);
 		const key = `${abbrev.toLowerCase()}${kind}`;
 		const t = textOf(variantNode, key) ?? textOf(metaNode, key);
@@ -501,6 +512,33 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		exclude: settings.redlinerExcludes
 	}).bonus;
 	const maxLimbs = (settings.limbCount ?? 6) + valueOf(list, 'AddLimb', o).value;
+	const limbContexts = new Map<'AGI' | 'STR', LimbContext>();
+	/**
+	 * Port of Weapon.cs: ProcessAttributesInXPath and GetDicePool for Weapon.Cyberware: a cyberware
+	 * weapon uses the STR and AGI of the cyberware it belongs to, or of the first parent that has
+	 * them (a cyberlimb), and the character's where none does.
+	 */
+	const cyberwareWeaponAttributes = (id: string): { STR: number; AGI: number } | undefined => {
+		const path: Cyberware[] = [];
+		const find = (list: readonly Cyberware[]): boolean =>
+			list.some((w) => {
+				path.push(w);
+				if (w.id === id || find(w.children)) return true;
+				path.pop();
+				return false;
+			});
+		if (!find(doc.cyberware)) return undefined;
+		const total = (w: Cyberware, abbrev: 'AGI' | 'STR') => {
+			const ctx = limbContexts.get(abbrev);
+			return ctx ? limbAttributeTotal(toLimb(w), abbrev, ctx) : 0;
+		};
+		for (const w of path.reverse()) {
+			const STR = total(w, 'STR');
+			const AGI = total(w, 'AGI');
+			if (STR || AGI) return { STR: STR || attrTotal('STR'), AGI: AGI || attrTotal('AGI') };
+		}
+		return undefined;
+	};
 
 	// Attributes.
 	const totals = new Map<string, number>();
@@ -587,8 +625,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 				depthTotal: abbrev === 'EDG' && doc.ai ? attrTotal('DEP') : undefined,
 				cyberlimbs:
 					limbAttr && !settings.dontUseCyberlimbCalculation
-						? (m) =>
-								cyberlimbTotals(limbs, limbAttr, {
+						? (m) => {
+								const limbCtx: LimbContext = {
 									maxLimbs,
 									excludeLimbSlots: settings.excludeLimbSlots,
 									bonusCap: settings.cyberlimbAttributeBonusCap,
@@ -599,7 +637,10 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 											valueOf(list, 'CyberlimbAttributeBonus', { created, improvedName: limbAttr })
 												.value
 										)
-								})
+								};
+								limbContexts.set(limbAttr, limbCtx);
+								return cyberlimbTotals(limbs, limbAttr, limbCtx);
+							}
 						: undefined
 			}
 		);
@@ -717,6 +758,17 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		const g = groupRating.get(name) ?? { base: 0, karma: 0 };
 		groupRating.set(name, { base: g.base, karma: g.karma + free });
 	}
+	// Port of SkillGroup.FreeBase: SkillGroupBase improvements (a priority talent's skill group)
+	// add free base points.
+	for (const name of new Set(
+		list.filter((i) => i.type === 'SkillGroupBase').map((i) => i.improvedName)
+	)) {
+		const free = standardRound(
+			valueOf(list, 'SkillGroupBase', { created, improvedName: name }).value
+		);
+		const g = groupRating.get(name) ?? { base: 0, karma: 0 };
+		groupRating.set(name, { base: g.base + free, karma: g.karma });
+	}
 	const skillCtx = {
 		improvements: list,
 		attributeTotal: attrTotal,
@@ -767,6 +819,21 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			canDefault: v.canDefault
 		};
 	};
+	/**
+	 * Port of Skill.cs: Enabled: a skill that needs a fly or swim movement (Flight, Swimming for
+	 * some critters) is disabled while the character has none, unless a SkillEnableMovement
+	 * improvement enables it.
+	 */
+	const movementAllows = (name: string, node: XmlNodeJson | undefined) => {
+		if (list.some((i) => i.type === 'SkillEnableMovement' && i.enabled && i.improvedName === name))
+			return true;
+		const has = (m: { walk: number; run: number; sprint: number }) =>
+			!!(m.walk || m.run || m.sprint);
+		if (textOf(node, 'requiresflymovement') === 'True' && !has(derived.movement.fly)) return false;
+		if (textOf(node, 'requiresswimmovement') === 'True' && !has(derived.movement.swim))
+			return false;
+		return true;
+	};
 	const activeSkill = (
 		s: Pick<Character['skills'][number], 'sourceId' | 'name' | 'base' | 'karma' | 'specializations'>
 	) => {
@@ -785,7 +852,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 				karmaPoints: s.karma,
 				groupBase: g?.base,
 				groupKarma: g?.karma,
-				allowDefault: textOf(node, 'default') !== 'False'
+				allowDefault: textOf(node, 'default') !== 'False',
+				enabled: movementAllows(s.name, node)
 			},
 			skillCtx
 		);
@@ -935,13 +1003,34 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		if (useSkill && textOf(node, 'useskillspec'))
 			skill = `${useSkill} (${textOf(node, 'useskillspec')})`;
 		const s = skillNamed(skill);
+		const limbAttrs = w.cyberwareId ? cyberwareWeaponAttributes(w.cyberwareId) : undefined;
+		const attr = limbAttrs
+			? (a: string) =>
+					a.toUpperCase() === 'STR' || a.toUpperCase() === 'AGI'
+						? limbAttrs[a.toUpperCase() as 'STR' | 'AGI']
+						: attrTotal(a)
+			: attrTotal;
 		const breakdown: PoolPart[] = [];
-		let pool = s?.pool ?? 0;
-		if (s) breakdown.push({ label: skill, value: s.pool });
-		const spec = s?.specializations.find((x) => x.name === w.name || x.name === category);
+		// Skill.PoolOtherAttribute: the skill's pool with the cyberlimb's attribute in place of the
+		// character's.
+		const limbShift =
+			s && limbAttrs && (s.attribute === 'STR' || s.attribute === 'AGI') && s.pool > 0
+				? limbAttrs[s.attribute] - attrTotal(s.attribute)
+				: 0;
+		let pool = s ? s.pool + limbShift : 0;
+		if (s) breakdown.push({ label: skill, value: pool });
+		// Port of Weapon.GetDicePool: the specialization is looked up by name, then category,
+		// then the weapon's own <spec> and <spec2> (e.g. Semi-Automatics for the Ares Predator V).
+		const specNamed = (n: string | undefined) =>
+			n ? s?.specializations.find((x) => x.name === n) : undefined;
+		const spec =
+			specNamed(w.name) ??
+			specNamed(category) ??
+			specNamed(textOf(node, 'spec')) ??
+			specNamed(textOf(node, 'spec2'));
 		if (spec && pool > 0) {
-			breakdown.push({ label: `Specialization (${spec.name})`, value: spec.pool - pool });
-			pool = spec.pool;
+			breakdown.push({ label: `Specialization (${spec.name})`, value: spec.pool - s!.pool });
+			pool += spec.pool - s!.pool;
 		}
 		const add = (label: string, value: number) => {
 			if (!value) return;
@@ -987,7 +1076,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 							.map((g) => ({ node: record('gear', g), rating: g.rating }))
 					}
 				: undefined,
-			attr: attrTotal,
+			attr,
 			physicalLimit: derived.limitPhysical,
 			improvements: list,
 			created,
@@ -1579,8 +1668,9 @@ export function reputation(
 	let calculatedAwareness = v('PublicAwareness');
 	if (buildSettings(doc, rules).useCalculatedPublicAwareness)
 		calculatedAwareness += Math.floor((streetCred + notoriety) / 3);
-	// CHUMMER: the Erased quality's cap of 1 is not modelled.
-	const publicAwareness = doc.publicAwareness + calculatedAwareness;
+	// Port of Character.TotalPublicAwareness: an Erased improvement caps it at 1.
+	let publicAwareness = doc.publicAwareness + calculatedAwareness;
+	if (publicAwareness >= 1 && valueOf(list, 'Erased', o).used.length) publicAwareness = 1;
 	return {
 		streetCred,
 		notoriety,

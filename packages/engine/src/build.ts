@@ -95,6 +95,8 @@ export interface KarmaCosts {
 }
 
 export interface BuildSettings {
+	/** The settings record's id ('' when settings.xml has none). */
+	id: string;
 	name: string;
 	buildMethod: Character['buildMethod'];
 	/** Karma to build with (Chummer's BuildPoints). */
@@ -201,6 +203,7 @@ export function buildSettings(doc: Character, rules: RulesIndex): BuildSettings 
 	return applyHouseRules(stockSettings(), doc.houseRules);
 	function stockSettings(): BuildSettings {
 		return {
+			id: rec?.id ?? '',
 			name: rec?.name.trim() ?? SETTINGS_FOR_METHOD[doc.buildMethod],
 			buildMethod,
 			buildKarma: numberOf(n, 'buildpoints', doc.buildMethod === 'Karma' ? 800 : 25),
@@ -556,8 +559,6 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	);
 	if (priority && p.talent && !talent)
 		problems.push(`${p.talent} is not available at priority ${p.special}.`);
-	const talentSkillValue = numberOf(talent, 'skillval');
-	const talentSkills = new Set(p.talentSkills.slice(0, numberOf(talent, 'skillqty')));
 
 	// Skills. Port of Skill.cs: CurrentSpCost and CurrentKarmaCost, SkillGroup.cs: CurrentSpCost
 	// and CurrentKarmaCost, and KnowledgeSkill.cs: CurrentSpCost and CurrentKarmaCost.
@@ -576,23 +577,22 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	};
 	for (const s of doc.skills) {
 		const sk = sheet.skills.find((x) => x.name === s.name);
-		const free = talentSkills.has(s.name) ? talentSkillValue : 0;
 		const group = groupOf(sk?.group);
-		const freeBase =
-			free + Math.round(valueOf(list, 'SkillBase', { ...o, improvedName: s.name }).value);
+		// A priority talent's free levels are SkillBase improvements (talentSkillImprovements).
+		const freeBase = Math.round(valueOf(list, 'SkillBase', { ...o, improvedName: s.name }).value);
 		// Port of Skill.ForcedBuyWithKarma: a skill raised only with karma pays for its
 		// specializations with karma; so does one whose group has points (SpecializationsBreakSkillGroups).
 		const paidSpecs = s.specializations.filter((sp) => !sp.free).length;
 		const specsWithKarma =
 			!priority ||
 			!!s.buyWithKarma ||
-			(s.karma > 0 && Math.max(0, s.base - free) + freeBase === 0) ||
+			(s.karma > 0 && s.base + freeBase === 0) ||
 			!!(group && (group.base > 0 || group.karma > 0));
 		skillPoints += skillPointCost(
 			{
 				name: s.name,
 				category: sk?.category,
-				basePoints: Math.max(0, s.base - free),
+				basePoints: s.base,
 				specializations: specsWithKarma ? 0 : paidSpecs,
 				knowledge: false
 			},
@@ -757,6 +757,19 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	const freeNegative = standardRound(valueOf(list, 'FreeNegativeQualities').value);
 	positiveLimit += groupContactKarma - freePositive;
 	positive = positiveLimit;
+	// Port of Character.cs: PositiveQualityKarma and CharacterCreate.CalculateBP: qualities that
+	// can be bought with spell points (Mastery qualities) are paid with free spells first, one
+	// spell for each KarmaSpell of their karma, when spells cost no more than KarmaSpell.
+	const freeSpells = priority ? numberOf(talent, 'spells') : 0;
+	let spellsForQualities = 0;
+	if (freeSpells > 0 && k.spell !== 0 && spellKarmaCost('Spells', k, list, o) <= k.spell) {
+		const mastery = doc.qualities
+			.filter((q) => textOf(record('quality', q), 'canbuywithspellpoints') === 'True')
+			.reduce((n, q) => n + qualityBP(record('quality', q), view), 0);
+		if (mastery !== 0)
+			spellsForQualities = Math.min(freeSpells, Math.trunc((mastery * k.quality) / k.spell));
+		positive -= spellsForQualities * k.spell;
+	}
 	if (settings.exceedPositiveQualitiesCostDoubled && positive > settings.qualityKarmaLimit)
 		positive += positive - settings.qualityKarmaLimit;
 	positive += positiveUncapped;
@@ -791,12 +804,12 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	// Spells, complex forms, power points.
 	// Free spells pay for spells first, then rituals, then preparations, each at its own
 	// SpellKarmaCost. Port of CharacterCreate.CalculateBP.
-	// CHUMMER: SpellLimit, FreeSpellsATT and FreeSpellsSkill improvements, touch-only spells and
-	// Mastery qualities bought with spell points are not applied yet.
-	const freeSpells = priority ? numberOf(talent, 'spells') : 0;
+	// Free spells that paid for Mastery qualities (above) are used up.
+	// CHUMMER: SpellLimit, FreeSpellsATT and FreeSpellsSkill improvements and touch-only spells
+	// are not applied yet.
 	const bought = doc.spells.filter((s) => !s.freeBonus && s.grade === 0);
-	const paidSpells = bought.length;
-	let freeLeft = freeSpells;
+	const paidSpells = bought.length + spellsForQualities;
+	let freeLeft = freeSpells - spellsForQualities;
 	let spellKarma = 0;
 	for (const [kind, test] of [
 		['Spells', (s: (typeof bought)[number]) => !s.alchemical && s.category !== 'Rituals'],

@@ -530,10 +530,12 @@ registerHandler('qualitylevel', (node, ctx) =>
 
 /**
  * Port of AddImprovementCollection.blackmarketdiscount: the improved name is the category picked
- * (options.xml blackmarketpipelinecategories).
- * CHUMMER: no category prompt yet; the discount applies to any purchase.
+ * (options.xml blackmarketpipelinecategories), which is the item's extra.
  */
-registerHandler('blackmarketdiscount', (_node, ctx) => ctx.add('BlackMarketDiscount', ''));
+registerHandler('blackmarketdiscount', (_node, ctx) => {
+	ctx.selectedValue = chosen(ctx);
+	ctx.add('BlackMarketDiscount', ctx.selectedValue);
+});
 
 /** Port of AddImprovementCollection.nuyenamt. */
 registerHandler('nuyenamt', (node, ctx) =>

@@ -26,6 +26,24 @@ interface Linkable {
 	name: string;
 	source?: string;
 	snapshot?: unknown;
+	cost?: string;
+}
+
+/**
+ * Keep the price picked for a Variable(min-max) cost. Port of Gear.cs: Create, which writes the
+ * chosen value over the record's cost, and Load, which reads <cost> back from the save.
+ */
+function keepVariableCost(
+	it: Linkable & { id?: string },
+	record: XmlNodeJson | undefined,
+	origin: (id: string) => XmlNodeJson | undefined
+) {
+	const cost = record?.c?.find((c) => c.n === 'cost')?.t ?? '';
+	if (!cost.startsWith('Variable(') || !it.id) return;
+	const saved = origin(it.id)
+		?.c?.find((c) => c.n === 'cost')
+		?.t?.trim();
+	if (saved && Number.isFinite(Number(saved))) it.cost = String(Number(saved));
 }
 
 /**
@@ -44,12 +62,14 @@ export function linkCharacter(
 		const byId = sourceId ? rules.find(kind, sourceId, '') : undefined;
 		if (byId) {
 			result.matchedById++;
+			keepVariableCost(it, byId.node as XmlNodeJson, origin);
 			return;
 		}
 		const byName = rules.find(kind, '', it.name);
 		if (byName) {
 			result.matchedByName++;
 			if (byName.id) it.sourceId = byName.id.toLowerCase();
+			keepVariableCost(it, byName.node as XmlNodeJson, origin);
 			return;
 		}
 		const node = it.id ? origin(it.id) : undefined;

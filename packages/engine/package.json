@@ -6,7 +6,8 @@
 	"description": "Pure Shadowrun 5e rules engine: improvements, derived values, requirements.",
 	"type": "module",
 	"exports": {
-		".": "./src/index.ts"
+		".": "./src/index.ts",
+		"./testing": "./src/test-utils/random-character.ts"
 	},
 	"scripts": {
 		"check": "tsc -p tsconfig.json",
@@ -18,5 +19,8 @@
 		"@chummer/expr": "workspace:*",
 		"@chummer/xml": "workspace:*",
 		"zod": "^4.6.7"
+	},
+	"devDependencies": {
+		"fast-check": "^5.0.1"
 	}
 }

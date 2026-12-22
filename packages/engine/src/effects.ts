@@ -234,6 +234,7 @@ export function sustainingPenalty(
 		left = left.filter((s) => !covered.includes(s));
 		if (!left.length) break;
 	}
-	// CHUMMER: Psyche (-1 per spell) isn't modelled.
+	// CHUMMER: Chummer saves Psyche as active (Character.PsycheActive) but no calculation reads it,
+	// so it changes no penalty here either.
 	return left.length ? left.length * -dicePenalty : 0;
 }

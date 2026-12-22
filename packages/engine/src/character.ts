@@ -44,6 +44,8 @@ const itemFields = {
 	notes: optStr,
 	/** Imported XML for items the ruleset does not know; never dropped. */
 	snapshot: xmlNode.optional(),
+	/** The price picked for an item whose record costs Variable(min-max), as Chummer saves it. */
+	cost: optStr,
 	/** Bought with a black market discount: 10% off (ICanBlackMarketDiscount.DiscountCost). */
 	discounted: z.boolean().optional(),
 	/** Paid from a stolen gear allowance (IHasStolenProperty.Stolen). */
@@ -76,6 +78,8 @@ export interface Gear {
 	page?: string;
 	notes?: string;
 	snapshot?: XmlNode;
+	/** The price picked for a Variable(min-max) cost. */
+	cost?: string;
 	discounted?: boolean;
 	stolen?: boolean;
 	rating: number;
@@ -138,6 +142,8 @@ export interface Cyberware {
 	page?: string;
 	notes?: string;
 	snapshot?: XmlNode;
+	/** The price picked for a Variable(min-max) cost. */
+	cost?: string;
 	discounted?: boolean;
 	stolen?: boolean;
 	kind: 'Cyberware' | 'Bioware';
@@ -198,6 +204,8 @@ export interface Weapon {
 	page?: string;
 	notes?: string;
 	snapshot?: XmlNode;
+	/** The price picked for a Variable(min-max) cost. */
+	cost?: string;
 	discounted?: boolean;
 	stolen?: boolean;
 	equipped: boolean;
@@ -205,6 +213,11 @@ export interface Weapon {
 	/** Name of the active firing mode / ammo, for the sheet. */
 	activeAmmo?: string;
 	includedInParent: boolean;
+	/**
+	 * Weapon.ParentID for a cyberware weapon (Weapon.Cyberware): the cyberware it is part of,
+	 * whose cyberlimb STR and AGI it uses.
+	 */
+	cyberwareId?: string;
 	wirelessOn: boolean;
 	accessories: z.infer<typeof weaponAccessory>[];
 	underbarrel: Weapon[];
@@ -228,6 +241,7 @@ export const weapon: z.ZodType<Weapon, unknown> = z.lazy(() =>
 		location: optStr,
 		activeAmmo: optStr,
 		includedInParent: z.boolean().default(false),
+		cyberwareId: optStr,
 		wirelessOn: z.boolean().default(false),
 		accessories: z.array(weaponAccessory).default([]),
 		underbarrel: z.array(weapon).default([]),

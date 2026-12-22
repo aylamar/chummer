@@ -2,7 +2,14 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { compileRuleset } from '@chummer/data';
-import type { Character } from '@chummer/engine';
+import {
+	allGear as allGearOf,
+	applyCommand,
+	collectImprovements,
+	type Character
+} from '@chummer/engine';
+import { randomCharacter } from '@chummer/engine/testing';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { exportChum5, serializeXml } from './export.ts';
 import { importChum5 } from './import.ts';
@@ -92,5 +99,89 @@ describe.skipIf(!have)('exportChum5', () => {
 			first.savedImprovements.filter((i) => !i.custom).length +
 				first.character.customImprovements.length
 		);
+	});
+
+	it('writes the fields Chummer loads, as Chummer saves them (BLUE.chum5)', () => {
+		// Each of these was lost when Chummer loaded an export (the oracle's round trip).
+		const first = importChum5(new Uint8Array(readFileSync(join(CHARACTERS, 'BLUE.chum5'))), {
+			rules
+		});
+		const xml = exportChum5(first.character, {
+			rules: rules!,
+			improvements: first.savedImprovements,
+			karma: 0,
+			nuyen: 0
+		});
+		const section = (tag: string) => xml.slice(xml.indexOf(`<${tag}>`), xml.indexOf(`</${tag}>`));
+		// SkillsSection.Load reads knowledge skills from <knoskills> only.
+		expect(section('knoskills')).toContain('<name>Area Knowledge: Seattle</name>');
+		expect(section('skills')).not.toContain('Area Knowledge: Seattle');
+		// Cyberware.Load reads the maximum rating from <maxrating>, not the record's <rating>.
+		expect(xml).toMatch(
+			/<name>Customized Agility<\/name>[\s\S]*?<rating>7<\/rating>[\s\S]*?<maxrating>\{AGIMaximum\}<\/maxrating>/
+		);
+		// Quality.Load reads its karma from <bp>; Character.Load the priority's nuyen.
+		expect(xml).toMatch(/<bp>-15<\/bp>/);
+		expect(xml).toContain('<startingnuyen>450000</startingnuyen>');
+		// The claws keep the cyberware they belong to; the chainsaw its gear's cost of 0.
+		expect(xml).toMatch(
+			/<name>Retractable Climbing Claws<\/name>[\s\S]*?<cyberware>True<\/cyberware>/
+		);
+		expect(xml).toMatch(
+			/<name>Monofilament Chainsaw<\/name>(?:(?!<\/weapon>)[\s\S])*<cost>0<\/cost>/
+		);
+	});
+
+	it('exports random characters so they import back the same', () => {
+		fc.assert(
+			fc.property(fc.integer({ min: 1, max: 2 ** 31 - 1 }), (seed) => {
+				let m = 0;
+				const { doc } = randomCharacter(seed, rules!, {
+					newId: () => `10000000-0000-4000-8000-${String(++m).padStart(12, '0')}`
+				});
+				let n = 0;
+				const newId = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
+				const xml = exportChum5(doc, {
+					rules: rules!,
+					improvements: collectImprovements(doc, rules!).improvements,
+					karma: 0,
+					nuyen: 0,
+					newId
+				});
+				const again = importChum5(xml, { rules, newId });
+				expect(again.report.warnings.filter((w) => w.startsWith('Read '))).toEqual([]);
+				// Traditions without a drain get the tradition's own drain written for Chummer, and
+				// devices their attribute array's values (Gear.Create).
+				if (doc.tradition && !doc.tradition.drain) delete again.character.tradition?.drain;
+				const fresh = new Set(
+					allGearOf(doc)
+						.filter((g) => !g.matrixAttributes)
+						.map((g) => g.id)
+				);
+				for (const g of allGearOf(again.character)) if (fresh.has(g.id)) delete g.matrixAttributes;
+				const want = normalise(doc);
+				const got = normalise(again.character);
+				// The export names the setting the engine built with, by id.
+				want.settings = got.settings;
+				expect(got, `seed ${seed}`).toEqual(want);
+			}),
+			{ numRuns: Number(process.env.PROPERTY_RUNS ?? 20) }
+		);
+	});
+
+	it('keeps which item added a quality, so it goes with the item', () => {
+		const { character } = importChum5(
+			new Uint8Array(readFileSync(join(CHARACTERS, 'Barrett.chum5'))),
+			{ rules }
+		);
+		const proto = character.qualities.find((q) => q.name === 'Prototype Transhuman')!;
+		const insomnia = character.qualities.find((q) => q.name === 'Insomnia (Basic)')!;
+		expect(insomnia.addedBy).toBe(proto.id);
+		const removed = applyCommand(
+			character,
+			{ type: 'removeItem', kind: 'quality', id: proto.id },
+			{ rules: rules!, newId: () => 'x' }
+		);
+		expect(removed.qualities.some((q) => q.name === 'Insomnia (Basic)')).toBe(false);
 	});
 });

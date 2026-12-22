@@ -57,6 +57,8 @@ describe.skipIf(!have)('improvements collected from imported documents', () => {
 				(i) =>
 					(ids.has(i.sourceName) && !['Metatype', 'Heritage'].includes(i.source)) ||
 					['Initiation', 'Submersion'].includes(i.source) ||
+					// A priority talent's free skill levels (talentSkillImprovements).
+					(i.source === 'Heritage' && ['SkillBase', 'SkillGroupBase'].includes(i.type)) ||
 					i.sourceName.startsWith('SEEKER_')
 			);
 			// Chummer saves limit conditions translated ("Only for Perception (Visual)"); the data has

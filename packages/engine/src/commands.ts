@@ -38,6 +38,8 @@ import { AmmoError, applyAmmoCommand, type AmmoCommand } from './ammo.ts';
 import { MatrixError, applyMatrixCommand, type MatrixCommand } from './matrix.ts';
 import { EffectError, applyEffectCommand, type EffectCommand } from './effects.ts';
 import { DrugError, applyDrugCommand, newDrug, type DrugCommand } from './drugs.ts';
+import { includedWeapon, includedWeaponParts, vehicleWeapons } from './included-items.ts';
+import { evaluateCost } from './item-costs.ts';
 import {
 	LifestyleError,
 	applyLifestyleCommand,
@@ -421,6 +423,53 @@ function findNested<T extends { id: string }>(
 	return undefined;
 }
 
+/**
+ * Port of Cyberware.cs: MinRating, MaxRating and ProcessAttributesInXPath for ware rated by its
+ * cyberlimb (Customized Strength: {STRMinimum}+1 to {STRMaximum}). {STRMinimum} and {AGIMinimum}
+ * are the limb's own minimum (3 unless the data says otherwise); {STRMaximum} and {AGIMaximum} are
+ * the character's attribute maximum.
+ */
+function wareRatingBounds(
+	doc: Character,
+	cmd: Extract<Command, { type: 'addItem' }>,
+	node: XmlNodeJson | undefined,
+	ctx: CommandContext
+): { min: number; max: number } | undefined {
+	const minText = textOf(node, 'minrating');
+	const maxText = textOf(node, 'rating');
+	if (!minText?.includes('{') && !maxText?.includes('{')) return undefined;
+	const kind = cmd.kind === 'bioware' ? 'bioware' : 'cyberware';
+	const path: Cyberware[] = [];
+	const find = (list: Cyberware[]): boolean =>
+		list.some((w) => {
+			path.push(w);
+			if (w.id === cmd.parentId || find(w.children)) return true;
+			path.pop();
+			return false;
+		});
+	if (cmd.parentId) find(doc.cyberware);
+	const limbNode = (w: Cyberware) => ctx.rules.find(kind, w.sourceId, w.name)?.node;
+	const limb = [...path]
+		.reverse()
+		.map(limbNode)
+		.find((n) => textOf(n, 'category') === 'Cyberlimb' || !!textOf(n, 'limbslot')?.trim());
+	const sheet = buildSheet(doc, {
+		rules: ctx.rules,
+		improvements: collectImprovements(doc, ctx.rules).improvements
+	});
+	const maximum = (abbrev: string) =>
+		sheet.attributes.find((a) => a.abbrev === abbrev)?.totalMaximum ?? 0;
+	const tokens = {
+		STRMinimum: () => (limb ? numberOf(limb, 'minstrength', 3) : 0),
+		AGIMinimum: () => (limb ? numberOf(limb, 'minagility', 3) : 0),
+		STRMaximum: () => maximum('STR'),
+		AGIMaximum: () => maximum('AGI')
+	};
+	const value = (text: string | undefined) =>
+		Math.trunc(evaluateCost(text?.replace(/[{}]/g, ''), 0, tokens));
+	return { min: value(minText), max: value(maxText) };
+}
+
 /** Apply one command. Returns a new document; the input is not changed. */
 export function applyCommand(input: Character, cmd: Command, ctx: CommandContext): Character {
 	const doc = structuredClone(input);
@@ -759,6 +808,14 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			const found = findItem(doc, cmd.kind, cmd.id);
 			if (!found) throw new CommandError('Unknown item.');
 			found.parent.splice(found.parent.indexOf(found.item), 1);
+			// Port of Cyberware.DeleteCyberware: the ware's weapons go with it.
+			if (cmd.kind === 'cyberware' || cmd.kind === 'bioware') {
+				const ware = new Set<string>();
+				const walk = (list: Character['cyberware']) =>
+					list.forEach((w) => (ware.add(w.id), walk(w.children)));
+				walk(doc.cyberware);
+				doc.weapons = doc.weapons.filter((w) => !w.cyberwareId || ware.has(w.cyberwareId));
+			}
 			// A bonded focus goes with its gear.
 			if (doc.foci.length) {
 				const left = new Set(allGear(doc).map((g) => g.id));
@@ -1131,9 +1188,9 @@ function grantGear(doc: Character, node: XmlNodeJson, addedBy: string, ctx: Comm
 }
 
 /**
- * The mods and gear a vehicle comes with. Port of Vehicle.cs: Create: each <mods><name> (with its
- * rating and select attributes) and each <gears><gear>, all included in the vehicle's price.
- * CHUMMER: built-in weapon mounts and weapons aren't added yet.
+ * The mods, gear, weapon mounts and weapons a vehicle comes with. Port of Vehicle.cs: Create:
+ * each <mods><name> (with its rating and select attributes), each <gears><gear>, then the weapon
+ * mounts and weapons (vehicleWeapons), all included in the vehicle's price.
  */
 function vehicleBuiltIns(node: XmlNodeJson, ctx: CommandContext) {
 	const mods: Character['vehicles'][number]['mods'] = [];
@@ -1178,7 +1235,8 @@ function vehicleBuiltIns(node: XmlNodeJson, ctx: CommandContext) {
 			children: []
 		});
 	}
-	return { mods, gear };
+	const weaponMounts = vehicleWeapons(node, mods, ctx);
+	return { mods, gear, weaponMounts };
 }
 
 /**
@@ -1216,7 +1274,10 @@ const PRICED_KINDS = new Set<ListKind>([
 /**
  * Port of the purchase forms' Black Market Discount and Stolen checkboxes: each needs the bonus
  * that allows it (BlackMarketDiscount, or a Nuyen improvement named "Stolen").
- * CHUMMER: Chummer limits the discount to the categories the bonus names; any discount counts here.
+ * The discount is limited to categories whose blackmarket attribute names a BlackMarketDiscount
+ * improvement's improved name: port of Character.cs: GenerateBlackMarketMappings and
+ * RefreshBlackMarketDiscounts. A weapon accessory goes by its weapon's category.
+ * CHUMMER: RefreshBlackMarketDiscounts does not check drugs, so any drug can be discounted.
  */
 function purchaseOptions(
 	doc: Character,
@@ -1226,19 +1287,72 @@ function purchaseOptions(
 	if (!cmd.discounted && !cmd.stolen) return {};
 	if (!PRICED_KINDS.has(cmd.kind)) throw new CommandError('Only things bought with nuyen can be.');
 	const list = collectImprovements(doc, ctx.rules).improvements;
-	if (cmd.discounted && !list.some((i) => i.type === 'BlackMarketDiscount' && i.enabled))
+	const discounts = list.filter((i) => i.type === 'BlackMarketDiscount' && i.enabled);
+	if (cmd.discounted && !discounts.length)
 		throw new CommandError(
 			'A black market discount needs a quality such as Black Market Pipeline.'
 		);
+	// Like the purchase forms' checkbox, which is off for a category the discount does not cover,
+	// the discount is dropped rather than refused.
+	let discounted = !!cmd.discounted;
+	if (discounted && cmd.kind !== 'drug') {
+		const category = blackMarketCategory(doc, cmd, ctx);
+		const names = new Set(discounts.map((i) => i.improvedName));
+		if (category !== undefined && !blackMarketCategories(ctx, cmd.kind, names).has(category))
+			discounted = false;
+	}
 	if (
 		cmd.stolen &&
 		!list.some((i) => i.type === 'Nuyen' && i.improvedName === 'Stolen' && i.enabled)
 	)
 		throw new CommandError('Stolen gear needs a quality such as Stolen Gear.');
 	return {
-		...(cmd.discounted ? { discounted: true } : {}),
+		...(discounted ? { discounted: true } : {}),
 		...(cmd.stolen ? { stolen: true } : {})
 	};
+}
+
+/** The category lists that RefreshBlackMarketDiscounts maps for each kind of item. */
+const BLACK_MARKET_LISTS: Partial<Record<ListKind, readonly [string, string]>> = {
+	armor: ['armor.xml', 'categories'],
+	armorMod: ['armor.xml', 'modcategories'],
+	bioware: ['bioware.xml', 'categories'],
+	cyberware: ['cyberware.xml', 'categories'],
+	gear: ['gear.xml', 'categories'],
+	vehicle: ['vehicles.xml', 'categories'],
+	vehicleMod: ['vehicles.xml', 'modcategories'],
+	weapon: ['weapons.xml', 'categories'],
+	accessory: ['weapons.xml', 'categories']
+};
+
+/** Port of Character.cs: GenerateBlackMarketMappings. */
+function blackMarketCategories(
+	ctx: CommandContext,
+	kind: ListKind,
+	names: ReadonlySet<string>
+): Set<string> {
+	const out = new Set<string>();
+	const where = BLACK_MARKET_LISTS[kind];
+	if (!where) return out;
+	for (const r of ctx.rules.bundle.files[where[0]]?.[where[1]] ?? []) {
+		const keys = (r.node.a?.blackmarket ?? '').split(',').map((x) => x.trim());
+		if (keys.some((k) => k && names.has(k))) out.add(r.name);
+	}
+	return out;
+}
+
+/** The category the discount is checked against, or undefined when it cannot be told. */
+function blackMarketCategory(
+	doc: Character,
+	cmd: Extract<Command, { type: 'addItem' }>,
+	ctx: CommandContext
+): string | undefined {
+	if (cmd.kind === 'accessory') {
+		const weapon = cmd.parentId ? findItem(doc, 'weapon', cmd.parentId)?.item : undefined;
+		return (weapon as { category?: string } | undefined)?.category;
+	}
+	const kind = RECORD_KIND[cmd.kind];
+	return kind ? (ctx.rules.find(kind, cmd.sourceId ?? '', cmd.name)?.category ?? '') : undefined;
 }
 
 function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx: CommandContext) {
@@ -1256,8 +1370,13 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 	const rec = ctx.rules.find(kind, cmd.sourceId ?? '', cmd.name);
 	if (!rec) throw new CommandError(`${cmd.name} is not in the ruleset.`);
 	const node = rec.node;
-	const minRating = numberOf(node, 'minrating');
-	const maxRating = Math.max(numberOf(node, 'rating'), numberOf(node, 'maxrating'));
+	const wareBounds =
+		cmd.kind === 'cyberware' || cmd.kind === 'bioware'
+			? wareRatingBounds(doc, cmd, node, ctx)
+			: undefined;
+	const minRating = wareBounds?.min ?? numberOf(node, 'minrating');
+	const maxRating =
+		wareBounds?.max ?? Math.max(numberOf(node, 'rating'), numberOf(node, 'maxrating'));
 	const rated = [
 		'gear',
 		'armor',
@@ -1487,8 +1606,7 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 				location,
 				includedInParent: false,
 				wirelessOn: false,
-				accessories: [],
-				underbarrel: [],
+				...includedWeaponParts(node, ctx),
 				clips: [],
 				activeClip: 0
 			});
@@ -1538,15 +1656,21 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 				if (!wareParent) throw new CommandError('Unknown parent item.');
 				wareParent.children.push({ ...w, grade: wareParent.grade });
 			} else doc.cyberware.push(w);
+			// Port of Cyberware.cs: Create (<addweapon>): the ware's weapons (claws, spurs, hand
+			// razors) are added at no cost, with ParentID pointing at the ware.
+			// CHUMMER: the addweapon rating attribute is not used; no cyberware in the data sets one.
+			for (const add of childNodes(node, 'addweapon')) {
+				const weaponRec = add.t ? ctx.rules.find('weapon', '', add.t.trim()) : undefined;
+				if (weaponRec) doc.weapons.push({ ...includedWeapon(weaponRec, ctx), cyberwareId: w.id });
+			}
 			return;
 		}
 		case 'vehicle':
 			doc.vehicles.push({
 				...base,
 				location,
-				...vehicleBuiltIns(node, ctx),
-				weaponMounts: [],
 				weapons: [],
+				...vehicleBuiltIns(node, ctx),
 				physicalCMFilled: 0,
 				matrixCMFilled: 0
 			});

@@ -46,4 +46,7 @@ test('import several characters, find them, and read the import report', async (
 	const report = page.getByTestId('import-report');
 	await expect(report).toContainText('Imported from Barrett.chum5 (saved by Chummer 5.202.29)');
 	await expect(report).toContainText('Rules engine check');
+	// The engine's totals against the ones Chummer saved.
+	const totals = page.getByTestId('totals-check');
+	await expect(totals).toContainText(/\d+ of \d+ totals match\s+what\s+Chummer\s+saved/);
 });
