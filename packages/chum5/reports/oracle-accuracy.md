@@ -6,23 +6,23 @@ computes. "generated/" characters are random builds made through the engine's co
 and exported; "round trip" loads this package's export of each sample character in
 Chummer and compares the result with the original file.
 
-**2755 of 2795 engine values match (98.6%); round trip 7845 of 7976 (98.4%).**
+**2800 of 2819 engine values match (99.3%); round trip 7949 of 7986 (99.5%).**
 
 | Values | Match | |
 | --- | --- | --- |
-| attribute total | 163 of 168 | 97.0% |
-| attribute maximum | 163 of 168 | 97.0% |
-| derived | 268 of 272 | 98.5% |
-| skill pool | 1122 of 1141 | 98.3% |
+| attribute total | 168 of 168 | 100.0% |
+| attribute maximum | 168 of 168 | 100.0% |
+| derived | 267 of 272 | 98.2% |
+| skill pool | 1128 of 1141 | 98.9% |
 | knowledge pool | 84 of 84 | 100.0% |
 | weapon pool | 96 of 96 | 100.0% |
 | weapon damage | 96 of 96 | 100.0% |
 | weapon AP | 96 of 96 | 100.0% |
 | weapon accuracy | 96 of 96 | 100.0% |
-| item cost | 502 of 506 | 99.2% |
-| nuyen left | 11 of 12 | 91.7% |
-| karma | 58 of 60 | 96.7% |
-| round trip | 7845 of 7976 | 98.4% |
+| item cost | 505 of 506 | 99.8% |
+| nuyen left | 12 of 12 | 100.0% |
+| karma | 84 of 84 | 100.0% |
+| round trip | 7949 of 7986 | 99.5% |
 
 ## Gangerbean
 
@@ -30,16 +30,10 @@ Chummer and compares the result with the original file.
 - derived: limitsocial: engine 5, Chummer 6
 - derived: limitastral: engine 5, Chummer 6
 - skill pool: Impersonation: engine 2, Chummer 3
-- round trip: /weapons[0]/weapon[Browning Phantom]/accuracy[0]: export 6, original 7
-- round trip: /costs[0]/item[Pulse Wave]/totalcost[0]: export 5150, original 5000
-- round trip: /costs[0]/item[Datajack]/totalcost[0]: export 1010, original 1000
-- round trip: /costs[0]/item[Browning Phantom]/totalcost[0]: export 1600, original 1500
-- round trip: /costs[0]/item[Ares Victory: Globetrotter Jacket]/totalcost[0]: export 6950, original 5300
-- round trip: /costs[0]/item[Ford Americar (Sedan)]/totalcost[0]: export 22250, original 19500
 - round trip: /costs[0]/item[Fairmount, Everett]/totalcost[0]: export 2400.0, original 2880.000
 - round trip: /totals[0]/karma[0]: export 0, original 2
 - round trip: /totals[0]/nuyen[0]: export 0, original 20.0
-- round trip: /totals[0]/nuyenleft[0]: export -4640.0, original -460.000
+- round trip: /totals[0]/nuyenleft[0]: export 20.0, original -460.000
 
 ## Munin_Career
 
@@ -53,26 +47,16 @@ Chummer and compares the result with the original file.
 - skill pool: Leadership: engine 6, Chummer 5
 - skill pool: Negotiation: engine 15, Chummer 14
 - skill pool: Performance: engine 10, Chummer 9
-- round trip: /attributes[0]/attribute[MAG]/value[0]: export 0, original 3
-- round trip: /attributes[0]/attribute[MAG]/totalvalue[0]: export 0, original 3
 - round trip: /derived[0]/limitsocial[0]: export 11, original 9
 - round trip: /derived[0]/limitastral[0]: export 11, original 9
-- round trip: /skills[0]/skill[Alchemy]/pool[0]: export 0, original 7
-- round trip: /skills[0]/skill[Banishing]/pool[0]: export 0, original 7
 - round trip: /skills[0]/skill[Con]/pool[0]: export 15, original 14
-- round trip: /skills[0]/skill[Counterspelling]/pool[0]: export 0, original 9
 - round trip: /skills[0]/skill[Etiquette]/pool[0]: export 10, original 9
 - round trip: /skills[0]/skill[Impersonation]/pool[0]: export 8, original 7
 - round trip: /skills[0]/skill[Instruction]/pool[0]: export 8, original 7
 - round trip: /skills[0]/skill[Leadership]/pool[0]: export 6, original 5
 - round trip: /skills[0]/skill[Negotiation]/pool[0]: export 15, original 14
 - round trip: /skills[0]/skill[Performance]/pool[0]: export 10, original 9
-- round trip: /skills[0]/skill[Ritual Spellcasting]/pool[0]: export 0, original 9
-- round trip: /skills[0]/skill[Spellcasting]/pool[0]: export 0, original 9
-- round trip: /skills[0]/skill[Summoning]/pool[0]: export 0, original 7
 - round trip: /qualities[0]/positivekarma[0]: export 47, original 42
-- round trip: /costs[0]/item[Nixdorf Sekretar w/ Liebesekretar]/totalcost[0]: export 9400, original 6250.000
-- round trip: /costs[0]/item[Sikorsky-Bell Microskimmer (Microdrone)]/totalcost[0]: export 4000, original 1000.0
 
 ## SCSi
 
@@ -88,80 +72,16 @@ Chummer and compares the result with the original file.
 - item cost: F-B Bumblebee: engine 42235, Chummer 24000
 - round trip: /attributes[0]/attribute[MAG]/value[0]: export 1, original 0
 - round trip: /attributes[0]/attribute[MAG]/totalvalue[0]: export 1, original 0
-- round trip: /attributes[0]/attribute[RES]/value[0]: export 2, original 4
-- round trip: /attributes[0]/attribute[RES]/totalvalue[0]: export 2, original 4
-- round trip: /skills[0]/skill[Compiling]/pool[0]: export 8, original 10
-- round trip: /skills[0]/skill[Registering]/pool[0]: export 6, original 8
-- round trip: /costs[0]/item[Erika Elite]/totalcost[0]: export 2650, original 2500
-- round trip: /costs[0]/item[Pulse Wave]/totalcost[0]: export 5150, original 5000
-- round trip: /costs[0]/item[Meta Link]/totalcost[0]: export 2500, original 1000
-- round trip: /costs[0]/item[Ares Desert Strike]/totalcost[0]: export 18685, original 18235
-- round trip: /costs[0]/item[Saeder-Krupp LT-21 (Delivery Van)]/totalcost[0]: export 73000, original 71000
-- round trip: /costs[0]/item[F-B Bumblebee]/totalcost[0]: export 28500, original 24000
-- round trip: /costs[0]/item[MCT Fly-Spy (Minidrone)]/totalcost[0]: export 7300, original 4200
-- round trip: /costs[0]/item[MCT Fly-Spy (Minidrone)#2]/totalcost[0]: export 7300, original 4200
-- round trip: /costs[0]/item[Steel Lynx Combat Drone (Large)]/totalcost[0]: export 46150, original 35850
-- round trip: /costs[0]/item[Shiawase Kanmushi (Microdrone)]/totalcost[0]: export 6000, original 3000
-- round trip: /costs[0]/item[Ares Cheetah (Medium)]/totalcost[0]: export 17000, original 16000
-- round trip: /costs[0]/item[MCT-Nissan Roto-drone (Medium)]/totalcost[0]: export 18850, original 14800
 
 ## Soma (Career)
 
 - skill pool: Palming: engine 0, Chummer 4
-- round trip: /attributes[0]/attribute[REA]/totalvalue[0]: export 3, original 5
-- round trip: /attributes[0]/attribute[MAG]/value[0]: export 1, original 6
-- round trip: /attributes[0]/attribute[MAG]/totalvalue[0]: export 1, original 6
 - round trip: /attributes[0]/attribute[RES]/value[0]: export 1, original 0
 - round trip: /attributes[0]/attribute[RES]/totalvalue[0]: export 1, original 0
-- round trip: /derived[0]/initiativevalue[0]: export 8, original 10
-- round trip: /derived[0]/initiativedice[0]: export 2, original 4
-- round trip: /derived[0]/surprise[0]: export 8, original 10
-- round trip: /skills[0]/skill[Binding]/pool[0]: export 7, original 12
-- round trip: /skills[0]/skill[Counterspelling]/pool[0]: export 7, original 12
-- round trip: /skills[0]/skill[Pilot Ground Craft]/pool[0]: export 2, original 4
-- round trip: /skills[0]/skill[Pilot Watercraft]/pool[0]: export 2, original 4
-- round trip: /skills[0]/skill[Spellcasting]/pool[0]: export 7, original 12
-- round trip: /skills[0]/skill[Summoning]/pool[0]: export 7, original 12
-- round trip: /costs[0]/item[Leviathan Technical LT-2100]/totalcost[0]: export 850, original 700
-- round trip: /costs[0]/item[Ares Predator V]/totalcost[0]: export 825, original 725
-- round trip: /costs[0]/item[Yamaha Growler (Off-Road Bike)]/totalcost[0]: export 7500, original 6500
-
-## generated/seed-1
-
-- attribute total: MAG: engine 1, Chummer 3
-- attribute maximum: MAG: engine 1, Chummer 6
-- skill pool: Ritual Spellcasting: engine 3, Chummer 5
-- karma: attributes: engine 510, Chummer 520
-
-## generated/seed-2
-
-- attribute total: MAG: engine 0, Chummer 1
-- attribute maximum: MAG: engine 5, Chummer 6
-- skill pool: Alchemy: engine 0, Chummer 6
-- item cost: Casemod: engine 50, Chummer 0
-- item cost: Cosmetic Modifications (2050): engine 2000, Chummer 0
-- item cost: Mercedes 250 Classic: engine 28000, Chummer 30000
-- nuyen left: nuyen left: engine -7121.00, Chummer -7071
 
 ## generated/seed-3
 
-- attribute total: MAG: engine 0, Chummer 4
-- attribute maximum: MAG: engine 0, Chummer 6
-- skill pool: Banishing: engine 0, Chummer 10
-- skill pool: Counterspelling: engine 0, Chummer 7
-- karma: attributes: engine 515, Chummer 530
-
-## generated/seed-4
-
-- attribute total: MAG: engine 3, Chummer 1
-- attribute maximum: MAG: engine 5, Chummer 6
-
-## generated/seed-5
-
-- attribute total: MAG: engine 0, Chummer 1
-- attribute maximum: MAG: engine 5, Chummer 6
-- skill pool: Ritual Spellcasting: engine 0, Chummer 7
-- skill pool: Spellcasting: engine 0, Chummer 3
+- derived: armor: engine 13, Chummer 12
 
 ## BLUE
 
@@ -169,80 +89,33 @@ Chummer and compares the result with the original file.
 - round trip: /attributes[0]/attribute[MAG]/totalvalue[0]: export 1, original 0
 - round trip: /attributes[0]/attribute[RES]/value[0]: export 1, original 0
 - round trip: /attributes[0]/attribute[RES]/totalvalue[0]: export 1, original 0
-- round trip: /weapons[0]/weapon[Streetline Special]/dicepool[0]: export 13, original 11
-- round trip: /costs[0]/item[Autopicker]/totalcost[0]: export 2000, original 1000
-- round trip: /costs[0]/item[Essy Motors DroneMaster]/totalcost[0]: export 26650, original 26500
-- round trip: /costs[0]/item[Datajack]/totalcost[0]: export 1210.0, original 1200.0
-- round trip: /costs[0]/item[Remington Roomsweeper]/totalcost[0]: export 2475, original 2375
-- round trip: /costs[0]/item[Ares Predator V]/totalcost[0]: export 2700, original 2600
-- round trip: /costs[0]/item[Harley-Davidson Nightmare]/totalcost[0]: export 28250, original 25250
-- round trip: /costs[0]/item[MCT Fly-Spy (Minidrone)]/totalcost[0]: export 5000, original 2000
-- round trip: /costs[0]/item[MCT Fly-Spy (Minidrone)#2]/totalcost[0]: export 5000, original 2000
-- round trip: /costs[0]/item[Telestrian Shamus]/totalcost[0]: export 40600, original 30000
 - round trip: /costs[0]/item[Redmond]/totalcost[0]: export 7566.666666666667, original 8666.666666666667
 - round trip: /totals[0]/nuyen[0]: export 0, original 756.333333333333
-- round trip: /totals[0]/nuyenleft[0]: export -20103.666666666667, original -243.666666666667
+- round trip: /totals[0]/nuyenleft[0]: export 856.333333333333, original -243.666666666667
 
 ## Fuzzy-chargen
 
-- round trip: /costs[0]/item[Nixdorf Sekretar w/ Liebesekretar]/totalcost[0]: export 19400, original 7150
-- round trip: /costs[0]/item[Datajack Plus]/totalcost[0]: export 10510, original 10500
-- round trip: /costs[0]/item[Ares Alpha]/totalcost[0]: export 3895, original 3795
-- round trip: /costs[0]/item[Ingram Smartgun X]/totalcost[0]: export 3115, original 3015.0
-- round trip: /costs[0]/item[Vashon Island: Synergist Business Line Longcoat]/totalcost[0]: export 4840, original 4690.0
-- round trip: /costs[0]/item[MCT Fly-Spy (Minidrone)]/totalcost[0]: export 5000, original 2000
 - round trip: /totals[0]/nuyen[0]: export 0, original 610.00
-- round trip: /totals[0]/nuyenleft[0]: export -15000.00, original 610.00
 
 ## Glessner
 
-- round trip: /attributes[0]/attribute[MAG]/value[0]: export 1, original 6
-- round trip: /attributes[0]/attribute[MAG]/totalvalue[0]: export 1, original 6
 - round trip: /attributes[0]/attribute[RES]/value[0]: export 1, original 0
 - round trip: /attributes[0]/attribute[RES]/totalvalue[0]: export 1, original 0
-- round trip: /skills[0]/skill[Counterspelling]/pool[0]: export 7, original 12
-- round trip: /skills[0]/skill[Spellcasting]/pool[0]: export 7, original 12
-- round trip: /skills[0]/skill[Summoning]/pool[0]: export 7, original 12
-- round trip: /costs[0]/item[Meta Link]/totalcost[0]: export 250, original 100
 
 ## Miko
 
-- round trip: /attributes[0]/attribute[MAG]/value[0]: export 1, original 6
-- round trip: /attributes[0]/attribute[MAG]/totalvalue[0]: export 1, original 6
 - round trip: /attributes[0]/attribute[RES]/value[0]: export 1, original 0
 - round trip: /attributes[0]/attribute[RES]/totalvalue[0]: export 1, original 0
-- round trip: /skills[0]/skill[Binding]/pool[0]: export 3, original 8
-- round trip: /skills[0]/skill[Counterspelling]/pool[0]: export 7, original 12
-- round trip: /skills[0]/skill[Spellcasting]/pool[0]: export 7, original 12
-- round trip: /skills[0]/skill[Summoning]/pool[0]: export 6, original 11
-- round trip: /costs[0]/item[Hermes Ikon]/totalcost[0]: export 3150, original 3000.000
-- round trip: /costs[0]/item[Meta Link]/totalcost[0]: export 500, original 200.00
-- round trip: /costs[0]/item[Festo Pigeon 2.0 (Minidrone)]/totalcost[0]: export 5000, original 3000.0
 - round trip: /totals[0]/nuyen[0]: export 0, original 250.000
-- round trip: /totals[0]/nuyenleft[0]: export -2200, original 250.000
 
 ## Wesson
 
-- round trip: /attributes[0]/attribute[MAG]/value[0]: export 1, original 4
-- round trip: /attributes[0]/attribute[MAG]/totalvalue[0]: export 1, original 4
 - round trip: /attributes[0]/attribute[RES]/value[0]: export 1, original 0
 - round trip: /attributes[0]/attribute[RES]/totalvalue[0]: export 1, original 0
-- round trip: /costs[0]/item[Meta Link]/totalcost[0]: export 500, original 200.00
-- round trip: /costs[0]/item[Hermes Ikon]/totalcost[0]: export 3350, original 3200.000
-- round trip: /costs[0]/item[Cavalier Deputy]/totalcost[0]: export 1075, original 975.0
-- round trip: /costs[0]/item[Cavalier Deputy#2]/totalcost[0]: export 1075, original 975.0
-- round trip: /costs[0]/item[Harley-Davidson Scorpion (Chopper)]/totalcost[0]: export 20750, original 18750.0
 
 ## Yeti-#ffffff2
 
 - round trip: /attributes[0]/attribute[MAG]/value[0]: export 1, original 0
 - round trip: /attributes[0]/attribute[MAG]/totalvalue[0]: export 1, original 0
-- round trip: /attributes[0]/attribute[RES]/value[0]: export 2, original 5
-- round trip: /attributes[0]/attribute[RES]/totalvalue[0]: export 2, original 5
-- round trip: /attributes[0]/attribute[RES]/karmacost[0]: export 10, original 25
-- round trip: /skills[0]/skill[Compiling]/pool[0]: export 8, original 11
-- round trip: /skills[0]/skill[Registering]/pool[0]: export 8, original 11
-- round trip: /costs[0]/item[Fianchetti Military 100]/totalcost[0]: export 950, original 850
 - round trip: /totals[0]/karma[0]: export 0, original 1
 - round trip: /totals[0]/nuyen[0]: export 0, original 1145.0
-- round trip: /totals[0]/nuyenleft[0]: export 1061.0000, original 1161.0000
