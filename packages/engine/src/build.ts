@@ -757,6 +757,19 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	const freeNegative = standardRound(valueOf(list, 'FreeNegativeQualities').value);
 	positiveLimit += groupContactKarma - freePositive;
 	positive = positiveLimit;
+	// Port of Character.cs: PositiveQualityKarma and CharacterCreate.CalculateBP: qualities that
+	// can be bought with spell points (Mastery qualities) are paid with free spells first, one
+	// spell for each KarmaSpell of their karma, when spells cost no more than KarmaSpell.
+	const freeSpells = priority ? numberOf(talent, 'spells') : 0;
+	let spellsForQualities = 0;
+	if (freeSpells > 0 && k.spell !== 0 && spellKarmaCost('Spells', k, list, o) <= k.spell) {
+		const mastery = doc.qualities
+			.filter((q) => textOf(record('quality', q), 'canbuywithspellpoints') === 'True')
+			.reduce((n, q) => n + qualityBP(record('quality', q), view), 0);
+		if (mastery !== 0)
+			spellsForQualities = Math.min(freeSpells, Math.trunc((mastery * k.quality) / k.spell));
+		positive -= spellsForQualities * k.spell;
+	}
 	if (settings.exceedPositiveQualitiesCostDoubled && positive > settings.qualityKarmaLimit)
 		positive += positive - settings.qualityKarmaLimit;
 	positive += positiveUncapped;
@@ -791,12 +804,12 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	// Spells, complex forms, power points.
 	// Free spells pay for spells first, then rituals, then preparations, each at its own
 	// SpellKarmaCost. Port of CharacterCreate.CalculateBP.
-	// CHUMMER: SpellLimit, FreeSpellsATT and FreeSpellsSkill improvements, touch-only spells and
-	// Mastery qualities bought with spell points are not applied yet.
-	const freeSpells = priority ? numberOf(talent, 'spells') : 0;
+	// Free spells that paid for Mastery qualities (above) are used up.
+	// CHUMMER: SpellLimit, FreeSpellsATT and FreeSpellsSkill improvements and touch-only spells
+	// are not applied yet.
 	const bought = doc.spells.filter((s) => !s.freeBonus && s.grade === 0);
-	const paidSpells = bought.length;
-	let freeLeft = freeSpells;
+	const paidSpells = bought.length + spellsForQualities;
+	let freeLeft = freeSpells - spellsForQualities;
 	let spellKarma = 0;
 	for (const [kind, test] of [
 		['Spells', (s: (typeof bought)[number]) => !s.alchemical && s.category !== 'Rituals'],

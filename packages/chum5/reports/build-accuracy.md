@@ -8,7 +8,7 @@ Chummer version that saved each file, so characters saved by older versions agai
 data can differ where the rules or the data have changed since. Differences traced to such
 a cause are marked "known".
 
-**21 of 54 values match (38.9%).**
+**22 of 54 values match (40.7%).**
 
 ## Apex Predator.chum5
 
@@ -62,7 +62,7 @@ a cause are marked "known".
 
 ## Harmony.chum5
 
-- karma left: engine 5, Chummer 0 (Positive qualities 10, Negative qualities -30, Power points 30, Nuyen 10)
+- karma left: engine 5, Chummer 0 (Positive qualities 5, Negative qualities -30, Spells 5, Power points 30, Nuyen 10)
 
 ## Mittens Chargen.chum5
 
@@ -118,7 +118,3 @@ a cause are marked "known".
 - karma left: engine -8, Chummer 5 (Positive qualities 35, Negative qualities -34, Foci 3, Contacts 4, Nuyen 25)
 - nuyen left: engine -120000.00, Chummer 10000
 - known: Saved with the old Prime Runner gameplay option; current Chummer loads it with Full House (Sum-to-Ten), so the Prime Runner resources (150,000 for D) are gone.
-
-## resub.chum5
-
-- karma left: engine -10, Chummer 0 (Positive qualities 25, Negative qualities -25, Power points 30, Nuyen 5)

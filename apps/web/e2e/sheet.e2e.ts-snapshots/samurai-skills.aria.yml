@@ -9,7 +9,7 @@
   - text: Show unrated skills
   - group: /Blades AGI, rating 6 · Close Combat group \d+/
   - group: Etiquette CHA, rating 1 · Influence group · Magic (5) 3
-  - group: Flight AGI, rating 2 · Athletics group 9
+  - group: Flight AGI, rating 2 · Athletics group 0
   - group: Gymnastics AGI, rating 2 · Athletics group 9
   - group: /Heavy Weapons AGI, rating 6 \d+/
   - group: /Perception INT, rating 6 \d+/

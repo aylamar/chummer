@@ -14,6 +14,7 @@ import {
 	ATTRIBUTE_NAMES,
 	buildSettings,
 	priorityRow,
+	talentMinimum,
 	type Character,
 	type Cyberware,
 	type Gear,
@@ -414,7 +415,10 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 		const choice = doc.attributes[a] ?? { base: 0, karma: 0 };
 		return box('attribute', [
 			el('name', a),
-			el('metatypemin', metaValue(a === 'MAGAdept' ? 'MAG' : a, 'min')),
+			el(
+				'metatypemin',
+				talentMinimum(doc, rules, a) ?? metaValue(a === 'MAGAdept' ? 'MAG' : a, 'min')
+			),
 			el('metatypemax', metaValue(a === 'MAGAdept' ? 'MAG' : a, 'max')),
 			el('metatypeaugmax', metaValue(a === 'MAGAdept' ? 'MAG' : a, 'aug')),
 			el('base', choice.base),

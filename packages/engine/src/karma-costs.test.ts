@@ -298,14 +298,17 @@ describe.skipIf(!haveCharacters)('karma costs in a build', () => {
 			{ type: 'addItem', kind: 'quality', name: 'Dedicated Spellslinger' },
 			...cmds
 		]);
-		expect(slinger.spent.Spells).toBe(8);
+		// Dedicated Spellslinger (10 karma) can be bought with spell points, so two free spells
+		// pay for it (Character.PositiveQualityKarma) and four spells are paid at 4 karma.
+		expect(slinger.spent.Spells).toBe(16);
+		expect(slinger.spent['Positive qualities'] ?? 0).toBe(0);
 		// The ritual is not a "Spells" spell, so Dedicated Spellslinger does not discount it.
 		const ritual = run(mage, [
 			{ type: 'addItem', kind: 'quality', name: 'Dedicated Spellslinger' },
 			...cmds,
 			spell('Ward')
 		]);
-		expect(ritual.spent.Spells).toBe(8 + 5);
+		expect(ritual.spent.Spells).toBe(16 + 5);
 	});
 
 	it('uses the cost improvements for career upgrades', () => {

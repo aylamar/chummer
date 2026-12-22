@@ -143,6 +143,7 @@ for (const [name, type] of Object.entries(FLAG_HANDLERS))
  */
 export const NAME_HANDLERS: Record<string, ImprovementType> = {
 	skilldisable: 'SkillDisable',
+	skillenablemovement: 'SkillEnableMovement',
 	skillgroupdisable: 'SkillGroupDisable',
 	skillgroupcategorydisable: 'SkillGroupCategoryDisable',
 	blockskillcategorydefaulting: 'BlockSkillCategoryDefault',

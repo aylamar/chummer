@@ -411,6 +411,32 @@ const numeric = (text: string | undefined, rating = 0): number => {
 };
 
 /** Build the whole sheet for a character. */
+const TALENT_FIELD: Record<string, string> = { MAG: 'magic', RES: 'resonance', DEP: 'depth' };
+
+/**
+ * The minimum of MAG, RES or DEP that the talent picked in the special priority sets, as text,
+ * or undefined. Port of the talent handling in Chummer/Forms/Creation/SelectMetatypePriority.cs,
+ * which sets the attribute's MetatypeMinimum (saved as <metatypemin>).
+ */
+export function talentMinimum(
+	doc: Character,
+	rules: RulesIndex,
+	abbrev: string
+): string | undefined {
+	const letter = doc.priorities?.special?.[0];
+	const talent = doc.priorities?.talent;
+	const field = TALENT_FIELD[abbrev];
+	if (!letter || !talent || !field) return undefined;
+	const rows = rules.bundle.files['priorities.xml']?.priorities ?? [];
+	const row = rows.find(
+		(r) => textOf(r.node, 'category') === 'Talent' && textOf(r.node, 'value') === letter
+	);
+	const node = childNodes(childNode(row?.node, 'talents'), 'talent').find(
+		(t) => textOf(t, 'value') === talent
+	);
+	return textOf(node, field);
+}
+
 export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	const { rules } = ctx;
 	let list = ctx.improvements;
@@ -454,23 +480,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 						textOf(v, 'name') === doc.metatype.metavariant?.name
 				)
 			: undefined;
-	// The talent picked in the special priority sets the minimum of MAG, RES or DEP.
-	// Port of the talent handling in Chummer/Forms/Creation/SelectMetatypePriority.cs.
-	const talentNode = (() => {
-		const letter = doc.priorities?.special?.[0];
-		const talent = doc.priorities?.talent;
-		if (!letter || !talent) return undefined;
-		const rows = rules.bundle.files['priorities.xml']?.priorities ?? [];
-		const row = rows.find(
-			(r) => textOf(r.node, 'category') === 'Talent' && textOf(r.node, 'value') === letter
-		);
-		return childNodes(childNode(row?.node, 'talents'), 'talent').find(
-			(t) => textOf(t, 'value') === talent
-		);
-	})();
-	const TALENT_FIELD: Record<string, string> = { MAG: 'magic', RES: 'resonance', DEP: 'depth' };
 	const limit = (abbrev: string, kind: 'min' | 'max' | 'aug', fallback: number) => {
-		const talentValue = kind === 'min' ? textOf(talentNode, TALENT_FIELD[abbrev] ?? '') : undefined;
+		const talentValue = kind === 'min' ? talentMinimum(doc, rules, abbrev) : undefined;
 		if (talentValue !== undefined) return numeric(talentValue);
 		const key = `${abbrev.toLowerCase()}${kind}`;
 		const t = textOf(variantNode, key) ?? textOf(metaNode, key);
@@ -808,6 +819,21 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			canDefault: v.canDefault
 		};
 	};
+	/**
+	 * Port of Skill.cs: Enabled: a skill that needs a fly or swim movement (Flight, Swimming for
+	 * some critters) is disabled while the character has none, unless a SkillEnableMovement
+	 * improvement enables it.
+	 */
+	const movementAllows = (name: string, node: XmlNodeJson | undefined) => {
+		if (list.some((i) => i.type === 'SkillEnableMovement' && i.enabled && i.improvedName === name))
+			return true;
+		const has = (m: { walk: number; run: number; sprint: number }) =>
+			!!(m.walk || m.run || m.sprint);
+		if (textOf(node, 'requiresflymovement') === 'True' && !has(derived.movement.fly)) return false;
+		if (textOf(node, 'requiresswimmovement') === 'True' && !has(derived.movement.swim))
+			return false;
+		return true;
+	};
 	const activeSkill = (
 		s: Pick<Character['skills'][number], 'sourceId' | 'name' | 'base' | 'karma' | 'specializations'>
 	) => {
@@ -826,7 +852,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 				karmaPoints: s.karma,
 				groupBase: g?.base,
 				groupKarma: g?.karma,
-				allowDefault: textOf(node, 'default') !== 'False'
+				allowDefault: textOf(node, 'default') !== 'False',
+				enabled: movementAllows(s.name, node)
 			},
 			skillCtx
 		);

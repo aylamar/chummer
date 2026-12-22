@@ -315,6 +315,27 @@ function compareRoundTrip(t: Tally, file: string, exported: XmlNodeJson, origina
 	}
 }
 
+/**
+ * Differences that were traced and are not engine bugs. Chummer loads a file's saved improvements
+ * as they are and does not create them again, so a file saved by an older Chummer (or with a
+ * bug since fixed) keeps what that version created; the engine creates improvements from the
+ * character's choices with the current data.
+ */
+const KNOWN: Record<string, string[]> = {
+	SCSi: [
+		"Saved by Chummer 5.202 without the Hardwire improvements of its Active Hardwires, so Chummer gives Cybercombat, Hacking and Electronic Warfare no rating; the engine gives them the hardwires' 6."
+	],
+	Gangerbean: [
+		'Voice Control is saved at rating 0 with improvements made at rating 1 (Impersonation +1, social limit +1); Chummer keeps them, the engine gives a rating 0 power none.'
+	],
+	Munin_Career: [
+		'Glamour is saved with an empty guid and none of its improvements, so Chummer leaves out its Social Active +1 and social limit +2; the engine gives them.'
+	],
+	Serpent: [
+		'Not traced: Chummer gives Palming (no defaulting) a defaulting pool. Same in Soma (Career).'
+	]
+};
+
 function readOracle(dir: string) {
 	if (!existsSync(dir)) return new Map<string, XmlNodeJson>();
 	return new Map(
@@ -382,6 +403,7 @@ describe.skipIf(!haveOracle)('engine against the Chummer oracle', () => {
 			...[...byFile].flatMap(([file, list]) => [
 				`## ${file}`,
 				'',
+				...(KNOWN[file] ?? []).map((k) => `- known: ${k}`),
 				...list.map((m) =>
 					m.what.startsWith('round trip')
 						? `- ${m.what}: export ${m.engine}, original ${m.chummer}`
