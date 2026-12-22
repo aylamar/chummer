@@ -188,6 +188,9 @@ jobs:
           name: oracle-input
           path: .fixtures/oracle-input
       - name: Compare
+        env:
+          # Fails the run if the engine drifts below this share of matching values (98.2% on 22 Dec).
+          ORACLE_MIN: '0.97'
         run: pnpm --filter @chummer/chum5 exec vitest run src/oracle.test.ts --coverage.enabled=false
       - name: Report
         if: always()
