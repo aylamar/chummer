@@ -18,7 +18,7 @@ a cause are marked "known".
 
 ## BLUE.chum5
 
-- nuyen left: engine -11743.67, Chummer 756.333333333333
+- nuyen left: engine -11243.67, Chummer 756.333333333333
 
 ## Barrett.chum5
 

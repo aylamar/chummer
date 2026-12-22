@@ -101,6 +101,37 @@ describe.skipIf(!have)('exportChum5', () => {
 		);
 	});
 
+	it('writes the fields Chummer loads, as Chummer saves them (BLUE.chum5)', () => {
+		// Each of these was lost when Chummer loaded an export (the oracle's round trip).
+		const first = importChum5(new Uint8Array(readFileSync(join(CHARACTERS, 'BLUE.chum5'))), {
+			rules
+		});
+		const xml = exportChum5(first.character, {
+			rules: rules!,
+			improvements: first.savedImprovements,
+			karma: 0,
+			nuyen: 0
+		});
+		const section = (tag: string) => xml.slice(xml.indexOf(`<${tag}>`), xml.indexOf(`</${tag}>`));
+		// SkillsSection.Load reads knowledge skills from <knoskills> only.
+		expect(section('knoskills')).toContain('<name>Area Knowledge: Seattle</name>');
+		expect(section('skills')).not.toContain('Area Knowledge: Seattle');
+		// Cyberware.Load reads the maximum rating from <maxrating>, not the record's <rating>.
+		expect(xml).toMatch(
+			/<name>Customized Agility<\/name>[\s\S]*?<rating>7<\/rating>[\s\S]*?<maxrating>\{AGIMaximum\}<\/maxrating>/
+		);
+		// Quality.Load reads its karma from <bp>; Character.Load the priority's nuyen.
+		expect(xml).toMatch(/<bp>-15<\/bp>/);
+		expect(xml).toContain('<startingnuyen>450000</startingnuyen>');
+		// The claws keep the cyberware they belong to; the chainsaw its gear's cost of 0.
+		expect(xml).toMatch(
+			/<name>Retractable Climbing Claws<\/name>[\s\S]*?<cyberware>True<\/cyberware>/
+		);
+		expect(xml).toMatch(
+			/<name>Monofilament Chainsaw<\/name>(?:(?!<\/weapon>)[\s\S])*<cost>0<\/cost>/
+		);
+	});
+
 	it('exports random characters so they import back the same', () => {
 		fc.assert(
 			fc.property(fc.integer({ min: 1, max: 2 ** 31 - 1 }), (seed) => {

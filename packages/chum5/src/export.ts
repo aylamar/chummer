@@ -2,10 +2,18 @@
 // Export a character document as a .chum5 file Chummer5a can open.
 // Field names follow Chummer/Backend/Characters/Character.cs: Save and each item's Save method, the
 // same names map.ts reads, so an export imports back to the same document.
-import { childNode, textOf, type ItemKind, type RulesIndex, type XmlNodeJson } from '@chummer/data';
+import {
+	childNode,
+	numberOf,
+	textOf,
+	type ItemKind,
+	type RulesIndex,
+	type XmlNodeJson
+} from '@chummer/data';
 import {
 	ATTRIBUTE_NAMES,
 	buildSettings,
+	priorityRow,
 	type Character,
 	type Cyberware,
 	type Gear,
@@ -125,6 +133,16 @@ interface ItemLike {
 	stolen?: boolean;
 }
 
+const MAX_RATING_KINDS = new Set<ItemKind>([
+	'armor',
+	'cyberware',
+	'bioware',
+	'gear',
+	'vehicleMod',
+	'weapon',
+	'accessory'
+]);
+
 export function exportChum5(doc: Character, opts: ExportOptions): string {
 	const { rules } = opts;
 	const newId = opts.newId ?? (() => crypto.randomUUID());
@@ -153,7 +171,15 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 			...extras
 		];
 		const taken = new Set(own.map((e) => e.n));
-		const copied = (rec?.c ?? []).filter((c) => !OMIT.has(c.n) && !taken.has(c.n)).map(fromJson);
+		// Create reads the record's <rating> as the maximum rating and Save writes it as
+		// <maxrating> (Armor, Cyberware, Gear, VehicleMod, Weapon, WeaponAccessory); Load reads
+		// only <maxrating>, so customized cyberlimb attributes lost their {STRMaximum} cap.
+		const renamed = (c: XmlNodeJson): XmlNodeJson =>
+			c.n === 'rating' && kind && MAX_RATING_KINDS.has(kind) ? { ...c, n: 'maxrating' } : c;
+		const copied = (rec?.c ?? [])
+			.map(renamed)
+			.filter((c) => !OMIT.has(c.n) && !taken.has(c.n))
+			.map(fromJson);
 		return box(tag, [...own, ...copied]);
 	};
 
@@ -249,7 +275,11 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 
 	// Loaded rounds are saved as gear in the clip, pointed at by id (Weapon.cs: Save, Clip.Save).
 	const clipGear: Gear[] = [];
-	const weapon = (w: Weapon, list: keyof Character['locations'] = 'weapons'): El => {
+	const weapon = (
+		w: Weapon,
+		list: keyof Character['locations'] = 'weapons',
+		underbarrel = false
+	): El => {
 		const clips = w.clips.map((c) => {
 			let id = '00000000-0000-0000-0000-000000000000';
 			if (c.ammo) {
@@ -259,7 +289,12 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 			}
 			return box('clip', [el('count', c.rounds), el('id', id)]);
 		});
-		return item('weapon', 'weapon', w, [
+		// Port of Weapon.cs: Save: an underbarrel weapon that came with its weapon is saved as
+		// <included> (IncludedInWeapon); a weapon an item added (cyberware, gear) has its cost set
+		// to 0 when it is created.
+		const saved = w.includedInParent && !underbarrel && !w.cost ? { ...w, cost: '0' } : w;
+		return item('weapon', 'weapon', saved, [
+			...(underbarrel ? [el('included', w.includedInParent)] : []),
 			el('equipped', w.equipped),
 			loc(list, w.location),
 			el('activeammo', w.activeAmmo),
@@ -282,7 +317,7 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 			),
 			box(
 				'underbarrel',
-				w.underbarrel.map((u) => weapon(u, list))
+				w.underbarrel.map((u) => weapon(u, list, true))
 			),
 			el('activeammoslot', w.activeClip + 1),
 			box('clips', clips)
@@ -447,8 +482,11 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 					rules.find('skill', s.sourceId, s.name)?.name ?? s.name.replace(/ \(.*\)$/, '')
 				)
 			);
+	// Port of SkillsSection.cs: Save: knowledge skills go in <knoskills>; Load reads only that
+	// list for them, so knowledge skills under <skills> were dropped.
+	const knowledgeEls: El[] = [];
 	for (const k of doc.knowledgeSkills)
-		skillEls.push(
+		knowledgeEls.push(
 			box('skill', [
 				el('guid', GUID.test(k.id) ? k.id : newId()),
 				el('suid', k.sourceId || '00000000-0000-0000-0000-000000000000'),
@@ -618,6 +656,17 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 					)
 				]
 			: []),
+		// Port of SelectMetatypePriority: the resources priority's nuyen is saved as StartingNuyen
+		// (TotalStartingNuyen adds the karma turned into nuyen to it).
+		el(
+			'startingnuyen',
+			p
+				? numberOf(
+						priorityRow(rules, 'Resources', p.resources, buildSettings(doc, rules).priorityTable),
+						'resources'
+					)
+				: 0
+		),
 		el('sumtoten', doc.sumToTen),
 		el('buildkarma', doc.buildKarma),
 		el('nuyenbp', doc.nuyenBP),
@@ -641,6 +690,7 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 		box('attributes', attributeEls),
 		box('newskills', [
 			box('skills', skillEls),
+			box('knoskills', knowledgeEls),
 			box(
 				'groups',
 				doc.skillGroups.map((g) =>
@@ -657,6 +707,12 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 			'qualities',
 			doc.qualities.map((q) =>
 				item('quality', 'quality', q, [
+					// Quality.Create reads the record's <karma> as BP and Save writes it as <bp>, which
+					// Load reads (a free quality an item added is saved with 0).
+					el(
+						'bp',
+						q.free ? 0 : Math.trunc(Number(textOf(recordOf('quality', q), 'karma') ?? 0) || 0)
+					),
 					el('qualitytype', q.type),
 					el('qualitysource', q.origin),
 					el('contributetolimit', q.contributesToLimit),

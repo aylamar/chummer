@@ -468,7 +468,8 @@ function weapon(n: Node, ctx: MapContext): WeaponInput {
 		equipped: bool(n, 'equipped', true),
 		location: opt(n, 'location'),
 		activeAmmo: opt(n, 'activeammo'),
-		includedInParent: bool(n, 'included') || bool(n, 'includedinparent'),
+		// A weapon an item added (cyberware, gear) points at it by <parentid> and costs nothing.
+		includedInParent: bool(n, 'included') || bool(n, 'includedinparent') || !!opt(n, 'parentid'),
 		// Weapon.Cyberware weapons save the id of the cyberware they belong to as <parentid>.
 		cyberwareId: bool(n, 'cyberware') ? opt(n, 'parentid') : undefined,
 		wirelessOn: bool(n, 'wirelesson'),
