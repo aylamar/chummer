@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { compileRuleset, type DataRecord } from '@chummer/data';
-import { nuyenOfItems } from '@chummer/engine';
+import { buildSheet, nuyenOfItems } from '@chummer/engine';
 import { describe, expect, it } from 'vitest';
 import { exportChum5 } from './export.ts';
 import { importChum5 } from './import.ts';
@@ -205,5 +205,32 @@ describe.skipIf(!have)('imported sample characters', () => {
 		);
 		const xml = exportChum5(character, { rules: r, improvements: [], karma: 0, nuyen: 0 });
 		expect(xml).toMatch(/<name>Psyche<\/name>[\s\S]*?<cost>200<\/cost>/);
+	});
+
+	it('keep the specializations and accuracy saved with a weapon, and export them again', () => {
+		const r = rules();
+		const load = (file: string, weapon: string) => {
+			const { character, savedImprovements } = importChum5(
+				new Uint8Array(readFileSync(join(CHARACTERS, file))),
+				{ rules: r }
+			);
+			const sheet = buildSheet(character, { rules: r, improvements: savedImprovements });
+			return {
+				saved: character.weapons.find((w) => w.name === weapon)?.saved,
+				sheet: sheet.weapons.find((w) => w.name === weapon)!,
+				xml: exportChum5(character, { rules: r, improvements: [], karma: 0, nuyen: 0 })
+			};
+		};
+		// Saved with no spec; the data now says Semi-Automatics. Chummer's pool is 11, not 13.
+		const streetline = load('BLUE.chum5', 'Streetline Special');
+		expect(streetline.saved).toMatchObject({ spec: '' });
+		expect(streetline.sheet.pool).toBe(11);
+		expect(streetline.xml).toMatch(
+			/<name>Streetline Special<\/name>(?:(?!<\/weapon>)[\s\S])*<spec \/>/
+		);
+		// Saved with accuracy 4; the data now says 3. Chummer's accuracy is 7 with its accessories.
+		const phantom = load('Gangerbean.chum5', 'Browning Phantom');
+		expect(phantom.saved).toEqual({ accuracy: '4' });
+		expect(phantom.sheet.accuracy).toBe('7');
 	});
 });

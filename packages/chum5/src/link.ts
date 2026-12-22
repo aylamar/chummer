@@ -3,7 +3,14 @@
 // with a snapshot of their saved XML and listed in the import report; nothing is dropped.
 import { RulesIndex, textOf, type ItemKind, type XmlNodeJson } from '@chummer/data';
 export { ITEM_SOURCES, RulesIndex, type ItemKind } from '@chummer/data';
-import type { CharacterInput, Cyberware, Gear, Weapon } from '@chummer/engine';
+import {
+	SAVED_WEAPON_FIELDS,
+	type CharacterInput,
+	type Cyberware,
+	type Gear,
+	type SavedWeaponField,
+	type Weapon
+} from '@chummer/engine';
 
 export interface UnmatchedItem {
 	kind: ItemKind;
@@ -74,6 +81,28 @@ function keepSavedCost(
 }
 
 /**
+ * Keep the weapon fields Chummer saved where the record's differ. Port of Weapon.cs: Load, which
+ * reads <spec>, <spec2>, <accuracy> and the weapon's other stats from the save (BLUE's Streetline
+ * Special has no spec, where the record now says Semi-Automatics; Gangerbean's Browning Phantom
+ * accuracy 4, where it now says 3).
+ */
+function keepSavedFields(
+	it: Linkable & { saved?: Partial<Record<SavedWeaponField, string>> },
+	record: XmlNodeJson | undefined,
+	origin: (id: string) => XmlNodeJson | undefined
+) {
+	const node = it.id ? origin(it.id) : undefined;
+	if (!node) return;
+	for (const key of SAVED_WEAPON_FIELDS) {
+		const mine = node.c?.find((c) => c.n === key);
+		if (!mine) continue;
+		const value = mine.t?.trim() ?? '';
+		if (value !== (record?.c?.find((c) => c.n === key)?.t?.trim() ?? ''))
+			(it.saved ??= {})[key] = value;
+	}
+}
+
+/**
  * Match every item of a mapped character to the ruleset, filling in sourceId from the record when
  * the item matched by name. `origin` gives each item's saved XML, kept as a snapshot when unmatched.
  */
@@ -90,6 +119,7 @@ export function linkCharacter(
 		if (byId) {
 			result.matchedById++;
 			keepSavedCost(kind, it, byId.node as XmlNodeJson, origin);
+			if (kind === 'weapon') keepSavedFields(it, byId.node as XmlNodeJson, origin);
 			return;
 		}
 		const byName = rules.find(kind, '', it.name);
@@ -97,6 +127,7 @@ export function linkCharacter(
 			result.matchedByName++;
 			if (byName.id) it.sourceId = byName.id.toLowerCase();
 			keepSavedCost(kind, it, byName.node as XmlNodeJson, origin);
+			if (kind === 'weapon') keepSavedFields(it, byName.node as XmlNodeJson, origin);
 			return;
 		}
 		const node = it.id ? origin(it.id) : undefined;

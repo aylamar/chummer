@@ -155,13 +155,14 @@ export function computeSkill(skill: SkillInput, ctx: SkillContext): SkillValues 
 			: (s.maxSkillRating ?? 12);
 	const ratingMaximum = baseMax + otherMax;
 
-	// Port of FreeBase, FreeKarma, Base, Karma.
-	const freeBase = standardRound(
-		valueOf(list, 'SkillBase', { ...o, improvedName: skill.name }).value
-	);
-	const freeKarma = standardRound(
-		valueOf(list, 'SkillLevel', { ...o, improvedName: skill.name }).value
-	);
+	// Port of FreeBase, FreeKarma, Base, Karma. A skill with no name gets no free levels: ValueOf
+	// with an empty name would add up every SkillBase and SkillLevel improvement.
+	const freeBase = skill.name
+		? standardRound(valueOf(list, 'SkillBase', { ...o, improvedName: skill.name }).value)
+		: 0;
+	const freeKarma = skill.name
+		? standardRound(valueOf(list, 'SkillLevel', { ...o, improvedName: skill.name }).value)
+		: 0;
 	const groupBase = skill.groupBase ?? 0;
 	const groupKarma = skill.groupKarma ?? 0;
 	const strictGroups = !!s.strictSkillGroupsInCreateMode && createMode;

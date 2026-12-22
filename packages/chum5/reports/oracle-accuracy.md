@@ -6,7 +6,7 @@ computes. "generated/" characters are random builds made through the engine's co
 and exported; "round trip" loads this package's export of each sample character in
 Chummer and compares the result with the original file.
 
-**2752 of 2795 engine values match (98.5%); round trip 7845 of 7976 (98.4%).**
+**2755 of 2795 engine values match (98.6%); round trip 7845 of 7976 (98.4%).**
 
 | Values | Match | |
 | --- | --- | --- |
@@ -14,36 +14,15 @@ Chummer and compares the result with the original file.
 | attribute maximum | 163 of 168 | 97.0% |
 | derived | 268 of 272 | 98.5% |
 | skill pool | 1122 of 1141 | 98.3% |
-| knowledge pool | 83 of 84 | 98.8% |
-| weapon pool | 95 of 96 | 99.0% |
+| knowledge pool | 84 of 84 | 100.0% |
+| weapon pool | 96 of 96 | 100.0% |
 | weapon damage | 96 of 96 | 100.0% |
 | weapon AP | 96 of 96 | 100.0% |
-| weapon accuracy | 95 of 96 | 99.0% |
+| weapon accuracy | 96 of 96 | 100.0% |
 | item cost | 502 of 506 | 99.2% |
 | nuyen left | 11 of 12 | 91.7% |
 | karma | 58 of 60 | 96.7% |
 | round trip | 7845 of 7976 | 98.4% |
-
-## BLUE
-
-- weapon pool: Streetline Special: engine 13, Chummer 11
-- round trip: /attributes[0]/attribute[MAG]/value[0]: export 1, original 0
-- round trip: /attributes[0]/attribute[MAG]/totalvalue[0]: export 1, original 0
-- round trip: /attributes[0]/attribute[RES]/value[0]: export 1, original 0
-- round trip: /attributes[0]/attribute[RES]/totalvalue[0]: export 1, original 0
-- round trip: /weapons[0]/weapon[Streetline Special]/dicepool[0]: export 13, original 11
-- round trip: /costs[0]/item[Autopicker]/totalcost[0]: export 2000, original 1000
-- round trip: /costs[0]/item[Essy Motors DroneMaster]/totalcost[0]: export 26650, original 26500
-- round trip: /costs[0]/item[Datajack]/totalcost[0]: export 1210.0, original 1200.0
-- round trip: /costs[0]/item[Remington Roomsweeper]/totalcost[0]: export 2475, original 2375
-- round trip: /costs[0]/item[Ares Predator V]/totalcost[0]: export 2700, original 2600
-- round trip: /costs[0]/item[Harley-Davidson Nightmare]/totalcost[0]: export 28250, original 25250
-- round trip: /costs[0]/item[MCT Fly-Spy (Minidrone)]/totalcost[0]: export 5000, original 2000
-- round trip: /costs[0]/item[MCT Fly-Spy (Minidrone)#2]/totalcost[0]: export 5000, original 2000
-- round trip: /costs[0]/item[Telestrian Shamus]/totalcost[0]: export 40600, original 30000
-- round trip: /costs[0]/item[Redmond]/totalcost[0]: export 7566.666666666667, original 8666.666666666667
-- round trip: /totals[0]/nuyen[0]: export 0, original 756.333333333333
-- round trip: /totals[0]/nuyenleft[0]: export -20103.666666666667, original -243.666666666667
 
 ## Gangerbean
 
@@ -51,7 +30,6 @@ Chummer and compares the result with the original file.
 - derived: limitsocial: engine 5, Chummer 6
 - derived: limitastral: engine 5, Chummer 6
 - skill pool: Impersonation: engine 2, Chummer 3
-- weapon accuracy: Browning Phantom: engine 6, Chummer 7
 - round trip: /weapons[0]/weapon[Browning Phantom]/accuracy[0]: export 6, original 7
 - round trip: /costs[0]/item[Pulse Wave]/totalcost[0]: export 5150, original 5000
 - round trip: /costs[0]/item[Datajack]/totalcost[0]: export 1010, original 1000
@@ -148,19 +126,6 @@ Chummer and compares the result with the original file.
 - round trip: /costs[0]/item[Ares Predator V]/totalcost[0]: export 825, original 725
 - round trip: /costs[0]/item[Yamaha Growler (Off-Road Bike)]/totalcost[0]: export 7500, original 6500
 
-## Wesson
-
-- knowledge pool: : engine 6, Chummer 0
-- round trip: /attributes[0]/attribute[MAG]/value[0]: export 1, original 4
-- round trip: /attributes[0]/attribute[MAG]/totalvalue[0]: export 1, original 4
-- round trip: /attributes[0]/attribute[RES]/value[0]: export 1, original 0
-- round trip: /attributes[0]/attribute[RES]/totalvalue[0]: export 1, original 0
-- round trip: /costs[0]/item[Meta Link]/totalcost[0]: export 500, original 200.00
-- round trip: /costs[0]/item[Hermes Ikon]/totalcost[0]: export 3350, original 3200.000
-- round trip: /costs[0]/item[Cavalier Deputy]/totalcost[0]: export 1075, original 975.0
-- round trip: /costs[0]/item[Cavalier Deputy#2]/totalcost[0]: export 1075, original 975.0
-- round trip: /costs[0]/item[Harley-Davidson Scorpion (Chopper)]/totalcost[0]: export 20750, original 18750.0
-
 ## generated/seed-1
 
 - attribute total: MAG: engine 1, Chummer 3
@@ -197,6 +162,26 @@ Chummer and compares the result with the original file.
 - attribute maximum: MAG: engine 5, Chummer 6
 - skill pool: Ritual Spellcasting: engine 0, Chummer 7
 - skill pool: Spellcasting: engine 0, Chummer 3
+
+## BLUE
+
+- round trip: /attributes[0]/attribute[MAG]/value[0]: export 1, original 0
+- round trip: /attributes[0]/attribute[MAG]/totalvalue[0]: export 1, original 0
+- round trip: /attributes[0]/attribute[RES]/value[0]: export 1, original 0
+- round trip: /attributes[0]/attribute[RES]/totalvalue[0]: export 1, original 0
+- round trip: /weapons[0]/weapon[Streetline Special]/dicepool[0]: export 13, original 11
+- round trip: /costs[0]/item[Autopicker]/totalcost[0]: export 2000, original 1000
+- round trip: /costs[0]/item[Essy Motors DroneMaster]/totalcost[0]: export 26650, original 26500
+- round trip: /costs[0]/item[Datajack]/totalcost[0]: export 1210.0, original 1200.0
+- round trip: /costs[0]/item[Remington Roomsweeper]/totalcost[0]: export 2475, original 2375
+- round trip: /costs[0]/item[Ares Predator V]/totalcost[0]: export 2700, original 2600
+- round trip: /costs[0]/item[Harley-Davidson Nightmare]/totalcost[0]: export 28250, original 25250
+- round trip: /costs[0]/item[MCT Fly-Spy (Minidrone)]/totalcost[0]: export 5000, original 2000
+- round trip: /costs[0]/item[MCT Fly-Spy (Minidrone)#2]/totalcost[0]: export 5000, original 2000
+- round trip: /costs[0]/item[Telestrian Shamus]/totalcost[0]: export 40600, original 30000
+- round trip: /costs[0]/item[Redmond]/totalcost[0]: export 7566.666666666667, original 8666.666666666667
+- round trip: /totals[0]/nuyen[0]: export 0, original 756.333333333333
+- round trip: /totals[0]/nuyenleft[0]: export -20103.666666666667, original -243.666666666667
 
 ## Fuzzy-chargen
 
@@ -235,6 +220,18 @@ Chummer and compares the result with the original file.
 - round trip: /costs[0]/item[Festo Pigeon 2.0 (Minidrone)]/totalcost[0]: export 5000, original 3000.0
 - round trip: /totals[0]/nuyen[0]: export 0, original 250.000
 - round trip: /totals[0]/nuyenleft[0]: export -2200, original 250.000
+
+## Wesson
+
+- round trip: /attributes[0]/attribute[MAG]/value[0]: export 1, original 4
+- round trip: /attributes[0]/attribute[MAG]/totalvalue[0]: export 1, original 4
+- round trip: /attributes[0]/attribute[RES]/value[0]: export 1, original 0
+- round trip: /attributes[0]/attribute[RES]/totalvalue[0]: export 1, original 0
+- round trip: /costs[0]/item[Meta Link]/totalcost[0]: export 500, original 200.00
+- round trip: /costs[0]/item[Hermes Ikon]/totalcost[0]: export 3350, original 3200.000
+- round trip: /costs[0]/item[Cavalier Deputy]/totalcost[0]: export 1075, original 975.0
+- round trip: /costs[0]/item[Cavalier Deputy#2]/totalcost[0]: export 1075, original 975.0
+- round trip: /costs[0]/item[Harley-Davidson Scorpion (Chopper)]/totalcost[0]: export 20750, original 18750.0
 
 ## Yeti-#ffffff2
 

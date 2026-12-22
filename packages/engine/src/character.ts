@@ -193,6 +193,10 @@ export const weaponAccessory = z.object({
 	gear: z.array(gear).default([])
 });
 
+/** Weapon fields Weapon.Load takes from the save rather than the record. */
+export const SAVED_WEAPON_FIELDS = ['spec', 'spec2', 'accuracy'] as const;
+export type SavedWeaponField = (typeof SAVED_WEAPON_FIELDS)[number];
+
 export interface Weapon {
 	id: string;
 	sourceId: string;
@@ -218,6 +222,8 @@ export interface Weapon {
 	 * whose cyberlimb STR and AGI it uses.
 	 */
 	cyberwareId?: string;
+	/** Saved fields that differ from the record's (Weapon.Load). */
+	saved?: Partial<Record<SavedWeaponField, string>>;
 	wirelessOn: boolean;
 	accessories: z.infer<typeof weaponAccessory>[];
 	underbarrel: Weapon[];
@@ -242,6 +248,11 @@ export const weapon: z.ZodType<Weapon, unknown> = z.lazy(() =>
 		activeAmmo: optStr,
 		includedInParent: z.boolean().default(false),
 		cyberwareId: optStr,
+		/**
+		 * Fields Weapon.Load reads from the save, never from the record again (<spec>, <spec2>,
+		 * <accuracy>), where the save differs from the record.
+		 */
+		saved: z.partialRecord(z.enum(SAVED_WEAPON_FIELDS), z.string()).optional(),
 		wirelessOn: z.boolean().default(false),
 		accessories: z.array(weaponAccessory).default([]),
 		underbarrel: z.array(weapon).default([]),

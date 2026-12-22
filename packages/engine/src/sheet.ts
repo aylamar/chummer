@@ -437,6 +437,22 @@ export function talentMinimum(
 	return textOf(node, field);
 }
 
+/**
+ * A weapon's record with the fields Weapon.Load took from the save (Weapon.saved) in place of the
+ * record's own.
+ */
+function withSaved(node: XmlNodeJson | undefined, saved: Weapon['saved']): XmlNodeJson | undefined {
+	if (!node || !saved) return node;
+	const keys = Object.keys(saved) as (keyof typeof saved)[];
+	return {
+		...node,
+		c: [
+			...(node.c ?? []).filter((c) => !keys.includes(c.n as keyof typeof saved)),
+			...keys.map((k) => ({ n: k, t: saved[k] }))
+		]
+	};
+}
+
 export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	const { rules } = ctx;
 	let list = ctx.improvements;
@@ -919,7 +935,9 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 				basePoints: k.base,
 				karmaPoints: k.karma,
 				knowledge: true,
-				allowDefault: k.type !== 'Language',
+				// Port of KnowledgeSkill.Type: "Language skills are defaultable by RAW, knowledge
+				// skills are not" (skills.xml agrees: only its languages have <default>True).
+				allowDefault: k.type === 'Language',
 				nativeLanguage: k.native
 			},
 			skillCtx
@@ -982,7 +1000,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	const rangeType = (w: Weapon) =>
 		textOf(record('weapon', w), 'type') === 'Melee' ? 'Melee' : 'Ranged';
 	const toWeapon = (w: Weapon, parent?: Weapon): SheetWeapon => {
-		const node = record('weapon', w);
+		const node = withSaved(record('weapon', w), w.saved);
 		const category = w.category ?? textOf(node, 'category') ?? '';
 		const type = rangeType(w);
 		// Underbarrel weapons that come with their parent weapon (and are of the same type) inherit

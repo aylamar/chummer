@@ -310,6 +310,7 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 			el('activeammo', w.activeAmmo),
 			el('includedinparent', w.includedInParent),
 			...(w.cyberwareId ? [el('cyberware', true), el('parentid', w.cyberwareId)] : []),
+			...Object.entries(w.saved ?? {}).map(([k, v]) => el(k, v)),
 			el('wirelesson', w.wirelessOn),
 			box(
 				'accessories',
@@ -628,7 +629,17 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 		el('settings', buildSettings(doc, rules).id || doc.settings),
 		el('buildmethod', doc.buildMethod),
 		el('created', doc.created),
-		el('essenceatspecialstart', doc.essenceAtSpecialStart),
+		// Chummer sets this when MAG, RES or DEP is switched on before the character is created (the
+		// MAGEnabled setter and the like); with none saved it skips Essence loss altogether
+		// (Character.RefreshEssenceLossImprovements). The engine starts from the metatype's ESS
+		// maximum then, so write that.
+		el(
+			'essenceatspecialstart',
+			doc.essenceAtSpecialStart ??
+				(!doc.created && (doc.magEnabled || doc.resEnabled || doc.depEnabled)
+					? metaValue('ESS', 'max')
+					: undefined)
+		),
 		el('metatype', doc.metatype.name),
 		el('metatypeid', doc.metatype.sourceId),
 		el('metatypecategory', doc.metatype.category),
