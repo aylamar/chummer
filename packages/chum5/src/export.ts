@@ -157,6 +157,15 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 	 */
 	const item = (tag: string, kind: ItemKind | undefined, it: ItemLike, extras: El[]): El => {
 		const rec = kind ? recordOf(kind, it) : (it.snapshot as XmlNodeJson | undefined);
+		// A Variable(min-max) cost is saved as the price picked (Gear.Create and the like write it
+		// over the record's); the engine prices an item with none picked at the minimum. Gear that
+		// came with its vehicle is created with a cost of 0 (Vehicle.Create).
+		const variable = /^Variable\((\d+(?:\.\d+)?)-/.exec(textOf(rec, 'cost') ?? '');
+		const cost =
+			it.cost ??
+			(tag === 'gear' && (it as { includedInParent?: boolean }).includedInParent
+				? '0'
+				: variable?.[1]);
 		const own = [
 			el('guid', it.id),
 			el('sourceid', it.sourceId || rec?.c?.find((c) => c.n === 'id')?.t || ''),
@@ -168,7 +177,7 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 			el('notes', it.notes),
 			...(it.discounted ? [el('discountedcost', true)] : []),
 			...(it.stolen ? [el('stolen', true)] : []),
-			...(it.cost ? [el('cost', it.cost)] : []),
+			...(cost ? [el('cost', cost)] : []),
 			...extras
 		];
 		const taken = new Set(own.map((e) => e.n));

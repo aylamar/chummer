@@ -193,8 +193,16 @@ describe.skipIf(!have)('imported sample characters', () => {
 			cyberware: [gland]
 		};
 		expect(nuyenOfItems(only, r)).toBe(40000);
-		// Items with a fixed cost keep none.
-		expect(character.cyberware.every((w) => w.cost === undefined)).toBe(true);
+		// Items with a fixed cost keep one only where Chummer saved a price the data no longer has
+		// (each item's Load reads the saved <cost>).
+		const wareRecordCost = (w: (typeof character.cyberware)[number]) =>
+			r.find('cyberware', w.sourceId, w.name)?.node.c?.find((c) => c.n === 'cost')?.t;
+		for (const w of character.cyberware)
+			if (w.cost !== undefined) expect(w.cost).not.toBe(wareRecordCost(w));
+		// SCSi's Cybereyes were saved when the data priced them as FixedValues(...).
+		expect(character.cyberware.find((w) => w.cost !== undefined)?.cost).toBe(
+			'FixedValues(4000,6000,10000,14000)'
+		);
 		const xml = exportChum5(character, { rules: r, improvements: [], karma: 0, nuyen: 0 });
 		expect(xml).toMatch(/<name>Psyche<\/name>[\s\S]*?<cost>200<\/cost>/);
 	});

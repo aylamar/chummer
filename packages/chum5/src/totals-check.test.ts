@@ -31,8 +31,8 @@ describe.skipIf(!have)('checkTotals', () => {
 		expect(report.totals).toBeDefined();
 		// Attributes, Essence, karma and nuyen left.
 		expect(report.totals!.compared).toBeGreaterThanOrEqual(10);
-		// Ghile Mear's nuyen left is known to differ (see build-accuracy.test.ts).
-		expect(report.totals!.differences.map((d) => d.label)).toContain('Nuyen left');
+		// Ghile Mear's karma left is known to differ (see build-accuracy.test.ts).
+		expect(report.totals!.differences.map((d) => d.label)).toContain('Karma left');
 	});
 
 	it('finds a changed attribute total', () => {

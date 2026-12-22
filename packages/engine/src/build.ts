@@ -1030,10 +1030,13 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	const attributeTotal = (abbrev: string) =>
 		[...sheet.attributes, ...sheet.specialAttributes].find((a) => a.abbrev === abbrev)
 			?.totalValue ?? 0;
+	const attributeMaximum = (abbrev: string) =>
+		sheet.attributes.find((a) => a.abbrev === abbrev)?.totalMaximum ?? 0;
 	const nuyen = nuyenOfItems(doc, rules, {
 		...(stolenAllowance ? { stolen: 'exclude' as const } : {}),
 		improvements: ctx.improvements,
 		attributeTotal,
+		attributeMaximum,
 		onRecord: checkAvail,
 		onGrade: (w) => {
 			if (settings.bannedGrades.includes(w.grade))
@@ -1150,12 +1153,15 @@ export function nuyenOfItems(
 		stolen?: 'only' | 'exclude';
 		/** Attribute totals for costs that name an attribute. */
 		attributeTotal?: (abbrev: string) => number;
+		/** Attribute maximums for ratings capped by one ({AGIMaximum}). */
+		attributeMaximum?: (abbrev: string) => number;
 	} = {}
 ): number {
 	const ctx: ItemCostContext = {
 		rules,
 		improvements: hooks.improvements,
-		attributeTotal: hooks.attributeTotal
+		attributeTotal: hooks.attributeTotal,
+		attributeMaximum: hooks.attributeMaximum
 	};
 	const stolen = hooks.stolen;
 	// Availability and grade checks walk every item, whether or not it is paid for here.

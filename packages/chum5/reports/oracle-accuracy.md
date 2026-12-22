@@ -6,7 +6,7 @@ computes. "generated/" characters are random builds made through the engine's co
 and exported; "round trip" loads this package's export of each sample character in
 Chummer and compares the result with the original file.
 
-**2248 of 2289 engine values match (98.2%); round trip 7845 of 7976 (98.4%).**
+**2752 of 2795 engine values match (98.5%); round trip 7845 of 7976 (98.4%).**
 
 | Values | Match | |
 | --- | --- | --- |
@@ -19,14 +19,14 @@ Chummer and compares the result with the original file.
 | weapon damage | 96 of 96 | 100.0% |
 | weapon AP | 96 of 96 | 100.0% |
 | weapon accuracy | 95 of 96 | 99.0% |
-| nuyen left | 9 of 12 | 75.0% |
+| item cost | 502 of 506 | 99.2% |
+| nuyen left | 11 of 12 | 91.7% |
 | karma | 58 of 60 | 96.7% |
 | round trip | 7845 of 7976 | 98.4% |
 
 ## BLUE
 
 - weapon pool: Streetline Special: engine 13, Chummer 11
-- nuyen left: nuyen left: engine -11243.67, Chummer -243.666666666667
 - round trip: /attributes[0]/attribute[MAG]/value[0]: export 1, original 0
 - round trip: /attributes[0]/attribute[MAG]/totalvalue[0]: export 1, original 0
 - round trip: /attributes[0]/attribute[RES]/value[0]: export 1, original 0
@@ -52,7 +52,6 @@ Chummer and compares the result with the original file.
 - derived: limitastral: engine 5, Chummer 6
 - skill pool: Impersonation: engine 2, Chummer 3
 - weapon accuracy: Browning Phantom: engine 6, Chummer 7
-- nuyen left: nuyen left: engine -2710.00, Chummer -460
 - round trip: /weapons[0]/weapon[Browning Phantom]/accuracy[0]: export 6, original 7
 - round trip: /costs[0]/item[Pulse Wave]/totalcost[0]: export 5150, original 5000
 - round trip: /costs[0]/item[Datajack]/totalcost[0]: export 1010, original 1000
@@ -108,6 +107,7 @@ Chummer and compares the result with the original file.
 
 - known: Not traced: Chummer gives Palming (no defaulting) a defaulting pool. Same in Soma (Career).
 - skill pool: Palming: engine 0, Chummer 1
+- item cost: F-B Bumblebee: engine 42235, Chummer 24000
 - round trip: /attributes[0]/attribute[MAG]/value[0]: export 1, original 0
 - round trip: /attributes[0]/attribute[MAG]/totalvalue[0]: export 1, original 0
 - round trip: /attributes[0]/attribute[RES]/value[0]: export 2, original 4
@@ -173,6 +173,9 @@ Chummer and compares the result with the original file.
 - attribute total: MAG: engine 0, Chummer 1
 - attribute maximum: MAG: engine 5, Chummer 6
 - skill pool: Alchemy: engine 0, Chummer 6
+- item cost: Casemod: engine 50, Chummer 0
+- item cost: Cosmetic Modifications (2050): engine 2000, Chummer 0
+- item cost: Mercedes 250 Classic: engine 28000, Chummer 30000
 - nuyen left: nuyen left: engine -7121.00, Chummer -7071
 
 ## generated/seed-3

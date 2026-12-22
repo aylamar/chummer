@@ -29,21 +29,48 @@ interface Linkable {
 	cost?: string;
 }
 
+/** Equipment whose Load reads the saved <cost> over the record's. */
+const SAVED_COST_KINDS = new Set<ItemKind>([
+	'armor',
+	'armorMod',
+	'cyberware',
+	'bioware',
+	'gear',
+	'vehicle',
+	'vehicleMod',
+	'weapon',
+	'accessory',
+	'weaponMount'
+]);
+
 /**
- * Keep the price picked for a Variable(min-max) cost. Port of Gear.cs: Create, which writes the
- * chosen value over the record's cost, and Load, which reads <cost> back from the save.
+ * Keep the price Chummer saved. Port of the Load methods of Armor, ArmorMod, Cyberware, Gear,
+ * Vehicle, VehicleMod, Weapon, WeaponAccessory and WeaponMount, which read <cost> from the save
+ * and never from the record again, so an item keeps its price when the data changes it later;
+ * and of Gear.cs: Create, which writes the price picked for a Variable(min-max) cost over the
+ * record's.
  */
-function keepVariableCost(
+function keepSavedCost(
+	kind: ItemKind,
 	it: Linkable & { id?: string },
 	record: XmlNodeJson | undefined,
 	origin: (id: string) => XmlNodeJson | undefined
 ) {
-	const cost = record?.c?.find((c) => c.n === 'cost')?.t ?? '';
-	if (!cost.startsWith('Variable(') || !it.id) return;
+	if (!it.id) return;
+	const cost = record?.c?.find((c) => c.n === 'cost')?.t?.trim() ?? '';
 	const saved = origin(it.id)
 		?.c?.find((c) => c.n === 'cost')
 		?.t?.trim();
-	if (saved && Number.isFinite(Number(saved))) it.cost = String(Number(saved));
+	if (cost.startsWith('Variable(')) {
+		// The lowest price is what the engine uses when none was picked.
+		const lowest = /^Variable\((\d+(?:\.\d+)?)-/.exec(cost)?.[1];
+		if (saved && Number.isFinite(Number(saved)) && Number(saved) !== Number(lowest))
+			it.cost = String(Number(saved));
+		return;
+	}
+	// Included gear costs nothing whatever its saved price (Vehicle.Create saves 0).
+	if ((it as { includedInParent?: boolean }).includedInParent && saved === '0') return;
+	if (SAVED_COST_KINDS.has(kind) && saved && saved !== cost) it.cost = saved;
 }
 
 /**
@@ -62,14 +89,14 @@ export function linkCharacter(
 		const byId = sourceId ? rules.find(kind, sourceId, '') : undefined;
 		if (byId) {
 			result.matchedById++;
-			keepVariableCost(it, byId.node as XmlNodeJson, origin);
+			keepSavedCost(kind, it, byId.node as XmlNodeJson, origin);
 			return;
 		}
 		const byName = rules.find(kind, '', it.name);
 		if (byName) {
 			result.matchedByName++;
 			if (byName.id) it.sourceId = byName.id.toLowerCase();
-			keepVariableCost(it, byName.node as XmlNodeJson, origin);
+			keepSavedCost(kind, it, byName.node as XmlNodeJson, origin);
 			return;
 		}
 		const node = it.id ? origin(it.id) : undefined;
