@@ -524,8 +524,14 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	let attributeKarma = 0;
 	for (const a of allAttrs) {
 		const c = choice(a.abbrev);
-		const from = a.totalBase;
-		attributeKarma += attributeKarmaCost(a.abbrev, from, c.karma, k, list, o);
+		// Port of Attribute.Core.cs: DoBaseFix, which Character.Load runs on every attribute of a
+		// character in creation: levels above the maximum (after Essence loss, say) are dropped,
+		// base first while the base alone is over it, then karma.
+		let from = a.totalBase;
+		for (let base = c.base; a.totalMaximum - from < 0 && base > 0; base--)
+			from = Math.max(from - 1, a.totalMinimum);
+		const karma = Math.min(c.karma, Math.max(a.totalMaximum - from, 0));
+		attributeKarma += attributeKarmaCost(a.abbrev, from, karma, k, list, o);
 		if (a.value > a.totalMaximum) problems.push(`${a.abbrev} is above its maximum.`);
 	}
 	spend('Attributes', attributeKarma);

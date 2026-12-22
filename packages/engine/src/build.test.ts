@@ -21,6 +21,24 @@ describe.skipIf(!haveCharacters)('checkBuild', () => {
 	};
 	const text = (doc: Character, cmds: Command[] = []) => check(doc, cmds).problems.join(' | ');
 
+	it('drops karma levels above the maximum, as Chummer does on load (DoBaseFix)', () => {
+		const adept = (karma: number, cyber: boolean) => {
+			const d = newCharacter({ buildMethod: 'Karma', metatype: human });
+			const r = check(d, [
+				{ type: 'addItem', kind: 'quality', name: 'Adept' },
+				{ type: 'setAttribute', abbrev: 'MAG', karma },
+				...(cyber
+					? [{ type: 'addItem', kind: 'cyberware', name: 'Wired Reflexes', rating: 3 } as Command]
+					: [])
+			]);
+			return r.karmaSpent.find((x) => x.label === 'Attributes')?.karma ?? 0;
+		};
+		// Wired Reflexes 3 leaves Essence 1: MAG's maximum drops to 1, so only 1 of 3 levels counts.
+		expect(adept(3, false)).toBeGreaterThan(adept(1, false));
+		expect(adept(1, true)).toBeGreaterThan(0);
+		expect(adept(3, true)).toBe(adept(1, true));
+	});
+
 	it('reads gameplay settings by name, id or build method', () => {
 		const std = buildSettings(newCharacter({ buildMethod: 'Priority', metatype: human }), rules);
 		expect(std).toMatchObject({ name: 'Standard', buildKarma: 25, availability: 12 });

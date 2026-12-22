@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { compileRuleset } from '@chummer/data';
+import { compileRuleset, textOf } from '@chummer/data';
 import {
 	allGear as allGearOf,
 	applyCommand,
@@ -194,6 +194,17 @@ describe.skipIf(!have)('exportChum5', () => {
 			'<essenceatspecialstart>5.5</essenceatspecialstart>'
 		);
 		expect(exported({ ...doc, magEnabled: false })).toContain('<essenceatspecialstart />');
+	});
+
+	it('writes the karma the metatype cost, which Chummer loads and never works out again', () => {
+		const ork = newCharacter({
+			buildMethod: 'Karma',
+			metatype: { sourceId: '', name: 'Ork', category: 'Metahuman' }
+		});
+		const karma = Number(textOf(rules!.find('metatype', '', 'Ork')?.node, 'karma'));
+		expect(karma).toBeGreaterThan(0);
+		const xml = exportChum5(ork, { rules: rules!, improvements: [], karma: 0, nuyen: 0 });
+		expect(xml).toContain(`<metatypebp>${karma}</metatypebp>`);
 	});
 
 	it('keeps which item added a quality, so it goes with the item', () => {

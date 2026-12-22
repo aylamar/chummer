@@ -13,6 +13,8 @@ import {
 import {
 	ATTRIBUTE_NAMES,
 	buildSettings,
+	buildSheet,
+	checkBuild,
 	priorityRow,
 	talentMinimum,
 	type Character,
@@ -143,6 +145,13 @@ const MAX_RATING_KINDS = new Set<ItemKind>([
 	'weapon',
 	'accessory'
 ]);
+
+/** The karma the build check spends on the metatype. */
+function metatypeKarma(doc: Character, opts: ExportOptions): number {
+	const ctx = { rules: opts.rules, improvements: opts.improvements };
+	const check = checkBuild(doc, { ...ctx, sheet: buildSheet(doc, ctx) });
+	return check.karmaSpent.find((s) => s.label === 'Metatype')?.karma ?? 0;
+}
 
 export function exportChum5(doc: Character, opts: ExportOptions): string {
 	const { rules } = opts;
@@ -694,6 +703,9 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 		el('sumtoten', doc.sumToTen),
 		el('buildkarma', doc.buildKarma),
 		el('nuyenbp', doc.nuyenBP),
+		// Character.Load reads the karma the metatype cost from <metatypebp> (set when the
+		// metatype is picked) and never works it out again, so a character in creation needs it.
+		el('metatypebp', doc.created ? 0 : metatypeKarma(doc, opts)),
 		el('magsplitadept', doc.magSplitAdept),
 		el('karma', Math.trunc(opts.karma)),
 		el('nuyen', opts.nuyen),
