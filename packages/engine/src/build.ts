@@ -559,8 +559,6 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	);
 	if (priority && p.talent && !talent)
 		problems.push(`${p.talent} is not available at priority ${p.special}.`);
-	const talentSkillValue = numberOf(talent, 'skillval');
-	const talentSkills = new Set(p.talentSkills.slice(0, numberOf(talent, 'skillqty')));
 
 	// Skills. Port of Skill.cs: CurrentSpCost and CurrentKarmaCost, SkillGroup.cs: CurrentSpCost
 	// and CurrentKarmaCost, and KnowledgeSkill.cs: CurrentSpCost and CurrentKarmaCost.
@@ -579,23 +577,22 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	};
 	for (const s of doc.skills) {
 		const sk = sheet.skills.find((x) => x.name === s.name);
-		const free = talentSkills.has(s.name) ? talentSkillValue : 0;
 		const group = groupOf(sk?.group);
-		const freeBase =
-			free + Math.round(valueOf(list, 'SkillBase', { ...o, improvedName: s.name }).value);
+		// A priority talent's free levels are SkillBase improvements (talentSkillImprovements).
+		const freeBase = Math.round(valueOf(list, 'SkillBase', { ...o, improvedName: s.name }).value);
 		// Port of Skill.ForcedBuyWithKarma: a skill raised only with karma pays for its
 		// specializations with karma; so does one whose group has points (SpecializationsBreakSkillGroups).
 		const paidSpecs = s.specializations.filter((sp) => !sp.free).length;
 		const specsWithKarma =
 			!priority ||
 			!!s.buyWithKarma ||
-			(s.karma > 0 && Math.max(0, s.base - free) + freeBase === 0) ||
+			(s.karma > 0 && s.base + freeBase === 0) ||
 			!!(group && (group.base > 0 || group.karma > 0));
 		skillPoints += skillPointCost(
 			{
 				name: s.name,
 				category: sk?.category,
-				basePoints: Math.max(0, s.base - free),
+				basePoints: s.base,
 				specializations: specsWithKarma ? 0 : paidSpecs,
 				knowledge: false
 			},

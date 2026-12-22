@@ -717,6 +717,17 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		const g = groupRating.get(name) ?? { base: 0, karma: 0 };
 		groupRating.set(name, { base: g.base, karma: g.karma + free });
 	}
+	// Port of SkillGroup.FreeBase: SkillGroupBase improvements (a priority talent's skill group)
+	// add free base points.
+	for (const name of new Set(
+		list.filter((i) => i.type === 'SkillGroupBase').map((i) => i.improvedName)
+	)) {
+		const free = standardRound(
+			valueOf(list, 'SkillGroupBase', { created, improvedName: name }).value
+		);
+		const g = groupRating.get(name) ?? { base: 0, karma: 0 };
+		groupRating.set(name, { base: g.base + free, karma: g.karma });
+	}
 	const skillCtx = {
 		improvements: list,
 		attributeTotal: attrTotal,
