@@ -13,7 +13,7 @@ import { RulesIndex, linkCharacter, type UnmatchedItem } from './link.ts';
 import { decodeLzma } from './lzma.ts';
 import { mapCharacter } from './map.ts';
 import { checkTotals, type TotalsCheck } from './totals-check.ts';
-import { resolveSettings, savedSettings } from './settings-match.ts';
+import { resolveSettings, savedSettings, settingsCustomData } from './settings-match.ts';
 import { parseVersion, upgradeDocument, upgradeXmlText, type UpgradeNotes } from './upgrade.ts';
 import { list, text, type Node } from './xml.ts';
 
@@ -29,7 +29,7 @@ export interface ImportReport {
 	matchedByName: number;
 	/** Books the character uses that the ruleset does not have, or has turned off. */
 	missingBooks: string[];
-	/** Custom data folders the character was made with. */
+	/** Custom data folders the character was made with, and those its setting loads the data with. */
 	customData: string[];
 	upgrades: UpgradeNotes;
 	/** How many of each collection were read, to check that nothing was dropped. */
@@ -280,9 +280,15 @@ export function importChum5(input: Uint8Array | string, opts: ImportOptions = {}
 		matchedById: link.matchedById,
 		matchedByName: link.matchedByName,
 		missingBooks,
-		customData: list(root, 'customdatadirectorynames', 'directoryname')
-			.map((d) => d.t ?? '')
-			.filter(Boolean),
+		// What the character was saved with, and what its setting loads the data with.
+		customData: [
+			...new Set([
+				...list(root, 'customdatadirectorynames', 'directoryname')
+					.map((d) => d.t ?? '')
+					.filter(Boolean),
+				...(resolved ? settingsCustomData(resolved.record) : [])
+			])
+		],
 		upgrades,
 		counts: docCounts(character),
 		improvements: {

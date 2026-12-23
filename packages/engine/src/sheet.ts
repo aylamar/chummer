@@ -3,7 +3,7 @@
 // rules records and the improvements. Ties together computeAttribute, computeSkill,
 // computeDerived and wareEssence the way Chummer's Character class does.
 import { armorCapacityRemaining } from './capacity.ts';
-import { valueToDec } from './bonus.ts';
+import { createImprovements, valueToDec } from './bonus.ts';
 import { buildSettings } from './build.ts';
 import { weaponStats, type WeaponRanges } from './weapons.ts';
 import { lifestyleMonthlyCost, lifestylePoints, type LifestylePoints } from './lifestyles.ts';
@@ -669,6 +669,35 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		...(doc.resEnabled ? ['RES'] : [])
 	];
 	const specialAttributes = specialNames.map(computeOne);
+
+	// Port of Power.cs: TotalMaximumLevels and TotalRating: a power with levels counts only as
+	// many as MAG allows, and when that changes Chummer makes the power's improvements again at
+	// the new rating (none at 0). Essence loss that takes MAG to 0 leaves Mystic Armor nothing.
+	if (doc.magEnabled) {
+		const mag = attrTotal('MAG');
+		for (const p of doc.powers) {
+			const node = record('power', p);
+			const bonus = childNode(node, 'bonus');
+			if (p.rating <= 0 || textOf(node, 'levels') !== 'True' || !bonus) continue;
+			const maxLevels = numeric(textOf(node, 'maxlevels') ?? '') || Infinity;
+			const total = Math.min(p.rating, maxLevels, mag);
+			if (total >= p.rating || !JSON.stringify(bonus).includes('Rating')) continue;
+			list = list.filter((i) => !(i.source === 'Power' && i.sourceName === p.id));
+			if (total > 0)
+				list = [
+					...list,
+					...createImprovements(bonus, {
+						source: 'Power',
+						sourceName: p.id,
+						rating: total,
+						friendlyName: p.name,
+						forcedValue: p.extra ?? '',
+						lookup: (file, nameOrId) => rules.record(file, nameOrId)?.node
+					}).improvements
+				];
+		}
+		essenceCtx.improvements = list;
+	}
 	const attributes = CORE_ATTRIBUTES.map(computeOne);
 
 	// Port of Character.cs: PrototypeTranshuman (from ImprovementManager's PrototypeTranshuman case)

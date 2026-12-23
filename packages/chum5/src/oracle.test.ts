@@ -30,6 +30,7 @@ import { RulesIndex } from './link.ts';
 const ROOT = resolve(import.meta.dirname, '../../../.fixtures');
 const CHARACTERS = join(ROOT, 'characters');
 const DATA = join(ROOT, 'data');
+const CUSTOM_DATA = join(ROOT, 'customdata');
 const ORACLE = process.env.CHUMMER_ORACLE_DIR ?? join(ROOT, 'oracle');
 /** Where the workflow keeps the characters it gave Chummer (generated, extra). */
 const INPUT = process.env.CHUMMER_ORACLE_INPUT_DIR ?? join(ROOT, 'oracle-input');
@@ -64,12 +65,32 @@ const kids = (n: XmlNodeJson | undefined, k: string) => n?.c?.filter((c) => c.n 
 const child = (n: XmlNodeJson | undefined, k: string) => n?.c?.find((c) => c.n === k);
 const text = (n: XmlNodeJson | undefined, k: string) => child(n, k)?.t;
 
-function loadRules() {
+/** The rules with the custom data folders given, as far as .fixtures/customdata has them. */
+function loadRules(customData: readonly string[] = []) {
 	const base: Record<string, string> = {};
 	for (const f of readdirSync(DATA))
 		if (f.endsWith('.xml')) base[f] = readFileSync(join(DATA, f), 'utf8');
-	return new RulesIndex(compileRuleset({ base }).bundle);
+	const packs = customData
+		.filter((name) => existsSync(join(CUSTOM_DATA, name)))
+		.map((name) => ({
+			name,
+			files: Object.fromEntries(
+				readdirSync(join(CUSTOM_DATA, name))
+					.filter((f) => f.endsWith('.xml'))
+					.map((f) => [f, readFileSync(join(CUSTOM_DATA, name, f), 'utf8')])
+			)
+		}));
+	return new RulesIndex(compileRuleset({ base, packs }).bundle);
 }
+
+/** Rules with custom data, compiled once for each set of folders. */
+const withCustomData = new Map<string, RulesIndex>();
+const rulesWith = (customData: readonly string[]) => {
+	const key = customData.join('\n');
+	let rules = withCustomData.get(key);
+	if (!rules) withCustomData.set(key, (rules = loadRules(customData)));
+	return rules;
+};
 
 const sampleFiles = () => ORACLE_SAMPLES.filter((f) => existsSync(join(CHARACTERS, f)));
 
@@ -157,7 +178,12 @@ function compareCharacter(
 	rules: RulesIndex
 ) {
 	const bytes = new Uint8Array(readFileSync(path));
-	const { character } = importChum5(bytes, { rules });
+	// Chummer loads the data with the custom data the character's setting enables (Shadowrun
+	// Missions Chicago: Shadowrun Missions Rules, where Palming can default).
+	const first = importChum5(bytes, { rules });
+	const custom = first.report.customData.filter((d) => existsSync(join(CUSTOM_DATA, d)));
+	if (custom.length) rules = rulesWith(custom);
+	const { character } = custom.length ? importChum5(bytes, { rules }) : first;
 	const improvements = collectImprovements(character, rules).improvements;
 	const sheet = buildSheet(character, { rules, improvements });
 
@@ -379,10 +405,8 @@ const KNOWN: Record<string, string[]> = {
 		'Voice Control is saved at rating 0 with improvements made at rating 1 (Impersonation +1, social limit +1); Chummer keeps them, the engine gives a rating 0 power none.'
 	],
 	Munin_Career: [
-		'Glamour is saved with an empty guid and none of its improvements, so Chummer leaves out its Social Active +1 and social limit +2; the engine gives them.'
-	],
-	Serpent: [
-		'Not traced: Chummer gives Palming (no defaulting) a defaulting pool. Same in Soma (Career).'
+		'Glamour is saved with an empty guid and none of its improvements, so Chummer leaves out its Social Active +1 and social limit +2; the engine gives them.',
+		'Raven (Alt) was saved with Summoning +2 picked; Shadowrun Missions Rules, which its setting loads, has since removed that choice. Chummer keeps the saved improvement, the engine finds no choice to give it.'
 	]
 };
 

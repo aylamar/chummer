@@ -567,6 +567,20 @@ function equipment(ch: Node, ctx: MapContext) {
 		})),
 		gear: gears(a, ctx)
 	}));
+	// Port of WeaponMount.cs: LoadCoreAsync: weapons past the mount's capacity (<weaponcapacity>,
+	// 1 unless saved) go to the character's own weapons, so they cost what they cost there.
+	const overflow: ReturnType<typeof weapons> = [];
+	const mounted = (w: Node) => {
+		const all = weapons(w, ctx);
+		const capacity = num(w, 'weaponcapacity', 1);
+		for (const extra of all.slice(capacity)) {
+			ctx.warn(
+				`${extra.name} did not fit its weapon mount (${text(w, 'name') ?? ''}) and was moved to the character's weapons, as Chummer does.`
+			);
+			overflow.push(extra);
+		}
+		return all.slice(0, capacity);
+	};
 	const vehicles = list(ch, 'vehicles', 'vehicle').map((v) => ({
 		...item(v, ctx),
 		location: opt(v, 'location'),
@@ -578,7 +592,7 @@ function equipment(ch: Node, ctx: MapContext) {
 				sourceId: sourceIdOf(o),
 				name: text(o, 'name') ?? ''
 			})),
-			weapons: weapons(w, ctx),
+			weapons: mounted(w),
 			mods: list(w, 'mods', 'mod').map((m) => vehicleMod(m, ctx))
 		})),
 		weapons: weapons(v, ctx),
@@ -609,7 +623,7 @@ function equipment(ch: Node, ctx: MapContext) {
 			.filter(Boolean);
 	return {
 		armor,
-		weapons: weapons(ch, ctx),
+		weapons: [...weapons(ch, ctx), ...overflow],
 		cyberware: list(ch, 'cyberwares', 'cyberware').map((c) => cyberware(c, ctx)),
 		gear: gears(ch, ctx),
 		vehicles,

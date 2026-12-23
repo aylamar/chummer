@@ -67,6 +67,15 @@ function candidate(record: DataRecord): Candidate {
 	};
 }
 
+/**
+ * The custom data folders a setting enables, in load order. Port of
+ * CharacterSettings.EnabledCustomDataDirectoryInfos: Chummer loads every data file of a character
+ * with them, so a built-in setting such as Shadowrun Missions Chicago changes the data it uses.
+ */
+export function settingsCustomData(record: DataRecord): string[] {
+	return candidate(record).customData;
+}
+
 // Port of CharacterBuildMethodExtensions.UsesPriorityTables.
 const usesPriorityTables = (m: string) => m === 'Priority' || m === 'SumtoTen';
 

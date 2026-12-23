@@ -6,20 +6,20 @@ computes. "generated/" characters are random builds made through the engine's co
 and exported; "round trip" loads this package's export of each sample character in
 Chummer and compares the result with the original file.
 
-**2800 of 2819 engine values match (99.3%); round trip 7949 of 7986 (99.5%).**
+**2808 of 2824 engine values match (99.4%); round trip 7949 of 7986 (99.5%).**
 
 | Values | Match | |
 | --- | --- | --- |
 | attribute total | 168 of 168 | 100.0% |
 | attribute maximum | 168 of 168 | 100.0% |
-| derived | 267 of 272 | 98.2% |
-| skill pool | 1128 of 1141 | 98.9% |
+| derived | 268 of 272 | 98.5% |
+| skill pool | 1129 of 1141 | 98.9% |
 | knowledge pool | 84 of 84 | 100.0% |
-| weapon pool | 96 of 96 | 100.0% |
-| weapon damage | 96 of 96 | 100.0% |
-| weapon AP | 96 of 96 | 100.0% |
-| weapon accuracy | 96 of 96 | 100.0% |
-| item cost | 505 of 506 | 99.8% |
+| weapon pool | 97 of 97 | 100.0% |
+| weapon damage | 97 of 97 | 100.0% |
+| weapon AP | 97 of 97 | 100.0% |
+| weapon accuracy | 97 of 97 | 100.0% |
+| item cost | 507 of 507 | 100.0% |
 | nuyen left | 12 of 12 | 100.0% |
 | karma | 84 of 84 | 100.0% |
 | round trip | 7949 of 7986 | 99.5% |
@@ -38,6 +38,7 @@ Chummer and compares the result with the original file.
 ## Munin_Career
 
 - known: Glamour is saved with an empty guid and none of its improvements, so Chummer leaves out its Social Active +1 and social limit +2; the engine gives them.
+- known: Raven (Alt) was saved with Summoning +2 picked; Shadowrun Missions Rules, which its setting loads, has since removed that choice. Chummer keeps the saved improvement, the engine finds no choice to give it.
 - derived: limitsocial: engine 11, Chummer 9
 - derived: limitastral: engine 11, Chummer 9
 - skill pool: Con: engine 15, Chummer 14
@@ -47,6 +48,7 @@ Chummer and compares the result with the original file.
 - skill pool: Leadership: engine 6, Chummer 5
 - skill pool: Negotiation: engine 15, Chummer 14
 - skill pool: Performance: engine 10, Chummer 9
+- skill pool: Summoning: engine 5, Chummer 7
 - round trip: /derived[0]/limitsocial[0]: export 11, original 9
 - round trip: /derived[0]/limitastral[0]: export 11, original 9
 - round trip: /skills[0]/skill[Con]/pool[0]: export 15, original 14
@@ -64,24 +66,6 @@ Chummer and compares the result with the original file.
 - skill pool: Cybercombat: engine 14, Chummer 7
 - skill pool: Electronic Warfare: engine 14, Chummer 0
 - skill pool: Hacking: engine 14, Chummer 7
-
-## Serpent
-
-- known: Not traced: Chummer gives Palming (no defaulting) a defaulting pool. Same in Soma (Career).
-- skill pool: Palming: engine 0, Chummer 1
-- item cost: F-B Bumblebee: engine 42235, Chummer 24000
-- round trip: /attributes[0]/attribute[MAG]/value[0]: export 1, original 0
-- round trip: /attributes[0]/attribute[MAG]/totalvalue[0]: export 1, original 0
-
-## Soma (Career)
-
-- skill pool: Palming: engine 0, Chummer 4
-- round trip: /attributes[0]/attribute[RES]/value[0]: export 1, original 0
-- round trip: /attributes[0]/attribute[RES]/totalvalue[0]: export 1, original 0
-
-## generated/seed-3
-
-- derived: armor: engine 13, Chummer 12
 
 ## BLUE
 
@@ -107,6 +91,16 @@ Chummer and compares the result with the original file.
 - round trip: /attributes[0]/attribute[RES]/value[0]: export 1, original 0
 - round trip: /attributes[0]/attribute[RES]/totalvalue[0]: export 1, original 0
 - round trip: /totals[0]/nuyen[0]: export 0, original 250.000
+
+## Serpent
+
+- round trip: /attributes[0]/attribute[MAG]/value[0]: export 1, original 0
+- round trip: /attributes[0]/attribute[MAG]/totalvalue[0]: export 1, original 0
+
+## Soma (Career)
+
+- round trip: /attributes[0]/attribute[RES]/value[0]: export 1, original 0
+- round trip: /attributes[0]/attribute[RES]/totalvalue[0]: export 1, original 0
 
 ## Wesson
 

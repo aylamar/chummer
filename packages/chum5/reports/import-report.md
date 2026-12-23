@@ -11,6 +11,10 @@ Saved by Chummer 5.202.24. 90 items read; 151 linked by id, 11 by name, 0 kept a
 - custom data: Adapsin Applied as Multiplier, Not Grade
 - custom data: ShadowNET Rules
 - custom data: SR Missions Animal Prices
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Quality Adept now comes from the priority (Heritage)
 - upgraded: Language ASL marked as a native language
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
@@ -21,6 +25,10 @@ Saved by Chummer 5.202.0. 144 items read; 211 linked by id, 25 by name, 2 kept a
 
 - not in the ruleset: accessory "Silencer"
 - not in the ruleset: accessory "Silencer"
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Language English marked as a native language
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
@@ -30,6 +38,10 @@ Saved by Chummer 5.202.29. 106 items read; 172 linked by id, 24 by name, 0 kept 
 
 - custom data: Adapsin Applied as Multiplier, Not Grade
 - custom data: Rainforest Carbine Missions Errata
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Language English marked as a native language
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
@@ -39,6 +51,10 @@ Saved by Chummer 5.202.29. 94 items read; 162 linked by id, 12 by name, 0 kept a
 
 - custom data: Adapsin Applied as Multiplier, Not Grade
 - custom data: Rainforest Carbine Missions Errata
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Quality Technomancer now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
@@ -50,6 +66,10 @@ Saved by Chummer 5.202.24. 107 items read; 166 linked by id, 13 by name, 0 kept 
 - custom data: Adapsin Applied as Multiplier, Not Grade
 - custom data: ShadowNET Rules
 - custom data: SR Missions Animal Prices
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Language English marked as a native language
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
@@ -57,6 +77,10 @@ Saved by Chummer 5.202.24. 107 items read; 166 linked by id, 13 by name, 0 kept 
 
 Saved by Chummer 5.183.0. 37 items read; 77 linked by id, 29 by name, 0 kept as snapshots. Engine improvements: 3 of 5 match.
 
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Quality Magician now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
@@ -66,6 +90,10 @@ Saved by Chummer 5.183.0. 37 items read; 77 linked by id, 29 by name, 0 kept as 
 Saved by Chummer 5.202.0. 82 items read; 146 linked by id, 16 by name, 1 kept as snapshots. Engine improvements: 22 of 24 match.
 
 - not in the ruleset: accessory "Silencer"
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
+- custom data: Shadowrun Missions Rules
 - upgraded: Quality Enchanter now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
 - upgraded: Settings "default.xml" replaced with "Shadowrun Missions Chicago", the closest built-in setting
@@ -75,6 +103,10 @@ Saved by Chummer 5.202.0. 82 items read; 146 linked by id, 16 by name, 1 kept as
 Saved by Chummer 5.202.37. 112 items read; 181 linked by id, 23 by name, 0 kept as snapshots. Engine improvements: 37 of 37 match.
 
 - custom data: Adapsin Applied as Multiplier, Not Grade
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Language French: Québécois marked as a native language
 - upgraded: Language English marked as a native language
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
@@ -85,6 +117,10 @@ Saved by Chummer 5.202.24. 117 items read; 182 linked by id, 15 by name, 0 kept 
 
 - custom data: Adapsin Applied as Multiplier, Not Grade
 - custom data: Rainforest Carbine Missions Errata
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Quality Adept now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
@@ -94,6 +130,10 @@ Saved by Chummer 5.202.24. 117 items read; 182 linked by id, 15 by name, 0 kept 
 Saved by Chummer 5.202.53. 80 items read; 143 linked by id, 11 by name, 0 kept as snapshots. Engine improvements: 28 of 28 match.
 
 - custom data: ShadowNET Rules
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Language English marked as a native language
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
@@ -102,6 +142,10 @@ Saved by Chummer 5.202.53. 80 items read; 143 linked by id, 11 by name, 0 kept a
 Saved by Chummer 5.202.10. 59 items read; 132 linked by id, 4 by name, 0 kept as snapshots. Engine improvements: 33 of 35 match.
 
 - custom data: SR Missions Animal Prices
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Quality Adept now comes from the priority (Heritage)
 - upgraded: Language Irish Gaelic marked as a native language
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
@@ -110,6 +154,10 @@ Saved by Chummer 5.202.10. 59 items read; 132 linked by id, 4 by name, 0 kept as
 
 Saved by Chummer 5.202.0. 107 items read; 142 linked by id, 12 by name, 0 kept as snapshots. Engine improvements: 22 of 24 match.
 
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
+- custom data: Shadowrun Missions Rules
 - upgraded: Quality Magician now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
 - upgraded: Settings "default.xml" replaced with "Shadowrun Missions Chicago", the closest built-in setting
@@ -118,6 +166,10 @@ Saved by Chummer 5.202.0. 107 items read; 142 linked by id, 12 by name, 0 kept a
 
 Saved by Chummer 5.202.0. 60 items read; 121 linked by id, 17 by name, 0 kept as snapshots. Engine improvements: 27 of 27 match.
 
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Quality Mystic Adept now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
@@ -127,6 +179,10 @@ Saved by Chummer 5.202.0. 60 items read; 121 linked by id, 17 by name, 0 kept as
 Saved by Chummer 5.202.44. 80 items read; 145 linked by id, 12 by name, 0 kept as snapshots. Engine improvements: 16 of 19 match.
 
 - custom data: ShadowNET Rules
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
+- custom data: Shadowrun Missions Rules
 - upgraded: Quality Magician now comes from the priority (Heritage)
 - upgraded: Settings "default.xml" replaced with "Shadowrun Missions Chicago", the closest built-in setting
 
@@ -136,6 +192,10 @@ Saved by Chummer 5.202.33. 127 items read; 197 linked by id, 21 by name, 1 kept 
 
 - not in the ruleset: weapon "Bite (Vulpine Form)"
 - custom data: ShadowNET Rules
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Quality Explorer now comes from the priority (Heritage)
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
@@ -143,6 +203,10 @@ Saved by Chummer 5.202.33. 127 items read; 197 linked by id, 21 by name, 1 kept 
 
 Saved by Chummer 5.202.0. 130 items read; 193 linked by id, 12 by name, 0 kept as snapshots. Engine improvements: 25 of 27 match.
 
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Language Greek marked as a native language
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
@@ -153,6 +217,10 @@ Saved by Chummer 5.202.58. 63 items read; 128 linked by id, 8 by name, 0 kept as
 - custom data: Adapsin Applied as Multiplier, Not Grade
 - custom data: Rainforest Carbine Missions Errata
 - custom data: ShadowNET Rules
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Quality Magician now comes from the priority (Heritage)
 - upgraded: Language German marked as a native language
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
@@ -164,6 +232,10 @@ Saved by Chummer 5.202.58. 87 items read; 134 linked by id, 10 by name, 0 kept a
 - custom data: Adapsin Applied as Multiplier, Not Grade
 - custom data: Rainforest Carbine Missions Errata
 - custom data: ShadowNET Rules
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
+- custom data: Shadowrun Missions Rules
 - upgraded: Quality Magician now comes from the priority (Heritage)
 - upgraded: Language German marked as a native language
 - upgraded: Settings "default.xml" replaced with "Shadowrun Missions Chicago", the closest built-in setting
@@ -174,6 +246,10 @@ Saved by Chummer 5.202.29. 51 items read; 122 linked by id, 4 by name, 0 kept as
 
 - custom data: Adapsin Applied as Multiplier, Not Grade
 - custom data: Rainforest Carbine Missions Errata
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Quality Adept now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
@@ -183,6 +259,10 @@ Saved by Chummer 5.202.29. 51 items read; 122 linked by id, 4 by name, 0 kept as
 Saved by Chummer 5.202.0. 87 items read; 140 linked by id, 7 by name, 1 kept as snapshots. Engine improvements: 22 of 22 match.
 
 - not in the ruleset: accessory "Silencer"
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
+- custom data: Shadowrun Missions Rules
 - upgraded: Quality Adept now comes from the priority (Heritage)
 - upgraded: Language Tamil marked as a native language
 - upgraded: Settings "default.xml" replaced with "Shadowrun Missions Chicago", the closest built-in setting
@@ -191,6 +271,10 @@ Saved by Chummer 5.202.0. 87 items read; 140 linked by id, 7 by name, 1 kept as 
 
 Saved by Chummer 5.202.0. 103 items read; 167 linked by id, 24 by name, 0 kept as snapshots. Engine improvements: 33 of 34 match.
 
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Quality Adept now comes from the priority (Heritage)
 - upgraded: Language Russian marked as a native language
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
@@ -202,6 +286,10 @@ Saved by Chummer 5.202.35. 55 items read; 116 linked by id, 12 by name, 0 kept a
 
 - custom data: Adapsin Applied as Multiplier, Not Grade
 - custom data: ShadowNET Rules
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Quality Technomancer now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
@@ -212,6 +300,10 @@ Saved by Chummer 5.202.0. 115 items read; 187 linked by id, 20 by name, 0 kept a
 
 - custom data: Rainforest Carbine Missions Errata
 - custom data: ShadowNET Rules
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Quality Technomancer now comes from the priority (Heritage)
 - upgraded: Language City Speak marked as a native language
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
@@ -225,6 +317,10 @@ Saved by Chummer 5.202.21. 202 items read; 260 linked by id, 44 by name, 3 kept 
 - not in the ruleset: accessory "Silencer"
 - custom data: ShadowNET Rules
 - custom data: SR Missions 1.4 Rules
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
+- custom data: Shadowrun Missions Rules
 - upgraded: Quality Technomancer now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
 - upgraded: Settings "default.xml" replaced with "Shadowrun Missions Chicago", the closest built-in setting
@@ -236,6 +332,10 @@ Saved by Chummer 5.202.24. 49 items read; 117 linked by id, 3 by name, 0 kept as
 - custom data: Adapsin Applied as Multiplier, Not Grade
 - custom data: Rainforest Carbine Missions Errata
 - custom data: SR Missions Animal Prices
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Quality Adept now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
@@ -244,6 +344,10 @@ Saved by Chummer 5.202.24. 49 items read; 117 linked by id, 3 by name, 0 kept as
 
 Saved by Chummer 5.202.0. 77 items read; 128 linked by id, 17 by name, 0 kept as snapshots. Engine improvements: 29 of 29 match.
 
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
+- custom data: Shadowrun Missions Rules
 - upgraded: Quality Mystic Adept now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
 - upgraded: Settings "default.xml" replaced with "Shadowrun Missions Chicago", the closest built-in setting
@@ -252,6 +356,10 @@ Saved by Chummer 5.202.0. 77 items read; 128 linked by id, 17 by name, 0 kept as
 
 Saved by Chummer 5.202.0. 50 items read; 117 linked by id, 12 by name, 0 kept as snapshots. Engine improvements: 25 of 25 match.
 
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Quality Mystic Adept now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
@@ -261,6 +369,10 @@ Saved by Chummer 5.202.0. 50 items read; 117 linked by id, 12 by name, 0 kept as
 Saved by Chummer 5.202.51. 35 items read; 105 linked by id, 8 by name, 0 kept as snapshots. Engine improvements: 12 of 12 match.
 
 - custom data: ShadowNET Rules
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Quality Magician now comes from the priority (Heritage)
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
 
@@ -269,6 +381,10 @@ Saved by Chummer 5.202.51. 35 items read; 105 linked by id, 8 by name, 0 kept as
 Saved by Chummer 5.202.36. 62 items read; 128 linked by id, 18 by name, 0 kept as snapshots. Engine improvements: 20 of 22 match.
 
 - custom data: Adapsin Applied as Multiplier, Not Grade
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Quality Magician now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
@@ -278,6 +394,10 @@ Saved by Chummer 5.202.36. 62 items read; 128 linked by id, 18 by name, 0 kept a
 Saved by Chummer 5.202.28. 73 items read; 140 linked by id, 7 by name, 0 kept as snapshots. Engine improvements: 26 of 31 match.
 
 - custom data: ShadowNET Rules
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Quality Adept now comes from the priority (Heritage)
 - upgraded: Language Japanese marked as a native language
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
@@ -287,6 +407,10 @@ Saved by Chummer 5.202.28. 73 items read; 140 linked by id, 7 by name, 0 kept as
 Saved by Chummer 5.202.44. 97 items read; 159 linked by id, 17 by name, 0 kept as snapshots. Engine improvements: 17 of 17 match.
 
 - custom data: ShadowNET Rules
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
+- custom data: Shadowrun Missions Rules
 - upgraded: Quality Adept now comes from the priority (Heritage)
 - upgraded: Added English as the native language
 - upgraded: Settings "default.xml" replaced with "Shadowrun Missions Chicago", the closest built-in setting
@@ -295,6 +419,10 @@ Saved by Chummer 5.202.44. 97 items read; 159 linked by id, 17 by name, 0 kept a
 
 Saved by Chummer 5.202.55. 27 items read; 91 linked by id, 6 by name, 0 kept as snapshots. Engine improvements: 10 of 14 match.
 
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
+- custom data: Shadowrun Missions Rules
 - upgraded: Quality Technomancer now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
 - upgraded: Settings "default.xml" replaced with "Shadowrun Missions Chicago", the closest built-in setting
@@ -304,6 +432,10 @@ Saved by Chummer 5.202.55. 27 items read; 91 linked by id, 6 by name, 0 kept as 
 Saved by Chummer 5.202.58. 102 items read; 169 linked by id, 8 by name, 0 kept as snapshots. Engine improvements: 42 of 43 match.
 
 - custom data: ShadowNET Rules
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Quality Adept now comes from the priority (Heritage)
 - upgraded: Language English marked as a native language
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
@@ -313,5 +445,9 @@ Saved by Chummer 5.202.58. 102 items read; 169 linked by id, 8 by name, 0 kept a
 Saved by Chummer 5.202.58. 59 items read; 124 linked by id, 10 by name, 0 kept as snapshots. Engine improvements: 26 of 30 match.
 
 - custom data: ShadowNET Rules
+- custom data: Chrome Flesh Stealth Errata
+- custom data: Dark Terrors Stealth Errata
+- custom data: Forbidden Arcana Stealth Errata
+- custom data: No Future Stealth Errata
 - upgraded: Quality Mystic Adept now comes from the priority (Heritage)
 - upgraded: Settings "default.xml" replaced with "Full House (Sum-to-Ten)", the closest built-in setting
