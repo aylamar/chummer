@@ -451,6 +451,28 @@ describe.skipIf(!haveCharacters)('buildSheet with the Chummer data', () => {
 		expect(adept.magic!.powers[0]!.points).toBeGreaterThan(0);
 		expect(adept.magic!.powerPoints!.available).toBe(adept.specialAttributes[0]!.totalValue + 1);
 
+		// Mystic Armor at 4 with a lower MAG counts only MAG levels (Power.TotalMaximumLevels); the improvements
+		// collected at rating 4 are made again at 2.
+		const armor = (mag: number) => {
+			const doc = newCharacter({
+				buildMethod: 'Priority',
+				metatype: human,
+				magEnabled: true,
+				adept: true,
+				attributes: attrs({ MAG: mag }),
+				powers: [{ id: 'ma', sourceId: '', name: 'Mystic Armor', rating: 4 }]
+			});
+			const improvements = collectImprovements(doc, rules).improvements;
+			const sheet = buildSheet(doc, { rules, improvements });
+			const total = sheet.specialAttributes.find((a) => a.abbrev === 'MAG')!.totalValue;
+			return { armor: sheet.derived.armor, levels: Math.min(4, total) };
+		};
+		const none = sheetOf({}).derived.armor;
+		expect(armor(6).armor - none).toBe(4);
+		const low = armor(1);
+		expect(low.levels).toBeLessThan(4);
+		expect(low.armor - none).toBe(low.levels);
+
 		const techno = sheetOf({
 			resEnabled: true,
 			technomancer: true,

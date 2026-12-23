@@ -233,4 +233,17 @@ describe.skipIf(!have)('imported sample characters', () => {
 		expect(phantom.saved).toEqual({ accuracy: '4' });
 		expect(phantom.sheet.accuracy).toBe('7');
 	});
+
+	it('list the custom data a setting loads, and move weapons a mount cannot hold (Serpent)', () => {
+		const { character, report } = importChum5(
+			new Uint8Array(readFileSync(join(CHARACTERS, 'Serpent.chum5'))),
+			{ rules: rules() }
+		);
+		// default.xml becomes Shadowrun Missions Chicago, which loads Shadowrun Missions Rules.
+		expect(report.customData).toContain('Shadowrun Missions Rules');
+		// The Bumblebee's heavy mount holds one weapon; WeaponMount.Load moves the Desert Strike.
+		const bee = character.vehicles.find((v) => v.name === 'F-B Bumblebee')!;
+		expect(bee.weaponMounts[0]!.weapons.map((w) => w.name)).toEqual(['Stoner-Ares M202']);
+		expect(character.weapons.map((w) => w.name)).toContain('Ares Desert Strike');
+	});
 });
