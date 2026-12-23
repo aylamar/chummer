@@ -196,6 +196,29 @@ describe.skipIf(!have)('exportChum5', () => {
 		expect(exported({ ...doc, magEnabled: false })).toContain('<essenceatspecialstart />');
 	});
 
+	it("writes the fields Chummer loads SCSi's Essence and cyberarm from", () => {
+		const first = importChum5(new Uint8Array(readFileSync(join(CHARACTERS, 'SCSi.chum5'))), {
+			rules
+		});
+		const xml = exportChum5(first.character, {
+			rules: rules!,
+			improvements: first.savedImprovements,
+			karma: 0,
+			nuyen: 0
+		});
+		// Character-level, beside <critter>: without it Chummer counts SCSi's 1 Essence of
+		// prototype bioware again (0.07 Essence instead of 1.07).
+		expect(xml).toMatch(
+			/<critter>False<\/critter>\s*<prototypetranshuman>1<\/prototypetranshuman>/
+		);
+		// Cyberware.Create reads <modularmount>, <mountsto> and a bare <inheritattributes /> into
+		// fields Save writes as these, and Load reads only them.
+		expect(xml).toContain('<inheritattributes>True</inheritattributes>');
+		expect(xml).toContain('<hasmodularmount>shoulder</hasmodularmount>');
+		expect(xml).toContain('<plugsintomodularmount>shoulder</plugsintomodularmount>');
+		expect(xml).not.toMatch(/<modularmount>|<mountsto>/);
+	});
+
 	it('writes the karma the metatype cost, which Chummer loads and never works out again', () => {
 		const ork = newCharacter({
 			buildMethod: 'Karma',

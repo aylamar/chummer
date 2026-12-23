@@ -453,6 +453,18 @@ function withSaved(node: XmlNodeJson | undefined, saved: Weapon['saved']): XmlNo
 	};
 }
 
+/**
+ * The Essence of bioware that Prototype Transhuman leaves uncounted: Character.PrototypeTranshuman,
+ * which the PrototypeTranshuman improvement adds to (ImprovementManager's PrototypeTranshuman case;
+ * 1 when it names no amount).
+ */
+export function prototypeTranshumanAllowance(improvements: readonly Improvement[]): number {
+	const proto = improvements.filter((i) => i.type === 'PrototypeTranshuman' && i.enabled);
+	return proto.some((i) => !i.improvedName)
+		? 1
+		: proto.reduce((n, i) => n + valueToDec(i.improvedName, i.rating), 0);
+}
+
 export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	const { rules } = ctx;
 	let list = ctx.improvements;
@@ -702,22 +714,18 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 
 	// Port of Character.cs: PrototypeTranshuman (from ImprovementManager's PrototypeTranshuman case)
 	// and PrototypeTranshumanEssenceUsed.
-	const protoImprovements = list.filter((i) => i.type === 'PrototypeTranshuman' && i.enabled);
-	const protoMax = protoImprovements.some((i) => !i.improvedName)
-		? 1
-		: protoImprovements.reduce((n, i) => n + valueToDec(i.improvedName, i.rating), 0);
-	const prototypeTranshuman =
-		protoImprovements.length > 0
-			? {
-					max: protoMax,
-					used: roundAwayFromZero(
-						doc.cyberware
-							.filter((w) => w.prototypeTranshuman)
-							.reduce((n, w) => n + wareEssencePrototypeInvariant(toEssence(w), essenceCtx), 0),
-						settings?.essenceDecimals ?? 2
-					)
-				}
-			: undefined;
+	const protoMax = prototypeTranshumanAllowance(list);
+	const prototypeTranshuman = list.some((i) => i.type === 'PrototypeTranshuman' && i.enabled)
+		? {
+				max: protoMax,
+				used: roundAwayFromZero(
+					doc.cyberware
+						.filter((w) => w.prototypeTranshuman)
+						.reduce((n, w) => n + wareEssencePrototypeInvariant(toEssence(w), essenceCtx), 0),
+					settings?.essenceDecimals ?? 2
+				)
+			}
+		: undefined;
 	const cyberware = doc.cyberware.map(function sheetWare(w: Cyberware): SheetWare {
 		const node = ware(w).node;
 		return {

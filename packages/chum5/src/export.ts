@@ -16,6 +16,7 @@ import {
 	buildSheet,
 	checkBuild,
 	priorityRow,
+	prototypeTranshumanAllowance,
 	talentMinimum,
 	type Character,
 	type Cyberware,
@@ -136,6 +137,19 @@ interface ItemLike {
 	stolen?: boolean;
 }
 
+/** Cyberware record fields that Cyberware.Create reads into fields Save writes under another name. */
+const WARE_SAVE_NAMES: Record<string, string> = {
+	modularmount: 'hasmodularmount',
+	mountsto: 'plugsintomodularmount'
+};
+/** Cyberware record flags that are on when present (Cyberware.Create); Load reads True or False. */
+const WARE_PRESENCE_FLAGS = new Set([
+	'inheritattributes',
+	'addtoparentess',
+	'addtoparentcapacity',
+	'isgeneware'
+]);
+
 const MAX_RATING_KINDS = new Set<ItemKind>([
 	'armor',
 	'cyberware',
@@ -193,8 +207,17 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 		// Create reads the record's <rating> as the maximum rating and Save writes it as
 		// <maxrating> (Armor, Cyberware, Gear, VehicleMod, Weapon, WeaponAccessory); Load reads
 		// only <maxrating>, so customized cyberlimb attributes lost their {STRMaximum} cap.
-		const renamed = (c: XmlNodeJson): XmlNodeJson =>
-			c.n === 'rating' && kind && MAX_RATING_KINDS.has(kind) ? { ...c, n: 'maxrating' } : c;
+		const renamed = (c: XmlNodeJson): XmlNodeJson => {
+			if (c.n === 'rating' && kind && MAX_RATING_KINDS.has(kind)) return { ...c, n: 'maxrating' };
+			if (kind !== 'cyberware' && kind !== 'bioware') return c;
+			// Cyberware.Create reads these under other names, or by their presence alone, and Save
+			// writes what Load reads back: SCSi's Modular Connector lost its arm's attributes and
+			// mount when an empty <inheritattributes /> loaded as False.
+			const saveName = WARE_SAVE_NAMES[c.n];
+			if (saveName) return { ...c, n: saveName };
+			if (WARE_PRESENCE_FLAGS.has(c.n)) return { n: c.n, t: c.t === 'False' ? 'False' : 'True' };
+			return c;
+		};
 		const copied = (rec?.c ?? [])
 			.map(renamed)
 			.filter((c) => !OMIT.has(c.n) && !taken.has(c.n))
@@ -717,6 +740,9 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 		el('technomancer', doc.technomancer),
 		el('ai', doc.ai),
 		el('critter', doc.critter),
+		// Character.Load reads the Prototype Transhuman allowance from here, not from the
+		// quality's improvement; without it every prototype bioware costs Essence again.
+		el('prototypetranshuman', prototypeTranshumanAllowance(opts.improvements)),
 		el('physicalcmfilled', doc.condition.physical),
 		el('stuncmfilled', doc.condition.stun),
 		el('streetcred', doc.streetCred),
