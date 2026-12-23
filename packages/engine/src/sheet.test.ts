@@ -194,7 +194,9 @@ describe.skipIf(!haveCharacters)('buildSheet with the Chummer data', () => {
 			spirits: [{ id: 'sp1', name: 'Spirit of Air', force: 4, services: 2 }],
 			knowledgeSkills: [
 				{ id: 'k1', name: 'English', type: 'Language', native: true },
-				{ id: 'k2', name: 'Magical Theory', type: 'Academic', base: 3 }
+				{ id: 'k2', name: 'Magical Theory', type: 'Academic', base: 3 },
+				{ id: 'k3', name: 'Parazoology', type: 'Academic' },
+				{ id: 'k4', name: 'Spanish', type: 'Language' }
 			]
 		});
 		const mag = s.specialAttributes.find((a) => a.abbrev === 'MAG')!;
@@ -212,6 +214,10 @@ describe.skipIf(!haveCharacters)('buildSheet with the Chummer data', () => {
 			attribute: 'LOG',
 			pool: 8
 		});
+		// Only languages default (KnowledgeSkill.Type), at -1.
+		expect(s.knowledgeSkills.find((k) => k.name === 'Parazoology')?.pool).toBe(0);
+		const int = s.attributes.find((a) => a.abbrev === 'INT')!.totalValue;
+		expect(s.knowledgeSkills.find((k) => k.name === 'Spanish')?.pool).toBe(int - 1);
 	});
 
 	it('applies spell dice pool, damage and drain improvements (Spell.RelevantImprovements)', () => {

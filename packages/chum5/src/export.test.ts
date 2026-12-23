@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { compileRuleset } from '@chummer/data';
+import { compileRuleset, textOf } from '@chummer/data';
 import {
 	allGear as allGearOf,
 	applyCommand,
 	collectImprovements,
+	newCharacter,
 	type Character
 } from '@chummer/engine';
 import { randomCharacter } from '@chummer/engine/testing';
@@ -161,12 +162,49 @@ describe.skipIf(!have)('exportChum5', () => {
 				for (const g of allGearOf(again.character)) if (fresh.has(g.id)) delete g.matrixAttributes;
 				const want = normalise(doc);
 				const got = normalise(again.character);
-				// The export names the setting the engine built with, by id.
+				// The export names the setting the engine built with, by id, and the Essence a new
+				// magician or technomancer starts losing MAG or RES from (see the next test).
 				want.settings = got.settings;
+				want.essenceAtSpecialStart ??= got.essenceAtSpecialStart;
 				expect(got, `seed ${seed}`).toEqual(want);
 			}),
 			{ numRuns: Number(process.env.PROPERTY_RUNS ?? 20) }
 		);
+	});
+
+	it('writes the Essence a new magician starts losing MAG from, as Chummer sets it', () => {
+		let m = 0;
+		const newId = () => `10000000-0000-4000-8000-${String(++m).padStart(12, '0')}`;
+		const exported = (doc: Character) =>
+			exportChum5(doc, {
+				rules: rules!,
+				improvements: collectImprovements(doc, rules!).improvements,
+				karma: 0,
+				nuyen: 0,
+				newId
+			});
+		const doc = newCharacter({
+			buildMethod: 'Karma',
+			metatype: { sourceId: '', name: 'Human', category: 'Metahuman' },
+			magEnabled: true
+		});
+		// Without it Chummer skips Essence loss altogether (RefreshEssenceLossImprovements).
+		expect(exported(doc)).toContain('<essenceatspecialstart>6</essenceatspecialstart>');
+		expect(exported({ ...doc, essenceAtSpecialStart: 5.5 })).toContain(
+			'<essenceatspecialstart>5.5</essenceatspecialstart>'
+		);
+		expect(exported({ ...doc, magEnabled: false })).toContain('<essenceatspecialstart />');
+	});
+
+	it('writes the karma the metatype cost, which Chummer loads and never works out again', () => {
+		const ork = newCharacter({
+			buildMethod: 'Karma',
+			metatype: { sourceId: '', name: 'Ork', category: 'Metahuman' }
+		});
+		const karma = Number(textOf(rules!.find('metatype', '', 'Ork')?.node, 'karma'));
+		expect(karma).toBeGreaterThan(0);
+		const xml = exportChum5(ork, { rules: rules!, improvements: [], karma: 0, nuyen: 0 });
+		expect(xml).toContain(`<metatypebp>${karma}</metatypebp>`);
 	});
 
 	it('keeps which item added a quality, so it goes with the item', () => {

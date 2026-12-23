@@ -141,6 +141,9 @@ describe.skipIf(!haveCharacters)('item costs', () => {
 		const armCost = Number(textOf(rules.find('cyberware', '', 'Synthetic Full Arm')?.node, 'cost'));
 		// Customized Agility starts at the limb's minimum AGI (3) + 1: ratings 4 and 5 are bought.
 		expect(wareTotalCost(arm, ctx)).toBeCloseTo((armCost + 2 * 5000) * used);
+		// Rated up to {AGIMaximum}: with a maximum of 4 only rating 4 is paid (Cyberware.GetRating).
+		const capped = wareTotalCost(arm, { rules, attributeMaximum: () => 4 });
+		expect(capped).toBeCloseTo((armCost + 5000) * used);
 		const genetech = cyberware.parse({
 			id: 'g',
 			sourceId: '',
@@ -175,6 +178,14 @@ describe.skipIf(!haveCharacters)('item costs', () => {
 		const engine = (body === 0 ? 500 : 0) + (body || 0.5) * 1000;
 		expect(vehicleModOwnCost(v.mods[0]!, v, ctx)).toBe(engine);
 		expect(vehicleTotalCost(v, ctx)).toBe(cost('vehicle', 'Dodge Scoot (Scooter)') + engine);
+		// Off-Road Suspension costs Vehicle Cost * 0.25 (Vehicle.ProcessAttributesInXPath).
+		const offRoad = vehicle.parse({
+			...v,
+			mods: [{ id: 'o', sourceId: '', name: 'Off-Road Suspension' }]
+		});
+		expect(vehicleModOwnCost(offRoad.mods[0]!, offRoad, ctx)).toBe(
+			cost('vehicle', 'Dodge Scoot (Scooter)') * 0.25
+		);
 		const dealer = improvement({
 			type: 'DealerConnection',
 			source: 'Quality',

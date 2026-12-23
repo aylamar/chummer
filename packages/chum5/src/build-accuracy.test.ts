@@ -37,8 +37,7 @@ const KNOWN: Record<string, string> = {
 		'A specialization on a knowledge skill bought only with karma: current Chummer forces it to karma (Skill.ForcedBuyWithKarma), the save paid it with a point.',
 	'Mittens Chargen.chum5':
 		'Seven specializations on skills bought only with karma: current Chummer forces them to karma (Skill.ForcedBuyWithKarma), the save paid them with skill points.',
-	'Ghile Mear.chum5':
-		'Not fully traced. Reakt costs 73,000 in the pinned data and 75,000 in the save, and Chummer keeps the saved <cost> of an item (Cyberware.Load), but that would leave Chummer 2,000 less, not 3,000 more; every other item costs what the save implies. The Chummer oracle will settle it.',
+	'Ghile Mear.chum5': 'Karma left not traced. Not among the characters the Chummer oracle loads.',
 	'Davis Jones.chum5': 'Saved by Chummer 5.183, the oldest sample; not traced further.'
 };
 
@@ -101,7 +100,9 @@ describe.skipIf(!have)('creation totals of the sample characters', () => {
 			'"default.xml" is swapped for the closest built-in setting. The saved totals come from the',
 			'Chummer version that saved each file, so characters saved by older versions against older',
 			'data can differ where the rules or the data have changed since. Differences traced to such',
-			'a cause are marked "known".',
+			'a cause are marked "known". For how the engine compares with the pinned Chummer itself,',
+			'which loads a smaller set of characters and reports karma spent by category and nuyen left,',
+			'see `oracle-accuracy.md`.',
 			'',
 			`**${matched} of ${total} values match (${pct.toFixed(1)}%).**`,
 			'',

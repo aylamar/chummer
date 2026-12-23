@@ -524,8 +524,14 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	let attributeKarma = 0;
 	for (const a of allAttrs) {
 		const c = choice(a.abbrev);
-		const from = a.totalBase;
-		attributeKarma += attributeKarmaCost(a.abbrev, from, c.karma, k, list, o);
+		// Port of Attribute.Core.cs: DoBaseFix, which Character.Load runs on every attribute of a
+		// character in creation: levels above the maximum (after Essence loss, say) are dropped,
+		// base first while the base alone is over it, then karma.
+		let from = a.totalBase;
+		for (let base = c.base; a.totalMaximum - from < 0 && base > 0; base--)
+			from = Math.max(from - 1, a.totalMinimum);
+		const karma = Math.min(c.karma, Math.max(a.totalMaximum - from, 0));
+		attributeKarma += attributeKarmaCost(a.abbrev, from, karma, k, list, o);
 		if (a.value > a.totalMaximum) problems.push(`${a.abbrev} is above its maximum.`);
 	}
 	spend('Attributes', attributeKarma);
@@ -1030,10 +1036,13 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	const attributeTotal = (abbrev: string) =>
 		[...sheet.attributes, ...sheet.specialAttributes].find((a) => a.abbrev === abbrev)
 			?.totalValue ?? 0;
+	const attributeMaximum = (abbrev: string) =>
+		sheet.attributes.find((a) => a.abbrev === abbrev)?.totalMaximum ?? 0;
 	const nuyen = nuyenOfItems(doc, rules, {
 		...(stolenAllowance ? { stolen: 'exclude' as const } : {}),
 		improvements: ctx.improvements,
 		attributeTotal,
+		attributeMaximum,
 		onRecord: checkAvail,
 		onGrade: (w) => {
 			if (settings.bannedGrades.includes(w.grade))
@@ -1150,12 +1159,15 @@ export function nuyenOfItems(
 		stolen?: 'only' | 'exclude';
 		/** Attribute totals for costs that name an attribute. */
 		attributeTotal?: (abbrev: string) => number;
+		/** Attribute maximums for ratings capped by one ({AGIMaximum}). */
+		attributeMaximum?: (abbrev: string) => number;
 	} = {}
 ): number {
 	const ctx: ItemCostContext = {
 		rules,
 		improvements: hooks.improvements,
-		attributeTotal: hooks.attributeTotal
+		attributeTotal: hooks.attributeTotal,
+		attributeMaximum: hooks.attributeMaximum
 	};
 	const stolen = hooks.stolen;
 	// Availability and grade checks walk every item, whether or not it is paid for here.

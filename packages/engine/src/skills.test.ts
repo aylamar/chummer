@@ -127,6 +127,13 @@ describe('computeSkill', () => {
 		expect(
 			computeSkill({ ...pistols, knowledge: true }, ctx([], { created: true })).ratingMaximum
 		).toBe(12);
+		// A knowledge skill left without a name gets no free levels (Skill.FreeBase, FreeKarma).
+		const free = [
+			imp('SkillBase', 'Pistols', { value: 2 }),
+			imp('SkillLevel', 'Arcana', { value: 1 })
+		];
+		const blank = { ...pistols, name: '', knowledge: true, allowDefault: false };
+		expect(computeSkill(blank, ctx(free))).toMatchObject({ base: 0, karma: 0, pool: 0 });
 	});
 
 	it('takes hardwires and activesofts', () => {

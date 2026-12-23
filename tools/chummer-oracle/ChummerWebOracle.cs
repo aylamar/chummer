@@ -213,7 +213,12 @@ namespace Chummer.Tests
             Safe(w, "totalstartingnuyen", () => Num(c.TotalStartingNuyen));
             Safe(w, "contactpoints", () => Num(c.ContactPoints));
             if (!c.Created)
+            {
                 Safe(w, "nuyenleft", () => Num(c.CalculateNuyenCreateMode().Item1));
+                // Karma CharacterCreate.CalculateBPandRefreshBPDisplays spends on these.
+                Safe(w, "metatypebp", () => Num(c.MetatypeBP));
+                Safe(w, "nuyenbp", () => Num(c.NuyenBP));
+            }
             w.WriteEndElement();
 
             w.WriteEndElement();

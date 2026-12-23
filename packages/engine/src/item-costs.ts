@@ -22,6 +22,8 @@ export interface ItemCostContext {
 	improvements?: readonly Improvement[];
 	/** Attribute totals for {STR} and the like in a cost. Unknown attributes count 0. */
 	attributeTotal?: (abbrev: string) => number;
+	/** Attribute maximums for {STRMaximum} and the like (TotalMaximum). */
+	attributeMaximum?: (abbrev: string) => number;
 }
 
 type Item = { name: string; sourceId?: string; snapshot?: unknown; cost?: string };
@@ -38,7 +40,8 @@ export function itemRecord(rules: RulesIndex, kind: ItemKind, it: Item): XmlNode
  */
 export function costText(rules: RulesIndex, kind: ItemKind, it: Item): string {
 	const text = textOf(itemRecord(rules, kind, it), 'cost') ?? '';
-	if (!text.startsWith('Variable(')) return text;
+	// An imported item keeps the price Chummer saved (each item's Load reads <cost>).
+	if (!text.startsWith('Variable(')) return it.cost ?? text;
 	const saved = it.cost ?? textOf(it.snapshot as XmlNodeJson | undefined, 'cost');
 	if (saved && !saved.startsWith('Variable(') && Number.isFinite(Number(saved))) return saved;
 	return text.replace(/^Variable\((\d+(?:\.\d+)?)-[^)]*\)$/, '$1');
@@ -158,18 +161,23 @@ export function wareOwnCostPreMultipliers(
 			),
 		STRMinimum: () => limbMin('minstrength'),
 		AGIMinimum: () => limbMin('minagility'),
-		MinRating: () =>
-			evaluateCost(
-				textOf(node, 'minrating'),
-				w.rating,
-				{
-					STRMinimum: () => limbMin('minstrength'),
-					AGIMinimum: () => limbMin('minagility')
-				},
-				ctx
-			)
+		MinRating: () => bound('minrating')
 	};
-	return evaluateCost(text, w.rating, tokens, ctx);
+	// Port of Cyberware.GetRating: the rating is kept between MinRating and MaxRating, so a
+	// customized limb attribute saved above the character's maximum ({AGIMaximum}) costs as the
+	// maximum.
+	const bounds: Tokens = {
+		STRMinimum: () => limbMin('minstrength'),
+		AGIMinimum: () => limbMin('minagility'),
+		STRMaximum: () => ctx.attributeMaximum?.('STR') ?? 0,
+		AGIMaximum: () => ctx.attributeMaximum?.('AGI') ?? 0
+	};
+	const bound = (key: string) =>
+		Math.trunc(evaluateCost(textOf(node, key)?.replace(/[{}]/g, ''), w.rating, bounds, ctx));
+	let rating = w.rating;
+	if (ctx.attributeMaximum && /\{(STR|AGI)Maximum\}/.test(textOf(node, 'rating') ?? ''))
+		rating = Math.max(Math.min(rating, bound('rating')), bound('minrating'));
+	return evaluateCost(text, rating, tokens, ctx);
 }
 
 /** Port of Cyberware.cs: the Category == "Cyberlimb" || IsLimb test (a <limbslot> item). */
@@ -361,7 +369,15 @@ function vehicleTokens(v: Vehicle, ctx: ItemCostContext, exclude?: VehicleMod) {
 /** Port of VehicleMod.cs: OwnCost. */
 export function vehicleModOwnCost(m: VehicleMod, v: Vehicle, ctx: ItemCostContext): number {
 	if (m.includedInParent) return 0;
-	const tokens = vehicleTokens(v, ctx, m);
+	// Port of Vehicle.ProcessAttributesInXPath: Vehicle Cost, Parent Cost and Cost are the
+	// vehicle's OwnCost (Off-Road Suspension costs a quarter of it).
+	const own = () => vehicleOwnCost(v, ctx);
+	const tokens = {
+		...vehicleTokens(v, ctx, m),
+		'Vehicle Cost': own,
+		'Parent Cost': own,
+		Cost: own
+	};
 	return evaluateCost(costText(ctx.rules, 'vehicleMod', m), m.rating, tokens, ctx) * discount(m);
 }
 

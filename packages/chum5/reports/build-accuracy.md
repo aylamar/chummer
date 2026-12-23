@@ -6,9 +6,11 @@ the values Chummer saved. The settings are picked as Chummer picks them on load:
 "default.xml" is swapped for the closest built-in setting. The saved totals come from the
 Chummer version that saved each file, so characters saved by older versions against older
 data can differ where the rules or the data have changed since. Differences traced to such
-a cause are marked "known".
+a cause are marked "known". For how the engine compares with the pinned Chummer itself,
+which loads a smaller set of characters and reports karma spent by category and nuyen left,
+see `oracle-accuracy.md`.
 
-**22 of 54 values match (40.7%).**
+**25 of 54 values match (46.3%).**
 
 ## Apex Predator.chum5
 
@@ -18,12 +20,11 @@ a cause are marked "known".
 
 ## BLUE.chum5
 
-- nuyen left: engine -11243.67, Chummer 756.333333333333
+- nuyen left: engine -243.67, Chummer 756.333333333333
 
 ## Barrett.chum5
 
 - karma left: engine 56, Chummer 3 (Positive qualities 25, Negative qualities -78, Martial arts 12, Nuyen 10)
-- nuyen left: engine 117.50, Chummer 617.5
 - known: Negative qualities give 78 karma against a limit of 25. Current Chummer counts them all (Character.NegativeQualityKarma); the save counted 25.
 
 ## Bastion.chum5
@@ -34,7 +35,6 @@ a cause are marked "known".
 ## Blindfire.chum5
 
 - karma left: engine 18, Chummer 3 (Attributes 20, Positive qualities 25, Negative qualities -40, Nuyen 2)
-- nuyen left: engine -1200.00, Chummer 300
 
 ## Davis Jones.chum5
 
@@ -48,7 +48,7 @@ a cause are marked "known".
 ## Gangerbean.chum5
 
 - karma left: engine 3, Chummer 2 (Attributes 15, Positive qualities 25, Negative qualities -26, Foci 8)
-- nuyen left: engine -2710.00, Chummer 20
+- nuyen left: engine -460.00, Chummer 20
 
 ## Gentle Earthquake.chum5
 
@@ -57,8 +57,7 @@ a cause are marked "known".
 ## Ghile Mear.chum5
 
 - karma left: engine -7, Chummer 0 (Active skills 2, Specializations 7, Positive qualities 25, Negative qualities -25, Martial arts 17, Nuyen 6)
-- nuyen left: engine 10780.00, Chummer 13780
-- known: Not fully traced. Reakt costs 73,000 in the pinned data and 75,000 in the save, and Chummer keeps the saved <cost> of an item (Cyberware.Load), but that would leave Chummer 2,000 less, not 3,000 more; every other item costs what the save implies. The Chummer oracle will settle it.
+- known: Karma left not traced. Not among the characters the Chummer oracle loads.
 
 ## Harmony.chum5
 
@@ -67,12 +66,12 @@ a cause are marked "known".
 ## Mittens Chargen.chum5
 
 - karma left: engine -49, Chummer 0 (Metatype 5, Active skills 16, Specializations 49, Positive qualities 24, Negative qualities -25, Nuyen 5)
-- nuyen left: engine -18710.00, Chummer 2130
+- nuyen left: engine -13710.00, Chummer 2130
 - known: Seven specializations on skills bought only with karma: current Chummer forces them to karma (Skill.ForcedBuyWithKarma), the save paid them with skill points.
 
 ## Monomax (approved) 3.chum5
 
-- nuyen left: engine -542.00, Chummer 64
+- nuyen left: engine -42.00, Chummer 64
 
 ## Munin.chum5
 

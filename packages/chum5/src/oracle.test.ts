@@ -9,7 +9,17 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { compileRuleset, toNodeJson, type XmlNodeJson } from '@chummer/data';
-import { buildSheet, checkBuild, collectImprovements, type Character } from '@chummer/engine';
+import {
+	armorTotalCost,
+	buildSheet,
+	checkBuild,
+	collectImprovements,
+	gearTotalCost,
+	vehicleTotalCost,
+	wareTotalCost,
+	weaponTotalCost,
+	type Character
+} from '@chummer/engine';
 import { randomCharacter } from '@chummer/engine/testing';
 import { parseXml, rootOf } from '@chummer/xml';
 import { describe, expect, it } from 'vitest';
@@ -232,6 +242,35 @@ function compareCharacter(
 		);
 	}
 
+	// Item costs (each top-level item's TotalCost), by id.
+	const costCtx = {
+		rules,
+		improvements,
+		attributeTotal: (a: string) => attrs.get(a)?.totalValue ?? 0,
+		attributeMaximum: (a: string) => attrs.get(a)?.totalMaximum ?? 0
+	};
+	const costs = new Map<string, () => number>([
+		...character.gear.map((g) => [g.id, () => gearTotalCost(g, costCtx)] as const),
+		...character.cyberware.map((w) => [w.id, () => wareTotalCost(w, costCtx)] as const),
+		...character.weapons.map((w) => [w.id, () => weaponTotalCost(w, costCtx)] as const),
+		...character.armor.map((a) => [a.id, () => armorTotalCost(a, costCtx)] as const),
+		...character.vehicles.map((v) => [v.id, () => vehicleTotalCost(v, costCtx)] as const)
+	]);
+	for (const c of kids(child(oracle, 'costs'), 'item')) {
+		const mine = costs.get(text(c, 'guid') ?? '');
+		if (!mine) continue;
+		const value = mine();
+		const want = num(text(c, 'totalcost'));
+		t.add(
+			'item cost',
+			file,
+			text(c, 'name') ?? '',
+			+value.toFixed(2),
+			want,
+			near(value, want, 0.5)
+		);
+	}
+
 	// Creation totals.
 	if (text(oracle, 'created') === 'False') {
 		const check = checkBuild(character, { rules, improvements, sheet });
@@ -246,6 +285,17 @@ function compareCharacter(
 			0
 		);
 		t.add('karma', file, 'attributes', spent.get('Attributes') ?? 0, attrKarma);
+		// Dumps from before these were added have neither.
+		const totals = child(oracle, 'totals');
+		for (const [tag, label] of [
+			['metatypebp', 'Metatype'],
+			['nuyenbp', 'Nuyen']
+		] as const) {
+			const want = text(totals, tag);
+			const mine = spent.get(label) ?? 0;
+			if (want !== undefined)
+				t.add('karma', file, label.toLowerCase(), mine, want, near(mine, num(want), 0.5));
+		}
 		// Chummer counts specializations in each skill's karma cost.
 		t.add(
 			'karma',
