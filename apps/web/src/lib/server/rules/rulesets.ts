@@ -3,13 +3,41 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { asc, eq } from 'drizzle-orm';
-import { BUNDLE_FORMAT, compileRuleset, type CompileReport, type RulesBundle } from '@chummer/data';
+import {
+	BUNDLE_FORMAT,
+	compileRuleset,
+	parseSettingsFile,
+	type CompileReport as BaseReport,
+	type RulesBundle,
+	type SettingsFile,
+	type SettingsFileInput
+} from '@chummer/data';
+import { ignoredSettings, STANDARD_SETTING_ID, type IgnoredSetting } from '@chummer/engine';
 import * as schema from '../db/schema.ts';
 import type { AppDb } from '../users.ts';
 import { getPack } from './packs.ts';
 import type { PackStorage } from './storage.ts';
 
 export type Ruleset = typeof schema.rulesets.$inferSelect;
+
+export interface CompileReport extends BaseReport {
+	/** Options changed in the ruleset's settings file that the app does not apply yet. */
+	ignoredSettings?: IgnoredSetting[];
+}
+
+/** The settings file a ruleset was imported from, kept as uploaded in its options. */
+export function settingsFileOf(r: Pick<Ruleset, 'options'>): SettingsFileInput | undefined {
+	const f = r.options.settingsFile as Partial<SettingsFileInput> | undefined;
+	return typeof f?.fileName === 'string' && typeof f.xml === 'string'
+		? { fileName: f.fileName, xml: f.xml }
+		: undefined;
+}
+
+/** The parsed settings file of a ruleset, if it has one. */
+export function rulesetSettings(r: Pick<Ruleset, 'options'>): SettingsFile | undefined {
+	const file = settingsFileOf(r);
+	return file && parseSettingsFile(file);
+}
 
 export const BUILD_METHODS = ['Priority', 'SumtoTen', 'Karma', 'LifeModule'] as const;
 export type BuildMethod = (typeof BUILD_METHODS)[number];
@@ -22,6 +50,8 @@ export interface RulesetInput {
 	enabledBooks?: string[];
 	defaultBuildMethod?: BuildMethod;
 	isDefault?: boolean;
+	/** A Chummer settings file. Null removes it; leaving it out keeps what the ruleset has. */
+	settingsFile?: SettingsFileInput | null;
 }
 
 async function validate(db: AppDb, input: RulesetInput): Promise<void> {
@@ -34,6 +64,7 @@ async function validate(db: AppDb, input: RulesetInput): Promise<void> {
 	}
 	if (input.defaultBuildMethod && !BUILD_METHODS.includes(input.defaultBuildMethod))
 		throw new Error('Unknown build method.');
+	if (input.settingsFile) parseSettingsFile(input.settingsFile);
 }
 
 async function clearOtherDefaults(db: AppDb, keepId: string) {
@@ -58,6 +89,7 @@ export async function createRuleset(db: AppDb, input: RulesetInput): Promise<Rul
 			basePackId: input.basePackId,
 			customPackIds: input.customPackIds ?? [],
 			enabledBooks: input.enabledBooks ?? [],
+			options: input.settingsFile ? { settingsFile: input.settingsFile } : {},
 			defaultBuildMethod: input.defaultBuildMethod ?? 'Priority',
 			// The first ruleset becomes the default.
 			isDefault: input.isDefault ?? existing.length === 0
@@ -69,6 +101,12 @@ export async function createRuleset(db: AppDb, input: RulesetInput): Promise<Rul
 
 export async function updateRuleset(db: AppDb, id: string, input: RulesetInput): Promise<Ruleset> {
 	await validate(db, input);
+	let options: Record<string, unknown> | undefined;
+	if (input.settingsFile !== undefined) {
+		options = { ...(await getRuleset(db, id))?.options };
+		if (input.settingsFile) options.settingsFile = input.settingsFile;
+		else delete options.settingsFile;
+	}
 	const [row] = await db
 		.update(schema.rulesets)
 		.set({
@@ -79,6 +117,7 @@ export async function updateRuleset(db: AppDb, id: string, input: RulesetInput):
 			enabledBooks: input.enabledBooks ?? [],
 			defaultBuildMethod: input.defaultBuildMethod ?? 'Priority',
 			...(input.isDefault !== undefined ? { isDefault: input.isDefault } : {}),
+			...(options ? { options } : {}),
 			compiledHash: null,
 			updatedAt: new Date()
 		})
@@ -121,7 +160,9 @@ async function compileKey(db: AppDb, r: Ruleset): Promise<string> {
 				format: BUNDLE_FORMAT,
 				engine: 1,
 				packs: hashes,
-				books: [...r.enabledBooks].sort()
+				books: [...r.enabledBooks].sort(),
+				// Left out when there is none, so other rulesets keep their cached bundles.
+				settings: settingsFileOf(r)
 			})
 		)
 		.digest('hex')
@@ -168,7 +209,16 @@ export async function compileRulesetById(
 		const p = await getPack(db, packId);
 		packs.push({ name: p?.name ?? packId, files: await storage.read(packId) });
 	}
-	const { bundle, report } = compileRuleset({ base, packs, enabledBooks: r.enabledBooks });
+	const settingsFile = settingsFileOf(r);
+	const compiled = compileRuleset({ base, packs, enabledBooks: r.enabledBooks, settingsFile });
+	const { bundle } = compiled;
+	const report: CompileReport = compiled.report;
+	if (settingsFile) {
+		const records = bundle.files['settings.xml']?.settings ?? [];
+		const standard = records.find((s) => s.id === STANDARD_SETTING_ID);
+		const own = parseSettingsFile(settingsFile).record;
+		if (standard) report.ignoredSettings = ignoredSettings(own, standard);
+	}
 	const json = Buffer.from(JSON.stringify(bundle));
 	const gz = gzipSync(json, { level: 9 });
 	await db

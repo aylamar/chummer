@@ -57,7 +57,8 @@ function candidate(record: DataRecord): Candidate {
 	return {
 		record,
 		buildMethod: text(n, 'buildmethod') ?? 'Priority',
-		builtIn: true,
+		// Imported settings files are keyed by file name, built-in settings by guid.
+		builtIn: !/\.xml$/i.test(record.id),
 		buildKarma: num(n, 'buildpoints', 25),
 		nuyenMaximumBP: num(n, 'nuyenmaxbp', 10),
 		books: list(n, 'books', 'book')
@@ -140,16 +141,16 @@ export function settingsMatchScore(saved: SavedSettings, option: Candidate): num
  *
  * CHUMMER: Chummer also accepts a setting whose GetEquatableHashCode equals <settingshashcode>;
  * that hash covers every option and is not ported, so such saves go through the match score.
- * Only the built-in settings from settings.xml are candidates; Chummer also offers the user's own
- * settings files.
+ * The candidates are the built-in settings and the ruleset's imported settings file; Chummer offers
+ * every file in its settings folder.
  */
 export function resolveSettings(
 	saved: SavedSettings,
 	records: readonly DataRecord[]
 ): { record: DataRecord; replaced: boolean } | undefined {
 	if (!records.length) return undefined;
-	const key = saved.key.replace(/\.xml$/i, '').toLowerCase();
-	const known = records.find((r) => r.id.toLowerCase() === key);
+	const byId = (key: string) => records.find((r) => r.id.toLowerCase() === key.toLowerCase());
+	const known = byId(saved.key) ?? byId(saved.key.replace(/\.xml$/i, ''));
 	const savedMethod = saved.buildMethod || (known ? candidate(known).buildMethod : 'Priority');
 	const s = { ...saved, buildMethod: savedMethod };
 	if (known && (s.created || candidate(known).buildMethod === savedMethod))

@@ -10,6 +10,11 @@
 		LifeModule: 'Life modules'
 	};
 	const defaultRuleset = () => (data.rulesets.find((r) => r.isDefault) ?? data.rulesets[0])?.id;
+	let rulesetId = $state(defaultRuleset());
+	/** Follows the ruleset until the player picks another. */
+	let buildMethod = $derived(
+		data.rulesets.find((r) => r.id === rulesetId)?.buildMethod ?? data.buildMethods[0]
+	);
 </script>
 
 <svelte:head><title>New character · Chummer Web</title></svelte:head>
@@ -27,16 +32,16 @@
 				<select
 					name="rulesetId"
 					class="block h-10 w-full rounded-md border bg-background px-3 text-sm"
-					value={defaultRuleset()}
+					bind:value={rulesetId}
 				>
 					{#each data.rulesets as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
 				</select>
 			</label>
 			<fieldset class="space-y-2">
 				<legend class="text-sm font-medium">Build method</legend>
-				{#each data.buildMethods as m, i (m)}
+				{#each data.buildMethods as m (m)}
 					<label class="flex items-center gap-2 text-sm">
-						<input type="radio" name="buildMethod" value={m} checked={i === 0} />
+						<input type="radio" name="buildMethod" value={m} bind:group={buildMethod} />
 						{LABELS[m] ?? m}
 					</label>
 				{/each}

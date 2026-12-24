@@ -243,12 +243,13 @@ export function importChum5(input: Uint8Array | string, opts: ImportOptions = {}
 		};
 
 	// Settings: Chummer swaps a setting it cannot find (such as the old "default.xml") for the
-	// closest built-in one.
+	// closest one it has.
 	const settingsRecords = rules?.bundle.files['settings.xml']?.settings ?? [];
 	const resolved = resolveSettings(savedSettings(root), settingsRecords);
 	if (resolved?.replaced) {
+		const builtIn = !/\.xml$/i.test(resolved.record.id);
 		upgrades.changes.push(
-			`Settings "${character.settings}" replaced with "${resolved.record.name.trim()}", the closest built-in setting`
+			`Settings "${character.settings}" replaced with "${resolved.record.name.trim()}", the closest ${builtIn ? 'built-in setting' : 'setting in this ruleset'}`
 		);
 		character = { ...character, settings: resolved.record.id };
 	}

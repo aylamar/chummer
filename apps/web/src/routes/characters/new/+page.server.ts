@@ -11,7 +11,12 @@ export const load: PageServerLoad = async ({ locals }) => {
 	requireUser(locals.user);
 	const rulesets = await listRulesets(db);
 	return {
-		rulesets: rulesets.map((r) => ({ id: r.id, name: r.name, isDefault: r.isDefault })),
+		rulesets: rulesets.map((r) => ({
+			id: r.id,
+			name: r.name,
+			isDefault: r.isDefault,
+			buildMethod: r.defaultBuildMethod
+		})),
 		buildMethods: [...BUILD_METHODS]
 	};
 };

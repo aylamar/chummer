@@ -14,6 +14,7 @@ import {
 	type XDocument
 } from '@chummer/xml';
 import { toNodeJson, type XmlNodeJson } from './node.ts';
+import { parseSettingsFile, type SettingsFileInput } from './settings-file.ts';
 
 export const BUNDLE_FORMAT = 1;
 
@@ -78,6 +79,8 @@ export interface CompileInput {
 	/** Custom data packs, applied in order. */
 	packs?: PackInput[];
 	enabledBooks?: string[];
+	/** A settings file from Chummer's settings folder, added to the settings.xml records. */
+	settingsFile?: SettingsFileInput;
 }
 
 const baseName = (path: string) => path.split(/[\\/]/).pop() ?? path;
@@ -207,6 +210,11 @@ export function compileRuleset(input: CompileInput): {
 				seen.add(r.id);
 			}
 		}
+	}
+
+	if (input.settingsFile) {
+		const { record } = parseSettingsFile(input.settingsFile);
+		((bundle.files['settings.xml'] ??= {}).settings ??= []).push(record);
 	}
 
 	bundle.books = (bundle.files['books.xml']?.books ?? []).map((r) => ({
