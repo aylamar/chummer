@@ -138,10 +138,10 @@
 				<table class="w-full text-sm">
 					<thead class="border-b text-left text-xs text-muted-foreground">
 						<tr>
-							<th class="py-1.5 pr-2 font-medium">Date</th>
+							<th class="hidden py-1.5 pr-2 font-medium sm:table-cell">Date</th>
 							<th class="py-1.5 pr-2 font-medium">Reason</th>
 							<th class="py-1.5 pr-2 text-right font-medium">Amount</th>
-							<th class="hidden py-1.5 pr-2 text-right font-medium sm:table-cell">Left</th>
+							<th class="py-1.5 pr-2 text-right font-medium">Left</th>
 							<th class="py-1.5"><span class="sr-only">Actions</span></th>
 						</tr>
 					</thead>
@@ -149,11 +149,15 @@
 						{#each rows as e (e.index)}
 							{@const what = e.reason || (e.amount > 0 ? 'Gain' : 'Spend')}
 							<tr>
-								<td class="py-1.5 pr-2 text-xs whitespace-nowrap text-muted-foreground">
+								<td
+									class="hidden py-1.5 pr-2 text-xs whitespace-nowrap text-muted-foreground sm:table-cell"
+								>
 									{when(e.date)}
 								</td>
 								<td class="py-1.5 pr-2 [overflow-wrap:anywhere]">
 									{what}{e.refund ? ' (Refund)' : ''}
+									<!-- Phones have no room for a date column. -->
+									<span class="block text-xs text-muted-foreground sm:hidden">{when(e.date)}</span>
 								</td>
 								<td
 									class={[
@@ -165,7 +169,7 @@
 									{signed(k, e.amount)}
 								</td>
 								<td
-									class="hidden py-1.5 pr-2 text-right whitespace-nowrap text-muted-foreground tabular-nums sm:table-cell"
+									class="py-1.5 pr-2 text-right whitespace-nowrap text-muted-foreground tabular-nums"
 								>
 									{format(k, e.balance)}
 								</td>

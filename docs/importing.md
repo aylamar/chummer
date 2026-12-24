@@ -9,7 +9,7 @@ Shadowrun 5th edition.
    data your characters use (see the [self-hosting guide](self-hosting.md)).
 2. Open **Characters**, choose one or more files, pick the ruleset, and choose **Import**.
 3. Each file gets a line in the results. Open a character to see its sheet, or its
-   **Import report**.
+   **Import report** under **Share and manage**.
 
 ## What is kept
 
@@ -33,6 +33,6 @@ expense log.
 
 ## Limits
 
-- Exporting back to `.chum5` is not supported yet.
+- To export back to `.chum5`, open **Share and manage** on the sheet and choose **Export .chum5**.
 - Shadowrun 4th and 6th edition files are not supported.
 - Chummer's print sheets are not available; use the sheet page or the browser's print.
