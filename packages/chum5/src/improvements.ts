@@ -146,3 +146,48 @@ export function engineImprovements(
 	}
 	return { improvements, warnings };
 }
+
+/** The lower-cased ids of every item in a character document, nested ones included. */
+export function itemIds(doc: unknown): Set<string> {
+	const ids = new Set<string>();
+	const walk = (v: unknown) => {
+		if (Array.isArray(v)) for (const x of v) walk(x);
+		else if (v && typeof v === 'object') {
+			const id = (v as { id?: unknown }).id;
+			if (typeof id === 'string') ids.add(id.toLowerCase());
+			for (const x of Object.values(v)) walk(x);
+		}
+	};
+	walk(doc);
+	return ids;
+}
+
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The improvements of an imported character, as Chummer has them: the saved improvements of items
+ * still owned, plus the engine's improvements of items added since the import (ids not in
+ * `imported`) and of the custom improvements. Without the import's ids, no item's improvements are
+ * added.
+ *
+ * CHUMMER: Character.Load reads the saved improvements and never creates an item's improvements
+ * again, so a file keeps what the Chummer that saved it created (SCSi, saved by 5.202, has no
+ * Hardwire improvements for its Active Hardwires, and Chummer gives those skills no rating).
+ */
+export function mergeImprovements(
+	saved: readonly Improvement[],
+	collected: readonly Improvement[],
+	doc: unknown,
+	imported: ReadonlySet<string>
+): Improvement[] {
+	const ids = itemIds(doc);
+	const added = (id: string) => imported.size > 0 && ids.has(id) && !imported.has(id);
+	// Custom improvements are the document's own choices, so the engine's copy always wins.
+	const custom = (i: Improvement) => i.custom || i.source === 'Custom';
+	return [
+		...saved.filter(
+			(i) => !custom(i) && (!GUID.test(i.sourceName) || ids.has(i.sourceName.toLowerCase()))
+		),
+		...collected.filter((i) => custom(i) || added(i.sourceName.toLowerCase()))
+	];
+}
