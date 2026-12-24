@@ -5,24 +5,10 @@
 <script lang="ts">
 	import type { Sheet } from '@chummer/engine';
 	import { cn } from '#lib/utils.ts';
+	import { ATTRIBUTE_NAMES } from '../attribute-names.ts';
 
 	let { sheet }: { sheet: Sheet } = $props();
 
-	const NAMES: Record<string, string> = {
-		BOD: 'Body',
-		AGI: 'Agility',
-		REA: 'Reaction',
-		STR: 'Strength',
-		CHA: 'Charisma',
-		INT: 'Intuition',
-		LOG: 'Logic',
-		WIL: 'Willpower',
-		EDG: 'Edge',
-		MAG: 'Magic',
-		MAGAdept: 'Magic (adept)',
-		RES: 'Resonance',
-		DEP: 'Depth'
-	};
 	type Tile = { abbrev: string; total: string; natural?: number; aug?: number; max?: number };
 	const all = $derived([...sheet.attributes, ...sheet.specialAttributes]);
 	const tile = (abbrev: string): Tile | undefined => {
@@ -65,10 +51,15 @@
 						)}
 					>
 						<dt class="text-[0.7rem] leading-tight text-muted-foreground">
-							<abbr title={NAMES[t.abbrev] ?? 'Essence'} class="font-semibold no-underline">
+							<abbr
+								title={ATTRIBUTE_NAMES[t.abbrev] ?? 'Essence'}
+								class="font-semibold no-underline"
+							>
 								{t.abbrev}
 							</abbr>
-							<span class="sr-only sm:not-sr-only"> · {NAMES[t.abbrev] ?? 'Essence'}</span>
+							<span class="sr-only sm:not-sr-only">
+								· {ATTRIBUTE_NAMES[t.abbrev] ?? 'Essence'}
+							</span>
 						</dt>
 						<dd class="text-2xl leading-tight font-bold tabular-nums">{t.total}</dd>
 						{#if t.aug}

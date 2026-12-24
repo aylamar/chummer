@@ -1,4 +1,6 @@
 - tabpanel "Gear":
+  - search:
+    - searchbox "Search gear"
   - heading "Weapons(7)" [level=3]
   - group: Goring Horns DV 9P · AP -1 · Reach 0 · Acc 9 0
   - group: Unarmed Attack DV 10P · AP - · Reach 0 · Acc 9 6
@@ -22,51 +24,31 @@
     - listitem: Muscle Toner R2 Used 0.5 ESS
     - listitem: /Muscle Augmentation R1 Used \d+\.\d+ ESS/
     - listitem: /Orthoskin R2 Used \d+\.\d+ ESS/
+  - heading "Matrix devices(2)" [level=3]
+  - list:
+    - listitem:
+      - paragraph: Renraku Sensei (active)
+      - paragraph: DR 3 · A 0 · S 0 · DP 3 · F 3 · Programs 0/3
+      - paragraph: /Matrix monitor 0\/\d+/
+    - listitem:
+      - paragraph: Meta Link
+      - paragraph: DR 1 · A 0 · S 0 · DP 1 · F 1 · Programs 0/1
+      - paragraph: Matrix monitor 0/9
   - heading /Gear\(\d+\)/ [level=3]
   - list:
-    - listitem: Fake SIN (Altair Drivas) R4
-    - listitem: Fake License (Bounty Hunter's License) R4
-    - listitem: Fake License (Restricted Augmentations License) R4
-    - listitem: Fake License (Weapon License) R4
-    - listitem: Renraku Sensei
-    - listitem: Commlink Functionality
-    - listitem: Music Player
-    - listitem: Micro Trid-Projector
-    - listitem: Touchscreen Display
-    - listitem: Camera, Micro
-    - listitem: RFID Tag Scanner
-    - listitem: GPS Guidance System
-    - listitem: Chip Player
-    - listitem: Credstick Reader
-    - listitem: Earbuds
-    - listitem: Shock- and Water-Resistant Case
-    - listitem: Meta Link
-    - listitem: Commlink Functionality
-    - listitem: Music Player
-    - listitem: Micro Trid-Projector
-    - listitem: Touchscreen Display
-    - listitem: Camera, Micro
-    - listitem: RFID Tag Scanner
-    - listitem: GPS Guidance System
-    - listitem: Chip Player
-    - listitem: Credstick Reader
-    - listitem: Earbuds
-    - listitem: Shock- and Water-Resistant Case
-    - listitem: Portable Chemical Injector, Thigh
-    - listitem: Biomonitor
-    - listitem: Kamikaze
-    - listitem: Betameth
-    - listitem: Neostigmine
-    - listitem: Ondanstron
-    - listitem: Guts
+    - listitem:
+      - group: Fake SIN (Altair Drivas) R4 Fake License (Bounty Hunter's License) R4, Fake License (Restricted Augmentations License) R4, Fake License (Weapon License) R4 (3)
+    - listitem:
+      - group: /Renraku Sensei Commlink Functionality, Meta Link \(\d+\)/
+    - listitem:
+      - group: Portable Chemical Injector, Thigh Biomonitor, Kamikaze, Betameth, Neostigmine, Ondanstron, Guts (6)
     - listitem: Long Haul ×2
     - listitem: Kamikaze ×3
     - listitem: Betameth ×3
     - listitem: Slap Patch, Stim Patch R6 ×2
     - listitem: Slap Patch, Antidote Patch R6
-    - listitem: Hard-Shell Briefcase R12
-    - listitem: "Minigrenade: Flash-Bang ×8"
-    - listitem: "Minigrenade: Fragmentation ×8"
+    - listitem:
+      - group: "Hard-Shell Briefcase R12 Minigrenade: Flash-Bang ×8, Minigrenade: Fragmentation ×8 (2)"
     - listitem: Trodes
   - heading "Lifestyles(1)" [level=3]
   - list:

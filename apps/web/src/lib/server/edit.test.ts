@@ -76,6 +76,18 @@ const fails = async (p: Promise<unknown>, status: number) => {
 };
 
 describe('creating and editing characters', () => {
+	it('lists a character by alias before and after an edit, as an import does', async () => {
+		const id = await createCharacter(t.db, alice, { name: 'x', rulesetId, buildMethod: 'Karma' });
+		await editCharacter(t.db, storage, alice, id, {
+			version: 1,
+			commands: [
+				{ type: 'setIdentity', field: 'name', value: 'Walter Haley' },
+				{ type: 'setIdentity', field: 'alias', value: 'Serpent' }
+			]
+		});
+		expect((await getCharacter(t.db, alice, id))!.name).toBe('Serpent');
+	});
+
 	it('creates, edits with commands and locks against stale versions', async () => {
 		await fails(
 			createCharacter(t.db, alice, { name: 'x', rulesetId: 'nope', buildMethod: 'Karma' }),

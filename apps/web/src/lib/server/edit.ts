@@ -253,7 +253,8 @@ export async function editCharacter(
 		ignored = build.problems;
 		build = null;
 	}
-	const name = doc.identity.name || doc.identity.alias || row.name;
+	// The same name an import gives it: Chummer lists characters by alias.
+	const name = doc.identity.alias.trim() || doc.identity.name.trim() || row.name;
 	const updated = await db
 		.update(schema.characters)
 		.set({

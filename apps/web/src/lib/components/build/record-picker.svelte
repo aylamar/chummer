@@ -3,6 +3,7 @@
 	chosen record; the caller decides what command to send.
 -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { Input, Sheet } from '#lib/components/ui/index.ts';
 	import type { PickedRecord } from './editor.svelte.ts';
 
@@ -13,6 +14,7 @@
 		kind,
 		category = undefined,
 		parentId = undefined,
+		options = undefined,
 		onpick
 	}: {
 		open?: boolean;
@@ -22,6 +24,8 @@
 		category?: string;
 		/** The item a child item goes into. */
 		parentId?: string;
+		/** Choices that apply to whatever is picked, such as a grade or a discount. */
+		options?: Snippet;
 		onpick: (r: PickedRecord) => void;
 	} = $props();
 
@@ -61,6 +65,7 @@
 <Sheet bind:open {title}>
 	<div class="space-y-3">
 		<Input bind:value={q} placeholder="Search" aria-label="Search {title}" autofocus />
+		{@render options?.()}
 		{#if loading && !results.length}<p class="text-sm text-muted-foreground">Loading…</p>{/if}
 		<ul class="divide-y" data-testid="picker-results">
 			{#each results as r (r.id || r.name)}

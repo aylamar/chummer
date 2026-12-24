@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
 	import { calendarWeeks } from '@chummer/engine';
-	import { Button, Input } from '#lib/components/ui/index.ts';
+	import { Button, DisclosureRow, Input } from '#lib/components/ui/index.ts';
 	import type { Editor } from '../build/editor.svelte.ts';
 
 	let { editor }: { editor: Editor } = $props();
@@ -14,6 +14,8 @@
 	let year = $state(2080);
 	let week = $state(1);
 	let moving = $state(false);
+	// The current week starts open; earlier ones show the first line of their notes.
+	let opened = $state<Record<string, boolean>>({});
 </script>
 
 <section class="space-y-3" data-testid="calendar" aria-labelledby="calendar-heading">
@@ -63,11 +65,15 @@
 			</Button>
 		</form>
 	{/if}
-	<ul class="space-y-2">
-		{#each weeks as w (w.id)}
-			<li class="space-y-1 rounded-lg border p-3 text-sm" data-testid="calendar-week">
-				<div class="flex items-center justify-between gap-2">
-					<span class="font-medium">{w.year}, week {w.week}</span>
+	<ul class="divide-y">
+		{#each weeks as w, i (w.id)}
+			<DisclosureRow
+				title="{w.year}, week {w.week}"
+				subtitle={w.notes.trim().split('\n')[0]}
+				data-testid="calendar-week"
+				bind:open={() => opened[w.id] ?? i === 0, (v) => (opened[w.id] = v)}
+			>
+				{#snippet actions()}
 					<Button
 						size="sm"
 						variant="ghost"
@@ -77,7 +83,7 @@
 					>
 						Remove
 					</Button>
-				</div>
+				{/snippet}
 				<textarea
 					aria-label="Notes for {w.year}, week {w.week}"
 					class="min-h-16 w-full rounded-md border bg-background px-3 py-2 text-sm"
@@ -85,7 +91,7 @@
 					onchange={(e) =>
 						void send({ type: 'updateCalendarWeek', id: w.id, notes: e.currentTarget.value })}
 				></textarea>
-			</li>
+			</DisclosureRow>
 		{/each}
 	</ul>
 </section>

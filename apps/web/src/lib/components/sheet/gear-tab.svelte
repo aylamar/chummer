@@ -1,9 +1,52 @@
 <script lang="ts">
+	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import type { Sheet, SheetGear, SheetWare, SheetWeapon } from '@chummer/engine';
+	import { FilterBar } from '#lib/components/ui/index.ts';
+	import { countTree, filterTree, matches } from '../search.ts';
 	import PoolRow from './pool-row.svelte';
 	import Section from './section.svelte';
 
 	let { sheet }: { sheet: Sheet } = $props();
+
+	let query = $state('');
+	const searching = $derived(query.trim() !== '');
+	const gearText = (g: SheetGear) => `${g.name} ${g.extra ?? ''} ${g.location ?? ''}`;
+	const wareText = (w: SheetWare) => `${w.name} ${w.extra ?? ''} ${w.location ?? ''} ${w.grade}`;
+	const shown = $derived({
+		weapons: sheet.weapons.filter((w) =>
+			matches(query, w.name, w.location, w.damage, ...w.accessories)
+		),
+		armor: sheet.armor.filter((a) => matches(query, a.name, a.location, ...a.mods)),
+		cyberware: filterTree(sheet.cyberware, query, wareText),
+		matrixDevices: sheet.matrixDevices.filter((d) => matches(query, d.name)),
+		vehicles: sheet.vehicles.filter((v) =>
+			matches(query, v.name, ...v.mods, ...v.weapons.map((w) => w.name))
+		),
+		gear: filterTree(sheet.gear, query, gearText),
+		lifestyles: sheet.lifestyles.filter((l) => matches(query, l.name, l.baseLifestyle))
+	});
+	// Worth a search box: more than fits on a screen or two.
+	const total = $derived(
+		sheet.weapons.length +
+			sheet.armor.length +
+			sheet.vehicles.length +
+			countTree(sheet.cyberware) +
+			countTree(sheet.gear)
+	);
+	const nothing = $derived(Object.values(shown).every((list) => !list.length));
+	const vehicleExtras = (v: Sheet['vehicles'][number]) => [
+		...v.weapons.map((w) => w.name),
+		...v.mods,
+		...v.autosofts.map((a) => a.name)
+	];
+	const gearName = (g: SheetGear) =>
+		`${g.name}${g.extra ? ` (${g.extra})` : ''}${g.rating ? ` R${g.rating}` : ''}${
+			g.qty !== 1 ? ` ×${g.qty}` : ''
+		}`;
+	const wareName = (w: SheetWare) =>
+		`${w.name}${w.extra ? ` (${w.extra})` : ''}${w.rating ? ` R${w.rating}` : ''}${
+			w.location ? ` (${w.location})` : ''
+		}`;
 
 	/** Group items by their location, unfiled items first. */
 	function byLocation<T extends { location?: string }>(items: T[]): [string, T[]][] {
@@ -46,41 +89,96 @@
 	};
 </script>
 
-{#snippet gearList(items: SheetGear[], depth: number)}
+<!--
+	What is inside an item: one line of names that opens into the full list. Items nest, so styles for
+	an open one follow its own summary (`[open]>summary`), not any open item around it.
+-->
+{#snippet inside(names: string[], count: number)}
+	<span
+		class="flex min-w-0 items-baseline gap-1 text-xs text-muted-foreground [[open]>summary_&]:hidden"
+	>
+		<span class="min-w-0 truncate">{names.join(', ')}</span>
+		<span class="shrink-0">({count})</span>
+	</span>
+{/snippet}
+
+{#snippet gearList(items: SheetGear[])}
 	{#each items as g (g.id)}
-		<li class="py-1" style:padding-left="{depth * 0.75}rem">
-			<span class={depth ? 'text-muted-foreground' : ''}>
-				{g.name}{g.extra ? ` (${g.extra})` : ''}{g.rating ? ` R${g.rating}` : ''}{g.qty !== 1
-					? ` ×${g.qty}`
-					: ''}
-			</span>
+		<li class="py-1">
+			{#if g.children.length}
+				<details open={searching}>
+					<summary class="cursor-pointer list-none">
+						<span class="flex items-start gap-1">
+							<ChevronRightIcon
+								class="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform [[open]>summary_&]:rotate-90"
+								aria-hidden="true"
+							/>
+							<span class="min-w-0">
+								{gearName(g)}
+								{@render inside(g.children.map(gearName), countTree(g.children))}
+							</span>
+						</span>
+					</summary>
+					<ul class="ml-2 border-l pl-3 text-muted-foreground">{@render gearList(g.children)}</ul>
+				</details>
+			{:else}
+				{gearName(g)}
+			{/if}
 		</li>
-		{#if g.children.length}{@render gearList(g.children, depth + 1)}{/if}
 	{/each}
 {/snippet}
 
-{#snippet wareList(items: SheetWare[], depth: number)}
+{#snippet wareLine(w: SheetWare, top: boolean)}
+	<span class="flex min-w-0 flex-1 justify-between gap-2">
+		<span class="min-w-0">
+			{wareName(w)}
+			{#if top}<span class="text-xs text-muted-foreground">{w.grade}</span>{/if}
+		</span>
+		{#if top}
+			<span class="shrink-0 text-muted-foreground tabular-nums">{w.essence} ESS</span>
+		{/if}
+	</span>
+{/snippet}
+
+{#snippet wareList(items: SheetWare[], top: boolean)}
 	{#each items as w (w.id)}
-		<li class="flex justify-between gap-2 py-1" style:padding-left="{depth * 0.75}rem">
-			<span class={depth ? 'text-muted-foreground' : ''}>
-				{w.name}{w.extra ? ` (${w.extra})` : ''}{w.rating ? ` R${w.rating}` : ''}{w.location
-					? ` (${w.location})`
-					: ''}
-				{#if !depth}<span class="text-xs text-muted-foreground">{w.grade}</span>{/if}
-			</span>
-			{#if !depth}<span class="shrink-0 text-muted-foreground tabular-nums">
-					{w.essence} ESS
-				</span>{/if}
+		<li class="py-1">
+			{#if w.children.length}
+				<details open={searching}>
+					<summary class="cursor-pointer list-none">
+						<span class="flex items-start gap-1">
+							<ChevronRightIcon
+								class="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform [[open]>summary_&]:rotate-90"
+								aria-hidden="true"
+							/>
+							<span class="min-w-0 flex-1">
+								{@render wareLine(w, top)}
+								{@render inside(w.children.map(wareName), countTree(w.children))}
+							</span>
+						</span>
+					</summary>
+					<ul class="ml-2 border-l pl-3 text-muted-foreground">
+						{@render wareList(w.children, false)}
+					</ul>
+				</details>
+			{:else}
+				{@render wareLine(w, top)}
+			{/if}
 		</li>
-		{#if w.children.length}{@render wareList(w.children, depth + 1)}{/if}
 	{/each}
 {/snippet}
 
-<div class="grid gap-4 md:grid-cols-2">
-	{#if sheet.weapons.length}
-		<Section title="Weapons" count={sheet.weapons.length}>
+{#if total > 15}
+	<div class="mb-4"><FilterBar bind:query label="Search gear" /></div>
+	{#if searching && nothing}
+		<p class="text-sm text-muted-foreground">Nothing matches the search.</p>
+	{/if}
+{/if}
+<div class="gap-4 md:columns-2">
+	{#if shown.weapons.length}
+		<Section class="mb-4 break-inside-avoid" title="Weapons" count={sheet.weapons.length}>
 			<div data-testid="weapons">
-				{#each byLocation(sheet.weapons) as [location, list] (location)}
+				{#each byLocation(shown.weapons) as [location, list] (location)}
 					{#if location}<p class="mt-2 text-xs font-medium text-muted-foreground">
 							{location}
 						</p>{/if}
@@ -102,10 +200,10 @@
 		</Section>
 	{/if}
 
-	{#if sheet.armor.length}
-		<Section title="Armor" count={sheet.armor.length}>
+	{#if shown.armor.length}
+		<Section class="mb-4 break-inside-avoid" title="Armor" count={sheet.armor.length}>
 			<ul class="text-sm">
-				{#each byLocation(sheet.armor) as [location, list] (location)}
+				{#each byLocation(shown.armor) as [location, list] (location)}
 					{#if location}<li class="mt-2 text-xs font-medium text-muted-foreground">
 							{location}
 						</li>{/if}
@@ -122,29 +220,24 @@
 		</Section>
 	{/if}
 
-	{#if sheet.cyberware.length}
-		<Section title="Cyberware and bioware" count={sheet.cyberware.length}>
-			<ul class="text-sm" data-testid="cyberware">{@render wareList(sheet.cyberware, 0)}</ul>
+	{#if shown.cyberware.length}
+		<Section
+			class="mb-4 break-inside-avoid"
+			title="Cyberware and bioware"
+			count={sheet.cyberware.length}
+		>
+			<ul class="text-sm" data-testid="cyberware">{@render wareList(shown.cyberware, true)}</ul>
 		</Section>
 	{/if}
 
-	{#if sheet.gear.length}
-		<Section title="Gear" count={sheet.gear.length}>
-			<ul class="text-sm">
-				{#each byLocation(sheet.gear) as [location, list] (location)}
-					{#if location}<li class="mt-2 text-xs font-medium text-muted-foreground">
-							{location}
-						</li>{/if}
-					{@render gearList(list, 0)}
-				{/each}
-			</ul>
-		</Section>
-	{/if}
-
-	{#if sheet.matrixDevices.length}
-		<Section title="Matrix devices" count={sheet.matrixDevices.length}>
+	{#if shown.matrixDevices.length}
+		<Section
+			class="mb-4 break-inside-avoid"
+			title="Matrix devices"
+			count={sheet.matrixDevices.length}
+		>
 			<ul class="space-y-2 text-sm" data-testid="matrix">
-				{#each sheet.matrixDevices as d (d.id)}
+				{#each shown.matrixDevices as d (d.id)}
 					<li class="border-b pb-2 last:border-b-0">
 						<p class="font-medium">
 							{d.name}{d.active ? ' (active)' : ''}{d.homeNode ? ' (home node)' : ''}
@@ -160,10 +253,14 @@
 		</Section>
 	{/if}
 
-	{#if sheet.vehicles.length}
-		<Section title="Vehicles and drones" count={sheet.vehicles.length}>
+	{#if shown.vehicles.length}
+		<Section
+			class="mb-4 break-inside-avoid"
+			title="Vehicles and drones"
+			count={sheet.vehicles.length}
+		>
 			<div class="space-y-3 text-sm">
-				{#each sheet.vehicles as v (v.id)}
+				{#each shown.vehicles as v (v.id)}
 					<div class="border-b pb-2 last:border-b-0">
 						<p class="font-medium">{v.name}</p>
 						<p class="text-xs text-muted-foreground tabular-nums">
@@ -176,27 +273,54 @@
 							Condition {v.physicalCMFilled}/{v.physicalCM} · Matrix {v.matrixCMFilled}/{v.matrixCM}
 							· DR {v.deviceRating}
 						</p>
-						{#if v.autosofts.length}
-							<p class="text-xs">
-								Autosofts: {v.autosofts
-									.map((a) => `${a.name} ${a.rating} (pool ${a.pool})`)
-									.join(', ')}
-							</p>
+						{#if vehicleExtras(v).length}
+							<details class="mt-1" open={searching}>
+								<summary class="flex cursor-pointer list-none items-center gap-1 text-xs">
+									<ChevronRightIcon
+										class="size-4 shrink-0 text-muted-foreground transition-transform [[open]>summary_&]:rotate-90"
+										aria-hidden="true"
+									/>
+									<span class="hidden [[open]>summary_&]:inline">Weapons, mods and autosofts</span>
+									{@render inside(vehicleExtras(v), vehicleExtras(v).length)}
+								</summary>
+								<div class="mt-1 space-y-1 pl-5">
+									{#if v.autosofts.length}
+										<p class="text-xs">
+											Autosofts: {v.autosofts
+												.map((a) => `${a.name} ${a.rating} (pool ${a.pool})`)
+												.join(', ')}
+										</p>
+									{/if}
+									{#if v.mods.length}<p class="text-xs">Mods: {v.mods.join(', ')}</p>{/if}
+									{#each v.weapons as w (w.id)}
+										<p class="text-xs">{w.name}: {weaponDetail(w)}</p>
+									{/each}
+								</div>
+							</details>
 						{/if}
-						{#if v.mods.length}<p class="text-xs">Mods: {v.mods.join(', ')}</p>{/if}
-						{#each v.weapons as w (w.id)}
-							<p class="text-xs">{w.name}: {weaponDetail(w)}</p>
-						{/each}
 					</div>
 				{/each}
 			</div>
 		</Section>
 	{/if}
 
-	{#if sheet.lifestyles.length}
-		<Section title="Lifestyles" count={sheet.lifestyles.length}>
+	{#if shown.gear.length}
+		<Section class="mb-4 break-inside-avoid" title="Gear" count={sheet.gear.length}>
 			<ul class="text-sm">
-				{#each sheet.lifestyles as l (l.id)}
+				{#each byLocation(shown.gear) as [location, list] (location)}
+					{#if location}<li class="mt-2 text-xs font-medium text-muted-foreground">
+							{location}
+						</li>{/if}
+					{@render gearList(list)}
+				{/each}
+			</ul>
+		</Section>
+	{/if}
+
+	{#if shown.lifestyles.length}
+		<Section class="mb-4 break-inside-avoid" title="Lifestyles" count={sheet.lifestyles.length}>
+			<ul class="text-sm">
+				{#each shown.lifestyles as l (l.id)}
 					<li class="flex justify-between gap-2 py-1">
 						<span>
 							{l.name}{l.baseLifestyle && l.baseLifestyle !== l.name ? ` (${l.baseLifestyle})` : ''}

@@ -3,7 +3,9 @@
 	import DrugsSection from './drugs-section.svelte';
 	import LifestylePoints from './lifestyle-points.svelte';
 	import EffectsSection from './effects-section.svelte';
+	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { onTabChange } from '../tab-memory.ts';
 	import { tabFrom } from '../edit-links.ts';
 	import { Alert, Button, Input, TabList } from '#lib/components/ui/index.ts';
 	import AttributesSection from './attributes-section.svelte';
@@ -58,6 +60,12 @@
 	// svelte-ignore state_referenced_locally
 	let tab = $state<string>(tabFrom(startTab, tabs) ?? 'Basics');
 	let ignoreProblems = $state(false);
+	let shownTab = untrack(() => tab);
+	$effect(() => {
+		if (tab === shownTab) return;
+		shownTab = tab;
+		untrack(() => onTabChange(tab, undefined));
+	});
 	let grade = $state('Standard');
 	let pickTradition = $state(false);
 	const GRADES = $derived(

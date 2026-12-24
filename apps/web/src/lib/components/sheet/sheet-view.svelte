@@ -1,9 +1,12 @@
 <!-- The character sheet: header and tabs. Read-only unless `editable`. -->
 <script lang="ts">
 	import type { Sheet } from '@chummer/engine';
+	import { untrack } from 'svelte';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import { Button, TabList } from '#lib/components/ui/index.ts';
-	import { editLink } from '../edit-links.ts';
+	import { page } from '$app/state';
+	import { editLink, tabFrom } from '../edit-links.ts';
+	import { onTabChange } from '../tab-memory.ts';
 	import GearTab from './gear-tab.svelte';
 	import MagicTab from './magic-tab.svelte';
 	import NotesTab from './notes-tab.svelte';
@@ -30,7 +33,23 @@
 		{ id: 'gear', label: 'Gear' },
 		{ id: 'notes', label: 'Notes' }
 	]);
-	let tab = $state('overview');
+	// The address names the open tab, so coming back from the editor returns to it.
+	let tab = $state(
+		untrack(
+			() =>
+				tabFrom(
+					page.url.searchParams.get('tab'),
+					tabs.map((t) => t.id)
+				) ?? 'overview'
+		)
+	);
+	let panel = $state<HTMLElement>();
+	let shownTab = untrack(() => tab);
+	$effect(() => {
+		if (tab === shownTab) return;
+		shownTab = tab;
+		untrack(() => onTabChange(tab, panel));
+	});
 	const edit = $derived(editBase ? editLink(editBase, sheet.created, tab) : undefined);
 </script>
 
@@ -52,7 +71,14 @@
 			</Button>
 		{/if}
 	</div>
-	<div role="tabpanel" id="sheet-panel-{tab}" aria-labelledby="sheet-tab-{tab}" tabindex="0">
+	<div
+		role="tabpanel"
+		id="sheet-panel-{tab}"
+		aria-labelledby="sheet-tab-{tab}"
+		tabindex="0"
+		bind:this={panel}
+		class="scroll-mt-32"
+	>
 		{#if tab === 'overview'}
 			<OverviewTab {sheet} {editable} {editBase} />
 		{:else if tab === 'skills'}

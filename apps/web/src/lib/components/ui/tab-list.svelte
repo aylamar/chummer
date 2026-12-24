@@ -3,8 +3,8 @@
 	Left/Right, Home and End move between tabs. Scrolls sideways on narrow screens.
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { cn } from '#lib/utils.ts';
+	import { edgeFade } from './edge-fade.ts';
 
 	let {
 		tabs,
@@ -23,12 +23,16 @@
 
 	let list: HTMLDivElement | undefined = $state();
 
-	// A link can open a tab that starts out of view on a phone.
-	onMount(() => {
-		const el = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+	// Keep the selected tab in view, also when a link or a button opened it. Moves only the bar.
+	$effect(() => {
+		const i = tabs.findIndex((t) => t.id === value);
+		const el = list?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[i];
 		if (!list || !el) return;
-		const past = el.getBoundingClientRect().right - list.getBoundingClientRect().right;
-		if (past > 0) list.scrollLeft += past + 16;
+		const bar = list.getBoundingClientRect();
+		const tab = el.getBoundingClientRect();
+		const spare = 40;
+		if (tab.left < bar.left + spare) list.scrollLeft -= bar.left + spare - tab.left;
+		else if (tab.right > bar.right - spare) list.scrollLeft += tab.right - bar.right + spare;
 	});
 
 	function onkeydown(e: KeyboardEvent) {
@@ -41,9 +45,7 @@
 		if (next < 0) return;
 		e.preventDefault();
 		value = tabs[next].id;
-		const el = list?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next];
-		el?.focus();
-		el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+		list?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus({ preventScroll: true });
 	}
 </script>
 
@@ -54,6 +56,7 @@
 	tabindex="-1"
 	class={cn('-mx-4 flex [scrollbar-width:none] gap-1 overflow-x-auto px-4', className)}
 	{onkeydown}
+	{@attach edgeFade}
 >
 	{#each tabs as t (t.id)}
 		{@const selected = value === t.id}

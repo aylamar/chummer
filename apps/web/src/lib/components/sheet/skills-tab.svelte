@@ -1,11 +1,28 @@
 <script lang="ts">
 	import type { Sheet, SheetSkill } from '@chummer/engine';
+	import { FilterBar } from '#lib/components/ui/index.ts';
+	import { matches } from '../search.ts';
 	import PoolRow from './pool-row.svelte';
 	import Section from './section.svelte';
 
 	let { sheet }: { sheet: Sheet } = $props();
 	let showUnrated = $state(false);
-	const active = $derived(sheet.skills.filter((s) => showUnrated || s.rating > 0));
+	let query = $state('');
+	let sort = $state<'name' | 'pool' | 'attribute'>('name');
+	const searching = $derived(query.trim() !== '');
+	const found = (s: SheetSkill) =>
+		matches(query, s.name, s.attribute, s.group, ...s.specializations.map((x) => x.name));
+	const sorted = (list: SheetSkill[]) =>
+		sort === 'name'
+			? list
+			: list.toSorted((a, b) =>
+					sort === 'pool' ? b.pool - a.pool : a.attribute.localeCompare(b.attribute)
+				);
+	// A search also finds skills without ranks: those are often the ones to default on.
+	const active = $derived(
+		sorted(sheet.skills.filter((s) => (showUnrated || searching || s.rating > 0) && found(s)))
+	);
+	const knowledge = $derived(sorted(sheet.knowledgeSkills.filter(found)));
 	const detail = (s: SheetSkill) =>
 		[
 			`${s.attribute}, rating ${s.rating}`,
@@ -19,9 +36,24 @@
 	const negative = $derived(sheet.qualities.filter((q) => q.type === 'Negative'));
 </script>
 
+<div class="mb-4">
+	<FilterBar bind:query label="Search skills">
+		{#snippet extra()}
+			<select
+				bind:value={sort}
+				aria-label="Sort skills"
+				class="h-10 rounded-md border bg-background px-2 pr-8 text-sm"
+			>
+				<option value="name">A to Z</option>
+				<option value="pool">Highest pool</option>
+				<option value="attribute">By attribute</option>
+			</select>
+		{/snippet}
+	</FilterBar>
+</div>
 <div class="grid gap-4 md:grid-cols-2">
-	<div class="space-y-4">
-		{#if groups.length}
+	<div class="min-w-0 space-y-4">
+		{#if groups.length && !searching}
 			<Section title="Skill groups" count={groups.length}>
 				<ul class="grid gap-2 sm:grid-cols-2" data-testid="skill-groups">
 					{#each groups as g (g.name)}
@@ -55,14 +87,16 @@
 						{/if}
 					</PoolRow>
 				{:else}
-					<p class="text-sm text-muted-foreground">No rated skills.</p>
+					<p class="text-sm text-muted-foreground">
+						{searching ? 'No skill matches.' : 'No rated skills.'}
+					</p>
 				{/each}
 			</div>
 		</Section>
 	</div>
-	<div class="space-y-4">
-		<Section title="Knowledge and languages" count={sheet.knowledgeSkills.length}>
-			{#each sheet.knowledgeSkills as s (s.id)}
+	<div class="min-w-0 space-y-4">
+		<Section title="Knowledge and languages" count={knowledge.length}>
+			{#each knowledge as s (s.id)}
 				<PoolRow
 					name={s.name}
 					pool={s.native ? 'N' : s.pool}

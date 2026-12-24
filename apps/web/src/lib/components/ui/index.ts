@@ -8,3 +8,5 @@ export { default as Sheet } from './sheet.svelte';
 export { default as Field } from './field.svelte';
 export { default as Alert } from './alert.svelte';
 export { default as TabList } from './tab-list.svelte';
+export { default as DisclosureRow } from './disclosure-row.svelte';
+export { default as FilterBar } from './filter-bar.svelte';
