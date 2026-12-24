@@ -86,7 +86,13 @@
 		{/if}
 	</div>
 
-	<SheetView sheet={s} editable editBase={c.mine ? `/characters/${c.id}` : undefined} />
+	<SheetView
+		sheet={s}
+		info={data.info}
+		descriptions={data.descriptions}
+		editable
+		editBase={c.mine ? `/characters/${c.id}` : undefined}
+	/>
 	<DiceRoller
 		bind:open={rolling}
 		bind:dice={rollDice}

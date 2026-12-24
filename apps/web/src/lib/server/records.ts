@@ -4,6 +4,7 @@ import { ITEM_SOURCES, textOf, type ItemKind, type RulesIndex } from '@chummer/d
 import {
 	accessoryFits,
 	allowedTechniques,
+	effectSummary,
 	collectImprovements,
 	metamagicAllowed,
 	spellAllowed,
@@ -36,6 +37,12 @@ export interface RecordSummary {
 	rating?: string;
 	/** The numbers to compare by, e.g. a weapon's damage and accuracy. */
 	stats?: string;
+	/** What the item does, from its bonuses. */
+	effects?: string;
+	/** The description people on this server wrote for it. */
+	description?: string;
+	/** The data file it is in, which with the id names the record. */
+	file?: string;
 	/** Life modules and mentor spirits: what the player chooses when adding it. */
 	prompts?: { label: string; options: string[] }[];
 	/** What the item's bonus asks for when it is added (needs the character). */
@@ -179,6 +186,8 @@ export function listRecords(
 				avail: textOf(r.node, 'avail'),
 				rating: textOf(r.node, 'rating'),
 				stats: recordStats(kind, r.node),
+				effects: effectSummary(r, kind, rules) || undefined,
+				file,
 				prompts: kind === 'mentorSpirit' ? mentorPrompts(r.node, opts.doc ?? {}) : undefined,
 				prompt:
 					doc && kind !== 'mentorSpirit'

@@ -3,13 +3,15 @@
   - term: Type
   - definition: Magician
   - term: Tradition
-  - definition: Shinto
+  - definition:
+    - button "Shinto"
   - term: Drain resistance
   - definition: /WIL \+ CHA = \d+/
   - term: Initiate grade
   - definition: "0"
   - term: Mentor spirit
-  - definition: Dolphin
+  - definition:
+    - button "Dolphin"
   - heading /Spells\(\d+\)/ [level=3]
   - group: /Manabolt Combat · M · LOS · I · DV F-4 \d+/
   - group: /Stunbolt Combat · M · LOS · I · DV F-4 \d+/

@@ -47,6 +47,13 @@ and set `ORIGIN` to the `https://` address.
 
 The first ruleset becomes the default. Characters remember which ruleset they were made with.
 
+### Descriptions
+
+The rules data says what an item changes but has no rulebook text. Anyone signed in can write a
+description, from an item on a character sheet or from **Rules**. Everyone on the server sees it,
+and so does anyone with a share link to a character that has the item. Descriptions are kept in the
+database, so uploading new rules data does not remove them.
+
 ### Import a settings file
 
 A settings file is the `.xml` that desktop Chummer saves in its `settings` folder, with your books,

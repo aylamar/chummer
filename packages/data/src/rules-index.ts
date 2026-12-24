@@ -72,15 +72,23 @@ export class RulesIndex {
 				}
 	}
 	find(kind: ItemKind, sourceId: string, name: string): DataRecord | undefined {
+		return this.place(kind, sourceId, name)?.record;
+	}
+	/** The record `find` gives, and the file it is in. */
+	place(
+		kind: ItemKind,
+		sourceId: string,
+		name: string
+	): { file: string; record: DataRecord } | undefined {
 		const places = ITEM_SOURCES[kind];
 		if (sourceId)
 			for (const [file, section] of places) {
-				const r = this.byId.get(`${file}|${section}|${sourceId.toLowerCase()}`);
-				if (r) return r;
+				const record = this.byId.get(`${file}|${section}|${sourceId.toLowerCase()}`);
+				if (record) return { file, record };
 			}
 		for (const [file, section] of places) {
-			const r = this.byName.get(`${file}|${section}|${name}`);
-			if (r) return r;
+			const record = this.byName.get(`${file}|${section}|${name}`);
+			if (record) return { file, record };
 		}
 		return undefined;
 	}

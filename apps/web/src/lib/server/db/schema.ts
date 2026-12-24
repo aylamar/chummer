@@ -7,6 +7,7 @@ import {
 	integer,
 	jsonb,
 	pgTable,
+	primaryKey,
 	serial,
 	text,
 	timestamp
@@ -180,6 +181,28 @@ export const characterShares = pgTable(
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => [index('character_shares_character_idx').on(t.characterId)]
+);
+
+/**
+ * Descriptions people write for records of the rules data, shared by everyone on the server. They
+ * belong to the record, not to a ruleset, so every ruleset with the record shows them.
+ */
+export const recordDescriptions = pgTable(
+	'record_descriptions',
+	{
+		/** The data file, e.g. "bioware.xml": record ids alone repeat between files. */
+		file: text('file').notNull(),
+		/** The record's GUID in lower case. */
+		recordId: text('record_id').notNull(),
+		/** The record's name when it was described, for the audit log and later lists. */
+		name: text('name').notNull(),
+		text: text('text').notNull(),
+		/** Raised on every save, for optimistic locking. */
+		version: integer('version').notNull().default(1),
+		updatedBy: text('updated_by').references(() => user.id, { onDelete: 'set null' }),
+		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [primaryKey({ columns: [t.file, t.recordId] })]
 );
 
 export * from './auth.schema';

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Sheet } from '@chummer/engine';
+	import ItemName from './item-name.svelte';
 	import PoolRow from './pool-row.svelte';
 	import Section from './section.svelte';
 
@@ -17,7 +18,7 @@
 			<dd class="text-right">{m.kind}</dd>
 			{#if m.tradition}
 				<dt class="text-muted-foreground">{isTechno ? 'Stream' : 'Tradition'}</dt>
-				<dd class="text-right">{m.tradition}</dd>
+				<dd class="text-right"><ItemName id="tradition">{m.tradition}</ItemName></dd>
 			{/if}
 			{#if m.drainAttributes}
 				<dt class="text-muted-foreground">{drainLabel} resistance</dt>
@@ -27,7 +28,7 @@
 			<dd class="text-right tabular-nums">{m.initiateGrade}</dd>
 			{#if m.mentor}
 				<dt class="text-muted-foreground">{isTechno ? 'Paragon' : 'Mentor spirit'}</dt>
-				<dd class="text-right">{m.mentor}</dd>
+				<dd class="text-right"><ItemName id="mentor">{m.mentor}</ItemName></dd>
 			{/if}
 			{#if m.powerPoints}
 				<dt class="text-muted-foreground">Power points</dt>
@@ -48,6 +49,7 @@
 				>
 					{#if s.descriptors}<p class="text-muted-foreground">{s.descriptors}</p>{/if}
 					{#if s.damage && s.damage !== '0'}<p>Damage: {s.damage}</p>{/if}
+					<p class="mt-1"><ItemName id={s.id}>What {s.name} does</ItemName></p>
 				</PoolRow>
 			{/each}
 		</Section>
@@ -59,7 +61,9 @@
 				{#each m.powers as p (p.id)}
 					<li class="flex justify-between gap-2 border-b py-2 last:border-b-0">
 						<span>
-							{p.name}{p.extra ? ` (${p.extra})` : ''}{p.rating > 1 ? ` ${p.rating}` : ''}
+							<ItemName id={p.id}>
+								{p.name}{p.extra ? ` (${p.extra})` : ''}{p.rating > 1 ? ` ${p.rating}` : ''}
+							</ItemName>
 						</span>
 						<span class="text-muted-foreground tabular-nums">{p.points} PP</span>
 					</li>
@@ -71,11 +75,9 @@
 	{#if m.complexForms.length}
 		<Section title="Complex forms" count={m.complexForms.length}>
 			{#each m.complexForms as c (c.id)}
-				<PoolRow
-					name={c.name}
-					pool={c.pool}
-					detail="Target {c.target} · {c.duration} · FV {c.fv}"
-				/>
+				<PoolRow name={c.name} pool={c.pool} detail="Target {c.target} · {c.duration} · FV {c.fv}">
+					<p class="mt-1"><ItemName id={c.id}>What {c.name} does</ItemName></p>
+				</PoolRow>
 			{/each}
 		</Section>
 	{/if}
@@ -100,7 +102,9 @@
 		<Section title={isTechno ? 'Echoes' : 'Metamagics'} count={m.metamagics.length}>
 			<ul class="text-sm">
 				{#each m.metamagics as x (x.id)}<li class="py-0.5">
-						{x.name}{#if x.free}<span class="text-muted-foreground"> (free)</span>{/if}
+						<ItemName id={x.id}>{x.name}</ItemName>{#if x.free}<span class="text-muted-foreground">
+								(free)
+							</span>{/if}
 					</li>{/each}
 			</ul>
 		</Section>

@@ -30,5 +30,5 @@
 			· {buildMethodLabel(c.buildMethod)}
 		</p>
 	</div>
-	<SheetView sheet={s} />
+	<SheetView sheet={s} info={data.info} descriptions={data.descriptions} />
 </div>

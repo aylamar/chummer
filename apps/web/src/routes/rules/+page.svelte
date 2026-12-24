@@ -10,6 +10,10 @@
 		maxRating,
 		recordFields
 	} from '#lib/rules/browse.ts';
+	import { kindOfSection, recordInfo } from '@chummer/engine/item-info';
+	import RecordDescription from '#lib/components/sheet/record-description.svelte';
+	import RecordDetails from '#lib/components/sheet/record-details.svelte';
+	import type { Description } from '#lib/rules/descriptions.ts';
 	import { loadRulesBundle } from '#lib/rules/bundle-cache.ts';
 	import type { PageProps } from './$types';
 
@@ -64,6 +68,33 @@
 	const maxR = $derived(selected ? maxRating(selected.node) : 0);
 	const fields = $derived(selected ? recordFields(selected.node, maxR ? rating : 0) : []);
 
+	const names = $derived.by(() => {
+		const b = bundle;
+		return (f: string, id: string) =>
+			Object.values(b?.files[f] ?? {})
+				.flat()
+				.find((r) => r.id.toLowerCase() === id.toLowerCase())?.name;
+	});
+	const info = $derived(
+		selected && entry
+			? recordInfo(selected.node, kindOfSection(entry.file, entry.section), {
+					rating: maxR ? rating : 1,
+					nameOf: names
+				})
+			: null
+	);
+	/** The selected record's description, once it has loaded. */
+	let description = $state.raw<{ id: string; value: Description | undefined } | null>(null);
+	async function loadDescription(f: string, id: string) {
+		description = null;
+		const res = await fetch(`/api/descriptions?file=${encodeURIComponent(f)}&id=${id}`).catch(
+			() => null
+		);
+		if (!res?.ok || selected?.id !== id) return;
+		const body = (await res.json()) as { description: Description | null };
+		if (selected?.id === id) description = { id, value: body.description ?? undefined };
+	}
+
 	function pickFile(f: string) {
 		file = f;
 		selected = null;
@@ -74,6 +105,7 @@
 	function open(r: DataRecord) {
 		selected = r;
 		rating = 1;
+		if (entry) void loadDescription(entry.file, r.id);
 	}
 	const selectClass = 'h-10 rounded-md border border-input bg-background px-2 text-sm';
 </script>
@@ -87,6 +119,23 @@
 				<span class="w-6 text-right tabular-nums" data-testid="rating">{rating}</span>
 			</label>
 		{/if}
+		<div class="mb-4 space-y-4">
+			{#if info}<RecordDetails {info} />{/if}
+			{#if entry && description?.id === selected.id}
+				{#key selected.id}
+					<RecordDescription
+						record={{ file: entry.file, id: selected.id }}
+						name={selected.name}
+						description={description.value}
+						editable
+						onsaved={(value: Description | undefined) => {
+							if (selected) description = { id: selected.id, value };
+						}}
+					/>
+				{/key}
+			{/if}
+		</div>
+		<h3 class="border-t pt-3 text-sm font-medium">Data fields</h3>
 		<dl class="divide-y text-sm" data-testid="record-fields">
 			{#each fields as f, i (i)}
 				<div class="grid grid-cols-[8rem_1fr] gap-2 py-1.5">

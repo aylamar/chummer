@@ -5,14 +5,18 @@ import { and, desc, eq } from 'drizzle-orm';
 import { BUNDLE_FORMAT, RulesIndex, type RulesBundle } from '@chummer/data';
 import {
 	buildSheet,
+	characterItemInfo,
 	collectImprovements,
 	parseCharacter,
 	type Character,
 	type Improvement,
+	type ItemInfo,
 	type Sheet
 } from '@chummer/engine';
 import { getCharacter, itemIds, type CharacterRow, type Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
+import { descriptionsOf } from './descriptions.ts';
+import type { Description } from '#lib/rules/descriptions.ts';
 import { compileRulesetById, loadBundle } from './rules/rulesets.ts';
 import type { PackStorage } from './rules/storage.ts';
 import type { AppDb } from './users.ts';
@@ -88,10 +92,30 @@ export function mergeImprovements(
 
 /** Build the sheet of a character row. The caller checks access. */
 export async function sheetFor(db: AppDb, storage: PackStorage, row: CharacterRow): Promise<Sheet> {
+	return (await buildFor(db, storage, row)).sheet;
+}
+
+async function buildFor(db: AppDb, storage: PackStorage, row: CharacterRow) {
 	const rules = await rulesFor(db, storage, row);
 	const doc = parseCharacter(row.doc);
 	const improvements = await improvementsFor(db, row.id, doc, rules);
-	return buildSheet(doc, { rules, improvements });
+	return { doc, rules, sheet: buildSheet(doc, { rules, improvements }) };
+}
+
+/** The sheet of a character row, and what each item on it does. The caller checks access. */
+export async function sheetWithInfo(
+	db: AppDb,
+	storage: PackStorage,
+	row: CharacterRow
+): Promise<{
+	sheet: Sheet;
+	info: Record<string, ItemInfo>;
+	descriptions: Record<string, Description>;
+}> {
+	const { doc, rules, sheet } = await buildFor(db, storage, row);
+	const info = characterItemInfo(doc, rules, sheet);
+	const refs = Object.values(info).flatMap((i) => (i.record ? [i.record] : []));
+	return { sheet, info, descriptions: await descriptionsOf(db, refs) };
 }
 
 export type DamageTrack = 'physical' | 'stun' | 'edge';

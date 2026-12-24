@@ -6,10 +6,18 @@
   - group: Staff DV 5P · AP - · Reach 2 · Acc 6 3
   - heading "Armor(4)" [level=3]
   - list:
-    - listitem: Armor Clothing 6
-    - listitem: Good Dress 0
-    - listitem: Clothing 0
-    - listitem: Custom Ballistic Mask 2
+    - listitem:
+      - button "Armor Clothing"
+      - text: "6"
+    - listitem:
+      - button "Good Dress"
+      - text: "0"
+    - listitem:
+      - button "Clothing"
+      - text: "0"
+    - listitem:
+      - button "Custom Ballistic Mask"
+      - text: "2"
   - heading "Matrix devices(2)" [level=3]
   - list:
     - listitem:
@@ -21,7 +29,8 @@
       - paragraph: DR 1 · A 0 · S 0 · DP 1 · F 1 · Programs 0/1
       - paragraph: Matrix monitor 0/9
   - heading "Vehicles and drones(1)" [level=3]
-  - paragraph: Festo Pigeon 2.0 (Minidrone)
+  - paragraph:
+    - button "Festo Pigeon 2.0 (Minidrone)"
   - paragraph: Handling 4 · Speed 2 · Accel 1 · Body 1 · Armor 0 · Pilot 2 · Sensor 2
   - paragraph: Condition 0/7 · Matrix 0/9 · DR 2
   - group: Realistic Features (Drone) (1)
@@ -33,19 +42,26 @@
       - group: /Hermes Ikon Commlink Functionality \(\d+\)/
     - listitem:
       - group: /Meta Link ×2 Commlink Functionality \(\d+\)/
-    - listitem: Micro-Transceiver
+    - listitem:
+      - button "Micro-Transceiver"
     - listitem:
       - group: Glasses R4 Flare Compensation, Low Light, Thermographic Vision (3)
     - listitem:
       - group: Contacts R1 Image Link (1)
-    - listitem: Camera, Micro R1
+    - listitem:
+      - button "Camera, Micro R1"
     - listitem:
       - group: Earbuds R2 Select Sound Filter R1, Sound Link (2)
-    - listitem: Slap Patch, Trauma Patch
-    - listitem: Slap Patch, Stim Patch R6
-    - listitem: /Reagents, per dram \(Shinto\) ×\d+/
-    - listitem: Traditional Tattoo Kit
-    - listitem: Golden Lotus Flower
+    - listitem:
+      - button "Slap Patch, Trauma Patch"
+    - listitem:
+      - button "Slap Patch, Stim Patch R6"
+    - listitem:
+      - button /Reagents, per dram \(Shinto\) ×\d+/
+    - listitem:
+      - button "Traditional Tattoo Kit"
+    - listitem:
+      - button "Golden Lotus Flower"
   - heading "Lifestyles(1)" [level=3]
   - list:
     - listitem: /Apartment, Downtown \(Medium\) 1 mo · \d+,\d+¥\/mo/

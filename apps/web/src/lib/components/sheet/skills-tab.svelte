@@ -2,6 +2,7 @@
 	import type { Sheet, SheetSkill } from '@chummer/engine';
 	import { FilterBar } from '#lib/components/ui/index.ts';
 	import { matches } from '../search.ts';
+	import ItemName from './item-name.svelte';
 	import PoolRow from './pool-row.svelte';
 	import Section from './section.svelte';
 
@@ -118,7 +119,7 @@
 									<li class="flex justify-between gap-2 py-0.5">
 										<span>
 											<span class={q.suppressedBy ? 'text-muted-foreground line-through' : ''}>
-												{q.name}{q.extra ? ` (${q.extra})` : ''}
+												<ItemName id={q.id}>{q.name}{q.extra ? ` (${q.extra})` : ''}</ItemName>
 											</span>
 											{#if q.suppressedBy}
 												<span class="block text-xs text-muted-foreground">
@@ -141,7 +142,9 @@
 					{#each sheet.critterPowers as c (c.id)}
 						<li class="flex justify-between gap-2 py-0.5">
 							<span>
-								{c.name}{c.extra ? ` (${c.extra})` : ''}{c.rating ? ` ${c.rating}` : ''}
+								<ItemName id={c.id}>
+									{c.name}{c.extra ? ` (${c.extra})` : ''}{c.rating ? ` ${c.rating}` : ''}
+								</ItemName>
 								{#if c.free}<span class="text-muted-foreground"> (free)</span>{/if}
 							</span>
 							<span class="text-muted-foreground">{c.source} {c.page}</span>
