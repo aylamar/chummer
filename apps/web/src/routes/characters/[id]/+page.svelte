@@ -72,24 +72,9 @@
 					Move to career mode
 				</Button>
 			{/if}
-			<Button
-				variant="outline"
-				href="/characters/{c.id}/export.chum5"
-				download
-				data-sveltekit-reload
-			>
-				Export .chum5
-			</Button>
 			<Button variant="outline" type="button" onclick={() => openRoller(rollDice, '')}>
 				Roll dice
 			</Button>
-			{#if data.imported}
-				<Button variant="outline" href="/characters/{c.id}/import">
-					Import report{data.imported.unmatched
-						? ` (${data.imported.unmatched} items not in the ruleset)`
-						: ''}
-				</Button>
-			{/if}
 		</div>
 		{#if !c.career && c.mine}
 			<p class="mt-2 text-sm text-muted-foreground">
@@ -156,6 +141,23 @@
 				</div>
 				<p class="text-xs text-muted-foreground">Separate tags with commas.</p>
 			</form>
+			<div class="flex flex-wrap gap-2">
+				<Button
+					variant="outline"
+					href="/characters/{c.id}/export.chum5"
+					download
+					data-sveltekit-reload
+				>
+					Export .chum5
+				</Button>
+				{#if data.imported}
+					<Button variant="outline" href="/characters/{c.id}/import">
+						Import report{data.imported.unmatched
+							? ` (${data.imported.unmatched} items not in the ruleset)`
+							: ''}
+					</Button>
+				{/if}
+			</div>
 			<form method="POST" action="?/duplicate">
 				<Button type="submit" variant="outline">Duplicate character</Button>
 			</form>

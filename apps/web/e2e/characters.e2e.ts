@@ -35,6 +35,7 @@ test('import several characters, find them, and read the import report', async (
 
 	// Export it back to a .chum5 file.
 	const download = page.waitForEvent('download');
+	await page.getByText('Share and manage').click();
 	await page.getByRole('link', { name: 'Export .chum5' }).click();
 	const file = await download;
 	expect(file.suggestedFilename()).toBe('Barrett.chum5');
