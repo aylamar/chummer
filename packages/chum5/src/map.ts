@@ -709,8 +709,10 @@ function life(ch: Node, ctx: MapContext) {
 			reason: text(e, 'reason') ?? '',
 			type: nuyen ? ('Nuyen' as const) : ('Karma' as const),
 			refund: bool(e, 'refund'),
+			...(bool(e, 'forcecareervisible') ? { forceCareerVisible: true } : {}),
+			// Entries added by hand have no object to undo, only their kind.
 			undo:
-				undo && kind && opt(undo, 'objectid')
+				undo && kind && (opt(undo, 'objectid') || kind === 'ManualAdd' || kind === 'ManualSubtract')
 					? {
 							kind,
 							objectId: text(undo, 'objectid') ?? '',

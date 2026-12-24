@@ -30,7 +30,7 @@
 </script>
 
 <div
-	class="sticky top-0 z-20 -mx-4 flex gap-2 overflow-x-auto border-b bg-background/95 px-4 py-2 backdrop-blur"
+	class="sticky top-[3.625rem] z-20 -mx-4 flex gap-2 overflow-x-auto border-b bg-background/95 px-4 py-2 backdrop-blur"
 	data-testid="points-bar"
 >
 	{#each pools as [key, p] (key)}

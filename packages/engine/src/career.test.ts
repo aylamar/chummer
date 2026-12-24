@@ -15,6 +15,7 @@ import {
 	type AnyCommand
 } from './career.ts';
 import { collectImprovements } from './collect.ts';
+import { expenseLog } from './expenses.ts';
 import { applyCommand, applyCommands, CommandError, type Command } from './commands.ts';
 import { buildSheet, skillGroupState } from './sheet.ts';
 import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
@@ -250,6 +251,65 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 		expect(undone.attributes.find((a) => a.abbrev === 'WIL')!.value).toBe(wil);
 		expect(undone.skills.find((s) => s.name === 'Spellcasting')!.rating).toBe(5);
 		expect(balances(doc).karma).toBe(107);
+	});
+
+	it('dates, refunds and edits log entries by hand as Chummer does', () => {
+		const start = mage();
+		const add = (doc: Character, extra: object) =>
+			applyCareerCommand(
+				doc,
+				{ type: 'addExpense', kind: 'Karma', amount: 5, reason: 'Run', ...extra },
+				ctx
+			);
+		let doc = add(start, { date: '2076-05-01' });
+		doc = add(doc, { amount: 3, refund: true, date: '2076-04-01T18:30' });
+		expect(doc.expenses.slice(-2)).toMatchObject([
+			{ date: '2076-05-01T00:00:00', refund: false },
+			{ date: '2076-04-01T18:30:00', refund: true }
+		]);
+		expect(balances(doc)).toMatchObject({ karma: 15, karmaEarned: 12 });
+		// Oldest first, whatever order they were added in.
+		expect(expenseLog(doc, 'Karma').map((e) => [e.index, e.amount, e.balance])).toEqual([
+			[3, 3, 3],
+			[2, 5, 8],
+			[0, 7, 15]
+		]);
+
+		doc = applyCareerCommand(
+			doc,
+			{ type: 'editExpense', index: 2, date: '2076-03-01', reason: 'Milk run', amount: 6 },
+			ctx
+		);
+		expect(doc.expenses[2]).toMatchObject({
+			date: '2076-03-01T00:00:00',
+			reason: 'Milk run',
+			amount: 6
+		});
+
+		// A purchase keeps its amount, but its date and reason can change.
+		doc = applyCareerCommand(doc, { type: 'improveSkill', name: 'Spellcasting' }, ctx);
+		const index = doc.expenses.length - 1;
+		const edit = (e: object) =>
+			applyCareerCommand(doc, { type: 'editExpense', index, ...e }, ctx).expenses[index];
+		expect(edit({ reason: 'Trained', amount: -12 })).toMatchObject({
+			reason: 'Trained',
+			amount: -12,
+			undo: { kind: 'ImproveSkill' }
+		});
+		expect(() => edit({ amount: -1 })).toThrow(/by hand/);
+		expect(() => edit({ date: '2076-02-30' })).toThrow('Enter a date.');
+		expect(() => edit({ index: 99 })).toThrow(/not in the log/);
+		expect(() => add(doc, { date: 'soon' })).toThrow('Enter a date.');
+		// Chummer refuses to spend more than is left.
+		expect(() => add(start, { amount: -8 })).toThrow('Not enough karma: 8 needed, 7 left.');
+		expect(balances(add(start, { amount: -7 })).karma).toBe(0);
+		// In a log kept in in-game dates, new entries follow the newest one.
+		const later = add(add(start, { date: '2080-02-03' }), {});
+		expect(later.expenses.at(-1)!.date).toBe('2080-02-03T00:00:00');
+		// Exchanged karma still counts as earned.
+		const exchanged = add(start, { amount: -2 });
+		exchanged.expenses.at(-1)!.forceCareerVisible = true;
+		expect(balances(exchanged).karmaEarned).toBe(5);
 	});
 
 	it('charges new spells at SpellKarmaCost for their kind', () => {

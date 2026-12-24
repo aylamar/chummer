@@ -62,7 +62,7 @@ async function finish(page: Page) {
 	await tab(page, 'Finish');
 	await expect(page.getByTestId('build-problems')).toHaveCount(0);
 	// Starting nuyen: finishing waits for the lifestyle's dice result.
-	const button = page.getByRole('button', { name: 'Finish creation' });
+	const button = page.getByRole('button', { name: 'Move to career mode' });
 	await expect(button).toBeDisabled();
 	await page.getByRole('button', { name: 'Roll', exact: true }).click();
 	await expect(page.getByTestId('starting-nuyen-total')).toContainText('¥ from the roll');

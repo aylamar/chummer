@@ -231,6 +231,26 @@ describe('creating and editing characters', () => {
 		);
 	});
 
+	it('finishes a build with problems only when told to ignore them', async () => {
+		const id = await createCharacter(t.db, alice, {
+			name: 'Over budget',
+			rulesetId,
+			buildMethod: 'Karma'
+		});
+		const save = (ignoreProblems?: boolean) =>
+			editCharacter(t.db, storage, alice, id, {
+				version: 1,
+				commands: [{ type: 'setNuyenKarma', karma: 900 }],
+				finish: { roll: 3, ignoreProblems }
+			});
+		await fails(save(), 422);
+		await fails(save(false), 422);
+		const done = await save(true);
+		expect(done.doc.created).toBe(true);
+		// Overspent karma does not carry over as a debt.
+		expect(done.career?.balances.karma).toBe(0);
+	});
+
 	it('merges saved improvements with those of items added after an import', () => {
 		const doc = { gear: [{ id: 'aaaaaaaa-0000-4000-8000-000000000001' }, { id: 'new-item' }] };
 		const imp = (sourceName: string) =>

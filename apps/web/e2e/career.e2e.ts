@@ -18,7 +18,7 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	const results = page.getByTestId('import-results');
 	await expect(results).toContainText('from Glessner.chum5', { timeout: 60_000 });
 	await results.getByRole('link').first().click();
-	await page.getByRole('link', { name: 'Karma, nuyen and advancement' }).click();
+	await page.getByRole('link', { name: 'Edit character' }).click();
 	await expect(page).toHaveURL(/\/career$/);
 
 	const karma = page.getByTestId('karma');
@@ -26,10 +26,11 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	await expect(karma).toHaveText('11');
 	await expect(nuyen).toHaveText('8,855¥');
 
-	await page.getByRole('tab', { name: 'Log' }).click();
+	await page.getByRole('tab', { name: 'Karma and nuyen' }).click();
+	await page.getByRole('button', { name: 'Karma gained' }).click();
 	await page.getByLabel('Amount').fill('40');
 	await page.getByLabel('Reason').fill('Milk run');
-	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	await page.getByRole('button', { name: 'Add entry' }).click();
 	await expect(karma).toHaveText('51');
 
 	await page.getByRole('tab', { name: 'Advance' }).click();
@@ -39,7 +40,7 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	expect(cost).toBe(30);
 	await expect(karma).toHaveText(String(51 - cost));
 
-	await page.getByRole('tab', { name: 'Log' }).click();
+	await page.getByRole('tab', { name: 'Karma and nuyen' }).click();
 	await page.getByRole('button', { name: 'Undo Improve WIL' }).click();
 	await expect(karma).toHaveText('51');
 
@@ -51,7 +52,7 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	expect(specCost).toBe(7);
 	await learnSpec.click();
 	await expect(karma).toHaveText(String(51 - specCost));
-	await page.getByRole('tab', { name: 'Log' }).click();
+	await page.getByRole('tab', { name: 'Karma and nuyen' }).click();
 	await page.getByRole('button', { name: /^Undo Learn specialization / }).click();
 	await expect(karma).toHaveText('51');
 	await page.getByRole('tab', { name: 'Advance' }).click();
@@ -76,7 +77,11 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 		'Counterstrike'
 	);
 	await expect(karma).toHaveText('44');
-	await page.getByRole('tab', { name: 'Log' }).click();
+	await page.getByRole('tab', { name: 'Karma and nuyen' }).click();
+	await page
+		.getByTestId('karma-log')
+		.getByLabel(/Show free entries/)
+		.check();
 	await page.getByRole('button', { name: 'Undo Learn Counterstrike' }).click();
 	await page.getByRole('button', { name: 'Undo Learn Aikido' }).click();
 	await expect(karma).toHaveText('51');
@@ -93,9 +98,13 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	await page.getByRole('button', { name: 'Buy off Bad Luck for 24' }).click();
 	await expect(karma).toHaveText('27');
 	await expect(page.getByTestId('career-qualities')).not.toContainText('Bad Luck');
-	await page.getByRole('tab', { name: 'Log' }).click();
+	await page.getByRole('tab', { name: 'Karma and nuyen' }).click();
 	await page.getByRole('button', { name: 'Undo Buy off Bad Luck' }).click();
 	await expect(karma).toHaveText('51');
+	await page
+		.getByTestId('karma-log')
+		.getByLabel(/Show free entries/)
+		.check();
 	await page.getByRole('button', { name: 'Undo Add negative quality Bad Luck' }).click();
 
 	await page.getByRole('tab', { name: 'Buy' }).click();
@@ -107,8 +116,8 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 		.first()
 		.click();
 	await expect(nuyen).toHaveText('8,355¥');
-	await page.getByRole('tab', { name: 'Log' }).click();
-	await expect(page.getByTestId('expense-log')).toContainText('Purchased Armor Vest');
+	await page.getByRole('tab', { name: 'Karma and nuyen' }).click();
+	await expect(page.getByTestId('nuyen-log')).toContainText('Purchased Armor Vest');
 
 	// Mods are bought for a piece of armor.
 	await page.getByRole('tab', { name: 'Buy' }).click();
@@ -127,7 +136,7 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	const was = Number((await row.innerText()).match(/(\d+)\s+months?/)![1]);
 	await first.click();
 	await expect(row).toContainText(`${was + 1} months`);
-	await page.getByRole('tab', { name: 'Log' }).click();
+	await page.getByRole('tab', { name: 'Karma and nuyen' }).click();
 	await page
 		.getByRole('button', { name: /^Undo Lifestyle / })
 		.first()
@@ -149,8 +158,8 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	const ask = page.getByRole('dialog', { name: 'Choose for Fake SIN' });
 	await ask.getByLabel('Text').fill('Jane Roe');
 	await ask.getByRole('button', { name: 'Buy Fake SIN' }).click();
-	await page.getByRole('tab', { name: 'Log' }).click();
-	await expect(page.getByTestId('expense-log')).toContainText('Purchased Fake SIN');
+	await page.getByRole('tab', { name: 'Karma and nuyen' }).click();
+	await expect(page.getByTestId('nuyen-log')).toContainText('Purchased Fake SIN');
 
 	// Spirits bind for free in play.
 	await page.getByRole('tab', { name: 'Magic' }).click();
@@ -174,7 +183,7 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	const results = page.getByTestId('import-results');
 	await expect(results).toContainText('from Glessner.chum5', { timeout: 60_000 });
 	await results.getByRole('link').first().click();
-	await page.getByRole('link', { name: 'Karma, nuyen and advancement' }).click();
+	await page.getByRole('link', { name: 'Edit character' }).click();
 	await expect(page).toHaveURL(/\/career$/);
 
 	// Buy a pistol and a box of rounds, then load and fire it.

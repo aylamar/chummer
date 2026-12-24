@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
+	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import { gremlinsRating } from '@chummer/engine';
 	import DiceRoller from '#lib/components/sheet/dice-roller.svelte';
 	import { setDiceRoller } from '#lib/components/sheet/dice-context.ts';
@@ -56,10 +57,20 @@
 		</div>
 		<div class="mt-3 flex flex-wrap gap-2">
 			{#if c.career && c.mine}
-				<Button href="/characters/{c.id}/career">Karma, nuyen and advancement</Button>
+				<Button href="/characters/{c.id}/career">
+					<PencilIcon class="size-4" /> Edit character
+				</Button>
+				<Button variant="outline" href="/characters/{c.id}/career?tab=karma">
+					Karma and nuyen logs
+				</Button>
 			{/if}
 			{#if !c.career && c.mine}
-				<Button href="/characters/{c.id}/build">Continue building</Button>
+				<Button href="/characters/{c.id}/build">
+					<PencilIcon class="size-4" /> Edit character
+				</Button>
+				<Button variant="outline" href="/characters/{c.id}/build?tab=finish">
+					Move to career mode
+				</Button>
 			{/if}
 			<Button
 				variant="outline"
@@ -80,9 +91,14 @@
 				</Button>
 			{/if}
 		</div>
+		{#if !c.career && c.mine}
+			<p class="mt-2 text-sm text-muted-foreground">
+				This character is still in creation. The karma and nuyen logs start in career mode.
+			</p>
+		{/if}
 	</div>
 
-	<SheetView sheet={s} editable />
+	<SheetView sheet={s} editable editBase={c.mine ? `/characters/${c.id}` : undefined} />
 	<DiceRoller
 		bind:open={rolling}
 		bind:dice={rollDice}

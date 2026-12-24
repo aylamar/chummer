@@ -4,6 +4,7 @@
 	import LifestylePoints from './lifestyle-points.svelte';
 	import EffectsSection from './effects-section.svelte';
 	import { goto } from '$app/navigation';
+	import { tabFrom } from '../edit-links.ts';
 	import { Alert, Button, Input, TabList } from '#lib/components/ui/index.ts';
 	import AttributesSection from './attributes-section.svelte';
 	import BasicsSection from './basics-section.svelte';
@@ -22,7 +23,7 @@
 	import RecordPicker from './record-picker.svelte';
 	import SkillsSection from './skills-section.svelte';
 
-	let { initial }: { initial: EditorState } = $props();
+	let { initial, startTab = null }: { initial: EditorState; startTab?: string | null } = $props();
 	// svelte-ignore state_referenced_locally
 	const editor = new Editor(initial);
 	const doc = $derived(editor.doc);
@@ -54,7 +55,9 @@
 		'Effects',
 		'Finish'
 	]);
-	let tab = $state<string>('Basics');
+	// svelte-ignore state_referenced_locally
+	let tab = $state<string>(tabFrom(startTab, tabs) ?? 'Basics');
+	let ignoreProblems = $state(false);
 	let grade = $state('Standard');
 	let pickTradition = $state(false);
 	const GRADES = $derived(
@@ -97,7 +100,8 @@
 	async function finish() {
 		const options = {
 			lifestyleId: nuyenRoll?.lifestyleId || undefined,
-			roll: needsRoll ? Number(roll) : 0
+			roll: needsRoll ? Number(roll) : 0,
+			ignoreProblems
 		};
 		if (await editor.send([], options)) await goto(`/characters/${editor.id}`);
 	}
@@ -427,13 +431,22 @@
 		{:else}
 			<div class="space-y-3" data-testid="finish">
 				{#if editor.build?.problems.length}
-					<p class="font-medium">Before you finish:</p>
+					<p class="font-medium">The build check found:</p>
 					<ul class="list-disc space-y-1 pl-5 text-sm" data-testid="build-problems">
 						{#each editor.build.problems as p, i (i)}<li>{p}</li>{/each}
 					</ul>
+					<label class="flex items-start gap-2 rounded-md border p-3 text-sm">
+						<input type="checkbox" class="mt-0.5" bind:checked={ignoreProblems} />
+						<span>Ignore these and move to career mode anyway, for example for house rules</span>
+					</label>
 				{:else}
-					<p>The build is legal. Finishing moves the character into career mode.</p>
+					<p>The build is legal.</p>
 				{/if}
+				<p class="text-sm text-muted-foreground">
+					Career mode starts the karma and nuyen logs, and advancement is paid for from them. A
+					character cannot go back to creation, so duplicate it first if you want to keep this
+					version.
+				</p>
 				{#if nuyenRoll}
 					<fieldset class="space-y-2 rounded-md border p-3" data-testid="starting-nuyen">
 						<legend class="px-1 text-sm font-medium">Starting nuyen</legend>
@@ -484,10 +497,10 @@
 				{/if}
 				<Button
 					type="button"
-					disabled={!!editor.build?.problems.length || editor.busy || !rollOk}
+					disabled={(!!editor.build?.problems.length && !ignoreProblems) || editor.busy || !rollOk}
 					onclick={finish}
 				>
-					Finish creation
+					Move to career mode
 				</Button>
 			</div>
 		{/if}

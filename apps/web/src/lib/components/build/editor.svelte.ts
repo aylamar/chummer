@@ -69,6 +69,8 @@ export interface StartingNuyenOption {
 export interface FinishOptions {
 	lifestyleId?: string;
 	roll: number;
+	/** Leave creation although the build check found problems. */
+	ignoreProblems?: boolean;
 }
 
 export class Editor {

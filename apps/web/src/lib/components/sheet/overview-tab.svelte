@@ -6,11 +6,29 @@
 	import EdgeTracker from './edge-tracker.svelte';
 	import Section from './section.svelte';
 
-	let { sheet, editable = false }: { sheet: Sheet; editable?: boolean } = $props();
+	let {
+		sheet,
+		editable = false,
+		editBase = undefined
+	}: { sheet: Sheet; editable?: boolean; editBase?: string } = $props();
 	const d = $derived(sheet.derived);
 	const init = (value: number, dice: number) => `${value} + ${dice}d6`;
 	const edge = $derived(sheet.attributes.find((a) => a.abbrev === 'EDG'));
 </script>
+
+{#snippet logged(value: string, log: 'karma' | 'nuyen')}
+	{#if editBase}
+		<a
+			class="text-primary underline underline-offset-2"
+			href="{editBase}/career?tab={log}"
+			aria-label="{value}, open the {log} log"
+		>
+			{value}
+		</a>
+	{:else}
+		{value}
+	{/if}
+{/snippet}
 
 <div class="grid gap-4 md:grid-cols-2">
 	<Section title="Attributes">
@@ -112,9 +130,13 @@
 			</dd>
 			{#if sheet.created}
 				<dt class="text-muted-foreground">Karma</dt>
-				<dd class="text-right tabular-nums">{sheet.karma}</dd>
+				<dd class="text-right tabular-nums">
+					{@render logged(String(sheet.karma), 'karma')}
+				</dd>
 				<dt class="text-muted-foreground">Nuyen</dt>
-				<dd class="text-right tabular-nums">{sheet.nuyen.toLocaleString('en-US')}¥</dd>
+				<dd class="text-right tabular-nums">
+					{@render logged(`${sheet.nuyen.toLocaleString('en-US')}¥`, 'nuyen')}
+				</dd>
 			{/if}
 			<dt class="text-muted-foreground">Street cred</dt>
 			<dd class="text-right tabular-nums">{sheet.streetCred}</dd>
