@@ -23,6 +23,8 @@ export interface PickedRecord {
 	karma?: string;
 	avail?: string;
 	rating?: string;
+	/** The numbers to compare by, e.g. a weapon's damage and accuracy. */
+	stats?: string;
 	prompts?: { label: string; options: string[] }[];
 	/** What the item's bonus asks for when it is added. */
 	prompt?: ItemPrompt;

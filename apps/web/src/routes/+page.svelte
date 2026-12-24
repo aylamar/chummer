@@ -49,6 +49,42 @@
 			{/if}
 		</div>
 	</div>
+	{#if data.recent.length}
+		<div class="space-y-3" data-testid="recent">
+			<h2 class="font-semibold">Pick up where you left off</h2>
+			<ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+				{#each data.recent as c (c.id)}
+					<li>
+						<a
+							href="/characters/{c.id}"
+							class="flex items-center gap-3 rounded-xl border bg-card p-3 transition-colors hover:border-primary/60"
+						>
+							{#if c.portraitId}
+								<img
+									src="/characters/{c.id}/portraits/{c.portraitId}"
+									alt=""
+									class="size-12 shrink-0 rounded-md border object-cover"
+								/>
+							{:else}
+								<span
+									class="grid size-12 shrink-0 place-items-center rounded-md border bg-muted text-lg font-semibold text-muted-foreground"
+									aria-hidden="true"
+								>
+									{[...c.name][0]?.toUpperCase() ?? '?'}
+								</span>
+							{/if}
+							<span class="min-w-0">
+								<span class="block truncate font-medium">{c.name}</span>
+								<span class="block truncate text-sm text-muted-foreground">
+									{c.metatype} · {c.career ? 'Career' : 'Creation'}
+								</span>
+							</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
 	<ul class="grid gap-3 md:grid-cols-3">
 		{#each actions as a (a.href)}
 			<li>

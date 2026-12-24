@@ -19,7 +19,7 @@ import {
 	type XmlNodeJson
 } from '@chummer/data';
 import { computeAttribute, type AttributeValues } from './attributes.ts';
-import type { Character, Cyberware, Gear, Weapon } from './character.ts';
+import { LIMITS, type Character, type Cyberware, type Gear, type Weapon } from './character.ts';
 import { matrixDevices, type MatrixDevice } from './matrix.ts';
 import { drugStats, type DrugStats } from './drugs.ts';
 import { sustainingPenalty } from './effects.ts';
@@ -295,6 +295,7 @@ export interface Sheet {
 	limitModifiers: {
 		id: string;
 		name: string;
+		/** Empty when a character imported from Chummer does not say which limit it is. */
 		limit: string;
 		bonus: number;
 		condition: string;
@@ -1474,7 +1475,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 				.map((i, n) => ({
 					id: `${i.sourceName}-${n}`,
 					name: itemName(doc, i.sourceName) ?? i.source,
-					limit: i.improvedName,
+					// Chummer names a saved improvement after its LimitModifier's id, not after the limit.
+					limit: (LIMITS as readonly string[]).includes(i.improvedName) ? i.improvedName : '',
 					bonus: i.value,
 					condition: i.condition ?? '',
 					custom: false

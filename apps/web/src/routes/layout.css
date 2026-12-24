@@ -126,6 +126,20 @@
 	}
 }
 
+/*
+ * @tailwindcss/forms draws a dropdown's arrow inside the right padding. Outside any layer, so that
+ * padding utilities such as px-2 cannot put the text under the arrow.
+ */
+select:not([multiple], [size]) {
+	padding-right: 2.25rem;
+}
+@media (min-width: 48rem) {
+	/* 16px stops iOS from zooming into a field; from tablets up, match the inputs. */
+	select:not(.text-xs) {
+		font-size: 0.875rem;
+	}
+}
+
 /* The brand gradient: purple into magenta, with cyan at the start. */
 @utility brand-gradient {
 	background-image: linear-gradient(110deg, var(--secondary), var(--primary) 45%, var(--highlight));

@@ -7,6 +7,7 @@
 	import { setDiceRoller } from '#lib/components/sheet/dice-context.ts';
 	import SheetView from '#lib/components/sheet/sheet-view.svelte';
 	import { Button, Card } from '#lib/components/ui/index.ts';
+	import { buildMethodLabel } from '#lib/build-methods.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -35,46 +36,48 @@
 <div class="space-y-4">
 	<div>
 		<a href="/characters" class="text-sm text-muted-foreground hover:underline">← Characters</a>
-		<div class="mt-1 flex items-center gap-3">
-			{#if mainPortrait}
-				<img
-					src="/characters/{c.id}/portraits/{mainPortrait.id}"
-					alt="Portrait of {c.name}"
-					class="size-16 shrink-0 rounded-lg border object-cover"
-					data-testid="main-portrait"
-				/>
-			{/if}
-			<div class="min-w-0">
-				<h1 class="text-2xl font-semibold" data-testid="character-name">{c.name}</h1>
-				<p class="text-muted-foreground">
-					{s.metatype}{s.metavariant ? ` (${s.metavariant})` : ''} · {c.career
-						? 'Career'
-						: 'Creation'}
-					· {c.buildMethod}
-					{#if s.alias && s.alias !== c.name}· “{s.alias}”{/if}
-				</p>
+		<div class="mt-1 lg:flex lg:items-center lg:justify-between lg:gap-6">
+			<div class="flex min-w-0 items-center gap-3">
+				{#if mainPortrait}
+					<img
+						src="/characters/{c.id}/portraits/{mainPortrait.id}"
+						alt="Portrait of {c.name}"
+						class="size-16 shrink-0 rounded-lg border object-cover"
+						data-testid="main-portrait"
+					/>
+				{/if}
+				<div class="min-w-0">
+					<h1 class="text-2xl font-semibold" data-testid="character-name">{c.name}</h1>
+					<p class="text-muted-foreground">
+						{s.metatype}{s.metavariant ? ` (${s.metavariant})` : ''} · {c.career
+							? 'Career'
+							: 'Creation'}
+						· {buildMethodLabel(c.buildMethod)}
+						{#if s.alias && s.alias !== c.name}· “{s.alias}”{/if}
+					</p>
+				</div>
 			</div>
-		</div>
-		<div class="mt-3 flex flex-wrap gap-2">
-			{#if c.career && c.mine}
-				<Button href="/characters/{c.id}/career">
-					<PencilIcon class="size-4" /> Edit character
+			<div class="mt-3 flex flex-wrap gap-2 lg:mt-0 lg:shrink-0">
+				{#if c.career && c.mine}
+					<Button href="/characters/{c.id}/career">
+						<PencilIcon class="size-4" /> Edit character
+					</Button>
+					<Button variant="outline" href="/characters/{c.id}/career?tab=karma">
+						Karma and nuyen logs
+					</Button>
+				{/if}
+				{#if !c.career && c.mine}
+					<Button href="/characters/{c.id}/build">
+						<PencilIcon class="size-4" /> Edit character
+					</Button>
+					<Button variant="outline" href="/characters/{c.id}/build?tab=finish">
+						Move to career mode
+					</Button>
+				{/if}
+				<Button variant="outline" type="button" onclick={() => openRoller(rollDice, '')}>
+					Roll dice
 				</Button>
-				<Button variant="outline" href="/characters/{c.id}/career?tab=karma">
-					Karma and nuyen logs
-				</Button>
-			{/if}
-			{#if !c.career && c.mine}
-				<Button href="/characters/{c.id}/build">
-					<PencilIcon class="size-4" /> Edit character
-				</Button>
-				<Button variant="outline" href="/characters/{c.id}/build?tab=finish">
-					Move to career mode
-				</Button>
-			{/if}
-			<Button variant="outline" type="button" onclick={() => openRoller(rollDice, '')}>
-				Roll dice
-			</Button>
+			</div>
 		</div>
 		{#if !c.career && c.mine}
 			<p class="mt-2 text-sm text-muted-foreground">

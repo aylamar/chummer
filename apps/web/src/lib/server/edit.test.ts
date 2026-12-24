@@ -24,6 +24,8 @@ const tinyBase = {
 		'<chummer><books><book><id>b1</id><name>Core</name><code>SR5</code></book></books></chummer>',
 	'data/qualities.xml':
 		'<chummer><qualities><quality><id>11111111-1111-1111-1111-111111111111</id><name>Lucky</name><karma>12</karma><category>Positive</category><source>SR5</source></quality><quality><id>11111111-1111-1111-1111-111111111112</id><name>Hidden</name><hide /></quality><quality><id>11111111-1111-1111-1111-111111111113</id><name>Fortunate</name><karma>5</karma><category>Positive</category><source>SR5</source><required><oneof><quality>Lucky</quality></oneof></required></quality></qualities></chummer>',
+	'data/weapons.xml':
+		'<chummer><weapons><weapon><id>55555555-5555-5555-5555-555555555555</id><name>Ares Predator V</name><category>Heavy Pistols</category><damage>8P</damage><ap>-1</ap><accuracy>5 (7)</accuracy><mode>SA</mode><ammo>15(c)</ammo><cost>725</cost><source>SR5</source></weapon><weapon><id>55555555-5555-5555-5555-555555555556</id><name>Stick</name><category>Clubs</category><damage>({STR}+1)P</damage><ap>-</ap><ammo>0</ammo><source>SR5</source></weapon></weapons></chummer>',
 	'data/skills.xml':
 		'<chummer><skills><skill><id>33333333-3333-3333-3333-333333333333</id><name>Pistols</name><attribute>AGI</attribute><category>Combat Active</category><default>True</default></skill></skills></chummer>',
 	'data/lifestyles.xml':
@@ -345,6 +347,12 @@ describe('creating and editing characters', () => {
 		expect(listRecords(rules, 'quality', { q: 'luc' })[0]).toMatchObject({ karma: '12' });
 		expect(listRecords(rules, 'quality', { q: 'zzz' })).toEqual([]);
 		expect(listRecords(rules, 'quality', { category: 'Negative' })).toEqual([]);
+		// The numbers to compare by; what a weapon lacks is left out.
+		expect(listRecords(rules, 'weapon').map((r) => r.stats)).toEqual([
+			'DV 8P · AP -1 · Acc 5 (7) · SA · Ammo 15(c)',
+			'DV ({STR}+1)P'
+		]);
+		expect(listRecords(rules, 'quality')[0].stats).toBeUndefined();
 		expect(listRecords(rules, 'metatype').map((r) => r.name)).toEqual(['Human']);
 		expect(listRecords(rules, 'lifeModule', { q: 'ucas', category: 'Nationality' })).toEqual([]);
 	});

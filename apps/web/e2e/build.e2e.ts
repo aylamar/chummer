@@ -56,7 +56,7 @@ async function priorities(page: Page, p: Record<string, string>) {
 }
 
 /** What a pool in the points bar has left, as shown. */
-const left = (page: Page, key: string) => page.getByTestId(`pool-${key}`).locator('div').last();
+const left = (page: Page, key: string) => page.getByTestId(`pool-${key}`).getByTestId('left');
 
 async function finish(page: Page) {
 	await tab(page, 'Finish');
@@ -269,7 +269,7 @@ test('a life module that asks for choices', async ({ page }) => {
 	await settled(page);
 	await expect(page.getByTestId('life-modules')).toContainText('Celebrity');
 	await tab(page, 'Attributes');
-	await expect(page.getByTestId('attribute-editor')).toContainText(/LOG\s*2 of/);
+	await expect(page.getByTestId('attribute-editor')).toContainText(/LOG Logic\s*2 of/);
 
 	// The story builder writes a background from the modules.
 	await tab(page, 'Basics');
@@ -424,16 +424,16 @@ test('install A.I. programs', async ({ page }) => {
 test('house rules change the karma to build with', async ({ page }) => {
 	await start(page, 'Ruled', 'Point buy (karma)');
 	const pool = page.getByTestId('pool-karma');
-	const before = Number(await pool.locator('div').last().textContent());
+	const before = Number(await pool.getByTestId('left').textContent());
 	const rules = page.getByTestId('house-rules');
 	await expect(rules.getByLabel('Gameplay option')).toHaveValue(/.+/);
 	await rules.getByText('House rules', { exact: true }).click();
 	await rules.getByLabel('Karma to build with').fill('900');
 	await rules.getByLabel('Karma to build with').blur();
-	await expect(pool.locator('div').last()).toHaveText(String(before + 100));
+	await expect(pool.getByTestId('left')).toHaveText(String(before + 100));
 	await expect(rules).toContainText('House rules (1 changed)');
 	await rules.getByRole('button', { name: 'Reset Karma to build with' }).click();
-	await expect(pool.locator('div').last()).toHaveText(String(before));
+	await expect(pool.getByTestId('left')).toHaveText(String(before));
 });
 
 test('fit an accessory, an armor mod and a vehicle mod', async ({ page }) => {

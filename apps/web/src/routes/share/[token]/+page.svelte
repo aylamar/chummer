@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import SheetView from '#lib/components/sheet/sheet-view.svelte';
+	import { buildMethodLabel } from '#lib/build-methods.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -26,7 +27,7 @@
 		<h1 class="mt-1 text-2xl font-semibold" data-testid="character-name">{c.name}</h1>
 		<p class="text-muted-foreground">
 			{s.metatype}{s.metavariant ? ` (${s.metavariant})` : ''} · {c.career ? 'Career' : 'Creation'}
-			· {c.buildMethod}
+			· {buildMethodLabel(c.buildMethod)}
 		</p>
 	</div>
 	<SheetView sheet={s} />

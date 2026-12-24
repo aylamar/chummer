@@ -34,6 +34,8 @@ export interface RecordSummary {
 	karma?: string;
 	avail?: string;
 	rating?: string;
+	/** The numbers to compare by, e.g. a weapon's damage and accuracy. */
+	stats?: string;
 	/** Life modules and mentor spirits: what the player chooses when adding it. */
 	prompts?: { label: string; options: string[] }[];
 	/** What the item's bonus asks for when it is added (needs the character). */
@@ -176,6 +178,7 @@ export function listRecords(
 				karma: textOf(r.node, 'karma'),
 				avail: textOf(r.node, 'avail'),
 				rating: textOf(r.node, 'rating'),
+				stats: recordStats(kind, r.node),
 				prompts: kind === 'mentorSpirit' ? mentorPrompts(r.node, opts.doc ?? {}) : undefined,
 				prompt:
 					doc && kind !== 'mentorSpirit'
@@ -200,6 +203,45 @@ export function listRecords(
 	// Items the character can take first, like Chummer's "show only available" lists.
 	out.sort((a, b) => Number(!!a.unmet) - Number(!!b.unmet) || a.name.localeCompare(b.name));
 	return out.slice(0, opts.limit ?? 200);
+}
+
+/** The fields players compare items of a kind by, in the data's own words. */
+const STATS: Partial<Record<PickerKind, [label: string, field: string][]>> = {
+	weapon: [
+		['DV', 'damage'],
+		['AP', 'ap'],
+		['Acc', 'accuracy'],
+		['', 'mode'],
+		['Ammo', 'ammo']
+	],
+	armor: [
+		['Armor', 'armor'],
+		['Capacity', 'armorcapacity']
+	],
+	cyberware: [['Essence', 'ess']],
+	bioware: [['Essence', 'ess']],
+	spell: [
+		['Range', 'range'],
+		['Drain', 'dv']
+	],
+	complexForm: [
+		['Target', 'target'],
+		['Fading', 'fv']
+	],
+	vehicle: [
+		['Handling', 'handling'],
+		['Speed', 'speed'],
+		['Body', 'body'],
+		['Armor', 'armor']
+	]
+};
+
+function recordStats(kind: PickerKind, node: Parameters<typeof textOf>[0]): string | undefined {
+	const parts = (STATS[kind] ?? []).flatMap(([label, field]) => {
+		const value = textOf(node, field);
+		return value && value !== '0' && value !== '-' ? [`${label} ${value}`.trim()] : [];
+	});
+	return parts.length ? parts.join(' · ') : undefined;
 }
 
 /** Kinds not added with addItem: their own commands check them. */

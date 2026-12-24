@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { AttributeName } from '@chummer/engine';
 	import type { Editor } from './editor.svelte.ts';
+	import { ATTRIBUTE_NAMES } from '../attribute-names.ts';
 	import Stepper from './stepper.svelte';
 
 	let { editor }: { editor: Editor } = $props();
@@ -12,13 +13,18 @@
 		void editor.send([{ type: 'setAttribute', abbrev: abbrev as AttributeName, [field]: value }]);
 </script>
 
-<ul class="divide-y" data-testid="attribute-editor">
+<ul class="lg:grid lg:grid-cols-2 lg:gap-x-8" data-testid="attribute-editor">
 	{#each rows as a (a.abbrev)}
 		{@const c = choice(a.abbrev)}
 		{@const room = a.totalMaximum - a.value}
-		<li class="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
-			<span class="w-24">
-				<span class="block font-medium">{a.abbrev}</span>
+		<li class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b py-2">
+			<span class="w-24 lg:min-w-24 lg:flex-1">
+				<span class="block font-medium">
+					<abbr title={ATTRIBUTE_NAMES[a.abbrev] ?? a.abbrev} class="no-underline">{a.abbrev}</abbr>
+					<span class="text-xs font-normal text-muted-foreground" aria-hidden="true">
+						{ATTRIBUTE_NAMES[a.abbrev] ?? ''}
+					</span>
+				</span>
 				<span class="block text-xs text-muted-foreground">
 					{a.value} of {a.totalMinimum}–{a.totalMaximum}{a.totalValue !== a.value
 						? ` (${a.totalValue})`

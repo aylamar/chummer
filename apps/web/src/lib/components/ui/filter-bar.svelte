@@ -30,7 +30,22 @@
 				class="pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground"
 				aria-hidden="true"
 			/>
-			<Input type="search" class="pl-9" bind:value={query} placeholder={label} aria-label={label} />
+			<Input
+				type="search"
+				class="peer pl-9"
+				bind:value={query}
+				placeholder={label}
+				aria-label={label}
+				aria-keyshortcuts="/"
+			/>
+			{#if !query}
+				<kbd
+					class="pointer-events-none absolute top-2.5 right-3 hidden rounded border bg-muted px-1.5 text-xs leading-5 text-muted-foreground peer-focus:hidden lg:block"
+					aria-hidden="true"
+				>
+					/
+				</kbd>
+			{/if}
 		</div>
 		{@render extra?.()}
 	</div>

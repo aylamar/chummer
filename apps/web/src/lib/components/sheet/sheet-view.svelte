@@ -7,7 +7,9 @@
 	import { page } from '$app/state';
 	import { editLink, tabFrom } from '../edit-links.ts';
 	import { onTabChange } from '../tab-memory.ts';
+	import ConditionSection from './condition-section.svelte';
 	import GearTab from './gear-tab.svelte';
+	import LimitsSection from './limits-section.svelte';
 	import MagicTab from './magic-tab.svelte';
 	import NotesTab from './notes-tab.svelte';
 	import OverviewTab from './overview-tab.svelte';
@@ -71,24 +73,42 @@
 			</Button>
 		{/if}
 	</div>
+	<!-- On wide screens damage, limits and initiative stay beside every tab. The overview has them
+		in the same place itself. -->
 	<div
-		role="tabpanel"
-		id="sheet-panel-{tab}"
-		aria-labelledby="sheet-tab-{tab}"
-		tabindex="0"
-		bind:this={panel}
-		class="scroll-mt-32"
+		class={tab === 'overview'
+			? undefined
+			: 'xl:grid xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start xl:gap-x-6'}
 	>
-		{#if tab === 'overview'}
-			<OverviewTab {sheet} {editable} {editBase} />
-		{:else if tab === 'skills'}
-			<SkillsTab {sheet} />
-		{:else if tab === 'magic' && sheet.magic}
-			<MagicTab {sheet} />
-		{:else if tab === 'gear'}
-			<GearTab {sheet} />
-		{:else}
-			<NotesTab {sheet} />
+		<div
+			role="tabpanel"
+			id="sheet-panel-{tab}"
+			aria-labelledby="sheet-tab-{tab}"
+			tabindex="0"
+			bind:this={panel}
+			class="min-w-0 scroll-mt-32"
+		>
+			{#if tab === 'overview'}
+				<OverviewTab {sheet} {editable} {editBase} />
+			{:else if tab === 'skills'}
+				<SkillsTab {sheet} />
+			{:else if tab === 'magic' && sheet.magic}
+				<MagicTab {sheet} />
+			{:else if tab === 'gear'}
+				<GearTab {sheet} />
+			{:else}
+				<NotesTab {sheet} />
+			{/if}
+		</div>
+		{#if tab !== 'overview'}
+			<aside
+				aria-label="Condition, limits and initiative"
+				class="hidden space-y-4 xl:sticky xl:top-[7.75rem] xl:block xl:max-h-[calc(100dvh-8.5rem)] xl:overflow-y-auto"
+				data-testid="sheet-rail"
+			>
+				<ConditionSection {sheet} {editable} />
+				<LimitsSection {sheet} />
+			</aside>
 		{/if}
 	</div>
 </div>

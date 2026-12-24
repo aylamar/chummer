@@ -2,9 +2,14 @@
 	Pick a record of the ruleset: a full-screen sheet on phones with search. Calls onpick with the
 	chosen record; the caller decides what command to send.
 -->
+<script lang="ts" module>
+	/** Whether pickers stay open after a pick. One choice for all of them, until the page is left. */
+	const stay = $state({ open: false });
+</script>
+
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { Input, Sheet } from '#lib/components/ui/index.ts';
+	import { Alert, Input, Sheet } from '#lib/components/ui/index.ts';
 	import type { PickedRecord } from './editor.svelte.ts';
 
 	let {
@@ -15,6 +20,9 @@
 		category = undefined,
 		parentId = undefined,
 		options = undefined,
+		description = undefined,
+		several = false,
+		error = '',
 		onpick
 	}: {
 		open?: boolean;
@@ -26,12 +34,35 @@
 		parentId?: string;
 		/** Choices that apply to whatever is picked, such as a grade or a discount. */
 		options?: Snippet;
-		onpick: (r: PickedRecord) => void;
+		/** A line under the title, such as what is left to spend. */
+		description?: string;
+		/** Offer to stay open, for lists that take one item after another. */
+		several?: boolean;
+		/** Why the last pick failed, shown while the picker stays open. */
+		error?: string;
+		/** Resolves to whether the pick was saved. Nothing when it opens a question first. */
+		onpick: (r: PickedRecord) => void | Promise<boolean>;
 	} = $props();
 
 	let q = $state('');
 	let results = $state<PickedRecord[]>([]);
 	let loading = $state(false);
+	let added = $state('');
+	let failed = $state(false);
+	async function pick(r: PickedRecord) {
+		added = '';
+		failed = false;
+		const saving = onpick(r);
+		if (!several || !stay.open || !saving) {
+			open = false;
+			return;
+		}
+		if (await saving) {
+			added = r.name;
+			// What is left to spend, and so what can be taken, has changed.
+			await search();
+		} else failed = true;
+	}
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
 	async function search() {
@@ -45,6 +76,11 @@
 		loading = false;
 	}
 	$effect(() => {
+		if (open) return;
+		added = '';
+		failed = false;
+	});
+	$effect(() => {
 		if (!open) return;
 		void q;
 		clearTimeout(timer);
@@ -53,6 +89,7 @@
 	const detail = (r: PickedRecord) =>
 		[
 			r.category,
+			r.stats,
 			r.karma ? `${r.karma} karma` : '',
 			r.cost && kind !== 'quality' ? `${r.cost}${kind === 'power' ? ' PP' : '¥'}` : '',
 			r.avail ? `Avail ${r.avail}` : '',
@@ -62,22 +99,33 @@
 			.join(' · ');
 </script>
 
-<Sheet bind:open {title}>
+<Sheet bind:open {title} {description}>
 	<div class="space-y-3">
-		<Input bind:value={q} placeholder="Search" aria-label="Search {title}" autofocus />
-		{@render options?.()}
+		<div class="sticky -top-4 z-10 -mx-4 -mt-4 space-y-3 border-b bg-background p-4">
+			<Input bind:value={q} placeholder="Search" aria-label="Search {title}" autofocus />
+			{@render options?.()}
+			{#if several}
+				<label class="flex items-center gap-2 text-sm">
+					<input type="checkbox" bind:checked={stay.open} /> Keep open to add more
+				</label>
+			{/if}
+			{#if failed}
+				<Alert>{error || 'That could not be added.'}</Alert>
+			{:else if added}
+				<p role="status" class="rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">
+					Added {added}.
+				</p>
+			{/if}
+		</div>
 		{#if loading && !results.length}<p class="text-sm text-muted-foreground">Loading…</p>{/if}
 		<ul class="divide-y" data-testid="picker-results">
 			{#each results as r (r.id || r.name)}
 				<li>
 					<button
 						type="button"
-						class="w-full py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent"
+						class="-mx-2 w-[calc(100%+1rem)] rounded-md px-2 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent"
 						disabled={!!r.unmet}
-						onclick={() => {
-							onpick(r);
-							open = false;
-						}}
+						onclick={() => void pick(r)}
 					>
 						<span class="block font-medium">{r.name}</span>
 						<span class="block text-xs text-muted-foreground">{detail(r)}</span>

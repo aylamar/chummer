@@ -20,10 +20,11 @@ test('browse rules data with evaluated costs, cached between visits', async ({
 
 	await page.getByLabel('Search').fill('Ambidextrous');
 	await list.getByRole('button', { name: /Ambidextrous/ }).click();
-	const sheet = page.getByRole('dialog');
+	// Phones open a sheet; wide screens show the record beside the list.
+	const sheet = isMobile ? page.getByRole('dialog') : page.getByRole('region', { name: 'Details' });
 	await expect(sheet.getByRole('heading', { name: 'Ambidextrous' })).toBeVisible();
 	await expect(sheet.getByTestId('record-fields')).toContainText('karma');
-	await sheet.getByRole('button', { name: 'Close' }).click();
+	if (isMobile) await sheet.getByRole('button', { name: 'Close' }).click();
 
 	if (isMobile) await page.getByLabel('Data file', { exact: true }).selectOption('gear.xml');
 	else

@@ -1,9 +1,8 @@
 <script lang="ts">
 	import type { Sheet } from '@chummer/engine';
-	import { cn } from '#lib/utils.ts';
 	import AttributeBlock from './attribute-block.svelte';
-	import ConditionMonitor from './condition-monitor.svelte';
-	import EdgeTracker from './edge-tracker.svelte';
+	import ConditionSection from './condition-section.svelte';
+	import LimitsSection from './limits-section.svelte';
 	import Section from './section.svelte';
 
 	let {
@@ -12,8 +11,6 @@
 		editBase = undefined
 	}: { sheet: Sheet; editable?: boolean; editBase?: string } = $props();
 	const d = $derived(sheet.derived);
-	const init = (value: number, dice: number) => `${value} + ${dice}d6`;
-	const edge = $derived(sheet.attributes.find((a) => a.abbrev === 'EDG'));
 </script>
 
 {#snippet logged(value: string, log: 'karma' | 'nuyen')}
@@ -30,88 +27,25 @@
 	{/if}
 {/snippet}
 
-<div class="grid gap-4 md:grid-cols-2">
-	<Section title="Attributes">
+<!--
+	Two columns on tablets. On wide screens the right column is the same rail the other tabs show, so
+	it stays put when the tab changes; the flexible middle row lets the columns differ in height.
+-->
+<div
+	class="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_20rem] xl:grid-rows-[auto_1fr_auto] xl:gap-x-6"
+>
+	<Section title="Attributes" class="xl:col-start-1 xl:row-start-1">
 		<AttributeBlock {sheet} />
 	</Section>
 
-	<Section title="Condition">
-		<div class="space-y-4">
-			<div class="grid grid-cols-2 gap-4">
-				<ConditionMonitor
-					label="Physical"
-					track="physical"
-					boxes={d.physicalCM}
-					overflow={d.cmOverflow}
-					filled={sheet.condition.physical}
-					threshold={d.cmThreshold}
-					offset={d.physicalCMThresholdOffset}
-					{editable}
-				/>
-				<ConditionMonitor
-					label="Stun"
-					track="stun"
-					boxes={d.stunCM}
-					filled={sheet.condition.stun}
-					threshold={d.cmThreshold}
-					offset={d.stunCMThresholdOffset}
-					{editable}
-				/>
-			</div>
-			<p
-				class={cn(
-					'rounded-md px-3 py-2 text-sm',
-					d.woundModifier
-						? 'bg-destructive/10 font-medium text-destructive'
-						: 'bg-muted text-muted-foreground'
-				)}
-				data-testid="wound-modifier"
-			>
-				{d.woundModifier ? `Wound modifier ${d.woundModifier}` : 'No wound modifier'}
-			</p>
-			{#if edge}
-				<EdgeTracker edge={edge.totalValue} spent={sheet.condition.edge ?? 0} {editable} />
-			{/if}
-		</div>
-	</Section>
+	<ConditionSection {sheet} {editable} class="xl:col-start-2 xl:row-span-2 xl:row-start-1" />
 
-	<Section title="Limits and initiative">
-		<dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-			<dt class="text-muted-foreground">Physical limit</dt>
-			<dd class="text-right tabular-nums">{d.limitPhysical}</dd>
-			<dt class="text-muted-foreground">Mental limit</dt>
-			<dd class="text-right tabular-nums">{d.limitMental}</dd>
-			<dt class="text-muted-foreground">Social limit</dt>
-			<dd class="text-right tabular-nums">{d.limitSocial}</dd>
-			{#if sheet.magic && sheet.magic.kind !== 'Technomancer'}
-				<dt class="text-muted-foreground">Astral limit</dt>
-				<dd class="text-right tabular-nums">{d.limitAstral}</dd>
-			{/if}
-			<dt class="text-muted-foreground">Initiative</dt>
-			<dd class="text-right tabular-nums">{init(d.initiativeValue, d.initiativeDice)}</dd>
-			{#if sheet.magic && sheet.magic.kind !== 'Technomancer' && sheet.magic.kind !== 'Adept'}
-				<dt class="text-muted-foreground">Astral</dt>
-				<dd class="text-right tabular-nums">
-					{init(d.astralInitiativeValue, d.astralInitiativeDice)}
-				</dd>
-			{/if}
-			<dt class="text-muted-foreground">Matrix (AR)</dt>
-			<dd class="text-right tabular-nums">
-				{init(d.matrixInitiativeValue, d.matrixInitiativeDice)}
-			</dd>
-			<dt class="text-muted-foreground">Matrix (cold sim)</dt>
-			<dd class="text-right tabular-nums">
-				{init(d.matrixInitiativeColdValue, d.matrixInitiativeColdDice)}
-			</dd>
-			<dt class="text-muted-foreground">Matrix (hot sim)</dt>
-			<dd class="text-right tabular-nums">
-				{init(d.matrixInitiativeHotValue, d.matrixInitiativeHotDice)}
-			</dd>
-		</dl>
-	</Section>
+	<LimitsSection {sheet} class="xl:col-start-2 xl:row-start-3" />
 
-	<Section title="Other values">
-		<dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+	<Section title="Other values" class="xl:col-start-1 xl:row-span-2 xl:row-start-2">
+		<dl
+			class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm xl:grid-cols-[1fr_auto_1fr_auto_1fr_auto] xl:gap-y-2.5 xl:[&>dd:not(:nth-child(6n))]:mr-6"
+		>
 			<dt class="text-muted-foreground">Armor</dt>
 			<dd class="text-right tabular-nums">{d.armor}</dd>
 			<dt class="text-muted-foreground">Composure</dt>

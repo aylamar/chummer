@@ -3,7 +3,25 @@
 	import type { BuildCheck } from '@chummer/engine';
 	import { cn } from '#lib/utils.ts';
 
-	let { build }: { build: BuildCheck } = $props();
+	let {
+		build,
+		tabs,
+		onopen
+	}: { build: BuildCheck; tabs: string[]; onopen: (tab: string) => void } = $props();
+	/** Where each pool is spent. Karma goes everywhere, so it opens nothing. */
+	const SPENT_ON: Record<string, string[]> = {
+		nuyen: ['Gear'],
+		attributes: ['Attributes'],
+		special: ['Attributes'],
+		skills: ['Skills'],
+		skillGroups: ['Skills'],
+		knowledge: ['Skills'],
+		contacts: ['Contacts'],
+		spells: ['Magic', 'Resonance'],
+		complexForms: ['Resonance', 'Magic'],
+		powerPoints: ['Magic', 'Resonance']
+	};
+	const tabFor = (key: string) => SPENT_ON[key]?.find((t) => tabs.includes(t));
 	const SHORT: Record<string, string> = {
 		karma: 'Karma',
 		nuyen: '¥',
@@ -30,22 +48,30 @@
 </script>
 
 <div
-	class="sticky top-[3.625rem] z-20 -mx-4 flex gap-2 overflow-x-auto border-b bg-background/95 px-4 py-2 backdrop-blur"
+	class="sticky top-[3.625rem] z-20 -mx-4 flex gap-2 overflow-x-auto border-b bg-background/95 px-4 py-2 backdrop-blur md:static md:border-0 md:bg-transparent md:py-0 md:backdrop-blur-none"
 	data-testid="points-bar"
 >
 	{#each pools as [key, p] (key)}
-		<div
+		{@const opens = tabFor(key)}
+		<svelte:element
+			this={opens ? 'button' : 'div'}
+			type={opens ? 'button' : undefined}
+			role={opens ? 'button' : 'group'}
+			onclick={opens ? () => onopen(opens) : undefined}
 			class={cn(
-				'shrink-0 rounded-md border px-2 py-1 text-center',
+				'shrink-0 rounded-md border px-2 py-1 text-center md:min-w-16',
+				opens && 'hover:bg-accent',
 				p.used > p.available && 'border-destructive text-destructive'
 			)}
-			title="{p.label}: {p.used} of {p.available} used"
+			title="{p.label}: {p.used} of {p.available} used{opens ? `. Open ${opens}.` : ''}"
 			data-testid="pool-{key}"
 		>
-			<div class="text-[10px] tracking-wide text-muted-foreground uppercase">
+			<span class="block text-[10px] tracking-wide text-muted-foreground uppercase">
 				{SHORT[key] ?? key}
-			</div>
-			<div class="text-sm font-semibold tabular-nums">{left(p.used, p.available, key)}</div>
-		</div>
+			</span>
+			<span class="block text-sm font-semibold tabular-nums" data-testid="left">
+				{left(p.used, p.available, key)}
+			</span>
+		</svelte:element>
 	{/each}
 </div>
