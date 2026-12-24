@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Save edit commands. Body: { version, commands, finish? }, where finish is { roll, lifestyleId? }. Answers with the new version, the
+// Save edit commands. Body: { version, commands, finish? }, where finish is
+// { roll, lifestyleId?, ignoreProblems? }. Answers with the new version, the
 // sheet and the build check, or { message, problems } with 400, 404, 409 or 422.
 import { error, json } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
@@ -41,9 +42,10 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 function finishOptions(v: unknown): FinishOptions | undefined {
 	if (v === true) return { roll: NaN };
 	if (!v || typeof v !== 'object') return undefined;
-	const o = v as { roll?: unknown; lifestyleId?: unknown };
+	const o = v as { roll?: unknown; lifestyleId?: unknown; ignoreProblems?: unknown };
 	return {
 		roll: Number(o.roll),
+		ignoreProblems: o.ignoreProblems === true,
 		lifestyleId: typeof o.lifestyleId === 'string' && o.lifestyleId ? o.lifestyleId : undefined
 	};
 }

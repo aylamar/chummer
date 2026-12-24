@@ -100,6 +100,7 @@ const CHARACTER = `\uFEFF<?xml version="1.0" encoding="utf-8"?>
     <expense><guid>f0000000-0000-0000-0000-000000000004</guid><date>2070-01-01T00:00:00</date><amount>5</amount><reason>Run</reason><type>Karma</type><refund>False</refund>
       <undo><karmatype>ImproveSkill</karmatype><nuyentype>AddGear</nuyentype><objectid>a0000000-0000-0000-0000-000000000001</objectid><qty>0</qty><extra /></undo></expense>
     <expense><date>2070-01-02T00:00:00</date><amount>-100</amount><type>Nuyen</type><undo><karmatype>ImproveAttribute</karmatype><nuyentype>AddGear</nuyentype><objectid /></undo></expense>
+    <expense><date>2070-01-03T00:00:00</date><amount>-2</amount><type>Karma</type><forcecareervisible>True</forcecareervisible><undo><karmatype>ManualSubtract</karmatype><nuyentype>AddCyberware</nuyentype><objectid /></undo></expense>
   </expenses>
   <calendar><week><guid>f0000000-0000-0000-0000-000000000005</guid><year>2070</year><week>3</week><notes>Hello</notes></week></calendar>
   <improvements>
@@ -373,6 +374,12 @@ describe('importChum5', () => {
 			undo: { kind: 'ImproveSkill', objectId: 'a0000000-0000-0000-0000-000000000001', qty: 0 }
 		});
 		expect(c.expenses[1]).toMatchObject({ type: 'Nuyen', undo: undefined });
+		// Entries added by hand can be undone and edited after an import, as in Chummer.
+		expect(c.expenses[2]).toMatchObject({
+			amount: -2,
+			forceCareerVisible: true,
+			undo: { kind: 'ManualSubtract', objectId: '' }
+		});
 		expect(c.calendar[0]).toMatchObject({ year: 2070, week: 3, notes: 'Hello' });
 		expect(c.customImprovements).toEqual([
 			expect.objectContaining({

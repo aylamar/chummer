@@ -43,9 +43,12 @@ test('main pages pass axe', async ({ page }) => {
 	await results.getByRole('link').first().click();
 	await expect(page.getByTestId('character-name')).toBeVisible();
 	await check(page, 'sheet');
-	await page.getByRole('link', { name: 'Karma, nuyen and advancement' }).click();
+	await page.getByRole('link', { name: 'Edit character' }).click();
 	await expect(page.getByTestId('karma')).toBeVisible();
 	await check(page, 'career');
+	await page.goto(`${page.url()}?tab=karma`);
+	await expect(page.getByTestId('nuyen-log')).toBeVisible();
+	await check(page, 'logs');
 
 	await page.goto('/characters/new');
 	await check(page, 'new character');

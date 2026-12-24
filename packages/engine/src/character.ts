@@ -529,6 +529,8 @@ export const expense = z.object({
 	type: z.enum(['Karma', 'Nuyen']),
 	/** Refunds do not count toward karma earned. */
 	refund: z.boolean().default(false),
+	/** Spent karma that counts toward karma earned (a karma and nuyen exchange in Chummer). */
+	forceCareerVisible: z.boolean().optional(),
 	/** What to undo when the entry is reversed, e.g. raising a skill. */
 	undo: z.object({ kind: str, objectId: str, extra: optStr, qty: z.number().optional() }).optional()
 });

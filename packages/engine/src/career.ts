@@ -19,6 +19,7 @@ import {
 export { initiationCost } from './build.ts';
 import type { AttributeName, Character } from './character.ts';
 import { collectImprovements } from './collect.ts';
+import { earned, expenseDate, isManualExpense, nextExpenseDate } from './expenses.ts';
 import { valueOf } from './improvement.ts';
 import { lifestyleMonthlyCost } from './lifestyles.ts';
 import {
@@ -40,7 +41,19 @@ import {
 import { buildSheet, skillGroupState, type Sheet } from './sheet.ts';
 
 export type CareerCommand =
-	| { type: 'addExpense'; kind: 'Karma' | 'Nuyen'; amount: number; reason: string }
+	| {
+			type: 'addExpense';
+			kind: 'Karma' | 'Nuyen';
+			/** Positive when gained, negative when spent. */
+			amount: number;
+			reason: string;
+			/** When it happened, `YYYY-MM-DD` with an optional time; now when left out. */
+			date?: string;
+			/** A refund does not count as earned. */
+			refund?: boolean;
+	  }
+	/** Change an entry's date and reason, and the amount of one added by hand. */
+	| { type: 'editExpense'; index: number; date?: string; reason?: string; amount?: number }
 	| { type: 'improveAttribute'; abbrev: AttributeName }
 	| { type: 'improveSkill'; name: string }
 	| { type: 'improveKnowledgeSkill'; id: string }
@@ -160,14 +173,29 @@ export interface CareerContext extends CommandContext {
 export function balances(doc: Character): { karma: number; nuyen: number; karmaEarned: number } {
 	let karma = 0;
 	let nuyen = 0;
-	let karmaEarned = 0;
 	for (const e of doc.expenses) {
-		if (e.type === 'Karma') {
-			karma += e.amount;
-			if (e.amount > 0 && !e.refund) karmaEarned += e.amount;
-		} else nuyen += e.amount;
+		if (e.type === 'Karma') karma += e.amount;
+		else nuyen += e.amount;
 	}
-	return { karma, nuyen: Math.round(nuyen * 100) / 100, karmaEarned };
+	return { karma, nuyen: Math.round(nuyen * 100) / 100, karmaEarned: earned(doc, 'Karma') };
+}
+
+/** A typed amount: whole karma, or nuyen to the hundredth. */
+function expenseAmount(kind: 'Karma' | 'Nuyen', amount: unknown): number {
+	const n =
+		typeof amount !== 'number' || !Number.isFinite(amount) || Math.abs(amount) > 1e9
+			? 0
+			: kind === 'Karma'
+				? Math.trunc(amount)
+				: Math.round(amount * 100) / 100;
+	if (n === 0) throw new CommandError('Enter an amount.');
+	return n;
+}
+
+function typedDate(date: unknown): string {
+	const d = expenseDate(date);
+	if (!d) throw new CommandError('Enter a date.');
+	return d;
 }
 
 /** Upgrade costs of the character's attributes and skills, or -1 at the maximum. */
@@ -290,7 +318,7 @@ function spend(
 			`Not enough ${entry.type.toLowerCase()}: ${entry.cost} needed, ${left} left.`
 		);
 	doc.expenses.push({
-		date: (ctx.now ?? today)(),
+		date: nextExpenseDate(doc, (ctx.now ?? today)()),
 		amount: -entry.cost,
 		reason: entry.reason,
 		type: entry.type,
@@ -384,24 +412,40 @@ export function applyCareerCommand(
 	const career = cmd as CareerCommand;
 	switch (career.type) {
 		case 'addExpense': {
-			if (
-				typeof career.amount !== 'number' ||
-				!Number.isFinite(career.amount) ||
-				career.amount === 0 ||
-				Math.abs(career.amount) > 1e9
-			)
-				throw new CommandError('Enter an amount.');
+			// Port of CharacterCareer.cs: cmdKarmaGained_Click, cmdKarmaSpent_Click, cmdNuyenGained_Click
+			// and cmdNuyenSpent_Click. Spending more than is left is refused.
 			if (career.kind !== 'Karma' && career.kind !== 'Nuyen')
 				throw new CommandError('Unknown kind of expense.');
-			const amount = career.kind === 'Karma' ? Math.trunc(career.amount) : career.amount;
+			const amount = expenseAmount(career.kind, career.amount);
+			const left = balances(doc)[career.kind === 'Karma' ? 'karma' : 'nuyen'];
+			if (amount < 0 && -amount > left)
+				throw new CommandError(
+					`Not enough ${career.kind.toLowerCase()}: ${-amount} needed, ${left} left.`
+				);
 			doc.expenses.push({
-				date: (ctx.now ?? today)(),
+				date:
+					career.date === undefined
+						? nextExpenseDate(doc, (ctx.now ?? today)())
+						: typedDate(career.date),
 				amount,
 				reason: String(career.reason ?? '').slice(0, 500),
 				type: career.kind,
-				refund: false,
+				refund: career.refund === true,
 				undo: { kind: amount > 0 ? 'ManualAdd' : 'ManualSubtract', objectId: '' }
 			});
+			return doc;
+		}
+		case 'editExpense': {
+			// Port of CharacterCareer.cs: lstKarma_DoubleClick and lstNuyen_DoubleClick.
+			const entry = doc.expenses[career.index];
+			if (!entry) throw new CommandError('That entry is not in the log.');
+			if (career.amount !== undefined && career.amount !== entry.amount) {
+				if (!isManualExpense(entry))
+					throw new CommandError('Only entries added by hand can change their amount.');
+				entry.amount = expenseAmount(entry.type, career.amount);
+			}
+			if (career.date !== undefined) entry.date = typedDate(career.date);
+			if (career.reason !== undefined) entry.reason = String(career.reason).slice(0, 500);
 			return doc;
 		}
 		case 'improveAttribute': {
@@ -679,7 +723,7 @@ export function applyCareerCommand(
 				});
 			} else if (childNode(node, 'refundkarmaonremove')) {
 				next.expenses.push({
-					date: (ctx.now ?? today)(),
+					date: nextExpenseDate(doc, (ctx.now ?? today)()),
 					amount: careerQualityKarma(node, k, () => requirementView(doc, rules)),
 					reason: `Swap ${q.name}`,
 					type: 'Karma',
@@ -750,7 +794,7 @@ export function applyCareerCommand(
 			const next = applyCommand(doc, { type: 'removeItem', kind: career.kind, id: career.id }, ctx);
 			const amount = Math.round((worth(doc) - worth(next)) * percent) / 100;
 			next.expenses.push({
-				date: (ctx.now ?? today)(),
+				date: nextExpenseDate(doc, (ctx.now ?? today)()),
 				amount,
 				reason: `Sold ${name}`,
 				type: 'Nuyen',

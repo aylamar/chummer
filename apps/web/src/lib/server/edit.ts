@@ -120,6 +120,8 @@ function wareGradeOptions(
 export interface FinishOptions {
 	lifestyleId?: string;
 	roll: number;
+	/** The player chose to leave creation although the build check found problems. */
+	ignoreProblems?: boolean;
 }
 
 const careerState = (doc: Character, sheet: Sheet, rules: RulesIndex): CareerState | null =>
@@ -200,7 +202,7 @@ export async function loadForEdit(
 
 /**
  * Apply edit commands to a character and save it. `finish` also ends creation, which needs a
- * build with no problems and the starting nuyen roll.
+ * build with no problems (or the player's word to ignore them) and the starting nuyen roll.
  */
 export async function editCharacter(
 	db: AppDb,
@@ -236,8 +238,11 @@ export async function editCharacter(
 	let build: BuildCheck | null = doc.created
 		? null
 		: checkBuild(doc, { rules, improvements, sheet });
+	let ignored: string[] = [];
 	if (opts.finish && build) {
-		if (build.problems.length)
+		// CHUMMER: Chummer skips the checks for characters made with "Ignore Character Creation Rules"
+		// (CharacterCreate.CheckCharacterValidity). Here the player accepts the problems when finishing.
+		if (build.problems.length && !opts.finish.ignoreProblems)
 			throw new EditError('The build is not finished yet.', 422, build.problems);
 		try {
 			doc = startCareer(doc, build, { rules, newId: randomUUID, startingNuyen: opts.finish });
@@ -245,6 +250,7 @@ export async function editCharacter(
 			if (e instanceof CommandError) throw new EditError(e.message, 400);
 			throw e;
 		}
+		ignored = build.problems;
 		build = null;
 	}
 	const name = doc.identity.name || doc.identity.alias || row.name;
@@ -268,7 +274,10 @@ export async function editCharacter(
 			action: 'character.finish',
 			targetType: 'character',
 			targetId: id,
-			details: { name }
+			details: {
+				name,
+				...(ignored.length ? { ignoredProblems: ignored } : {})
+			}
 		});
 	return {
 		id,

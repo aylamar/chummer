@@ -995,6 +995,7 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 					el('reason', e.reason),
 					el('type', e.type),
 					el('refund', e.refund),
+					...(e.forceCareerVisible ? [el('forcecareervisible', true)] : []),
 					e.undo
 						? box('undo', [
 								el(e.type === 'Nuyen' ? 'nuyentype' : 'karmatype', e.undo.kind),

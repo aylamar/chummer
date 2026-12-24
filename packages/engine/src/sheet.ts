@@ -2,6 +2,7 @@
 // The character sheet: every value the sheet shows, computed from the character's choices, the
 // rules records and the improvements. Ties together computeAttribute, computeSkill,
 // computeDerived and wareEssence the way Chummer's Character class does.
+import { earned } from './expenses.ts';
 import { armorCapacityRemaining } from './capacity.ts';
 import { createImprovements, valueToDec } from './bonus.ts';
 import { buildSettings } from './build.ts';
@@ -1712,9 +1713,7 @@ export function reputation(
 ): Pick<Sheet, 'streetCred' | 'notoriety' | 'publicAwareness' | 'reputation'> {
 	const o = { created: doc.created };
 	const v = (type: ImprovementType) => standardRound(valueOf(list, type, o).value);
-	let careerKarma = 0;
-	for (const e of doc.expenses)
-		if (e.type === 'Karma' && e.amount > 0 && !e.refund) careerKarma += Math.round(e.amount);
+	const careerKarma = earned(doc, 'Karma');
 	const divisor = 10 + v('StreetCredMultiplier');
 	const calculatedStreetCred =
 		(divisor > 0 ? Math.floor(careerKarma / divisor) : 0) - doc.burntStreetCred;

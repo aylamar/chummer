@@ -1,13 +1,15 @@
 <!-- Career mode: spend karma and nuyen, initiate, and keep the expense log with undo. -->
 <script lang="ts">
+	import { onMount, tick } from 'svelte';
 	import EffectsSection from '../build/effects-section.svelte';
 	import type { ListKind } from '@chummer/engine';
 	import { Alert, Button, Input, TabList } from '#lib/components/ui/index.ts';
-	import { cn } from '#lib/utils.ts';
 	import { Editor, type EditorState, type PickedRecord } from '../build/editor.svelte.ts';
 	import PromptSheet from '../build/prompt-sheet.svelte';
 	import RecordPicker from '../build/record-picker.svelte';
 	import FociSection from '../build/foci-section.svelte';
+	import ExpenseLog from './expense-log.svelte';
+	import { tabFrom } from '../edit-links.ts';
 	import CalendarSection from './calendar-section.svelte';
 	import PowersProgramsSection from '../build/powers-programs-section.svelte';
 	import InitiationSection from '../build/initiation-section.svelte';
@@ -22,7 +24,7 @@
 	import LifestylePoints from '../build/lifestyle-points.svelte';
 	import ReputationSection from './reputation-section.svelte';
 
-	let { initial }: { initial: EditorState } = $props();
+	let { initial, startTab = null }: { initial: EditorState; startTab?: string | null } = $props();
 	// svelte-ignore state_referenced_locally
 	const editor = new Editor(initial);
 	const doc = $derived(editor.doc);
@@ -32,16 +34,29 @@
 	const awakened = $derived(doc.magEnabled || doc.resEnabled);
 	const tabs = $derived([
 		'Advance',
+		'Log',
 		...(awakened ? ['Magic'] : []),
 		'Gear',
 		'Buy',
 		'Contacts',
 		'Profile',
 		'Effects',
-		'Calendar',
-		'Log'
+		'Calendar'
 	]);
-	let tab = $state<string>('Advance');
+	const label = (t: string) => (t === 'Log' ? 'Karma and nuyen' : t);
+	// Links open a tab by name; `karma` and `nuyen` open that log.
+	const wantsLog = (t: string | null) => t === 'karma' || t === 'nuyen';
+	// svelte-ignore state_referenced_locally
+	let tab = $state<string>(wantsLog(startTab) ? 'Log' : (tabFrom(startTab, tabs) ?? 'Advance'));
+	async function openLog(kind: 'karma' | 'nuyen') {
+		tab = 'Log';
+		await tick();
+		document.getElementById(`${kind}-log`)?.scrollIntoView();
+	}
+	// On a phone the logs are stacked, so a link to the nuyen log scrolls to it.
+	onMount(() => {
+		if (startTab === 'karma' || startTab === 'nuyen') void openLog(startTab);
+	});
 	// Port of the purchase forms' Free, Black Market Discount and Markup options.
 	let buyFree = $state(false);
 	let buyDiscount = $state(false);
@@ -155,36 +170,36 @@
 	];
 
 	let initiation = $state({ group: false, ordeal: false, schooling: false });
-	let amount = $state('');
-	let reason = $state('');
-	let kind = $state<'Karma' | 'Nuyen'>('Karma');
-	const log = $derived(doc.expenses.map((e, index) => ({ ...e, index })).reverse());
 	const technomancer = $derived(doc.resEnabled && !doc.magEnabled);
 </script>
 
 <div class="space-y-4" aria-busy={editor.busy}>
 	{#if career}
 		<div
-			class="sticky top-0 z-20 -mx-4 flex gap-4 border-b bg-background/95 px-4 py-2 backdrop-blur"
+			class="sticky top-[3.625rem] z-20 -mx-4 flex gap-4 border-b bg-background/95 px-4 py-2 backdrop-blur"
 			data-testid="balances"
 		>
-			<span>
+			<button type="button" title="Open the karma log" onclick={() => void openLog('karma')}>
 				<span class="text-xs text-muted-foreground">Karma</span>
-				<span class="font-semibold tabular-nums" data-testid="karma">{career.balances.karma}</span>
-			</span>
-			<span>
+				<span
+					class="font-semibold tabular-nums underline decoration-dotted underline-offset-4"
+					data-testid="karma">{career.balances.karma}</span
+				>
+			</button>
+			<button type="button" title="Open the nuyen log" onclick={() => void openLog('nuyen')}>
 				<span class="text-xs text-muted-foreground">Nuyen</span>
-				<span class="font-semibold tabular-nums" data-testid="nuyen">
-					{nuyen(career.balances.nuyen)}
-				</span>
-			</span>
+				<span
+					class="font-semibold tabular-nums underline decoration-dotted underline-offset-4"
+					data-testid="nuyen">{nuyen(career.balances.nuyen)}</span
+				>
+			</button>
 			<span class="self-center text-xs text-muted-foreground">
 				{career.balances.karmaEarned} karma earned
 			</span>
 		</div>
 	{/if}
 
-	<TabList tabs={tabs.map((t) => ({ id: t, label: t }))} bind:value={tab} label="Career" />
+	<TabList tabs={tabs.map((t) => ({ id: t, label: label(t) }))} bind:value={tab} label="Career" />
 
 	{#if editor.error}
 		<Alert>
@@ -197,7 +212,7 @@
 		</Alert>
 	{/if}
 
-	<div role="tabpanel" aria-label={tab}>
+	<div role="tabpanel" aria-label={label(tab)}>
 		{#if tab === 'Advance' && costs}
 			<div class="space-y-6">
 				<section>
@@ -295,7 +310,7 @@
 						</form>
 					{/if}
 				</section>
-				<section>
+				<section id="skills" class="scroll-mt-28">
 					<div class="mb-1 flex items-center justify-between">
 						<h3 class="font-semibold">Skills</h3>
 						<Button size="sm" variant="outline" type="button" onclick={() => (pickSkill = true)}>
@@ -710,71 +725,7 @@
 				<HouseRulesSection {editor} />
 			</div>
 		{:else if tab === 'Log'}
-			<div class="space-y-4">
-				<form
-					class="flex flex-wrap items-end gap-2"
-					onsubmit={(e) => {
-						e.preventDefault();
-						void editor
-							.send([{ type: 'addExpense', kind, amount: Number(amount), reason }])
-							.then((ok) => {
-								if (ok) amount = reason = '';
-							});
-					}}
-				>
-					<select
-						bind:value={kind}
-						aria-label="Kind"
-						class="h-10 rounded-md border bg-background px-2"
-					>
-						<option value="Karma">Karma</option>
-						<option value="Nuyen">Nuyen</option>
-					</select>
-					<Input
-						bind:value={amount}
-						inputmode="decimal"
-						placeholder="Amount, e.g. 5 or -200"
-						aria-label="Amount"
-						class="w-32"
-					/>
-					<Input
-						bind:value={reason}
-						placeholder="Reason"
-						aria-label="Reason"
-						class="min-w-32 flex-1"
-					/>
-					<Button type="submit" disabled={editor.busy}>Add</Button>
-				</form>
-				<ul class="divide-y" data-testid="expense-log">
-					{#each log as e (e.index)}
-						<li class="flex items-center justify-between gap-2 py-1.5 text-sm">
-							<span class="min-w-0 flex-1">
-								<span class="block">{e.reason || (e.amount > 0 ? 'Gain' : 'Spend')}</span>
-								<span class="block text-xs text-muted-foreground">{e.date.slice(0, 10)}</span>
-							</span>
-							<span class={cn('tabular-nums', e.amount < 0 && 'text-destructive')}>
-								{e.amount > 0 ? '+' : ''}{e.type === 'Nuyen'
-									? nuyen(e.amount)
-									: `${e.amount} karma`}
-							</span>
-							{#if e.undo}
-								<Button
-									size="sm"
-									variant="ghost"
-									type="button"
-									aria-label="Undo {e.reason}"
-									disabled={editor.busy}
-									onclick={() => void editor.send([{ type: 'undoExpense', index: e.index }])}
-								>
-									Undo
-								</Button>
-							{/if}
-						</li>
-					{:else}
-						<li class="py-2 text-sm text-muted-foreground">No entries yet.</li>
-					{/each}
-				</ul>
-			</div>
+			<ExpenseLog {editor} />
 		{/if}
 	</div>
 </div>
