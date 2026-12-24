@@ -196,7 +196,8 @@ function compareCharacter(
 	file: string,
 	path: string,
 	oracle: XmlNodeJson,
-	rules: RulesIndex
+	rules: RulesIndex,
+	made = false
 ) {
 	const bytes = new Uint8Array(readFileSync(path));
 	// Chummer loads the data with the custom data the character's setting enables (Shadowrun
@@ -206,7 +207,10 @@ function compareCharacter(
 	if (custom.length) rules = rulesWith(custom);
 	const imported = custom.length ? importChum5(bytes, { rules }) : first;
 	const { character } = imported;
-	const improvements = importedImprovements(imported, rules);
+	// A character made in the app (the generated ones) has the engine's improvements, as in the app.
+	const improvements = made
+		? collectImprovements(character, rules).improvements
+		: importedImprovements(imported, rules);
 	const sheet = buildSheet(character, { rules, improvements });
 
 	// Attributes.
@@ -450,7 +454,7 @@ describe.skipIf(!haveOracle)('engine against the Chummer oracle', () => {
 				const path = join(dir, `${file}.chum5`);
 				if (!existsSync(path)) continue;
 				try {
-					compareCharacter(t, prefix + file, path, oracle, rules);
+					compareCharacter(t, prefix + file, path, oracle, rules, prefix !== '');
 				} catch (e) {
 					failed.push(`${prefix}${file}: ${(e as Error).message}`);
 				}
