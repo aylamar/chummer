@@ -46,7 +46,12 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 
 	// A specialization costs karma (7 by default).
 	await page.getByRole('tab', { name: 'Advance' }).click();
-	await page.getByRole('combobox', { name: 'Specialization' }).fill('Testing');
+	const skills = page.getByTestId('career-skills');
+	await skills
+		.getByRole('button', { name: /Rating \d/ })
+		.first()
+		.click();
+	await skills.getByRole('combobox', { name: /^New specialization of / }).fill('Testing');
 	const learnSpec = page.getByRole('button', { name: /^Learn for \d+$/ });
 	const specCost = Number((await learnSpec.textContent())!.match(/(\d+)/)![1]);
 	expect(specCost).toBe(7);
@@ -120,8 +125,10 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	await expect(page.getByTestId('nuyen-log')).toContainText('Purchased Armor Vest');
 
 	// Mods are bought for a piece of armor.
-	await page.getByRole('tab', { name: 'Buy' }).click();
-	await page.getByRole('button', { name: 'Buy mod for Armor Vest' }).last().click();
+	await page.getByRole('tab', { name: 'Gear' }).click();
+	const vest = page.getByTestId('inventory-armor').getByRole('button', { name: /^Armor Vest/ });
+	await vest.last().click();
+	await page.getByRole('button', { name: 'Buy mod for Armor Vest' }).click();
 	await dialog.getByRole('textbox').fill('Fire Resistance');
 	await dialog
 		.getByRole('button', { name: /^Fire Resistance/ })
@@ -130,6 +137,7 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	await expect(nuyen).toHaveText('8,105¥');
 
 	// Another month of a lifestyle is paid from the Buy tab.
+	await page.getByRole('tab', { name: 'Buy' }).click();
 	const lifestyles = page.getByTestId('career-lifestyles');
 	const first = lifestyles.getByRole('button', { name: /^Pay a month of / }).first();
 	const row = lifestyles.locator('li').first();
@@ -142,10 +150,11 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 		.first()
 		.click();
 	await expect(nuyen).toHaveText('8,105¥');
-	await page.getByRole('tab', { name: 'Buy' }).click();
 
 	// Selling the vest at half price brings back half of it and its mod: (500 + 250) / 2.
-	await page.getByRole('button', { name: 'Sell Armor Vest' }).first().click();
+	await page.getByRole('tab', { name: 'Gear' }).click();
+	await vest.last().click();
+	await page.getByRole('button', { name: 'Sell Armor Vest' }).click();
 	await expect(nuyen).toHaveText('8,480¥');
 
 	// Gear whose bonus needs a text asks for it before buying.
@@ -202,6 +211,10 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 		.first()
 		.click();
 	await page.getByRole('tab', { name: 'Gear' }).click();
+	await page
+		.getByTestId('inventory-weapon')
+		.getByRole('button', { name: /^Ares Predator V/ })
+		.click();
 	const pistolAmmo = page.locator('[data-testid^="ammo-"]').filter({
 		has: page.getByRole('button', { name: 'Reload Ares Predator V' })
 	});
@@ -224,7 +237,8 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	await page.getByRole('tab', { name: 'Gear' }).click();
 	// Glessner already carries a Meta Link; the new one is listed last.
 	const metaLink = page.getByTestId('matrix-devices').locator('li').last();
-	await expect(metaLink.getByTestId('asdf')).toContainText('Data P. 1');
+	await metaLink.getByRole('button', { name: /^Meta Link/ }).click();
+	await expect(metaLink.getByTestId('matrix-stats')).toContainText('Data P. 1');
 	await metaLink.getByRole('button', { name: 'Use Meta Link for matrix initiative' }).click();
 	await expect(page.getByTestId('matrix-devices').getByText('Active', { exact: true })).toHaveCount(
 		1
@@ -242,7 +256,8 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 		.first()
 		.click();
 	await page.getByRole('tab', { name: 'Gear' }).click();
-	const drone = page.getByTestId('vehicles').locator('li').last();
+	const drone = page.getByTestId('inventory-vehicle').locator('li').last();
+	await drone.getByRole('button', { name: /^MCT Fly-Spy/ }).click();
 	await drone.getByRole('button', { name: /^Raise Damage on MCT Fly-Spy/ }).click();
 	await expect(drone.getByTestId('vehicle-cm')).toHaveText(/^1\//);
 
@@ -299,9 +314,15 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	// Gear: file armor under a new location, take it off, and write a note.
 	await page.getByRole('tab', { name: 'Gear' }).click();
 	const inventory = page.getByTestId('inventory');
-	await inventory.getByLabel('New armor location').fill('Safehouse');
-	await inventory.getByRole('button', { name: 'Add location' }).nth(1).click();
+	const armor = page.getByTestId('inventory-armor');
+	await armor.getByText('Locations (0)').click();
+	await armor.getByLabel('New armor location').fill('Safehouse');
+	await armor.getByRole('button', { name: 'Add location' }).click();
 	await expect(inventory.getByRole('button', { name: 'Remove location Safehouse' })).toBeVisible();
+	await armor
+		.getByRole('button', { name: /Armor \d/ })
+		.first()
+		.click();
 	const location = inventory.getByRole('combobox', { name: /^Location of / }).first();
 	await location.selectOption('Safehouse');
 	await expect(location).toHaveValue('Safehouse');
@@ -315,9 +336,8 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 		.click();
 	await inventory.getByRole('textbox', { name: /^Notes for / }).fill('Smells of smoke');
 	await inventory.getByRole('button', { name: 'Save notes' }).click();
-	await expect(inventory.getByRole('button', { name: /^Notes for / }).first()).toHaveText(
-		'Notes •'
-	);
+	await expect(armor.getByText('Smells of smoke')).toBeVisible();
+	await expect(armor.getByRole('button', { name: /Has notes/ })).toHaveCount(1);
 
 	// Contacts can be met in play.
 	await page.getByRole('tab', { name: 'Contacts' }).click();

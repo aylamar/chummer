@@ -11,7 +11,9 @@
 
 <div class="space-y-4">
 	<div class="flex items-center justify-between gap-3">
-		<h1 class="truncate text-2xl font-semibold">{data.state.doc.identity.name || 'Runner'}</h1>
+		<h1 class="truncate text-2xl font-semibold">
+			{data.state.doc.identity.alias || data.state.doc.identity.name || 'Runner'}
+		</h1>
 		<Button size="sm" variant="outline" href="/characters/{data.state.id}">View sheet</Button>
 	</div>
 	{#key data.state.id}

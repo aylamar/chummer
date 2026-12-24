@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { replaceState } from '$app/navigation';
+import { page } from '$app/state';
+
+/**
+ * After the reader changes tab: keep the tab in the address, so reloading or coming back opens it
+ * again, and show the new tab from its top when the old one was scrolled down.
+ */
+export function onTabChange(tab: string, panel: HTMLElement | undefined) {
+	const url = new URL(location.href);
+	url.searchParams.set('tab', tab.toLowerCase());
+	url.hash = '';
+	void replaceState(url, page.state);
+	if (!panel) return;
+	const margin = parseFloat(getComputedStyle(panel).scrollMarginTop) || 0;
+	if (panel.getBoundingClientRect().top < margin) panel.scrollIntoView({ block: 'start' });
+}

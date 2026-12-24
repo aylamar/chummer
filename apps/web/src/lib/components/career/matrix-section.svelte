@@ -4,39 +4,53 @@
 	overclocking and matrix damage. Port of the matrix controls on Chummer's career gear tab.
 -->
 <script lang="ts">
-	import { MATRIX_ATTRIBUTES, MATRIX_ATTRIBUTE_NAMES, type MatrixAttribute } from '@chummer/engine';
-	import { Button } from '#lib/components/ui/index.ts';
+	import {
+		MATRIX_ATTRIBUTES,
+		MATRIX_ATTRIBUTE_NAMES,
+		type MatrixAttribute,
+		type MatrixDevice
+	} from '@chummer/engine';
+	import { Button, DisclosureRow } from '#lib/components/ui/index.ts';
 	import Stepper from '../build/stepper.svelte';
 	import type { Editor } from '../build/editor.svelte.ts';
 
-	let { editor }: { editor: Editor } = $props();
+	let { editor, devices }: { editor: Editor; devices: MatrixDevice[] } = $props();
 	const sheet = $derived(editor.sheet);
 	const send = (cmd: Parameters<Editor['send']>[0][number]) => void editor.send([cmd]);
 	let swapA = $state<Record<string, MatrixAttribute>>({});
 	let swapB = $state<Record<string, MatrixAttribute>>({});
+	let opened = $state<Record<string, boolean>>({});
+	const summary = (d: MatrixDevice) =>
+		`DR ${d.deviceRating} · A ${d.attack} · S ${d.sleaze} · D ${d.dataProcessing} · F ${d.firewall} · Damage ${d.matrixCMFilled}/${d.matrixCM}`;
 </script>
 
-{#if sheet.matrixDevices.length}
-	<section class="space-y-3" data-testid="matrix-devices" aria-labelledby="matrix-heading">
-		<h2 id="matrix-heading" class="text-sm font-semibold">Matrix devices</h2>
-		<ul class="space-y-3">
-			{#each sheet.matrixDevices as d (d.id)}
-				<li class="space-y-2 rounded-lg border p-3" data-testid="device-{d.id}">
-					<div class="flex flex-wrap items-center justify-between gap-2">
-						<p class="font-medium">
-							{d.name}
-							{#if d.active}<span
-									class="ml-1 rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary"
-								>
-									Active
-								</span>{/if}
-							{#if d.homeNode}<span
-									class="ml-1 rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary"
-								>
-									Home node
-								</span>{/if}
-						</p>
-						<div class="flex gap-2">
+{#if devices.length}
+	<section class="space-y-1" data-testid="matrix-devices" aria-labelledby="matrix-heading">
+		<h3 id="matrix-heading" class="font-semibold">
+			Matrix devices <span class="font-normal text-muted-foreground">({devices.length})</span>
+		</h3>
+		<ul class="divide-y">
+			{#each devices as d (d.id)}
+				<DisclosureRow
+					title={d.name}
+					subtitle={summary(d)}
+					data-testid="device-{d.id}"
+					bind:open={() => opened[d.id] ?? false, (v) => (opened[d.id] = v)}
+				>
+					{#snippet badge()}
+						{#if d.active}<span
+								class="ml-1 rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary"
+							>
+								Active
+							</span>{/if}
+						{#if d.homeNode}<span
+								class="ml-1 rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary"
+							>
+								Home node
+							</span>{/if}
+					{/snippet}
+					{#if d.commlink || editor.doc.ai}
+						<div class="flex flex-wrap gap-2">
 							{#if d.commlink}
 								<Button
 									size="sm"
@@ -61,8 +75,11 @@
 								</Button>
 							{/if}
 						</div>
-					</div>
-					<dl class="grid grid-cols-3 gap-2 text-center text-sm sm:grid-cols-6" data-testid="asdf">
+					{/if}
+					<dl
+						class="grid grid-cols-3 gap-2 text-center text-sm sm:grid-cols-6"
+						data-testid="matrix-stats"
+					>
 						{#each [['DR', d.deviceRating], ['Attack', d.attack], ['Sleaze', d.sleaze], ['Data P.', d.dataProcessing], ['Firewall', d.firewall], ['Programs', `${d.programs}/${d.programLimit}`]] as [k, v] (k)}
 							<div class="rounded-md bg-muted/50 py-1">
 								<dt class="text-xs text-muted-foreground">{k}</dt>
@@ -153,7 +170,7 @@
 							{d.matrixCMFilled}/{d.matrixCM}
 						</span>
 					</div>
-				</li>
+				</DisclosureRow>
 			{/each}
 		</ul>
 	</section>

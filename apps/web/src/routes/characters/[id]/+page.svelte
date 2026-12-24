@@ -57,22 +57,24 @@
 		</div>
 		<div class="mt-3 flex flex-wrap gap-2">
 			{#if c.career && c.mine}
-				<Button href="/characters/{c.id}/career">
-					<PencilIcon class="size-4" /> Edit character
+				<Button size="sm" class="h-9" href="/characters/{c.id}/career">
+					<PencilIcon class="size-3.5" /> Edit character
 				</Button>
-				<Button variant="outline" href="/characters/{c.id}/career?tab=karma">
+				<Button size="sm" class="h-9" variant="outline" href="/characters/{c.id}/career?tab=karma">
 					Karma and nuyen logs
 				</Button>
 			{/if}
 			{#if !c.career && c.mine}
-				<Button href="/characters/{c.id}/build">
-					<PencilIcon class="size-4" /> Edit character
+				<Button size="sm" class="h-9" href="/characters/{c.id}/build">
+					<PencilIcon class="size-3.5" /> Edit character
 				</Button>
-				<Button variant="outline" href="/characters/{c.id}/build?tab=finish">
+				<Button size="sm" class="h-9" variant="outline" href="/characters/{c.id}/build?tab=finish">
 					Move to career mode
 				</Button>
 			{/if}
 			<Button
+				size="sm"
+				class="h-9"
 				variant="outline"
 				href="/characters/{c.id}/export.chum5"
 				download
@@ -80,14 +82,26 @@
 			>
 				Export .chum5
 			</Button>
-			<Button variant="outline" type="button" onclick={() => openRoller(rollDice, '')}>
+			<Button
+				size="sm"
+				class="h-9"
+				variant="outline"
+				type="button"
+				onclick={() => openRoller(rollDice, '')}
+			>
 				Roll dice
 			</Button>
 			{#if data.imported}
-				<Button variant="outline" href="/characters/{c.id}/import">
-					Import report{data.imported.unmatched
-						? ` (${data.imported.unmatched} items not in the ruleset)`
-						: ''}
+				{@const n = data.imported.unmatched}
+				<Button
+					size="sm"
+					class="h-9"
+					variant="outline"
+					href="/characters/{c.id}/import"
+					aria-label="Import report{n ? ` (${n} items not in the ruleset)` : ''}"
+					title={n ? `${n} items not in the ruleset` : undefined}
+				>
+					Import report{n ? ` (${n})` : ''}
 				</Button>
 			{/if}
 		</div>
