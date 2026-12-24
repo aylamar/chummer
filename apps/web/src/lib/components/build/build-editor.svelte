@@ -497,9 +497,7 @@
 				{/if}
 				<Button
 					type="button"
-					disabled={(!!editor.build?.problems.length && !ignoreProblems) ||
-						editor.busy ||
-						!rollOk}
+					disabled={(!!editor.build?.problems.length && !ignoreProblems) || editor.busy || !rollOk}
 					onclick={finish}
 				>
 					Move to career mode

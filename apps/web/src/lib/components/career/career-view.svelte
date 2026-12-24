@@ -183,15 +183,19 @@
 				<span class="text-xs text-muted-foreground">Karma</span>
 				<span
 					class="font-semibold tabular-nums underline decoration-dotted underline-offset-4"
-					data-testid="karma">{career.balances.karma}</span
+					data-testid="karma"
 				>
+					{career.balances.karma}
+				</span>
 			</button>
 			<button type="button" title="Open the nuyen log" onclick={() => void openLog('nuyen')}>
 				<span class="text-xs text-muted-foreground">Nuyen</span>
 				<span
 					class="font-semibold tabular-nums underline decoration-dotted underline-offset-4"
-					data-testid="nuyen">{nuyen(career.balances.nuyen)}</span
+					data-testid="nuyen"
 				>
+					{nuyen(career.balances.nuyen)}
+				</span>
 			</button>
 			<span class="self-center text-xs text-muted-foreground">
 				{career.balances.karmaEarned} karma earned

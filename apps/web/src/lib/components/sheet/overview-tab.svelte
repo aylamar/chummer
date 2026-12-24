@@ -21,8 +21,10 @@
 		<a
 			class="text-primary underline underline-offset-2"
 			href="{editBase}/career?tab={log}"
-			aria-label="{value}, open the {log} log">{value}</a
+			aria-label="{value}, open the {log} log"
 		>
+			{value}
+		</a>
 	{:else}
 		{value}
 	{/if}

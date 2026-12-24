@@ -81,7 +81,7 @@ test('an imported character in creation moves to career mode', async ({ page }) 
 	if (await roll.count()) await roll.click();
 	const move = page.getByRole('button', { name: 'Move to career mode' });
 	await expect(move).toBeDisabled();
-	await page.getByLabel(/^Ignore these/).check();
+	await page.getByLabel(/Ignore these/).check();
 	await move.click();
 	await expect(page.getByText('Career ·')).toBeVisible();
 	await page.getByRole('link', { name: 'Karma and nuyen logs' }).click();

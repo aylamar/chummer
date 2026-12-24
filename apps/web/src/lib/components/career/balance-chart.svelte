@@ -57,8 +57,19 @@
 			onpointerdown={move}
 			onpointerleave={() => (at = null)}
 		>
-			<svg viewBox="0 0 {W} {H}" preserveAspectRatio="none" class="block h-22 w-full overflow-visible">
-				<line x1="0" x2={W} y1={y(0)} y2={y(0)} class="stroke-border" vector-effect="non-scaling-stroke" />
+			<svg
+				viewBox="0 0 {W} {H}"
+				preserveAspectRatio="none"
+				class="block h-22 w-full overflow-visible"
+			>
+				<line
+					x1="0"
+					x2={W}
+					y1={y(0)}
+					y2={y(0)}
+					class="stroke-border"
+					vector-effect="non-scaling-stroke"
+				/>
 				<path
 					d={path}
 					fill="none"

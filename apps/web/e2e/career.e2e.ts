@@ -78,7 +78,10 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	);
 	await expect(karma).toHaveText('44');
 	await page.getByRole('tab', { name: 'Karma and nuyen' }).click();
-	await page.getByTestId('karma-log').getByLabel(/^Show free entries/).check();
+	await page
+		.getByTestId('karma-log')
+		.getByLabel(/Show free entries/)
+		.check();
 	await page.getByRole('button', { name: 'Undo Learn Counterstrike' }).click();
 	await page.getByRole('button', { name: 'Undo Learn Aikido' }).click();
 	await expect(karma).toHaveText('51');
@@ -98,7 +101,10 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	await page.getByRole('tab', { name: 'Karma and nuyen' }).click();
 	await page.getByRole('button', { name: 'Undo Buy off Bad Luck' }).click();
 	await expect(karma).toHaveText('51');
-	await page.getByTestId('karma-log').getByLabel(/^Show free entries/).check();
+	await page
+		.getByTestId('karma-log')
+		.getByLabel(/Show free entries/)
+		.check();
 	await page.getByRole('button', { name: 'Undo Add negative quality Bad Luck' }).click();
 
 	await page.getByRole('tab', { name: 'Buy' }).click();

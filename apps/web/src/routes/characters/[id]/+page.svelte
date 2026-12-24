@@ -57,13 +57,17 @@
 		</div>
 		<div class="mt-3 flex flex-wrap gap-2">
 			{#if c.career && c.mine}
-				<Button href="/characters/{c.id}/career"><PencilIcon class="size-4" /> Edit character</Button>
+				<Button href="/characters/{c.id}/career">
+					<PencilIcon class="size-4" /> Edit character
+				</Button>
 				<Button variant="outline" href="/characters/{c.id}/career?tab=karma">
 					Karma and nuyen logs
 				</Button>
 			{/if}
 			{#if !c.career && c.mine}
-				<Button href="/characters/{c.id}/build"><PencilIcon class="size-4" /> Edit character</Button>
+				<Button href="/characters/{c.id}/build">
+					<PencilIcon class="size-4" /> Edit character
+				</Button>
 				<Button variant="outline" href="/characters/{c.id}/build?tab=finish">
 					Move to career mode
 				</Button>

@@ -6,7 +6,13 @@
 <script lang="ts">
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import UndoIcon from '@lucide/svelte/icons/undo-2';
-	import { earned, expenseLog, isManualExpense, nextExpenseDate, type ExpenseRow } from '@chummer/engine';
+	import {
+		earned,
+		expenseLog,
+		isManualExpense,
+		nextExpenseDate,
+		type ExpenseRow
+	} from '@chummer/engine';
 	import { Button, Input, Sheet } from '#lib/components/ui/index.ts';
 	import type { Editor } from '../build/editor.svelte.ts';
 	import BalanceChart from './balance-chart.svelte';
@@ -49,7 +55,11 @@
 	let startDate = $state('');
 	const amountLocked = $derived(!!form?.row && !isManualExpense(form.row));
 	const title = $derived(
-		!form ? '' : form.row ? `Edit ${form.kind.toLowerCase()} entry` : `${form.kind} ${form.spent ? 'spent' : 'gained'}`
+		!form
+			? ''
+			: form.row
+				? `Edit ${form.kind.toLowerCase()} entry`
+				: `${form.kind} ${form.spent ? 'spent' : 'gained'}`
 	);
 
 	function open(k: Kind, spent: boolean, row?: ExpenseRow) {
@@ -232,7 +242,13 @@
 			</label>
 			<label class="block space-y-1 text-sm font-medium">
 				<span>Date</span>
-				<Input bind:value={date} type="date" min="0001-01-01" max="9999-12-31" required={!!startDate} />
+				<Input
+					bind:value={date}
+					type="date"
+					min="0001-01-01"
+					max="9999-12-31"
+					required={!!startDate}
+				/>
 			</label>
 			{#if !form.row && !form.spent}
 				<label class="flex items-center gap-2 text-sm">

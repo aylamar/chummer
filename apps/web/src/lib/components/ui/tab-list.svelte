@@ -3,6 +3,7 @@
 	Left/Right, Home and End move between tabs. Scrolls sideways on narrow screens.
 -->
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { cn } from '#lib/utils.ts';
 
 	let {
@@ -21,6 +22,14 @@
 	} = $props();
 
 	let list: HTMLDivElement | undefined = $state();
+
+	// A link can open a tab that starts out of view on a phone.
+	onMount(() => {
+		const el = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+		if (!list || !el) return;
+		const past = el.getBoundingClientRect().right - list.getBoundingClientRect().right;
+		if (past > 0) list.scrollLeft += past + 16;
+	});
 
 	function onkeydown(e: KeyboardEvent) {
 		const i = tabs.findIndex((t) => t.id === value);
