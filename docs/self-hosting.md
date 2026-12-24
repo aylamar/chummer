@@ -47,6 +47,20 @@ and set `ORIGIN` to the `https://` address.
 
 The first ruleset becomes the default. Characters remember which ruleset they were made with.
 
+### Import a settings file
+
+A settings file is the `.xml` that desktop Chummer saves in its `settings` folder, with your books,
+build rules, house rules and custom data choices. Upload the rules data and custom data first, then:
+
+1. Under **Rulesets**, choose the file and pick **Import settings**.
+2. Check the ruleset it fills in. It lists custom data that is not uploaded yet, books the data does
+   not have, and changed options that Chummer Web does not apply yet.
+3. **Save and compile**.
+
+New characters made with that ruleset and its build method use the file's rules. Imported `.chum5`
+characters that name the settings file use it too, so keep its original file name. Importing a file
+with the same name again updates the ruleset.
+
 ## 3. Import or build characters
 
 - **Import**: on **Characters**, choose one or more `.chum5` or `.chum5lz` files and a ruleset, then

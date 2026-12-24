@@ -133,6 +133,9 @@ export interface BuildSettings {
 	enforceCapacity: boolean;
 	contactPointsExpression: string;
 	knowledgePointsExpression: string;
+	/** Most bound spirits and registered sprites. */
+	boundSpiritExpression: string;
+	registeredSpriteExpression: string;
 	/** Sheet settings: the essence format's decimals, DoNotRoundEssenceInternally, LimbCount,
 	 * ExcludeLimbSlot, CyberlimbAttributeBonusCap, DontUseCyberlimbCalculation,
 	 * FreeMartialArtSpecialization and RedlinerExcludes. */
@@ -187,13 +190,16 @@ const SETTINGS_FOR_METHOD: Record<Character['buildMethod'], string> = {
 };
 
 /**
- * The gameplay settings of a build from settings.xml: by the document's settings name or id, or
- * else the stock setting for its build method.
+ * The gameplay settings of a build from settings.xml: by the document's settings id (or file name,
+ * for an imported settings file) or name, or else the stock setting for its build method.
  */
 export function buildSettings(doc: Character, rules: RulesIndex): BuildSettings {
 	const all = rules.bundle.files['settings.xml']?.settings ?? [];
+	const key = doc.settings.toLowerCase();
 	const want = doc.settings.replace(/\.xml$/, '');
 	const rec =
+		// An imported settings file is keyed by its file name, which may be a stock setting's name.
+		all.find((r) => r.id.toLowerCase() === key) ??
 		all.find((r) => r.id.toLowerCase() === want.toLowerCase() || r.name.trim() === want) ??
 		all.find((r) => r.name === SETTINGS_FOR_METHOD[doc.buildMethod]);
 	const n = rec?.node;
@@ -230,6 +236,8 @@ export function buildSettings(doc: Character, rules: RulesIndex): BuildSettings 
 			contactPointsExpression: textOf(n, 'contactpointsexpression') ?? '{CHAUnaug} * 3',
 			knowledgePointsExpression:
 				textOf(n, 'knowledgepointsexpression') ?? '({INTUnaug} + {LOGUnaug}) * 2',
+			boundSpiritExpression: textOf(n, 'boundspiritexpression') ?? '{CHA}',
+			registeredSpriteExpression: textOf(n, 'registeredspriteexpression') ?? '{CHA}',
 			sheet: {
 				// Port of CharacterSettings.EssenceDecimals: the decimals of EssenceFormat.
 				essenceDecimals: (textOf(n, 'essenceformat') ?? '#,0.00').split('.')[1]?.length ?? 0,
@@ -911,15 +919,21 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	spend('Sprites', spiritCost.sprites);
 	const attr = (abbrev: string) =>
 		[...sheet.attributes, ...sheet.specialAttributes].find((a) => a.abbrev === abbrev);
-	// Port of Character.BoundSpiritLimit and RegisteredSpriteLimit ({CHA} by default) and
-	// MaxSpiritForce (MAG at creation).
-	const cha = attr('CHA')?.totalValue ?? 0;
-	for (const [kind, what] of [
-		['Spirit', 'bound spirits'],
-		['Sprite', 'registered sprites']
+	// Port of Character.BoundSpiritLimit and RegisteredSpriteLimit and MaxSpiritForce (MAG at
+	// creation).
+	for (const [kind, what, expression] of [
+		['Spirit', 'bound spirits', settings.boundSpiritExpression],
+		['Sprite', 'registered sprites', settings.registeredSpriteExpression]
 	] as const) {
 		const count = doc.spirits.filter((s) => s.kind === kind).length;
-		if (count > cha) problems.push(`${count} ${what}, more than CHA ${cha} allows.`);
+		const limit = standardRound(fill(expression));
+		const attribute = /^\{(\w+?)(?:Unaug)?\}$/.exec(expression.trim())?.[1];
+		if (count > limit)
+			problems.push(
+				attribute
+					? `${count} ${what}, more than ${attribute} ${limit} allows.`
+					: `${count} ${what}, more than the limit of ${limit}.`
+			);
 	}
 	const mag = doc.magEnabled ? (attr('MAG')?.value ?? 0) : 0;
 	for (const s of doc.spirits)

@@ -4,7 +4,7 @@
 // that break hard rules, and saves only if nobody saved in between (optimistic locking).
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
-import type { RulesIndex } from '@chummer/data';
+import { numberOf, type RulesIndex } from '@chummer/data';
 import {
 	applyCareerCommands,
 	applyCommands,
@@ -36,7 +36,7 @@ import {
 } from '@chummer/engine';
 import { getCharacter, listCharacters, type Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
-import { getRuleset } from './rules/rulesets.ts';
+import { getRuleset, rulesetSettings } from './rules/rulesets.ts';
 import type { PackStorage } from './rules/storage.ts';
 import { improvementsFor, rulesFor } from './sheets.ts';
 import type { AppDb } from './users.ts';
@@ -141,11 +141,19 @@ export async function createCharacter(
 	if (!(BUILD_METHODS as readonly string[]).includes(opts.buildMethod))
 		throw new EditError('Pick a build method.', 400);
 	const name = opts.name.trim().slice(0, 200) || 'New runner';
+	// The ruleset's imported settings file, unless the player picks another build method.
+	const file = rulesetSettings(ruleset);
+	const settings = file?.buildMethod === opts.buildMethod ? file : undefined;
 	const doc = newCharacter({
 		buildMethod: opts.buildMethod as Character['buildMethod'],
 		metatype: { name: 'Human', category: 'Metahuman' },
 		identity: { name },
-		buildKarma: opts.buildMethod === 'Karma' ? 800 : 25
+		buildKarma: numberOf(
+			settings?.record.node,
+			'buildpoints',
+			opts.buildMethod === 'Karma' ? 800 : 25
+		),
+		...(settings ? { settings: settings.record.id } : {})
 	});
 	const id = randomUUID();
 	await db.insert(schema.characters).values({

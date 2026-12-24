@@ -75,6 +75,32 @@ const fails = async (p: Promise<unknown>, status: number) => {
 	return e as EditError;
 };
 
+describe('a ruleset with a settings file', () => {
+	const xml =
+		'<settings><id>00000000-0000-0000-0000-000000000000</id><name>My Table</name><buildmethod>SumtoTen</buildmethod><buildpoints>40</buildpoints><karmacost><karmaattribute>4</karmaattribute></karmacost></settings>';
+	it('starts new characters of its build method with the settings', async () => {
+		const [core] = await t.db.select().from(schema.rulesets);
+		const rs = await createRuleset(t.db, {
+			name: 'My Table',
+			basePackId: core.basePackId,
+			defaultBuildMethod: 'SumtoTen',
+			settingsFile: { fileName: 'My Table.xml', xml }
+		});
+		const start = async (buildMethod: string) => {
+			const id = await createCharacter(t.db, alice, { name: 'x', rulesetId: rs.id, buildMethod });
+			return loadForEdit(t.db, storage, alice, id);
+		};
+		const own = await start('SumtoTen');
+		expect(own.doc).toMatchObject({ settings: 'My Table.xml', buildKarma: 40 });
+		expect(own.settings).toMatchObject({ name: 'My Table', buildKarma: 40 });
+		expect(own.settings.karma.attribute).toBe(4);
+		expect(own.gameplayOptions.map((o) => o.name)).toEqual(['My Table']);
+		const other = await start('Karma');
+		expect(other.doc).toMatchObject({ settings: 'default.xml', buildKarma: 800 });
+		expect(other.settings.karma.attribute).toBe(5);
+	});
+});
+
 describe('creating and editing characters', () => {
 	it('lists a character by alias before and after an edit, as an import does', async () => {
 		const id = await createCharacter(t.db, alice, { name: 'x', rulesetId, buildMethod: 'Karma' });

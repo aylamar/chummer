@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { Alert, Button, Card, Field, Sheet } from '#lib/components/ui/index.ts';
+	import type { SettingsDraft } from '#lib/server/rules/settings-import.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -8,7 +9,19 @@
 
 	type RS = (typeof data.rulesets)[number];
 	let editing = $state<RS | 'new' | null>(null);
+	/** A settings file that was just read, filling in the editor. */
+	let draft = $state<SettingsDraft | null>(null);
 	const editingRs = $derived(editing && editing !== 'new' ? editing : null);
+	/** What the editor starts with: the file's choices, or the ruleset's. */
+	const initial = $derived(draft ?? editingRs);
+	/** Books to offer, with any enabled ones the base data lacks (from custom data). */
+	const bookChoices = $derived([
+		...data.books,
+		...(initial?.enabledBooks ?? [])
+			.filter((code) => !data.books.some((b) => b.code === code))
+			.map((code) => ({ code, name: 'Other book' }))
+	]);
+	let reading = $state(false);
 	let selectedCustom = $state<string[]>([]);
 	let reportFor = $state<RS | null>(null);
 
@@ -17,8 +30,14 @@
 	const packName = (id: string) => data.packs.find((p) => p.id === id)?.name ?? 'missing pack';
 
 	function openEditor(rs: RS | 'new') {
+		draft = null;
 		editing = rs;
 		selectedCustom = rs === 'new' ? [] : [...rs.customPackIds];
+	}
+	function openDraft(d: SettingsDraft) {
+		draft = d;
+		editing = data.rulesets.find((r) => r.id === d.rulesetId) ?? 'new';
+		selectedCustom = [...d.customPackIds];
 	}
 	function move(id: string, by: number) {
 		const i = selectedCustom.indexOf(id);
@@ -110,6 +129,42 @@
 				New ruleset
 			</Button>
 		</div>
+		{#if basePacks.length}
+			<Card>
+				<form
+					method="POST"
+					action="?/readSettings"
+					enctype="multipart/form-data"
+					class="flex flex-col gap-3 sm:flex-row sm:items-end"
+					use:enhance={() => {
+						reading = true;
+						return async ({ result, update }) => {
+							await update();
+							reading = false;
+							if (result.type === 'success' && result.data?.draft)
+								openDraft(result.data.draft as SettingsDraft);
+						};
+					}}
+				>
+					<label class="min-w-0 flex-1 space-y-1.5 text-sm font-medium">
+						<span>Import a Chummer settings file</span>
+						<input
+							type="file"
+							name="settings"
+							accept=".xml,text/xml,application/xml"
+							required
+							class="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-2 file:text-foreground"
+						/>
+						<span class="block text-xs font-normal text-muted-foreground">
+							An .xml file from Chummer's <code>settings</code> folder. You can check it before saving.
+						</span>
+					</label>
+					<Button type="submit" variant="outline" disabled={reading}>
+						{reading ? 'Reading…' : 'Import settings'}
+					</Button>
+				</form>
+			</Card>
+		{/if}
 		<ul class="divide-y rounded-xl border bg-card" data-testid="ruleset-list">
 			{#each data.rulesets as r (r.id)}
 				<li class="space-y-2 p-3">
@@ -140,6 +195,7 @@
 							+ {packName(c)}{/each}
 						· {r.enabledBooks.length ? `${r.enabledBooks.length} books` : 'all books'}
 						· {r.defaultBuildMethod}
+						{#if r.settingsFileName}· settings from {r.settingsFileName}{/if}
 						· {r.report ? `${r.report.records.toLocaleString()} records` : 'not compiled'}
 					</p>
 				</li>
@@ -171,7 +227,31 @@
 				}}
 		>
 			{#if editingRs}<input type="hidden" name="id" value={editingRs.id} />{/if}
-			<Field label="Name" name="name" required value={editingRs?.name ?? 'Shadowrun 5'} />
+			{#if draft}
+				<input type="hidden" name="settingsFileName" value={draft.fileName} />
+				<input type="hidden" name="settingsXml" value={draft.xml} />
+				<Alert variant="info">
+					{draft.rulesetId ? 'Updates this ruleset from' : 'Read from'}
+					{draft.fileName}. Its karma costs, build limits and house rules are saved with the
+					ruleset.
+				</Alert>
+				{#each [['Custom data that is not uploaded yet', draft.missingCustomData], ['Books that are not in the data', draft.unknownBooks], ['Changed options the app does not apply yet', draft.ignored.map((s) => `${s.option}: ${s.value} (Standard: ${s.standard})`)]] as [title, items] (title)}
+					{#if items.length}
+						<div class="text-sm">
+							<h3 class="font-medium">{title}</h3>
+							<ul class="mt-1 list-disc pl-5 break-words text-muted-foreground">
+								{#each items as string[] as item (item)}<li>{item}</li>{/each}
+							</ul>
+						</div>
+					{/if}
+				{/each}
+			{:else if editingRs?.settingsFileName}
+				<label class="flex items-center gap-2 text-sm">
+					<input type="checkbox" name="removeSettings" class="rounded" />
+					Remove the settings from {editingRs.settingsFileName}
+				</label>
+			{/if}
+			<Field label="Name" name="name" required value={initial?.name ?? 'Shadowrun 5'} />
 			<label class="block space-y-1.5 text-sm font-medium">
 				<span>Base data</span>
 				<select
@@ -180,7 +260,7 @@
 					required
 				>
 					{#each basePacks as p (p.id)}
-						<option value={p.id} selected={editingRs?.basePackId === p.id}>{p.name}</option>
+						<option value={p.id} selected={initial?.basePackId === p.id}>{p.name}</option>
 					{/each}
 				</select>
 			</label>
@@ -191,7 +271,7 @@
 					class="w-full rounded-md border-input bg-background text-sm"
 				>
 					{#each data.buildMethods as m (m)}
-						<option value={m} selected={(editingRs?.defaultBuildMethod ?? 'Priority') === m}>
+						<option value={m} selected={(initial?.defaultBuildMethod ?? 'Priority') === m}>
 							{m}
 						</option>
 					{/each}
@@ -239,14 +319,14 @@
 			<fieldset class="space-y-2">
 				<legend class="text-sm font-medium">Books (none ticked means all)</legend>
 				<div class="grid max-h-64 grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2">
-					{#each data.books as b (b.code)}
+					{#each bookChoices as b (b.code)}
 						<label class="flex items-center gap-2 text-sm">
 							<input
 								type="checkbox"
 								name="books"
 								value={b.code}
 								class="rounded"
-								checked={editingRs?.enabledBooks.includes(b.code) ?? false}
+								checked={initial?.enabledBooks.includes(b.code) ?? false}
 							/>
 							<span class="truncate">
 								{b.name} <span class="text-muted-foreground">({b.code})</span>
@@ -272,7 +352,7 @@
 		{@const rep = reportFor.report}
 		<div class="space-y-4 text-sm">
 			<p>{rep.records.toLocaleString()} records compiled.</p>
-			{#each [['Parse errors', rep.parseErrors], ['Custom files that could not be read', rep.customParseErrors], ['Custom files with no matching data file', rep.orphans], ['Custom data operations that matched nothing', rep.unmatched]] as [title, items] (title)}
+			{#each [['Parse errors', rep.parseErrors], ['Custom files that could not be read', rep.customParseErrors], ['Custom files with no matching data file', rep.orphans], ['Custom data operations that matched nothing', rep.unmatched], ['Changed settings the app does not apply yet', rep.ignoredSettings]] as [title, items] (title)}
 				<div>
 					<h3 class="font-medium">{title} ({(items as string[]).length})</h3>
 					{#if (items as string[]).length}

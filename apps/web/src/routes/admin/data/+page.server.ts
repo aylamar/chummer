@@ -11,24 +11,20 @@ import {
 	deleteRuleset,
 	getCompileReport,
 	listRulesets,
+	settingsFileOf,
 	updateRuleset,
 	type BuildMethod
 } from '#lib/server/rules/rulesets.ts';
+import { booksIn, draftFromSettings } from '#lib/server/rules/settings-import.ts';
 import { logAudit } from '#lib/server/users.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const field = (v: FormDataEntryValue | null) => (typeof v === 'string' ? v : '');
 
 /** Book list of a base pack, read from its books.xml. */
-async function booksOf(packId: string): Promise<{ code: string; name: string }[]> {
+async function booksOf(packId: string) {
 	try {
-		const files = await packStorage.read(packId);
-		const xml = files['books.xml'] ?? '';
-		return [
-			...xml.matchAll(
-				/<book>[\s\S]*?<name>([^<]*)<\/name>[\s\S]*?<code>([^<]*)<\/code>[\s\S]*?<\/book>/g
-			)
-		].map((m) => ({ name: m[1].replaceAll('&amp;', '&').replaceAll('&apos;', "'"), code: m[2] }));
+		return booksIn((await packStorage.read(packId))['books.xml'] ?? '');
 	} catch {
 		return [];
 	}
@@ -50,7 +46,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 					f.mergeIssues.map((i) => `${i.file}: ${i.kind} ${i.target}`)
 				),
 				orphans: rep.orphanCustomFiles,
-				customParseErrors: rep.customParseErrors.map((e) => `${e.file}: ${e.message}`)
+				customParseErrors: rep.customParseErrors.map((e) => `${e.file}: ${e.message}`),
+				ignoredSettings: (rep.ignoredSettings ?? []).map(
+					(s) => `${s.option}: ${s.value} (Standard: ${s.standard})`
+				)
 			};
 		})
 	);
@@ -65,14 +64,26 @@ export const load: PageServerLoad = async ({ locals }) => {
 			fileCount: p.fileCount,
 			uploadedAt: p.uploadedAt
 		})),
-		rulesets: rulesets.map((r, i) => ({ ...r, report: reports[i] })),
+		rulesets: rulesets.map(({ options, ...r }, i) => ({
+			...r,
+			settingsFileName: settingsFileOf({ options })?.fileName ?? null,
+			report: reports[i]
+		})),
 		books: base ? await booksOf(base.id) : [],
 		buildMethods: BUILD_METHODS
 	};
 };
 
+/** The settings file fields: a new file, "remove", or nothing to keep what the ruleset has. */
+function settingsInput(form: FormData) {
+	const xml = field(form.get('settingsXml'));
+	if (xml) return { fileName: field(form.get('settingsFileName')), xml };
+	return form.get('removeSettings') === 'on' ? null : undefined;
+}
+
 function rulesetInput(form: FormData) {
 	return {
+		settingsFile: settingsInput(form),
 		name: field(form.get('name')),
 		description: field(form.get('description')) || null,
 		basePackId: field(form.get('basePackId')),
@@ -128,6 +139,21 @@ export const actions: Actions = {
 			targetId: id
 		});
 		return { action: 'deletePack', ok: true, message: 'Pack deleted.' };
+	},
+	readSettings: async ({ request, locals }) => {
+		requireAdmin(locals.user);
+		const file = (await request.formData()).get('settings');
+		if (!(file instanceof File) || file.size === 0)
+			return fail(400, { action: 'readSettings', message: 'Choose a settings file.' });
+		try {
+			const draft = await draftFromSettings(db, packStorage, {
+				fileName: file.name,
+				bytes: new Uint8Array(await file.arrayBuffer())
+			});
+			return { action: 'readSettings', ok: true, draft };
+		} catch (e) {
+			return fail(400, { action: 'readSettings', message: (e as Error).message });
+		}
 	},
 	saveRuleset: async ({ request, locals }) => {
 		const me = requireAdmin(locals.user);

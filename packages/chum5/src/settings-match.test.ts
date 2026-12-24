@@ -70,6 +70,34 @@ describe('savedSettings', () => {
 	});
 });
 
+describe('an imported settings file', () => {
+	const setting = (id: string, name: string, points: string): DataRecord => ({
+		id,
+		name,
+		node: {
+			n: 'setting',
+			c: [
+				{ n: 'buildmethod', t: 'Priority' },
+				{ n: 'buildpoints', t: points },
+				{ n: 'books', c: [{ n: 'book', t: 'SR5' }] }
+			]
+		}
+	});
+	const stock = setting('223a11ff-80e0-428b-89a9-6ef1c243b8b6', 'Standard', '25');
+	const file = setting('My Table.xml', 'My Table', '25');
+
+	it('is used by characters that name it, whatever the case', () => {
+		const hit = resolveSettings(saved({ key: 'my table.XML' }), [stock, file]);
+		expect(hit).toEqual({ record: file, replaced: false });
+	});
+
+	it('competes with the built-in settings for characters that name another file', () => {
+		const books = ['SR5', 'RG'];
+		const hit = resolveSettings(saved({ key: 'Other.xml', books }), [file, stock]);
+		expect(hit).toEqual({ record: file, replaced: true });
+	});
+});
+
 describe.skipIf(!have)('settings of the built-in options', () => {
 	const records = (): DataRecord[] => {
 		const bundle = compileRuleset({
