@@ -234,6 +234,8 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 		.getByRole('button', { name: /^Meta Link/ })
 		.first()
 		.click();
+	// Until it is saved, the last device is the one he already had.
+	await expect(page.getByText('Bought Meta Link.')).toBeVisible();
 	await page.getByRole('tab', { name: 'Gear' }).click();
 	// Glessner already carries a Meta Link; the new one is listed last.
 	const metaLink = page.getByTestId('matrix-devices').locator('li').last();

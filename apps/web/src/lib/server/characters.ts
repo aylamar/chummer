@@ -147,7 +147,7 @@ export interface CharacterListItem {
 export async function listCharacters(
 	db: AppDb,
 	viewer: Viewer,
-	opts: { search?: string; allUsers?: boolean; ownerId?: string; tag?: string } = {}
+	opts: { search?: string; allUsers?: boolean; ownerId?: string; tag?: string; limit?: number } = {}
 ): Promise<CharacterListItem[]> {
 	const where: SQL[] = [];
 	if (!(isAdmin(viewer) && opts.allUsers)) where.push(eq(schema.characters.ownerId, viewer.id));
@@ -159,7 +159,7 @@ export async function listCharacters(
 	}
 	const tag = opts.tag?.trim();
 	if (tag) where.push(sql`${schema.characters.tags} @> ${JSON.stringify([tag])}::jsonb`);
-	const rows = await db
+	const found = db
 		.select({
 			id: schema.characters.id,
 			name: schema.characters.name,
@@ -177,6 +177,7 @@ export async function listCharacters(
 		.leftJoin(schema.rulesets, eq(schema.rulesets.id, schema.characters.rulesetId))
 		.where(where.length ? and(...where) : undefined)
 		.orderBy(desc(schema.characters.updatedAt));
+	const rows = await (opts.limit ? found.limit(opts.limit) : found);
 	const portraits = rows.length
 		? await db
 				.select({

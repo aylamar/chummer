@@ -120,6 +120,21 @@ describe.skipIf(!haveCharacters)('custom effects', () => {
 		expect(doc.limitModifiers).toEqual([]);
 	});
 
+	it('leaves the limit empty when a saved improvement names it by id', () => {
+		const saved = improvement({
+			type: 'LimitModifier',
+			source: 'Armor',
+			sourceName: 'mask',
+			improvedName: '57d0a1e6-2e70-428e-ad03-da471ba71f8e',
+			value: 2,
+			condition: 'Must be visible'
+		});
+		const doc = start([]);
+		expect(buildSheet(doc, { rules, improvements: [saved] }).limitModifiers).toEqual([
+			expect.objectContaining({ limit: '', bonus: 2, condition: 'Must be visible' })
+		]);
+	});
+
 	it('sustains spells for a dice penalty on skills, free in career mode', () => {
 		let doc = start([
 			{ type: 'addItem', kind: 'quality', name: 'Magician' },

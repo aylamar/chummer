@@ -175,8 +175,9 @@
 					<span class="min-w-0 flex-1">
 						<span class="font-medium">{m.name}</span>
 						<span class="text-muted-foreground">
-							{m.limit}
-							{m.bonus >= 0 ? '+' : ''}{m.bonus}{m.condition ? ` · ${m.condition}` : ''}
+							{m.limit ? `${m.limit} ` : ''}{m.bonus >= 0 ? '+' : ''}{m.bonus}{m.condition
+								? ` · ${m.condition}`
+								: ''}
 						</span>
 					</span>
 					{#if m.custom}

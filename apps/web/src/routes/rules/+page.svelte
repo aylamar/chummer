@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import type { DataRecord, RulesBundle } from '@chummer/data';
 	import { Alert, Input, Sheet } from '#lib/components/ui/index.ts';
 	import {
@@ -15,6 +16,8 @@
 	let { data }: PageProps = $props();
 
 	const PAGE = 100;
+	// Wide screens show the record beside the list, so many can be read without closing each one.
+	const wide = new MediaQuery('min-width: 80rem', false);
 	const defaultId = () => (data.rulesets.find((r) => r.isDefault) ?? data.rulesets[0])?.id ?? '';
 	let rulesetId = $state(defaultId());
 	let bundle = $state.raw<RulesBundle | null>(null);
@@ -57,11 +60,13 @@
 	const filtered = $derived(filterRecords(records, { query, category, source }));
 	const bookName = (code: string | undefined) =>
 		bundle?.books.find((b) => b.code === code)?.name ?? code;
+	const where = (r: DataRecord) => `${bookName(r.source) ?? ''}${r.page ? `, page ${r.page}` : ''}`;
 	const maxR = $derived(selected ? maxRating(selected.node) : 0);
 	const fields = $derived(selected ? recordFields(selected.node, maxR ? rating : 0) : []);
 
 	function pickFile(f: string) {
 		file = f;
+		selected = null;
 		category = '';
 		source = '';
 		shown = PAGE;
@@ -72,6 +77,34 @@
 	}
 	const selectClass = 'h-10 rounded-md border border-input bg-background px-2 text-sm';
 </script>
+
+{#snippet details()}
+	{#if selected}
+		{#if maxR > 1}
+			<label class="mb-3 flex items-center gap-3 text-sm">
+				<span class="font-medium">Rating</span>
+				<input type="range" min="1" max={maxR} bind:value={rating} class="flex-1" />
+				<span class="w-6 text-right tabular-nums" data-testid="rating">{rating}</span>
+			</label>
+		{/if}
+		<dl class="divide-y text-sm" data-testid="record-fields">
+			{#each fields as f, i (i)}
+				<div class="grid grid-cols-[8rem_1fr] gap-2 py-1.5">
+					<dt class="font-medium break-words text-muted-foreground">{f.name}</dt>
+					<dd class="min-w-0 break-words">
+						{#if f.nested}
+							<pre class="overflow-x-auto text-xs whitespace-pre">{f.value}</pre>
+						{:else}
+							{f.value}{#if f.evaluated}<span class="ml-1 text-xs text-muted-foreground">
+									(at rating {maxR ? rating : 0})
+								</span>{/if}
+						{/if}
+					</dd>
+				</div>
+			{/each}
+		</dl>
+	{/if}
+{/snippet}
 
 <svelte:head><title>Rules · Chummer Web</title></svelte:head>
 
@@ -99,7 +132,9 @@
 	{:else if loading || !bundle}
 		<p class="text-muted-foreground" data-testid="rules-loading">Loading rules data…</p>
 	{:else}
-		<div class="grid gap-2 sm:grid-cols-[minmax(0,14rem)_1fr]">
+		<div
+			class="grid gap-2 sm:grid-cols-[minmax(0,14rem)_1fr] xl:grid-cols-[14rem_minmax(0,1fr)_26rem] xl:items-start xl:gap-4"
+		>
 			<select
 				class="{selectClass} sm:hidden"
 				aria-label="Data file"
@@ -109,7 +144,7 @@
 				{#each files as f (f.file)}<option value={f.file}>{f.label} ({f.count})</option>{/each}
 			</select>
 			<nav
-				class="hidden max-h-[70vh] overflow-y-auto rounded-xl border bg-card p-1 sm:block"
+				class="hidden max-h-[70vh] overflow-y-auto rounded-xl border bg-card p-1 sm:sticky sm:top-20 sm:block sm:self-start xl:max-h-[calc(100dvh-6.5rem)]"
 				aria-label="Data files"
 			>
 				{#each files as f (f.file)}
@@ -119,6 +154,7 @@
 						entry?.file
 							? 'bg-accent font-medium'
 							: ''}"
+						aria-pressed={f.file === entry?.file}
 						onclick={() => pickFile(f.file)}
 					>
 						<span>{f.label}</span><span class="text-muted-foreground">{f.count}</span>
@@ -155,7 +191,11 @@
 						<li>
 							<button
 								type="button"
-								class="flex w-full items-baseline gap-2 px-3 py-2 text-left hover:bg-accent"
+								class={[
+									'flex w-full items-baseline gap-2 px-3 py-2 text-left hover:bg-accent',
+									selected?.id === r.id && 'bg-accent text-accent-foreground'
+								]}
+								aria-current={selected?.id === r.id ? 'true' : undefined}
 								onclick={() => open(r)}
 							>
 								<span class="flex-1 truncate">{r.name}</span>
@@ -181,43 +221,32 @@
 					</button>
 				{/if}
 			</div>
+			{#if wide.current}
+				<section
+					class="sticky top-20 max-h-[calc(100dvh-6.5rem)] overflow-y-auto rounded-xl border bg-card p-4"
+					aria-label="Details"
+					data-testid="record-details"
+				>
+					{#if selected}
+						<h2 class="text-lg font-semibold">{selected.name}</h2>
+						<p class="mb-3 text-sm text-muted-foreground">{where(selected)}</p>
+						{@render details()}
+					{:else}
+						<p class="text-sm text-muted-foreground">Pick a record to read it here.</p>
+					{/if}
+				</section>
+			{/if}
 		</div>
 	{/if}
 </section>
 
 <Sheet
-	open={selected !== null}
+	open={selected !== null && !wide.current}
 	title={selected?.name ?? ''}
-	description={selected
-		? `${bookName(selected.source) ?? ''}${selected.page ? `, page ${selected.page}` : ''}`
-		: undefined}
+	description={selected ? where(selected) : undefined}
 	onOpenChange={(o: boolean) => {
 		if (!o) selected = null;
 	}}
 >
-	{#if selected}
-		{#if maxR > 1}
-			<label class="mb-3 flex items-center gap-3 text-sm">
-				<span class="font-medium">Rating</span>
-				<input type="range" min="1" max={maxR} bind:value={rating} class="flex-1" />
-				<span class="w-6 text-right tabular-nums" data-testid="rating">{rating}</span>
-			</label>
-		{/if}
-		<dl class="divide-y text-sm" data-testid="record-fields">
-			{#each fields as f, i (i)}
-				<div class="grid grid-cols-[8rem_1fr] gap-2 py-1.5">
-					<dt class="font-medium break-words text-muted-foreground">{f.name}</dt>
-					<dd class="min-w-0 break-words">
-						{#if f.nested}
-							<pre class="overflow-x-auto text-xs whitespace-pre">{f.value}</pre>
-						{:else}
-							{f.value}{#if f.evaluated}<span class="ml-1 text-xs text-muted-foreground">
-									(at rating {maxR ? rating : 0})
-								</span>{/if}
-						{/if}
-					</dd>
-				</div>
-			{/each}
-		</dl>
-	{/if}
+	{@render details()}
 </Sheet>

@@ -66,7 +66,7 @@
 	}
 	let asking = $state<(PickedRecord & { into: Target }) | null>(null);
 	function add(r: PickedRecord, into: Target, choice?: string) {
-		void editor.send([
+		return editor.send([
 			{
 				type: 'addItem',
 				kind: into.kind,
@@ -85,10 +85,25 @@
 			}
 		]);
 	}
+	// What there is to spend, shown in the picker.
+	const left = $derived.by(() => {
+		const pools = editor.build?.pools;
+		const rest = (p?: { available: number; used: number }) =>
+			p ? Number((p.available - p.used).toFixed(2)) : 0;
+		if (!pools) return undefined;
+		if (PRICED.has(kind) || kind === 'lifestyle')
+			return `${rest(pools.nuyen).toLocaleString('en-US')}¥ left`;
+		if (kind === 'power') return `${rest(pools.powerPoints)} power points left`;
+		// Free picks from the priority come first, then karma pays.
+		const free =
+			kind === 'spell' ? pools.spells : kind === 'complexForm' ? pools.complexForms : undefined;
+		return `${free?.available ? `${rest(free)} free left · ` : ''}${rest(pools.karma)} karma left`;
+	});
 	function picked(r: PickedRecord, into: Target = { kind }) {
 		const p = r.prompt;
 		if (!p || (p.kind === 'choice' && p.options.length === 1)) return add(r, into);
 		asking = { ...r, into };
+		return undefined;
 	}
 </script>
 
@@ -99,9 +114,9 @@
 			{addLabel}
 		</Button>
 	</div>
-	<ul class="divide-y" data-testid={testid}>
+	<ul class="lg:grid lg:grid-cols-2 lg:gap-x-8" data-testid={testid}>
 		{#each rows as r (r.id)}
-			<li class="flex flex-wrap items-center justify-between gap-2 py-2">
+			<li class="flex flex-wrap content-center items-center justify-between gap-2 border-b py-2">
 				<span class="min-w-0 flex-1">
 					<span class="block font-medium">{r.name}</span>
 					{#if r.detail}<span class="block text-xs text-muted-foreground">{r.detail}</span>{/if}
@@ -198,6 +213,9 @@
 	{title}
 	characterId={editor.id}
 	{kind}
+	description={left}
+	several
+	error={editor.error}
 	onpick={(r: PickedRecord) => picked(r)}
 />
 
@@ -208,9 +226,12 @@
 		characterId={editor.id}
 		kind={child.kind}
 		parentId={parent?.id}
+		description={left}
+		several
+		error={editor.error}
 		onpick={(r: PickedRecord) => {
 			const p = parent;
-			if (p) picked(r, { kind: child.kind, parentId: p.id });
+			if (p) return picked(r, { kind: child.kind, parentId: p.id });
 		}}
 	/>
 {/if}
@@ -219,6 +240,6 @@
 	bind:record={() => asking, (r) => !r && (asking = null)}
 	onanswer={(r: PickedRecord, choice: string) => {
 		const into = asking?.into;
-		if (into) add(r, into, choice);
+		if (into) void add(r, into, choice);
 	}}
 />

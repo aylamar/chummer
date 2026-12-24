@@ -1,14 +1,9 @@
 <script lang="ts">
 	import { Alert, Button, Card, Input } from '#lib/components/ui/index.ts';
+	import { buildMethodLabel } from '#lib/build-methods.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
-	const LABELS: Record<string, string> = {
-		Priority: 'Priority',
-		SumtoTen: 'Sum to Ten',
-		Karma: 'Point buy (karma)',
-		LifeModule: 'Life modules'
-	};
 	const defaultRuleset = () => (data.rulesets.find((r) => r.isDefault) ?? data.rulesets[0])?.id;
 	let rulesetId = $state(defaultRuleset());
 	/** Follows the ruleset until the player picks another. */
@@ -42,7 +37,7 @@
 				{#each data.buildMethods as m (m)}
 					<label class="flex items-center gap-2 text-sm">
 						<input type="radio" name="buildMethod" value={m} bind:group={buildMethod} />
-						{LABELS[m] ?? m}
+						{buildMethodLabel(m)}
 					</label>
 				{/each}
 			</fieldset>

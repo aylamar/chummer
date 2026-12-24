@@ -12,7 +12,23 @@
 	let { user, children }: { user: { username: string; role: string } | null; children: Snippet } =
 		$props();
 	const nav = $derived(navFor(user));
+
+	/** "/" jumps to the page's search field, unless the reader is typing or a dialog is open. */
+	function focusSearch(e: KeyboardEvent) {
+		if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+		const from = e.target as HTMLElement;
+		if (from.closest('input, textarea, select, [contenteditable], [role="dialog"]')) return;
+		const field = [
+			...document.querySelectorAll<HTMLInputElement>('main input[type="search"]')
+		].find((x) => x.checkVisibility());
+		if (!field) return;
+		e.preventDefault();
+		field.focus();
+		field.select();
+	}
 </script>
+
+<svelte:window onkeydown={focusSearch} />
 
 <div class="flex min-h-dvh flex-col">
 	<a
@@ -23,7 +39,7 @@
 	</a>
 	<header class="sticky top-0 z-30 border-b bg-background/85 backdrop-blur-md">
 		<div class="h-0.5 w-full brand-gradient" aria-hidden="true"></div>
-		<div class="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4">
+		<div class="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4 xl:max-w-[84rem]">
 			<a href="/" class="flex items-center gap-2 font-semibold tracking-tight">
 				<span
 					class="grid size-7 place-items-center rounded-md brand-gradient text-xs font-bold text-white shadow-sm"
@@ -66,7 +82,7 @@
 	<main
 		id="main"
 		tabindex="-1"
-		class="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-24 outline-none md:pb-8"
+		class="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-24 outline-none md:pb-8 xl:max-w-[84rem]"
 	>
 		{@render children()}
 	</main>

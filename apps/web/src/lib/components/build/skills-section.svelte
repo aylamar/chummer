@@ -1,6 +1,8 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import type { Command } from '@chummer/engine';
-	import { Button, Input } from '#lib/components/ui/index.ts';
+	import { Button, FilterBar, Input } from '#lib/components/ui/index.ts';
+	import { matches } from '../search.ts';
 	import type { Editor, PickedRecord } from './editor.svelte.ts';
 	import RecordPicker from './record-picker.svelte';
 	import Stepper from './stepper.svelte';
@@ -19,27 +21,58 @@
 	let knowKind = $state('Street');
 	let newGroup = $state('');
 	const groupState = (name: string) => editor.sheet.skillGroups.find((g) => g.name === name);
+	// Characters from Chummer carry every skill, most of them at 0. Those stay out of the way until
+	// they are asked for. One that is lowered to 0 here stays, so it does not vanish mid-change.
+	let query = $state('');
+	let show = $state('rated');
+	const rated = (x: { base: number; karma: number }) => x.base + x.karma > 0;
+	const unratedAtStart = untrack(
+		() => new Set([...doc.skills, ...doc.skillGroups].filter((x) => !rated(x)).map((x) => x.name))
+	);
+	const inUse = (x: { name: string; base: number; karma: number }) =>
+		rated(x) ||
+		!unratedAtStart.has(x.name) ||
+		('specializations' in x && (x.specializations as unknown[]).length > 0);
+	const visible = (x: { name: string; base: number; karma: number }, ...texts: string[]) =>
+		query.trim() ? matches(query, x.name, ...texts) : show === 'all' || inUse(x);
+	const skills = $derived(doc.skills.filter((s) => visible(s, sheetSkill(s.name)?.group ?? '')));
+	const ratedSkills = $derived(doc.skills.filter(inUse).length);
 	const groupOptions = $derived(
-		editor.skillGroupOptions.filter((g) => !doc.skillGroups.some((x) => x.name === g.name))
+		editor.skillGroupOptions.filter((g) => !groups.some((x) => x.name === g.name))
 	);
 	const memberText = (skills: string[]) =>
 		skills.map((n) => `${n} ${sheetSkill(n)?.rating ?? 0}`).join(', ');
 	// Rated groups first, so imported characters' empty groups don't bury them.
 	const groups = $derived(
-		[...doc.skillGroups].sort((a, b) => b.base + b.karma - (a.base + a.karma))
+		doc.skillGroups
+			.filter((g) => visible(g, ...(groupState(g.name)?.skills ?? [])))
+			.sort((a, b) => b.base + b.karma - (a.base + a.karma))
 	);
 </script>
 
 <div class="space-y-6">
+	{#if doc.skills.length > 8}
+		<FilterBar
+			bind:query
+			bind:value={show}
+			label="Search skills and groups"
+			chips={ratedSkills < doc.skills.length
+				? [
+						{ id: 'rated', label: 'In use', count: ratedSkills },
+						{ id: 'all', label: 'All skills', count: doc.skills.length }
+					]
+				: []}
+		/>
+	{/if}
 	<section class="space-y-2">
 		<h3 class="font-semibold">Skill groups</h3>
 		<p class="text-xs text-muted-foreground">
 			A group raises every skill in it at once, and costs less than buying them one by one.
 		</p>
-		<ul class="divide-y" data-testid="skill-group-editor">
+		<ul class="lg:grid lg:grid-cols-2 lg:gap-x-8" data-testid="skill-group-editor">
 			{#each groups as g (g.name)}
 				{@const state = groupState(g.name)}
-				<li class="space-y-2 py-2">
+				<li class="space-y-2 border-b py-2">
 					<div class="flex items-center justify-between gap-2">
 						<span class="font-medium">{g.name}</span>
 						<span class="text-sm text-muted-foreground">Rating {g.base + g.karma}</span>
@@ -76,7 +109,9 @@
 					{/if}
 				</li>
 			{:else}
-				<li class="py-2 text-sm text-muted-foreground">No skill groups yet.</li>
+				<li class="py-2 text-sm text-muted-foreground">
+					{doc.skillGroups.length ? 'No skill group in use.' : 'No skill groups yet.'}
+				</li>
 			{/each}
 		</ul>
 		{#if groupOptions.length}
@@ -118,12 +153,15 @@
 			</Button>
 		</div>
 		<ul class="divide-y" data-testid="skill-editor">
-			{#each doc.skills as s (s.name)}
+			{#each skills as s (s.name)}
 				{@const free = sheetSkill(s.name)?.specializations.filter((x) => x.free) ?? []}
-				<li class="space-y-2 py-2">
+				<!-- One line on desktop: name, pool, then the steppers in columns. -->
+				<li
+					class="space-y-2 py-2 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:space-y-0 lg:gap-x-4 lg:py-1.5"
+				>
 					<div class="flex items-center justify-between gap-2">
 						<span class="font-medium">{s.name}</span>
-						<span class="text-sm text-muted-foreground">Pool {pool(s.name)}</span>
+						<span class="text-sm text-muted-foreground tabular-nums">Pool {pool(s.name)}</span>
 					</div>
 					<div class="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
 						{#if priority}
@@ -149,7 +187,7 @@
 						</Button>
 					</div>
 					{#if s.specializations.length || free.length}
-						<ul class="flex flex-wrap gap-2 text-xs">
+						<ul class="flex flex-wrap gap-2 text-xs lg:col-span-2 lg:pt-1">
 							{#each free as sp (sp.name)}
 								<li class="rounded-full bg-muted px-2 py-1">{sp.name} (free)</li>
 							{/each}
@@ -171,7 +209,7 @@
 					{/if}
 					{#if specFor === s.name}
 						<form
-							class="flex gap-2"
+							class="flex max-w-lg gap-2 lg:col-span-2 lg:pt-1"
 							onsubmit={(e) => {
 								e.preventDefault();
 								send({ type: 'addSpecialization', skill: s.name, name: specName });
@@ -195,7 +233,9 @@
 					{/if}
 				</li>
 			{:else}
-				<li class="py-2 text-sm text-muted-foreground">No skills yet.</li>
+				<li class="py-2 text-sm text-muted-foreground">
+					{query.trim() ? 'No skill matches.' : 'No skills yet.'}
+				</li>
 			{/each}
 		</ul>
 	</section>
@@ -227,10 +267,10 @@
 			</select>
 			<Button type="submit" variant="outline">Add</Button>
 		</form>
-		<ul class="divide-y">
+		<ul class="lg:grid lg:grid-cols-2 lg:gap-x-8">
 			{#each doc.knowledgeSkills as k (k.id)}
-				<li class="flex flex-wrap items-center justify-between gap-2 py-2">
-					<span>
+				<li class="flex flex-wrap items-center justify-between gap-2 border-b py-2">
+					<span class="min-w-0 flex-1">
 						<span class="block font-medium">{k.name}</span>
 						<span class="block text-xs text-muted-foreground">
 							{k.type}{k.native ? ', native' : ` · pool ${knowPool(k.id)}`}
@@ -265,6 +305,8 @@
 	title="Skill"
 	characterId={editor.id}
 	kind="skill"
+	several
+	error={editor.error}
 	onpick={(r: PickedRecord) =>
-		send({ type: 'setSkill', name: r.name, ...(priority ? { base: 1 } : { karma: 1 }) })}
+		editor.send([{ type: 'setSkill', name: r.name, ...(priority ? { base: 1 } : { karma: 1 }) }])}
 />

@@ -149,6 +149,8 @@ describe('listing and access', () => {
 		const mine = await listCharacters(t.db, alice);
 		expect(mine.map((c) => c.name).sort()).toEqual(['Nameless', 'Rook']);
 		expect(mine[0]).toMatchObject({ ownerName: 'alice', rulesetName: 'Core' });
+		// The home page asks for the latest few.
+		expect(await listCharacters(t.db, alice, { limit: 1 })).toEqual([mine[0]]);
 		expect((await listCharacters(t.db, alice, { allUsers: true })).length).toBe(2);
 		const all = await listCharacters(t.db, admin, { allUsers: true });
 		expect(all.length).toBeGreaterThanOrEqual(2);

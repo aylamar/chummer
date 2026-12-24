@@ -26,7 +26,7 @@
 	<Dialog.Portal>
 		<Dialog.Overlay class="fixed inset-0 z-40 bg-black/60" />
 		<Dialog.Content
-			class="fixed inset-0 z-50 flex flex-col bg-background md:inset-y-0 md:right-0 md:left-auto md:w-[28rem] md:border-l"
+			class="fixed inset-0 z-50 flex flex-col bg-background md:inset-y-0 md:right-0 md:left-auto md:w-[28rem] md:border-l lg:w-[36rem]"
 		>
 			<header class="flex items-center gap-2 border-b p-4">
 				<div class="flex-1">
