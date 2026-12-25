@@ -598,7 +598,16 @@ export const ATTRIBUTE_NAMES = [
 export type AttributeName = (typeof ATTRIBUTE_NAMES)[number];
 
 /** Points bought in an attribute: base (priority or sum-to-ten points) and karma. */
-export const attributeChoice = z.object({ base: int.default(0), karma: int.default(0) });
+export const attributeChoice = z.object({
+	base: int.default(0),
+	karma: int.default(0),
+	/**
+	 * The metatype minimum Chummer saved for MAG, MAGAdept, RES or DEP. Attribute.Load reads
+	 * <metatypemin> and keeps it until the metatype or talent sets it again
+	 * (SelectMetatypePriority), so a character without Resonance keeps the 0 it was saved with.
+	 */
+	metatypeMin: int.optional()
+});
 
 export const character = z.object({
 	schemaVersion: z.literal(CHARACTER_SCHEMA_VERSION),

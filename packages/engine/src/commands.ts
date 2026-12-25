@@ -403,6 +403,14 @@ const NO_TALENT: Partial<Character> = {
  * Link a contact or spirit to another character, or unlink it with null. The engine only checks
  * the shape of the id; the app checks that the character exists and the user may open it.
  */
+/**
+ * A new metatype or talent sets the special attributes' minimums again (SelectMetatypePriority),
+ * so the ones Chummer saved no longer hold.
+ */
+function forgetSavedMinimums(doc: Character): void {
+	for (const a of Object.values(doc.attributes)) if (a) delete a.metatypeMin;
+}
+
 function setLink(x: { linkedCharacter?: string }, id: string | null): void {
 	if (id === null || id === '') delete x.linkedCharacter;
 	else if (typeof id === 'string' && id.length <= 64 && /^[\w-]+$/.test(id)) x.linkedCharacter = id;
@@ -507,6 +515,7 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 				(e) => textOf(e, 'name')?.toUpperCase() === 'DEP'
 			);
 			doc.ai = doc.depEnabled && numberOf(rec.node, 'bodmax') === 0;
+			forgetSavedMinimums(doc);
 			break;
 		}
 		case 'setPriority': {
@@ -519,6 +528,7 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 				doc.priorities.talent = undefined;
 				doc.priorities.talentSkills = [];
 				Object.assign(doc, NO_TALENT);
+				forgetSavedMinimums(doc);
 			}
 			break;
 		}
@@ -529,6 +539,7 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			doc.priorities.talent = cmd.talent || undefined;
 			doc.priorities.talentSkills = (cmd.skills ?? []).slice(0, 3);
 			Object.assign(doc, NO_TALENT, TALENT_FLAGS[cmd.talent] ?? {});
+			forgetSavedMinimums(doc);
 			break;
 		}
 		case 'setAttribute': {

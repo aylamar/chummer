@@ -167,8 +167,35 @@ function metatypeKarma(doc: Character, opts: ExportOptions): number {
 	return check.karmaSpent.find((s) => s.label === 'Metatype')?.karma ?? 0;
 }
 
+/** The karma and nuyen a character in creation has left. */
+function leftInCreation(doc: Character, opts: ExportOptions): { karma: number; nuyen: number } {
+	const { rules, improvements } = opts;
+	const { pools } = checkBuild(doc, {
+		rules,
+		improvements,
+		sheet: buildSheet(doc, { rules, improvements })
+	});
+	return {
+		karma: pools.karma.available - pools.karma.used,
+		nuyen: +(pools.nuyen.available - pools.nuyen.used).toFixed(2)
+	};
+}
+
+/** Port of LifestyleQuality.cs: ConvertToLifestyleQualityType. */
+function lifestyleQualityType(category: string): string {
+	const c = category.toUpperCase();
+	return c === 'NEGATIVE'
+		? 'Negative'
+		: c === 'POSITIVE'
+			? 'Positive'
+			: c === 'CONTRACTS'
+				? 'Contracts'
+				: 'Entertainment';
+}
+
 export function exportChum5(doc: Character, opts: ExportOptions): string {
 	const { rules } = opts;
+	const left = doc.created ? undefined : leftInCreation(doc, opts);
 	const newId = opts.newId ?? (() => crypto.randomUUID());
 
 	const recordOf = (kind: ItemKind, it: ItemLike): XmlNodeJson | undefined =>
@@ -210,6 +237,11 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 		// only <maxrating>, so customized cyberlimb attributes lost their {STRMaximum} cap.
 		const renamed = (c: XmlNodeJson): XmlNodeJson => {
 			if (c.n === 'rating' && kind && MAX_RATING_KINDS.has(kind)) return { ...c, n: 'maxrating' };
+			// LifestyleQuality.Create reads <multiplierbaseonly> into BaseMultiplier, which Save
+			// writes and Load reads as <basemultiplier>: Extra Secure's +20% of the base cost was
+			// lost (BLUE's Redmond cost 1,100¥ less).
+			if (c.n === 'multiplierbaseonly' && kind === 'lifestyleQuality')
+				return { ...c, n: 'basemultiplier' };
 			if (kind !== 'cyberware' && kind !== 'bioware') return c;
 			// Cyberware.Create reads these under other names, or by their presence alone, and Save
 			// writes what Load reads back: SCSi's Modular Connector lost its arm's attributes and
@@ -462,7 +494,9 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 			el('name', a),
 			el(
 				'metatypemin',
-				talentMinimum(doc, rules, a) ?? metaValue(a === 'MAGAdept' ? 'MAG' : a, 'min')
+				choice.metatypeMin ??
+					talentMinimum(doc, rules, a) ??
+					metaValue(a === 'MAGAdept' ? 'MAG' : a, 'min')
 			),
 			el('metatypemax', metaValue(a === 'MAGAdept' ? 'MAG' : a, 'max')),
 			el('metatypeaugmax', metaValue(a === 'MAGAdept' ? 'MAG' : a, 'aug')),
@@ -733,8 +767,10 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 		// metatype is picked) and never works it out again, so a character in creation needs it.
 		el('metatypebp', doc.created ? 0 : metatypeKarma(doc, opts)),
 		el('magsplitadept', doc.magSplitAdept),
-		el('karma', Math.trunc(opts.karma)),
-		el('nuyen', opts.nuyen),
+		// CHUMMER: in creation, Character.Karma and Nuyen hold what the build has left (the
+		// creation totals refresh them) and Load keeps the saved values, so a file needs them.
+		el('karma', Math.trunc(left?.karma ?? opts.karma)),
+		el('nuyen', left?.nuyen ?? opts.nuyen),
 		el('magenabled', doc.magEnabled),
 		el('resenabled', doc.resEnabled),
 		el('depenabled', doc.depEnabled),
@@ -981,6 +1017,14 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 						l.qualities.map((q) =>
 							item('lifestylequality', 'lifestyleQuality', q, [
 								el('lifestylequalitysource', q.builtIn ? 'BuiltIn' : 'Selected'),
+								// LifestyleQuality.Create: ConvertToLifestyleQualityType(category); Load
+								// reads only <lifestylequalitytype>.
+								el(
+									'lifestylequalitytype',
+									lifestyleQualityType(
+										q.category ?? textOf(recordOf('lifestyleQuality', q), 'category') ?? ''
+									)
+								),
 								el('free', q.free)
 							])
 						)

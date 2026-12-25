@@ -155,6 +155,29 @@ describe.skipIf(!haveCharacters)('checkBuild', () => {
 		expect(debt.pools.nuyen.available).toBe(check(d).pools.nuyen.available + owed);
 	});
 
+	it("keeps a special attribute's saved minimum until the talent changes", () => {
+		const d = applyCommands(
+			newCharacter({ buildMethod: 'Priority', metatype: human }),
+			[
+				{ type: 'setPriority', category: 'special', value: 'C' },
+				{ type: 'setTalent', talent: 'Adept' }
+			],
+			ctx
+		);
+		const minimum = (doc: Character, abbrev: string) => {
+			const { improvements } = collectImprovements(doc, rules);
+			return [...buildSheet(doc, { rules, improvements }).specialAttributes].find(
+				(a) => a.abbrev === abbrev
+			)?.metatypeMinimum;
+		};
+		const talent = minimum(d, 'MAG');
+		d.attributes.MAG = { base: 0, karma: 0, metatypeMin: 1 };
+		expect(minimum(d, 'MAG')).toBe(1);
+		const again = applyCommands(d, [{ type: 'setTalent', talent: 'Adept' }], ctx);
+		expect(again.attributes.MAG?.metatypeMin).toBeUndefined();
+		expect(minimum(again, 'MAG')).toBe(talent);
+	});
+
 	it('checks adept power points and skills above 6', () => {
 		const d = newCharacter({ buildMethod: 'Priority', metatype: human });
 		const t = text(d, [

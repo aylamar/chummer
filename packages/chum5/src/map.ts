@@ -162,6 +162,9 @@ function metatype(ch: Node): Input['metatype'] {
 	};
 }
 
+/** Special attributes whose saved metatype minimum is kept. */
+const SAVED_MINIMUM = new Set(['MAG', 'MAGAdept', 'RES', 'DEP']);
+
 function attributes(ch: Node): Input['attributes'] {
 	const out: NonNullable<Input['attributes']> = {};
 	for (const a of list(ch, 'attributes', 'attribute')) {
@@ -170,6 +173,10 @@ function attributes(ch: Node): Input['attributes'] {
 		// Shapeshifters save a second set for their other form; the first one wins.
 		if (out[name]) continue;
 		out[name] = { base: int(a, 'base'), karma: int(a, 'karma') };
+		// Port of Attribute.Core.cs: Load, which keeps the saved <metatypemin>; see attributeChoice.
+		const min = text(a, 'metatypemin');
+		if (SAVED_MINIMUM.has(name) && min !== undefined && /^-?\d+$/.test(min.trim()))
+			out[name].metatypeMin = Number(min);
 	}
 	return out;
 }
