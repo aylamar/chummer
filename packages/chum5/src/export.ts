@@ -167,18 +167,15 @@ function metatypeKarma(doc: Character, opts: ExportOptions): number {
 	return check.karmaSpent.find((s) => s.label === 'Metatype')?.karma ?? 0;
 }
 
-/** The karma and nuyen a character in creation has left. */
-function leftInCreation(doc: Character, opts: ExportOptions): { karma: number; nuyen: number } {
+/** The nuyen a character in creation has left. */
+function leftInCreation(doc: Character, opts: ExportOptions): number {
 	const { rules, improvements } = opts;
 	const { pools } = checkBuild(doc, {
 		rules,
 		improvements,
 		sheet: buildSheet(doc, { rules, improvements })
 	});
-	return {
-		karma: pools.karma.available - pools.karma.used,
-		nuyen: +(pools.nuyen.available - pools.nuyen.used).toFixed(2)
-	};
+	return +(pools.nuyen.available - pools.nuyen.used).toFixed(2);
 }
 
 /** Port of LifestyleQuality.cs: ConvertToLifestyleQualityType. */
@@ -767,10 +764,13 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 		// metatype is picked) and never works it out again, so a character in creation needs it.
 		el('metatypebp', doc.created ? 0 : metatypeKarma(doc, opts)),
 		el('magsplitadept', doc.magSplitAdept),
-		// CHUMMER: in creation, Character.Karma and Nuyen hold what the build has left (the
-		// creation totals refresh them) and Load keeps the saved values, so a file needs them.
-		el('karma', Math.trunc(left?.karma ?? opts.karma)),
-		el('nuyen', left?.nuyen ?? opts.nuyen),
+		// CHUMMER: in creation, Character.Nuyen holds what the build has left (the creation totals
+		// refresh it) and Load keeps the saved value, so a file needs it; this is Chummer's own
+		// <nuyenleft> for every sample. The karma left is not written: Chummer's saved
+		// values disagreed with the build check's (Fuzzy-chargen 0, the check 4), so it stays the
+		// career total until traced.
+		el('karma', Math.trunc(opts.karma)),
+		el('nuyen', left ?? opts.nuyen),
 		el('magenabled', doc.magEnabled),
 		el('resenabled', doc.resEnabled),
 		el('depenabled', doc.depEnabled),
