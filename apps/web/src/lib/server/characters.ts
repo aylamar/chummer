@@ -3,7 +3,7 @@
 // admin.
 import { randomUUID } from 'node:crypto';
 import { and, count, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
-import { importChum5, ImportError, RulesIndex, type ImportReport } from '@chummer/chum5';
+import { importChum5, ImportError, itemIds, RulesIndex, type ImportReport } from '@chummer/chum5';
 import type { Character } from '@chummer/engine';
 import * as schema from './db/schema.ts';
 import { storePortraits } from './portraits.ts';
@@ -114,20 +114,6 @@ export async function importCharacters(
 }
 
 /** Every instance id in a character document, lower case. */
-export function itemIds(doc: unknown): Set<string> {
-	const ids = new Set<string>();
-	const walk = (v: unknown) => {
-		if (Array.isArray(v)) for (const x of v) walk(x);
-		else if (v && typeof v === 'object') {
-			const id = (v as { id?: unknown }).id;
-			if (typeof id === 'string') ids.add(id.toLowerCase());
-			for (const x of Object.values(v)) walk(x);
-		}
-	};
-	walk(doc);
-	return ids;
-}
-
 export interface CharacterListItem {
 	id: string;
 	name: string;

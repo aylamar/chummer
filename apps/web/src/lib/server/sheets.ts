@@ -11,11 +11,14 @@ import {
 	type Improvement,
 	type Sheet
 } from '@chummer/engine';
-import { getCharacter, itemIds, type CharacterRow, type Viewer } from './characters.ts';
+import { mergeImprovements } from '@chummer/chum5';
+import { getCharacter, type CharacterRow, type Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import { compileRulesetById, loadBundle } from './rules/rulesets.ts';
 import type { PackStorage } from './rules/storage.ts';
 import type { AppDb } from './users.ts';
+
+export { mergeImprovements };
 
 const EMPTY_BUNDLE: RulesBundle = { format: BUNDLE_FORMAT, books: [], enabledBooks: [], files: {} };
 
@@ -59,31 +62,6 @@ export async function improvementsFor(
 	if (!row) return collected;
 	const imported = (row.report as { itemIds?: string[] }).itemIds;
 	return mergeImprovements(row.saved as Improvement[], collected, doc, new Set(imported ?? []));
-}
-
-const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/**
- * Saved improvements of items still owned, plus the engine's improvements of items added since the
- * import (ids not in `imported`) and of the custom improvements. Without the import's ids, no
- * item's improvements are added.
- */
-export function mergeImprovements(
-	saved: Improvement[],
-	collected: Improvement[],
-	doc: Character,
-	imported: Set<string>
-): Improvement[] {
-	const ids = itemIds(doc);
-	const added = (id: string) => imported.size > 0 && ids.has(id) && !imported.has(id);
-	// Custom improvements are the document's own choices, so the engine's copy always wins.
-	const custom = (i: Improvement) => i.custom || i.source === 'Custom';
-	return [
-		...saved.filter(
-			(i) => !custom(i) && (!GUID.test(i.sourceName) || ids.has(i.sourceName.toLowerCase()))
-		),
-		...collected.filter((i) => custom(i) || added(i.sourceName.toLowerCase()))
-	];
 }
 
 /** Build the sheet of a character row. The caller checks access. */

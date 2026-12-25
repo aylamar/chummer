@@ -25,6 +25,7 @@ import { parseXml, rootOf } from '@chummer/xml';
 import { describe, expect, it } from 'vitest';
 import { exportChum5 } from './export.ts';
 import { importChum5 } from './import.ts';
+import { itemIds, mergeImprovements } from './improvements.ts';
 import { RulesIndex } from './link.ts';
 
 const ROOT = resolve(import.meta.dirname, '../../../.fixtures');
@@ -96,8 +97,12 @@ const sampleFiles = () => ORACLE_SAMPLES.filter((f) => existsSync(join(CHARACTER
 
 describe.skipIf(!haveData || !EXPORT_DIR)('characters for the oracle', () => {
 	const rules = haveData ? loadRules() : undefined;
-	const write = (dir: string, file: string, doc: Character) => {
-		const improvements = collectImprovements(doc, rules!).improvements;
+	const write = (
+		dir: string,
+		file: string,
+		doc: Character,
+		improvements = collectImprovements(doc, rules!).improvements
+	) => {
 		const sheet = buildSheet(doc, { rules: rules!, improvements });
 		mkdirSync(dir, { recursive: true });
 		writeFileSync(
@@ -113,7 +118,13 @@ describe.skipIf(!haveData || !EXPORT_DIR)('characters for the oracle', () => {
 		for (const file of files) {
 			const bytes = new Uint8Array(readFileSync(join(CHARACTERS, file)));
 			writeFileSync(join(EXPORT_DIR!, 'samples', file), bytes);
-			write(join(EXPORT_DIR!, 'roundtrip'), file, importChum5(bytes, { rules }).character);
+			const imported = importChum5(bytes, { rules });
+			write(
+				join(EXPORT_DIR!, 'roundtrip'),
+				file,
+				imported.character,
+				importedImprovements(imported, rules!)
+			);
 		}
 		expect(readdirSync(join(EXPORT_DIR!, 'roundtrip'))).toHaveLength(files.length);
 	});
@@ -127,6 +138,16 @@ describe.skipIf(!haveData || !EXPORT_DIR)('characters for the oracle', () => {
 		}
 	});
 });
+
+/**
+ * The improvements the app gives an imported character (sheets.ts: improvementsFor): the ones
+ * Chummer saved, as Chummer loads them, and the engine's for custom improvements.
+ */
+function importedImprovements(imported: ReturnType<typeof importChum5>, rules: RulesIndex) {
+	const { character, savedImprovements } = imported;
+	const collected = collectImprovements(character, rules).improvements;
+	return mergeImprovements(savedImprovements, collected, character, itemIds(character));
+}
 
 /** One compared value. */
 interface Check {
@@ -175,7 +196,8 @@ function compareCharacter(
 	file: string,
 	path: string,
 	oracle: XmlNodeJson,
-	rules: RulesIndex
+	rules: RulesIndex,
+	made = false
 ) {
 	const bytes = new Uint8Array(readFileSync(path));
 	// Chummer loads the data with the custom data the character's setting enables (Shadowrun
@@ -183,8 +205,12 @@ function compareCharacter(
 	const first = importChum5(bytes, { rules });
 	const custom = first.report.customData.filter((d) => existsSync(join(CUSTOM_DATA, d)));
 	if (custom.length) rules = rulesWith(custom);
-	const { character } = custom.length ? importChum5(bytes, { rules }) : first;
-	const improvements = collectImprovements(character, rules).improvements;
+	const imported = custom.length ? importChum5(bytes, { rules }) : first;
+	const { character } = imported;
+	// A character made in the app (the generated ones) has the engine's improvements, as in the app.
+	const improvements = made
+		? collectImprovements(character, rules).improvements
+		: importedImprovements(imported, rules);
 	const sheet = buildSheet(character, { rules, improvements });
 
 	// Attributes.
@@ -392,23 +418,13 @@ function compareRoundTrip(t: Tally, file: string, exported: XmlNodeJson, origina
 }
 
 /**
- * Differences that were traced and are not engine bugs. Chummer loads a file's saved improvements
- * as they are and does not create them again, so a file saved by an older Chummer (or with a
- * bug since fixed) keeps what that version created; the engine creates improvements from the
- * character's choices with the current data.
+ * Differences that were traced and are not engine bugs, by character. The engine compares with the
+ * improvements Chummer saved (importedImprovements), so a file saved by an older Chummer, or with
+ * a bug since fixed, no longer differs here: SCSi's Active Hardwires without their Hardwire
+ * improvements, Gangerbean's Voice Control saved at rating 0 with rating 1 improvements, and
+ * Munin's Glamour and Raven (Alt) Summoning +2.
  */
-const KNOWN: Record<string, string[]> = {
-	SCSi: [
-		"Saved by Chummer 5.202 without the Hardwire improvements of its Active Hardwires, so Chummer gives Cybercombat, Hacking and Electronic Warfare no rating; the engine gives them the hardwires' 6."
-	],
-	Gangerbean: [
-		'Voice Control is saved at rating 0 with improvements made at rating 1 (Impersonation +1, social limit +1); Chummer keeps them, the engine gives a rating 0 power none.'
-	],
-	Munin_Career: [
-		'Glamour is saved with an empty guid and none of its improvements, so Chummer leaves out its Social Active +1 and social limit +2; the engine gives them.',
-		'Raven (Alt) was saved with Summoning +2 picked; Shadowrun Missions Rules, which its setting loads, has since removed that choice. Chummer keeps the saved improvement, the engine finds no choice to give it.'
-	]
-};
+const KNOWN: Record<string, string[]> = {};
 
 function readOracle(dir: string) {
 	if (!existsSync(dir)) return new Map<string, XmlNodeJson>();
@@ -438,7 +454,7 @@ describe.skipIf(!haveOracle)('engine against the Chummer oracle', () => {
 				const path = join(dir, `${file}.chum5`);
 				if (!existsSync(path)) continue;
 				try {
-					compareCharacter(t, prefix + file, path, oracle, rules);
+					compareCharacter(t, prefix + file, path, oracle, rules, prefix !== '');
 				} catch (e) {
 					failed.push(`${prefix}${file}: ${(e as Error).message}`);
 				}

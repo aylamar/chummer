@@ -182,13 +182,14 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 		const rec = kind ? recordOf(kind, it) : (it.snapshot as XmlNodeJson | undefined);
 		// A Variable(min-max) cost is saved as the price picked (Gear.Create and the like write it
 		// over the record's); the engine prices an item with none picked at the minimum. Gear that
-		// came with its vehicle is created with a cost of 0 (Vehicle.Create).
+		// came with its vehicle is created with a cost of 0 (Vehicle.Create), and so is an armor's
+		// own mod (Armor.Create sets its Cost to "0"; ArmorMod.OwnCost never looks at
+		// IncludedInArmor, so a mod saved at the record's price is charged again: SCSi's Sleeping
+		// Tiger cost 15,000 more with its Ruthenium Polymer Coating).
 		const variable = /^Variable\((\d+(?:\.\d+)?)-/.exec(textOf(rec, 'cost') ?? '');
+		const included = (it as { includedInParent?: boolean }).includedInParent;
 		const cost =
-			it.cost ??
-			(tag === 'gear' && (it as { includedInParent?: boolean }).includedInParent
-				? '0'
-				: variable?.[1]);
+			it.cost ?? ((tag === 'gear' || tag === 'armormod') && included ? '0' : variable?.[1]);
 		const own = [
 			el('guid', it.id),
 			el('sourceid', it.sourceId || rec?.c?.find((c) => c.n === 'id')?.t || ''),
@@ -426,6 +427,8 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 						el('rating', m.rating),
 						el('equipped', m.equipped),
 						el('included', m.includedInParent),
+						// Armor.Create: an included mod takes no capacity and its rating is its maximum.
+						...(m.includedInParent ? [el('armorcapacity', '[0]'), el('maxrating', m.rating)] : []),
 						el('wirelesson', m.wirelessOn),
 						gears(m.gear)
 					])

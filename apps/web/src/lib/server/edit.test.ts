@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
-import { parseCharacter, type Character, type Command, type Improvement } from '@chummer/engine';
+import { parseCharacter, type Command } from '@chummer/engine';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as schema from './db/schema.ts';
 import { createTestDb, type TestDb } from './db/test-db.ts';
@@ -12,7 +12,7 @@ import { listRecords } from './records.ts';
 import { importPackUpload } from './rules/packs.ts';
 import { createRuleset } from './rules/rulesets.ts';
 import { PackStorage } from './rules/storage.ts';
-import { mergeImprovements, rulesFor } from './sheets.ts';
+import { rulesFor } from './sheets.ts';
 import { getCharacter } from './characters.ts';
 
 const limits = (min: number, max: number) =>
@@ -289,41 +289,6 @@ describe('creating and editing characters', () => {
 		expect(done.doc.created).toBe(true);
 		// Overspent karma does not carry over as a debt.
 		expect(done.career?.balances.karma).toBe(0);
-	});
-
-	it('merges saved improvements with those of items added after an import', () => {
-		const doc = { gear: [{ id: 'aaaaaaaa-0000-4000-8000-000000000001' }, { id: 'new-item' }] };
-		const imp = (sourceName: string) =>
-			({ sourceName, type: 'Text', improvedName: sourceName }) as unknown as Improvement;
-		const gone = 'bbbbbbbb-0000-4000-8000-000000000002';
-		const merged = mergeImprovements(
-			[imp('aaaaaaaa-0000-4000-8000-000000000001'), imp(gone), imp('Metatype')],
-			[imp('aaaaaaaa-0000-4000-8000-000000000001'), imp('new-item')],
-			doc as unknown as Character,
-			new Set(['aaaaaaaa-0000-4000-8000-000000000001', gone])
-		);
-		expect(merged.map((i) => i.sourceName)).toEqual([
-			'aaaaaaaa-0000-4000-8000-000000000001',
-			'Metatype',
-			'new-item'
-		]);
-		expect(
-			mergeImprovements([], [imp('new-item')], doc as unknown as Character, new Set())
-		).toEqual([]);
-		// Custom improvements always come from the document, never from the import.
-		const custom = (sourceName: string): Improvement => ({
-			...imp(sourceName),
-			source: 'Custom',
-			custom: true
-		});
-		expect(
-			mergeImprovements(
-				[custom('c-1')],
-				[custom('c-1'), imp('aaaaaaaa-0000-4000-8000-000000000001')],
-				doc as unknown as Character,
-				new Set(['aaaaaaaa-0000-4000-8000-000000000001'])
-			)
-		).toEqual([custom('c-1')]);
 	});
 
 	it('lists records for pickers, hiding hidden ones', async () => {

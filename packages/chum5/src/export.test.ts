@@ -217,6 +217,16 @@ describe.skipIf(!have)('exportChum5', () => {
 		expect(xml).toContain('<hasmodularmount>shoulder</hasmodularmount>');
 		expect(xml).toContain('<plugsintomodularmount>shoulder</plugsintomodularmount>');
 		expect(xml).not.toMatch(/<modularmount>|<mountsto>/);
+		// Armor.Create saves an armor's own mods at no cost or capacity; ArmorMod.OwnCost charges
+		// whatever <cost> says, so the Sleeping Tiger's Ruthenium Polymer Coating cost 15,000 again.
+		const coating =
+			/<armormod>(?:(?!<\/armormod>)[\s\S])*?<name>Ruthenium Polymer Coating<\/name>[\s\S]*?<\/armormod>/.exec(
+				xml
+			)?.[0];
+		expect(coating).toContain('<cost>0</cost>');
+		expect(coating).toContain('<armorcapacity>[0]</armorcapacity>');
+		expect(coating).toContain('<maxrating>3</maxrating>');
+		expect(coating).toContain('<included>True</included>');
 	});
 
 	it('writes the karma the metatype cost, which Chummer loads and never works out again', () => {
