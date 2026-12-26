@@ -97,11 +97,44 @@ test('roll a skill pool with the dice roller', async ({ page }) => {
 	const pool = Number((await roll.textContent())!.match(/\d+/)![0]);
 	await roll.click();
 	const roller = page.getByTestId('dice-roller');
-	await expect(roller.getByLabel('Dice')).toHaveValue(String(pool));
+	await expect(roller.getByLabel('Dice', { exact: true })).toHaveValue(String(pool));
 	await roller.getByLabel('Threshold').fill('1');
 	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
 	await expect(roller.getByTestId('dice-result')).toHaveText(/^(Success|Failure): /);
 	expect(await roller.getByRole('list', { name: 'Dice' }).getByRole('listitem').count()).toBe(pool);
+
+	// Another skill starts clean, without the last roll or its threshold.
+	await page.keyboard.press('Escape');
+	const next = page.getByRole('tabpanel').locator('details').nth(1);
+	await next.locator('summary').click();
+	await next.getByRole('button', { name: /^Roll \d+ dice$/ }).click();
+	await expect(roller.getByLabel('Dice', { exact: true })).not.toHaveValue('');
+	await expect(roller.getByTestId('dice-result')).toHaveCount(0);
+	await expect(roller.getByLabel('Threshold')).toHaveValue('');
+
+	// Edge is decided on before the dice are seen: it adds dice and spends a point.
+	await roller.getByLabel(/Push the limit/).check();
+	await expect(roller.getByTestId('dice-result')).toHaveCount(0);
+	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	await expect(roller.getByTestId('dice-result')).toBeVisible();
+	await expect(roller.getByRole('button', { name: /Reroll misses/ })).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await page.getByRole('tab', { name: 'Overview' }).click();
+	const left = page.getByTestId('edge-left').locator('visible=true');
+	const [now, all] = (await left.innerText()).match(/\d+/g)!.map(Number);
+	expect(now).toBe(all - 1);
+
+	// Attributes, derived pools and initiative open the roller too.
+	await page.getByRole('button', { name: /^Roll Agility:/ }).click();
+	await expect(roller).toBeVisible();
+	await expect(roller.getByTestId('dice-result')).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await page.getByRole('button', { name: /^Roll Composure:/ }).click();
+	await expect(roller).toBeVisible();
+	await page.keyboard.press('Escape');
+	await page.getByRole('button', { name: /^Roll Initiative:/ }).click();
+	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	await expect(roller.getByTestId('dice-result')).toHaveText(/^Initiative \d+$/);
 });
 
 test('imported mugshots become portraits, and more can be added', async ({ page }) => {

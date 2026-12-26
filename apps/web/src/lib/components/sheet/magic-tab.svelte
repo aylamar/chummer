@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Sheet } from '@chummer/engine';
 	import ItemName from './item-name.svelte';
+	import PoolValue from './pool-value.svelte';
 	import PoolRow from './pool-row.svelte';
 	import Section from './section.svelte';
 
@@ -22,7 +23,10 @@
 			{/if}
 			{#if m.drainAttributes}
 				<dt class="text-muted-foreground">{drainLabel} resistance</dt>
-				<dd class="text-right tabular-nums">{attrs(m.drainAttributes)} = {m.drainPool}</dd>
+				<dd class="text-right tabular-nums">
+					{attrs(m.drainAttributes)} =
+					<PoolValue roll={{ dice: m.drainPool ?? 0, label: `${drainLabel} resistance` }} />
+				</dd>
 			{/if}
 			<dt class="text-muted-foreground">{isTechno ? 'Submersion' : 'Initiate'} grade</dt>
 			<dd class="text-right tabular-nums">{m.initiateGrade}</dd>

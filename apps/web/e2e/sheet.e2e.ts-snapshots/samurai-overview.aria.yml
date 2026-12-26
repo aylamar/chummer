@@ -2,33 +2,42 @@
   - heading "Attributes" [level=3]
   - heading "Physical" [level=4]
   - term: BOD · Body
-  - definition: "7"
+  - definition:
+    - 'button "Roll Body: 7"'
   - definition: /of \d+/
   - term: AGI · Agility
-  - definition: "7"
+  - definition:
+    - 'button "Roll Agility: 7"'
   - definition: 5 +2 aug
   - term: REA · Reaction
-  - definition: "4"
+  - definition:
+    - 'button "Roll Reaction: 4"'
   - definition: of 6
   - term: STR · Strength
-  - definition: "7"
+  - definition:
+    - 'button "Roll Strength: 7"'
   - definition: 6 +1 aug
   - heading "Mental" [level=4]
   - term: CHA · Charisma
-  - definition: "2"
+  - definition:
+    - 'button "Roll Charisma: 2"'
   - definition: of 4
   - term: INT · Intuition
-  - definition: "5"
+  - definition:
+    - 'button "Roll Intuition: 5"'
   - definition: of 6
   - term: LOG · Logic
-  - definition: "2"
+  - definition:
+    - 'button "Roll Logic: 2"'
   - definition: of 5
   - term: WIL · Willpower
-  - definition: "3"
+  - definition:
+    - 'button "Roll Willpower: 3"'
   - definition: of 6
   - heading "Special" [level=4]
   - term: EDG · Edge
-  - definition: "6"
+  - definition:
+    - 'button "Roll Edge: 6"'
   - definition: max
   - term: ESS · Essence
   - definition: /\d+\.\d+/
@@ -82,26 +91,35 @@
   - term: Social limit
   - definition: "4"
   - term: Initiative
-  - definition: 9 + 1d6
+  - definition:
+    - 'button "Roll Initiative: 9 + 1d6"'
   - term: Matrix (AR)
-  - definition: 9 + 1d6
+  - definition:
+    - 'button "Roll Matrix initiative (AR): 9 + 1d6"'
   - term: Matrix (cold sim)
-  - definition: 8 + 3d6
+  - definition:
+    - 'button "Roll Matrix initiative (cold sim): 8 + 3d6"'
   - term: Matrix (hot sim)
-  - definition: 8 + 4d6
+  - definition:
+    - 'button "Roll Matrix initiative (hot sim): 8 + 4d6"'
   - heading "Other values" [level=3]
   - term: Armor
   - definition: /\d+/
   - term: Composure
-  - definition: "5"
+  - definition:
+    - 'button "Roll Composure: 5"'
   - term: Judge intentions
-  - definition: "7"
+  - definition:
+    - 'button "Roll Judge intentions: 7"'
   - term: Memory
-  - definition: "5"
+  - definition:
+    - 'button "Roll Memory: 5"'
   - term: Lift and carry
-  - definition: /\d+/
+  - definition:
+    - 'button /Roll Lift and carry: \d+/'
   - term: Dodge
-  - definition: "9"
+  - definition:
+    - 'button "Roll Dodge: 9"'
   - term: Movement
   - definition: /\d+\/\d+ m/
   - term: Street cred

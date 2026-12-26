@@ -173,3 +173,14 @@ export function rerollMisses(prev: DiceRoll, o: DiceOptions, d6: D6): DiceRoll {
 export function gremlinsRating(doc: { qualities: readonly { name: string }[] }): number {
 	return doc.qualities.filter((x) => x.name.startsWith('Gremlins')).length;
 }
+
+/** An initiative roll: the value plus 1d6 for each initiative die. */
+export function rollInitiative(
+	value: number,
+	dice: number,
+	d6: D6
+): { total: number; dice: number[] } {
+	const roll = check({ dice }, d6);
+	const rolled = Array.from({ length: dice }, roll);
+	return { total: rolled.reduce((s, r) => s + r, value), dice: rolled };
+}

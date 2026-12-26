@@ -5,6 +5,7 @@
 <script lang="ts">
 	import type { Sheet } from '@chummer/engine';
 	import { cn } from '#lib/utils.ts';
+	import { getDiceRoller } from './dice-context.ts';
 	import { ATTRIBUTE_NAMES } from '../attribute-names.ts';
 
 	let { sheet }: { sheet: Sheet } = $props();
@@ -22,6 +23,16 @@
 			max: a.totalMaximum
 		};
 	};
+	const open = getDiceRoller();
+	const wounds = $derived(sheet.derived.woundModifier);
+	const roll = (t: Tile) =>
+		open?.({
+			dice: Number(t.total),
+			label: ATTRIBUTE_NAMES[t.abbrev] ?? t.abbrev,
+			note: wounds
+				? `The attribute alone: the wound modifier of ${wounds} is not included.`
+				: undefined
+		});
 	const groups = $derived(
 		[
 			{ label: 'Physical', tiles: ['BOD', 'AGI', 'REA', 'STR'].map(tile) },
@@ -46,7 +57,7 @@
 				{#each g.tiles as t (t.abbrev)}
 					<div
 						class={cn(
-							'rounded-lg border bg-muted/60 px-2 py-2 text-center',
+							'relative rounded-lg border bg-muted/60 px-2 py-2 text-center',
 							t.max !== undefined && t.natural === t.max && 'border-primary/50'
 						)}
 					>
@@ -61,7 +72,21 @@
 								· {ATTRIBUTE_NAMES[t.abbrev] ?? 'Essence'}
 							</span>
 						</dt>
-						<dd class="text-2xl leading-tight font-bold tabular-nums">{t.total}</dd>
+						<dd class="text-2xl leading-tight font-bold tabular-nums">
+							{#if open && t.abbrev !== 'ESS' && Number(t.total) > 0}
+								<!-- The button covers the whole tile. -->
+								<button
+									type="button"
+									class="after:absolute after:inset-0 after:rounded-lg hover:after:bg-primary/10"
+									aria-label="Roll {ATTRIBUTE_NAMES[t.abbrev] ?? t.abbrev}: {t.total}"
+									onclick={() => roll(t)}
+								>
+									{t.total}
+								</button>
+							{:else}
+								{t.total}
+							{/if}
+						</dd>
 						{#if t.aug}
 							<dd class="text-[0.7rem] text-secondary tabular-nums">
 								{t.natural}

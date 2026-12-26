@@ -1,10 +1,11 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { deserialize, enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import { gremlinsRating } from '@chummer/engine';
 	import DiceRoller from '#lib/components/sheet/dice-roller.svelte';
-	import { setDiceRoller } from '#lib/components/sheet/dice-context.ts';
+	import { setDiceRoller, type RollRequest } from '#lib/components/sheet/dice-context.ts';
 	import SheetView from '#lib/components/sheet/sheet-view.svelte';
 	import { Button, Card } from '#lib/components/ui/index.ts';
 	import { buildMethodLabel } from '#lib/build-methods.ts';
@@ -17,14 +18,28 @@
 	const shareUrl = (token: string) => `${page.url.origin}/share/${token}`;
 	let copied = $state('');
 	let rolling = $state(false);
-	let rollDice = $state(1);
-	let rollLabel = $state('');
-	const openRoller = (dice: number, label: string) => {
-		rollDice = dice;
-		rollLabel = label;
+	let request = $state.raw<RollRequest>({ dice: 1, label: '' });
+	const openRoller = (r: RollRequest) => {
+		request = r;
 		rolling = true;
 	};
 	setDiceRoller(openRoller);
+	const edge = $derived(s.attributes.find((a) => a.abbrev === 'EDG')?.totalValue ?? 0);
+	const edgeLeft = $derived(Math.max(0, edge - s.condition.edge));
+	/** Spend a point of Edge the way the tracker on the sheet does. */
+	async function spendEdge(): Promise<boolean> {
+		const body = new FormData();
+		body.set('track', 'edge');
+		body.set('value', String(s.condition.edge + 1));
+		const res = await fetch('?/damage', {
+			method: 'POST',
+			body,
+			headers: { 'x-sveltekit-action': 'true' }
+		}).catch(() => null);
+		if (!res || deserialize(await res.text()).type !== 'success') return false;
+		await invalidateAll();
+		return true;
+	}
 	async function copy(token: string) {
 		await navigator.clipboard?.writeText(shareUrl(token));
 		copied = token;
@@ -74,7 +89,7 @@
 						Move to career mode
 					</Button>
 				{/if}
-				<Button variant="outline" type="button" onclick={() => openRoller(rollDice, '')}>
+				<Button variant="outline" type="button" onclick={() => openRoller({ dice: 1, label: '' })}>
 					Roll dice
 				</Button>
 			</div>
@@ -95,9 +110,11 @@
 	/>
 	<DiceRoller
 		bind:open={rolling}
-		bind:dice={rollDice}
-		label={rollLabel}
+		{request}
 		gremlins={gremlinsRating(s)}
+		{edge}
+		{edgeLeft}
+		onspendedge={spendEdge}
 	/>
 
 	<details class="rounded-xl border bg-card p-4">
