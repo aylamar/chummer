@@ -7,31 +7,37 @@
 	import type { Character, ListKind, LocationList } from '@chummer/engine';
 	import { Button, DisclosureRow, Input } from '#lib/components/ui/index.ts';
 	import type { Editor } from '../build/editor.svelte.ts';
+	import { GROUP_OVER } from '../item-groups.ts';
+	import GroupByMenu from '../group-by-menu.svelte';
+	import ItemGroups from '../item-groups.svelte';
 	import { countTree, filterTree, matches } from '../search.ts';
-	import { inventoryGroups, type Group, type Item, type SectionId } from './inventory.ts';
+	import { inventoryGroups, type Group, type Item } from './inventory.ts';
 	import VehicleDetails from './vehicle-details.svelte';
 
 	let {
 		editor,
 		query = '',
 		only = 'all',
-		onshow,
 		onbuy
 	}: {
 		editor: Editor;
 		query?: string;
 		/** Show this section alone, in full. */
 		only?: string;
-		onshow: (section: SectionId) => void;
 		/** Open the shop, for something new or for an accessory or mod of an item. */
 		onbuy: (kind: ListKind, parent?: { id: string; name: string }) => void;
 	} = $props();
 	const doc = $derived(editor.doc);
 	const sheet = $derived(editor.sheet);
-	// Beside the other sections a long one is cut short; on its own it is shown in full.
-	const LIMIT = 8;
 	const textOf = (it: Item) => `${it.name} ${it.extra ?? ''} ${it.location ?? ''}`;
 	const searching = $derived(query.trim() !== '');
+	const known = $derived(
+		new Map(
+			[...sheet.weapons, ...sheet.armor, ...sheet.gear, ...sheet.cyberware, ...sheet.vehicles].map(
+				(it) => [it.id, it]
+			)
+		)
+	);
 	const groups = $derived(
 		inventoryGroups(doc)
 			.filter((g) => only === 'all' || g.id === only)
@@ -39,7 +45,12 @@
 				...g,
 				total: g.items.length,
 				items: filterTree(
-					g.items,
+					// What only the rules know: the category of older items, and what is restricted.
+					g.items.map((it): Item => ({
+						...it,
+						category: it.category ?? known.get(it.id)?.category,
+						legality: known.get(it.id)?.legality
+					})),
 					query,
 					(it) => `${it.name} ${it.extra ?? ''} ${it.location ?? ''}`
 				)
@@ -363,9 +374,20 @@
 	</DisclosureRow>
 {/snippet}
 
+{#snippet rows(g: Group, items: Item[])}
+	<ul class="divide-y">
+		{#each items as it (it.id)}
+			{@render row(g, it, true)}
+		{:else}
+			<li class="py-2 text-sm text-muted-foreground">None.</li>
+		{/each}
+	</ul>
+{/snippet}
+
 <div class="space-y-6" data-testid="inventory">
+	{#if groups.some((g) => g.total > GROUP_OVER)}<GroupByMenu />{/if}
 	{#each groups as g (g.id)}
-		{@const cut = only === 'all' && !searching && g.items.length > LIMIT + 1}
+		{@const grouped = g.total > GROUP_OVER && g.items.length > 0}
 		<section class="space-y-1" aria-labelledby="inventory-{g.id}" data-testid="inventory-{g.id}">
 			<div class="flex items-center justify-between gap-2">
 				<h3 id="inventory-{g.id}" class="font-semibold">
@@ -379,18 +401,12 @@
 					{/each}
 				</div>
 			</div>
-			<ul class="divide-y">
-				{#each cut ? g.items.slice(0, LIMIT) : g.items as it (it.id)}
-					{@render row(g, it, true)}
-				{:else}
-					<li class="py-2 text-sm text-muted-foreground">None.</li>
-				{/each}
-			</ul>
-			{#if cut}
-				<Button variant="ghost" type="button" class="w-full" onclick={() => onshow(g.id)}>
-					Show all {g.items.length}
-					{g.title.toLowerCase()}
-				</Button>
+			{#if grouped}
+				<ItemGroups kind={g.id} items={g.items} {searching}>
+					{#snippet children(items: Item[])}{@render rows(g, items)}{/snippet}
+				</ItemGroups>
+			{:else}
+				{@render rows(g, g.items)}
 			{/if}
 			{#if g.list && !searching}
 				{@const list = g.list}

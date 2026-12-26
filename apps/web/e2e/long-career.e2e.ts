@@ -43,13 +43,26 @@ test('find, filter and buy on a character with 46 pieces of gear', async ({ page
 		'nothing scrolls sideways'
 	).toBe(true);
 
-	// The career Gear tab cuts long sections short, shows one alone in full, and searches.
+	// The career Gear tab folds a long section into groups by type, and searches.
 	await page.getByRole('link', { name: 'Edit gear' }).click();
 	const gear = page.getByTestId('inventory-gear');
-	const rows = gear.locator('ul').first().locator('> li');
-	await expect(rows).toHaveCount(8);
-	await gear.getByRole('button', { name: 'Show all 46 gear' }).click();
-	await expect(rows).toHaveCount(46);
+	const medical = gear.getByRole('button', { name: /^Medical \(\d+\)/ });
+	const medkit = gear.getByRole('button', { name: /^Medkit/ });
+	await expect(medical).toContainText('Medkit');
+	await expect(medkit).toHaveCount(0);
+	await medical.click();
+	await expect(medkit.first()).toBeVisible();
+
+	// The Group by menu regroups every long list, and the choice is still there after a reload.
+	await page.getByLabel('Group by').selectOption('legality');
+	await expect(gear.getByRole('button', { name: /^Forbidden \(\d+\)/ })).toBeVisible();
+	await expect(medical).toHaveCount(0);
+	await page.reload();
+	await expect(gear.getByRole('button', { name: /^Restricted \(\d+\)/ })).toBeVisible();
+	await page.getByLabel('Group by').selectOption('location');
+	await expect(gear.getByRole('button', { name: /^Commlinks \(\d+\)/ })).toBeVisible();
+	await page.getByLabel('Group by').selectOption('type');
+	await page.getByRole('button', { name: 'Gear 46' }).click();
 	await expect(page.getByTestId('inventory-weapon')).toHaveCount(0);
 	await page.getByLabel('Search gear').fill('earbuds');
 	await expect(gear.getByRole('button', { name: 'Earbuds' }).first()).toBeVisible();
