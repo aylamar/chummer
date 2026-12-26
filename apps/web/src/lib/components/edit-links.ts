@@ -21,7 +21,8 @@ export function editLink(base: string, created: boolean, sheetTab: string) {
 
 /** The editor tab a `?tab=` value names, if the character has it. */
 export function tabFrom(name: string | null, tabs: readonly string[]): string | undefined {
-	const want = name?.toLowerCase();
+	// Buying moved from its own tab into Gear; old links still work.
+	const want = name?.toLowerCase() === 'buy' ? 'gear' : name?.toLowerCase();
 	return tabs.find(
 		(t) => t.toLowerCase() === want || (want === 'magic' && t.toLowerCase() === 'resonance')
 	);

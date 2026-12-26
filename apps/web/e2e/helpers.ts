@@ -16,9 +16,22 @@ export async function login(page: Page, username: string, password: string) {
 }
 
 export async function logout(page: Page) {
+	await page.goto('/account');
 	await page.getByRole('button', { name: 'Log out' }).click();
 	await expect(page).toHaveURL(/\/login/);
 }
 
 /** Chummer's sample characters from pnpm fixtures. */
 export const CHARACTERS_DIR = resolve(import.meta.dirname, '../../../.fixtures/characters');
+
+/** On the characters page: open the import form, if it is not open yet, and import files. */
+export async function importFiles(page: Page, files: string | string[]) {
+	const form = page.getByRole('button', { name: 'Import', exact: true });
+	const submit = page.getByRole('button', { name: 'Import files' });
+	await expect(async () => {
+		if ((await form.getAttribute('aria-expanded')) !== 'true') await form.click();
+		await expect(submit).toBeVisible({ timeout: 500 });
+	}).toPass();
+	await page.getByLabel('.chum5 or .chum5lz files').setInputFiles(files);
+	await submit.click();
+}

@@ -8,6 +8,8 @@
 	import SunIcon from '@lucide/svelte/icons/sun';
 	import { onMount } from 'svelte';
 
+	let { showLabel = false }: { showLabel?: boolean } = $props();
+
 	type Theme = 'system' | 'light' | 'dark';
 	const ORDER: Theme[] = ['system', 'light', 'dark'];
 	const LABEL: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' };
@@ -43,7 +45,10 @@
 
 <button
 	type="button"
-	class="inline-flex size-10 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+	class={[
+		'inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+		showLabel && 'border px-3 text-sm'
+	]}
 	onclick={next}
 	aria-label="Theme: {LABEL[theme]}. Switch theme"
 	title="Theme: {LABEL[theme]}"
@@ -56,4 +61,5 @@
 	{:else}
 		<MonitorIcon class="size-5" aria-hidden="true" />
 	{/if}
+	{#if showLabel}{LABEL[theme]}{/if}
 </button>

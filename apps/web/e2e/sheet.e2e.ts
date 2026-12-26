@@ -4,14 +4,13 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { ADMIN, CHARACTERS_DIR, login, logout } from './helpers.ts';
+import { ADMIN, CHARACTERS_DIR, login, logout, importFiles } from './helpers.ts';
 
 test.skip(!existsSync(CHARACTERS_DIR), 'Run pnpm fixtures to get the sample characters');
 
 async function importOne(page: Page, file: string): Promise<string> {
 	await page.goto('/characters');
-	await page.getByLabel('.chum5 or .chum5lz files').setInputFiles(join(CHARACTERS_DIR, file));
-	await page.getByRole('button', { name: 'Import' }).click();
+	await importFiles(page, join(CHARACTERS_DIR, file));
 	const results = page.getByTestId('import-results');
 	await expect(results).toContainText(`from ${file}`, { timeout: 60_000 });
 	await results.getByRole('link').first().click();

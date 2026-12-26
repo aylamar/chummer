@@ -12,6 +12,15 @@
 	let picker = $state<HTMLInputElement>();
 	let dragging = $state(false);
 	let dropError = $state('');
+	// Importing is for once in a while, so its form is open only for an empty list or on request.
+	let showImport = $state(
+		untrack(
+			() =>
+				!!form ||
+				page.url.searchParams.has('import') ||
+				(!data.characters.length && !data.search && !data.tag)
+		)
+	);
 	/** Whether a drag carries files, not text or a link. */
 	const carriesFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files') ?? false;
 	function drop(e: DragEvent) {
@@ -19,6 +28,7 @@
 		e.preventDefault();
 		dragging = false;
 		dropError = '';
+		showImport = true;
 		if (!picker || importing) return;
 		const files = new DataTransfer();
 		for (const f of e.dataTransfer!.files) if (/\.chum5(lz)?$/i.test(f.name)) files.items.add(f);
@@ -60,17 +70,41 @@
 	ondrop={drop}
 />
 
+{#if dragging}
+	<div
+		class="pointer-events-none fixed inset-3 z-50 grid place-items-center rounded-xl border-2 border-dashed border-primary bg-background/80 text-lg font-semibold"
+	>
+		Drop to import
+	</div>
+{/if}
+
 <div class="space-y-6">
 	<div class="flex items-center justify-between gap-3">
 		<h1 class="text-2xl font-semibold">Characters</h1>
-		<Button href="/characters/new">New character</Button>
+		<div class="flex gap-2">
+			<Button
+				variant="outline"
+				type="button"
+				aria-expanded={showImport}
+				aria-controls="import"
+				onclick={() => (showImport = !showImport)}
+			>
+				Import
+			</Button>
+			<Button href="/characters/new">New character</Button>
+		</div>
 	</div>
 
-	<!-- The import form sits above the list on phones and beside it on wide screens. -->
+	<!-- The import form opens above the list on phones and beside it on wide screens. -->
 	<div
-		class="space-y-6 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start xl:gap-6 xl:space-y-0"
+		class={[
+			'space-y-6',
+			showImport &&
+				'xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start xl:gap-6 xl:space-y-0'
+		]}
 	>
-		<Card class="xl:sticky xl:top-20 xl:order-last">
+		<!-- Hidden instead of left out, because files dropped on the page go through its form. -->
+		<Card id="import" class={['xl:sticky xl:top-20 xl:order-last', !showImport && 'hidden']}>
 			<h2 class="mb-2 font-semibold">Import from Chummer</h2>
 			{#if data.rulesets.length === 0}
 				<p class="text-sm text-muted-foreground">
@@ -104,14 +138,9 @@
 						/>
 					</label>
 					<p
-						class={[
-							'hidden rounded-lg border border-dashed p-4 text-center text-sm lg:block',
-							dragging
-								? 'border-primary bg-accent text-accent-foreground'
-								: 'border-input text-muted-foreground'
-						]}
+						class="hidden rounded-lg border border-dashed border-input p-4 text-center text-sm text-muted-foreground lg:block"
 					>
-						{dragging ? 'Drop to import' : 'or drop files anywhere on this page'}
+						or drop files anywhere on this page
 					</p>
 					<div class="flex flex-col gap-3 sm:flex-row sm:items-end">
 						<label class="flex-1 space-y-1.5 text-sm font-medium">
@@ -127,7 +156,7 @@
 							</select>
 						</label>
 						<Button type="submit" disabled={importing}>
-							{importing ? 'Importing…' : 'Import'}
+							{importing ? 'Importing…' : 'Import files'}
 						</Button>
 					</div>
 				</form>
