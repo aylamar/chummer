@@ -5,6 +5,8 @@ import { parseCharacter, requirementView } from '@chummer/engine';
 import { getCharacter } from '#lib/server/characters.ts';
 import { db } from '#lib/server/db/index.ts';
 import { listRecords, PICKER_KINDS, type PickerKind } from '#lib/server/records.ts';
+import { descriptionsOf } from '#lib/server/descriptions.ts';
+import { recordKey } from '#lib/rules/descriptions.ts';
 import { packStorage } from '#lib/server/rules/index.ts';
 import { improvementsFor, rulesFor } from '#lib/server/sheets.ts';
 import type { RequestHandler } from './$types';
@@ -18,14 +20,22 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 	const rules = await rulesFor(db, packStorage, row);
 	const doc = parseCharacter(row.doc);
 	const improvements = await improvementsFor(db, row.id, doc, rules);
+	const records = listRecords(rules, kind, {
+		q: url.searchParams.get('q') ?? '',
+		category: url.searchParams.get('category') ?? undefined,
+		limit: 300,
+		doc,
+		view: requirementView(doc, rules, { improvements }),
+		parentId: url.searchParams.get('parentId') ?? undefined
+	});
+	const descriptions = await descriptionsOf(
+		db,
+		records.flatMap((r) => (r.file && r.id ? [{ file: r.file, id: r.id }] : []))
+	);
 	return json(
-		listRecords(rules, kind, {
-			q: url.searchParams.get('q') ?? '',
-			category: url.searchParams.get('category') ?? undefined,
-			limit: 300,
-			doc,
-			view: requirementView(doc, rules, { improvements }),
-			parentId: url.searchParams.get('parentId') ?? undefined
-		})
+		records.map((r) => ({
+			...r,
+			description: descriptions[recordKey({ file: r.file ?? '', id: r.id })]?.text
+		}))
 	);
 };

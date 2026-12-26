@@ -25,6 +25,7 @@ import {
 	revokeShare,
 	setDamage,
 	sheetFor,
+	sheetWithInfo,
 	type DamageTrack
 } from '#lib/server/sheets.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -33,8 +34,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	const me = requireUser(locals.user);
 	const row = await getCharacter(db, me, params.id);
 	if (!row) error(404, 'Character not found');
-	const [sheet, imp, shares, portraits] = await Promise.all([
-		sheetFor(db, packStorage, row),
+	const [{ sheet, info, descriptions }, imp, shares, portraits] = await Promise.all([
+		sheetWithInfo(db, packStorage, row),
 		getCharacterImport(db, me, row.id),
 		listShares(db, me, row.id),
 		listPortraits(db, me, row.id)
@@ -50,6 +51,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 			tags: row.tags
 		},
 		sheet,
+		info,
+		descriptions,
 		imported: imp ? { fileName: imp.fileName, unmatched: imp.report.unmatched.length } : null,
 		shares: shares.map((s) => ({ id: s.id, token: s.token, createdAt: s.createdAt })),
 		portraits: portraits.map((p) => ({ id: p.id, main: p.main }))

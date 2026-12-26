@@ -3,6 +3,7 @@
 	import type { Sheet, SheetGear, SheetWare, SheetWeapon } from '@chummer/engine';
 	import { FilterBar } from '#lib/components/ui/index.ts';
 	import { countTree, filterTree, matches } from '../search.ts';
+	import ItemName from './item-name.svelte';
 	import PoolRow from './pool-row.svelte';
 	import Section from './section.svelte';
 
@@ -102,6 +103,11 @@
 	</span>
 {/snippet}
 
+<!-- A summary cannot hold a button, so an item that opens has its link inside. -->
+{#snippet about(id: string, name: string)}
+	<li class="py-1"><ItemName {id}>What {name} does</ItemName></li>
+{/snippet}
+
 {#snippet gearList(items: SheetGear[])}
 	{#each items as g (g.id)}
 		<li class="py-1">
@@ -119,19 +125,22 @@
 							</span>
 						</span>
 					</summary>
-					<ul class="ml-2 border-l pl-3 text-muted-foreground">{@render gearList(g.children)}</ul>
+					<ul class="ml-2 border-l pl-3 text-muted-foreground">
+						{@render about(g.id, g.name)}
+						{@render gearList(g.children)}
+					</ul>
 				</details>
 			{:else}
-				{gearName(g)}
+				<ItemName id={g.id}>{gearName(g)}</ItemName>
 			{/if}
 		</li>
 	{/each}
 {/snippet}
 
-{#snippet wareLine(w: SheetWare, top: boolean)}
+{#snippet wareLine(w: SheetWare, top: boolean, link: boolean)}
 	<span class="flex min-w-0 flex-1 justify-between gap-2">
 		<span class="min-w-0">
-			{wareName(w)}
+			{#if link}<ItemName id={w.id}>{wareName(w)}</ItemName>{:else}{wareName(w)}{/if}
 			{#if top}<span class="text-xs text-muted-foreground">{w.grade}</span>{/if}
 		</span>
 		{#if top}
@@ -152,17 +161,18 @@
 								aria-hidden="true"
 							/>
 							<span class="min-w-0 flex-1">
-								{@render wareLine(w, top)}
+								{@render wareLine(w, top, false)}
 								{@render inside(w.children.map(wareName), countTree(w.children))}
 							</span>
 						</span>
 					</summary>
 					<ul class="ml-2 border-l pl-3 text-muted-foreground">
+						{@render about(w.id, w.name)}
 						{@render wareList(w.children, false)}
 					</ul>
 				</details>
 			{:else}
-				{@render wareLine(w, top)}
+				{@render wareLine(w, top, true)}
 			{/if}
 		</li>
 	{/each}
@@ -193,6 +203,7 @@
 							{#if w.accessories.length}
 								<p class="mt-1 text-muted-foreground">{w.accessories.join(', ')}</p>
 							{/if}
+							<p class="mt-1"><ItemName id={w.id}>About {w.name}</ItemName></p>
 						</PoolRow>
 					{/each}
 				{/each}
@@ -210,7 +221,9 @@
 					{#each list as a (a.id)}
 						<li class="flex justify-between gap-2 py-1">
 							<span class={a.equipped ? '' : 'text-muted-foreground'}>
-								{a.name}{a.mods.length ? ` (${a.mods.join(', ')})` : ''}
+								<ItemName id={a.id}>
+									{a.name}{a.mods.length ? ` (${a.mods.join(', ')})` : ''}
+								</ItemName>
 							</span>
 							<span class="tabular-nums">{a.rating}{a.equipped ? '' : ' (off)'}</span>
 						</li>
@@ -262,7 +275,7 @@
 			<div class="space-y-3 text-sm">
 				{#each shown.vehicles as v (v.id)}
 					<div class="border-b pb-2 last:border-b-0">
-						<p class="font-medium">{v.name}</p>
+						<p class="font-medium"><ItemName id={v.id}>{v.name}</ItemName></p>
 						<p class="text-xs text-muted-foreground tabular-nums">
 							Handling {v.handling} · Speed {v.speed} · Accel {v.accel} · Body {v.body} · Armor {v.armor}
 							· Pilot {v.pilot} · Sensor {v.sensor}{v.seats && v.seats !== '0'

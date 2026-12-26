@@ -1,14 +1,17 @@
 <!-- The character sheet: header and tabs. Read-only unless `editable`. -->
 <script lang="ts">
-	import type { Sheet } from '@chummer/engine';
+	import type { ItemInfo, Sheet } from '@chummer/engine';
 	import { untrack } from 'svelte';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import { Button, TabList } from '#lib/components/ui/index.ts';
 	import { page } from '$app/state';
+	import type { Description } from '#lib/rules/descriptions.ts';
 	import { editLink, tabFrom } from '../edit-links.ts';
 	import { onTabChange } from '../tab-memory.ts';
 	import ConditionSection from './condition-section.svelte';
 	import GearTab from './gear-tab.svelte';
+	import ItemInfoSheet from './item-info-sheet.svelte';
+	import { setItemInfo } from './item-info.ts';
 	import LimitsSection from './limits-section.svelte';
 	import MagicTab from './magic-tab.svelte';
 	import NotesTab from './notes-tab.svelte';
@@ -17,14 +20,32 @@
 
 	let {
 		sheet,
+		info = {},
+		descriptions = {},
 		editable = false,
 		editBase = undefined
 	}: {
 		sheet: Sheet;
+		/** What each item does, by item id. */
+		info?: Record<string, ItemInfo>;
+		/** What people wrote about the items' records, by recordKey. */
+		descriptions?: Record<string, Description>;
 		editable?: boolean;
 		/** The character's address, when the viewer may edit it. */
 		editBase?: string;
 	} = $props();
+
+	let openItem = $state<string>();
+	setItemInfo({ get: (id) => info[id], open: (id) => (openItem = id) });
+	// Saved here since the page loaded; undefined for a removed one.
+	let saved = $state<Record<string, Description | undefined>>({});
+	const written = $derived(
+		Object.fromEntries(
+			Object.entries({ ...descriptions, ...saved }).filter(
+				(e): e is [string, Description] => e[1] !== undefined
+			)
+		)
+	);
 
 	const tabs = $derived([
 		{ id: 'overview', label: 'Overview' },
@@ -112,3 +133,13 @@
 		{/if}
 	</div>
 </div>
+
+<ItemInfoSheet
+	bind:openId={openItem}
+	{info}
+	descriptions={written}
+	{editable}
+	onsaved={(key: string, d: Description | undefined) => {
+		saved[key] = d;
+	}}
+/>

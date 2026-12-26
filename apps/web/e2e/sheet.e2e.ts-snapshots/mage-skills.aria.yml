@@ -1,4 +1,10 @@
 - tabpanel "Skills":
+  - search:
+    - searchbox "Search skills"
+    - combobox "Sort skills":
+      - option "A to Z" [selected]
+      - option "Highest pool"
+      - option "By attribute"
   - heading "Skill groups(1)" [level=3]
   - list:
     - listitem:
@@ -29,21 +35,53 @@
   - heading /Qualities\(\d+\)/ [level=3]
   - paragraph: Positive
   - list:
-    - listitem: /Changeling \(Class III SURGE\) RF \d+/
-    - listitem: /Functional Tail \(Prehensile\) RF \d+/
-    - listitem: /Balance Receptor RF \d+/
-    - listitem: /Low-Light Vision SR5 \d+/
-    - listitem: /Magician SR5 \d+/
-    - listitem: /Vomeronasal Organ RF \d+/
-    - listitem: /Keen-Eared RF \d+/
-    - listitem: /Mentor Spirit \(Dolphin\) SR5 \d+/
+    - listitem:
+      - button "Changeling (Class III SURGE)"
+      - text: /RF \d+/
+    - listitem:
+      - button "Functional Tail (Prehensile)"
+      - text: /RF \d+/
+    - listitem:
+      - button "Balance Receptor"
+      - text: /RF \d+/
+    - listitem:
+      - button "Low-Light Vision"
+      - text: /SR5 \d+/
+    - listitem:
+      - button "Magician"
+      - text: /SR5 \d+/
+    - listitem:
+      - button "Vomeronasal Organ"
+      - text: /RF \d+/
+    - listitem:
+      - button "Keen-Eared"
+      - text: /RF \d+/
+    - listitem:
+      - button "Mentor Spirit (Dolphin)"
+      - text: /SR5 \d+/
   - paragraph: Negative
   - list:
-    - listitem: /Mood Hair RF \d+/
-    - listitem: /Nocturnal RF \d+/
-    - listitem: /Slow Healer RF \d+/
-    - listitem: /Phobia \(Common, Mild\) \(Cynophobia\) RF \d+/
-    - listitem: /Impaired Attribute \(Strength\) RF \d+/
-    - listitem: /Poor Self Control \(Attention-Seeking\) CF \d+/
-    - listitem: /Lightweight CF \d+/
-    - listitem: /One Born Every Minute CA \d+/
+    - listitem:
+      - button "Mood Hair"
+      - text: /RF \d+/
+    - listitem:
+      - button "Nocturnal"
+      - text: /RF \d+/
+    - listitem:
+      - button "Slow Healer"
+      - text: /RF \d+/
+    - listitem:
+      - button "Phobia (Common, Mild) (Cynophobia)"
+      - text: /RF \d+/
+    - listitem:
+      - button "Impaired Attribute (Strength)"
+      - text: /RF \d+/
+    - listitem:
+      - button "Poor Self Control (Attention-Seeking)"
+      - text: /CF \d+/
+    - listitem:
+      - button "Lightweight"
+      - text: /CF \d+/
+    - listitem:
+      - button "One Born Every Minute"
+      - text: /CA \d+/

@@ -23,7 +23,7 @@ const tinyBase = {
 	'data/books.xml':
 		'<chummer><books><book><id>b1</id><name>Core</name><code>SR5</code></book></books></chummer>',
 	'data/qualities.xml':
-		'<chummer><qualities><quality><id>11111111-1111-1111-1111-111111111111</id><name>Lucky</name><karma>12</karma><category>Positive</category><source>SR5</source></quality><quality><id>11111111-1111-1111-1111-111111111112</id><name>Hidden</name><hide /></quality><quality><id>11111111-1111-1111-1111-111111111113</id><name>Fortunate</name><karma>5</karma><category>Positive</category><source>SR5</source><required><oneof><quality>Lucky</quality></oneof></required></quality></qualities></chummer>',
+		'<chummer><qualities><quality><id>11111111-1111-1111-1111-111111111111</id><name>Lucky</name><bonus><memory>2</memory></bonus><karma>12</karma><category>Positive</category><source>SR5</source></quality><quality><id>11111111-1111-1111-1111-111111111112</id><name>Hidden</name><hide /></quality><quality><id>11111111-1111-1111-1111-111111111113</id><name>Fortunate</name><karma>5</karma><category>Positive</category><source>SR5</source><required><oneof><quality>Lucky</quality></oneof></required></quality></qualities></chummer>',
 	'data/weapons.xml':
 		'<chummer><weapons><weapon><id>55555555-5555-5555-5555-555555555555</id><name>Ares Predator V</name><category>Heavy Pistols</category><damage>8P</damage><ap>-1</ap><accuracy>5 (7)</accuracy><mode>SA</mode><ammo>15(c)</ammo><cost>725</cost><source>SR5</source></weapon><weapon><id>55555555-5555-5555-5555-555555555556</id><name>Stick</name><category>Clubs</category><damage>({STR}+1)P</damage><ap>-</ap><ammo>0</ammo><source>SR5</source></weapon></weapons></chummer>',
 	'data/skills.xml':
@@ -310,6 +310,11 @@ describe('creating and editing characters', () => {
 		);
 		expect(refused.message).toBe('Fortunate: One of: Quality: Lucky.');
 		expect(listRecords(rules, 'quality', { q: 'luc' })[0]).toMatchObject({ karma: '12' });
+		// What it does, and which record it is, for the description written for it.
+		expect(listRecords(rules, 'quality', { q: 'luc' })[0]).toMatchObject({
+			effects: '+2 dice on Memory tests',
+			file: 'qualities.xml'
+		});
 		expect(listRecords(rules, 'quality', { q: 'zzz' })).toEqual([]);
 		expect(listRecords(rules, 'quality', { category: 'Negative' })).toEqual([]);
 		// The numbers to compare by; what a weapon lacks is left out.

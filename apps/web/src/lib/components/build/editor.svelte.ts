@@ -25,6 +25,10 @@ export interface PickedRecord {
 	rating?: string;
 	/** The numbers to compare by, e.g. a weapon's damage and accuracy. */
 	stats?: string;
+	/** What the item does, from its bonuses. */
+	effects?: string;
+	/** The description people on this server wrote for it. */
+	description?: string;
 	prompts?: { label: string; options: string[] }[];
 	/** What the item's bonus asks for when it is added. */
 	prompt?: ItemPrompt;

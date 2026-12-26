@@ -334,6 +334,11 @@ test('limbs go on a side and items the character may not take are marked', async
 	const mentor = picker.getByRole('button', { name: /^Mentor Spirit/ }).first();
 	await expect(mentor).toBeDisabled();
 	await expect(mentor).toContainText('Not available: One of: Quality: Adept');
+	// Each result says what it does.
+	await picker.getByRole('textbox').fill('Catlike');
+	await expect(picker.getByRole('button', { name: /^Catlike/ })).toContainText(
+		'+2 dice on Sneaking'
+	);
 	await page.keyboard.press('Escape');
 	await tab(page, 'Gear');
 	await page.getByRole('button', { name: 'Add cyberware' }).click();

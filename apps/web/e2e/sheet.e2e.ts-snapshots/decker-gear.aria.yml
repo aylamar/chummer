@@ -14,11 +14,21 @@
   - group: /Ares Predator V DV 8P · AP -1 · SA · RC 4 · Acc 8 · Ammo \d+\(c\) \d+/
   - heading "Armor(5)" [level=3]
   - list:
-    - listitem: /Armor Jacket \(Nonconductivity, Thermal Damping, Electrochromic Clothing, Gel Packs\) \d+/
-    - listitem: Ballistic Mask 2
-    - listitem: "Securetech PPP: Arms Kit 1"
-    - listitem: "Securetech PPP: Legs Kit 1"
-    - listitem: "Vashon Island: Ace of Coins (AR Fashion, Electrochromic Clothing, Shock Weave, Concealed Pocket, Nonconductivity) 7"
+    - listitem:
+      - button "Armor Jacket (Nonconductivity, Thermal Damping, Electrochromic Clothing, Gel Packs)"
+      - text: /\d+/
+    - listitem:
+      - button "Ballistic Mask"
+      - text: "2"
+    - listitem:
+      - 'button "Securetech PPP: Arms Kit"'
+      - text: "1"
+    - listitem:
+      - 'button "Securetech PPP: Legs Kit"'
+      - text: "1"
+    - listitem:
+      - 'button "Vashon Island: Ace of Coins (AR Fashion, Electrochromic Clothing, Shock Weave, Concealed Pocket, Nonconductivity)"'
+      - text: "7"
   - heading "Cyberware and bioware(9)" [level=3]
   - list:
     - listitem:
@@ -31,11 +41,17 @@
       - group: Synthetic Full Leg (Right) Standard 0.9 ESS Customized Agility R6, Customized Strength R8, Armor R2, Retractable Climbing Claws (Feet) (4)
     - listitem:
       - group: /Cybereyes Basic System R3 Standard \d+\.\d+ ESS Image Link, Vision Enhancement R3, Vision Magnification, Microscopic Lenses, Smartlink, Flare Compensation \(6\)/
-    - listitem: /Datajack Alphaware \d+\.\d+ ESS/
+    - listitem:
+      - button "Datajack"
+      - text: /Alphaware \d+\.\d+ ESS/
     - listitem:
       - group: /Cyberears R2 Standard \d+\.\d+ ESS Sound Link, Select Sound Filter R4, Increased Hearing Spectrum, Audio Analyzer \(4\)/
-    - listitem: /Reaction Enhancers R2 Used \d+\.\d+ ESS/
-    - listitem: /Visualizer Alphaware \d+\.\d+ ESS/
+    - listitem:
+      - button "Reaction Enhancers R2"
+      - text: /Used \d+\.\d+ ESS/
+    - listitem:
+      - button "Visualizer"
+      - text: /Alphaware \d+\.\d+ ESS/
   - heading "Matrix devices(1)" [level=3]
   - list:
     - listitem:
@@ -43,60 +59,95 @@
       - paragraph: DR 3 · A 0 · S 0 · DP 4 · F 4 · Programs 3/3
       - paragraph: /Matrix monitor 0\/\d+/
   - heading "Vehicles and drones(4)" [level=3]
-  - paragraph: Harley-Davidson Nightmare
+  - paragraph:
+    - button "Harley-Davidson Nightmare"
   - paragraph: Handling 4/3 · Speed 5 · Accel 2 · Body 8 · Armor 8 · Pilot 2 · Sensor 3 · Seats 2
   - paragraph: /Condition 0\/\d+ · Matrix 0\/9 · DR 2/
   - group: Spoof Chips, Morphing License Plate, GridLink Override, Vehicle Tag Eraser (4)
-  - paragraph: MCT Fly-Spy (Minidrone)
+  - paragraph:
+    - button "MCT Fly-Spy (Minidrone)"
   - paragraph: Handling 4 · Speed 3 · Accel 2 · Body 1 · Armor 0 · Pilot 3 · Sensor 3
   - paragraph: /Condition 0\/7 · Matrix 0\/\d+ · DR 3/
   - group: Realistic Features (1)
-  - paragraph: MCT Fly-Spy (Minidrone)
+  - paragraph:
+    - button "MCT Fly-Spy (Minidrone)"
   - paragraph: Handling 4 · Speed 3 · Accel 2 · Body 1 · Armor 0 · Pilot 3 · Sensor 3
   - paragraph: /Condition 0\/7 · Matrix 0\/\d+ · DR 3/
   - group: Realistic Features (1)
-  - paragraph: Telestrian Shamus
+  - paragraph:
+    - button "Telestrian Shamus"
   - paragraph: Handling 3 · Speed 3 · Accel 1 · Body 4 · Armor 4 · Pilot 3 · Sensor 8
   - paragraph: /Condition 0\/8 · Matrix 0\/\d+ · DR 3/
   - heading /Gear\(\d+\)/ [level=3]
   - list:
     - listitem:
       - group: Fake SIN (Saeder-Krupp "Johnny Blast") R3 Fake License (Private Investigator License) R3, Fake License (Restricted Cyberware License) R3, Fake License (Pistol License) R3 (3)
-    - listitem: Long Haul ×5
+    - listitem:
+      - button "Long Haul ×5"
     - listitem:
       - group: Medkit R6 Medkit Supplies (1)
-    - listitem: Autopicker R4
-    - listitem: Lockpick Set
-    - listitem: Crowbar
-    - listitem: Chisel
-    - listitem: Miniwelder
-    - listitem: Miniwelder Fuel Canister
-    - listitem: /Stealth Tags ×\d+/
-    - listitem: /Standard Tags ×\d+/
-    - listitem: Slap Patch, Stim Patch R4 ×6
-    - listitem: Duffel Bag (Good)
-    - listitem: Telescoping Mirror on a Stick ×2
-    - listitem: Theatrical Cosmetics Kit
-    - listitem: "/Ammo: APDS \\(Heavy Pistols\\) ×\\d+/"
-    - listitem: "/Ammo: Flechette Rounds \\(Heavy Pistols\\) ×\\d+/"
-    - listitem: "/Ammo: Stick-n-Shock \\(Heavy Pistols\\) ×\\d+/"
-    - listitem: "/Ammo: Subsonic \\(Heavy Pistols\\) ×\\d+/"
-    - listitem: "/Ammo: Flechette Rounds \\(Holdouts\\) ×\\d+/"
-    - listitem: Kamikaze ×5
-    - listitem: "/Ammo: Subsonic \\(Holdouts\\) ×\\d+/"
-    - listitem: Monofilament Chainsaw
-    - listitem: /Cram ×\d+/
-    - listitem: /Jazz ×\d+/
-    - listitem: /Betameth ×\d+/
-    - listitem: Flashlight, Low-light
-    - listitem: Respirator R6
+    - listitem:
+      - button "Autopicker R4"
+    - listitem:
+      - button "Lockpick Set"
+    - listitem:
+      - button "Crowbar"
+    - listitem:
+      - button "Chisel"
+    - listitem:
+      - button "Miniwelder"
+    - listitem:
+      - button "Miniwelder Fuel Canister"
+    - listitem:
+      - button /Stealth Tags ×\d+/
+    - listitem:
+      - button /Standard Tags ×\d+/
+    - listitem:
+      - button "Slap Patch, Stim Patch R4 ×6"
+    - listitem:
+      - button "Duffel Bag (Good)"
+    - listitem:
+      - button "Telescoping Mirror on a Stick ×2"
+    - listitem:
+      - button "Theatrical Cosmetics Kit"
+    - listitem:
+      - 'button /Ammo: APDS \(Heavy Pistols\) ×\d+/'
+    - listitem:
+      - 'button /Ammo: Flechette Rounds \(Heavy Pistols\) ×\d+/'
+    - listitem:
+      - 'button /Ammo: Stick-n-Shock \(Heavy Pistols\) ×\d+/'
+    - listitem:
+      - 'button /Ammo: Subsonic \(Heavy Pistols\) ×\d+/'
+    - listitem:
+      - 'button /Ammo: Flechette Rounds \(Holdouts\) ×\d+/'
+    - listitem:
+      - button "Kamikaze ×5"
+    - listitem:
+      - 'button /Ammo: Subsonic \(Holdouts\) ×\d+/'
+    - listitem:
+      - button "Monofilament Chainsaw"
+    - listitem:
+      - button /Cram ×\d+/
+    - listitem:
+      - button /Jazz ×\d+/
+    - listitem:
+      - button /Betameth ×\d+/
+    - listitem:
+      - button "Flashlight, Low-light"
+    - listitem:
+      - button "Respirator R6"
     - listitem:
       - group: Survival Kit Lighter, Compass, Matches, Lightweight Thermal Blanket, Several Days' Worth of Ration Bars, Water Purification Unit (6)
-    - listitem: Reloading Rail
-    - listitem: Body Bag
-    - listitem: Bodyguard BTL
-    - listitem: Pacifier
-    - listitem: /Novacoke ×\d+/
+    - listitem:
+      - button "Reloading Rail"
+    - listitem:
+      - button "Body Bag"
+    - listitem:
+      - button "Bodyguard BTL"
+    - listitem:
+      - button "Pacifier"
+    - listitem:
+      - button /Novacoke ×\d+/
     - listitem:
       - group: /Essy Motors DroneMaster Commlink Functionality, Add Module, Swarm, Clearsight Autosoft R6, \[Model\] Stealth Autosoft \(All\) R6 \(\d+\)/
   - heading "Lifestyles(2)" [level=3]

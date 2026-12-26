@@ -129,6 +129,12 @@
 					>
 						<span class="block font-medium">{r.name}</span>
 						<span class="block text-xs text-muted-foreground">{detail(r)}</span>
+						{#if r.effects}
+							<span class="mt-0.5 line-clamp-2 text-sm">{r.effects}</span>
+						{/if}
+						{#if r.description}
+							<span class="mt-0.5 line-clamp-2 text-sm">{r.description}</span>
+						{/if}
 						{#if r.unmet}
 							<span class="block text-xs text-destructive">
 								Not available: {r.unmet.join('; ')}

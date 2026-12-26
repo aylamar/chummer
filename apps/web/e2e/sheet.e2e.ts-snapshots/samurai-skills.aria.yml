@@ -1,4 +1,10 @@
 - tabpanel "Skills":
+  - search:
+    - searchbox "Search skills"
+    - combobox "Sort skills":
+      - option "A to Z" [selected]
+      - option "Highest pool"
+      - option "By attribute"
   - heading "Skill groups(1)" [level=3]
   - list:
     - listitem:
@@ -25,16 +31,38 @@
   - heading /Qualities\(\d+\)/ [level=3]
   - paragraph: Positive
   - list:
-    - listitem: /Perfect Time RF \d+/
-    - listitem: /Agile Defender RG \d+/
-    - listitem: /Common Sense RF \d+/
-    - listitem: /Daredevil RF \d+/
-    - listitem: /Quick Healer SR5 \d+/
-    - listitem: /Thermographic Vision SR5 \d+/
-    - listitem: /Goring Horns RF \d+/
+    - listitem:
+      - button "Perfect Time"
+      - text: /RF \d+/
+    - listitem:
+      - button "Agile Defender"
+      - text: /RG \d+/
+    - listitem:
+      - button "Common Sense"
+      - text: /RF \d+/
+    - listitem:
+      - button "Daredevil"
+      - text: /RF \d+/
+    - listitem:
+      - button "Quick Healer"
+      - text: /SR5 \d+/
+    - listitem:
+      - button "Thermographic Vision"
+      - text: /SR5 \d+/
+    - listitem:
+      - button "Goring Horns"
+      - text: /RF \d+/
   - paragraph: Negative
   - list:
-    - listitem: /Did You Just Call Me Dumb\? RF \d+/
-    - listitem: /Bad Rep SR5 \d+/
-    - listitem: /Distinctive Style SR5 \d+/
-    - listitem: /Poor Self Control \(Combat Monster\) RF \d+/
+    - listitem:
+      - button "Did You Just Call Me Dumb?"
+      - text: /RF \d+/
+    - listitem:
+      - button "Bad Rep"
+      - text: /SR5 \d+/
+    - listitem:
+      - button "Distinctive Style"
+      - text: /SR5 \d+/
+    - listitem:
+      - button "Poor Self Control (Combat Monster)"
+      - text: /RF \d+/

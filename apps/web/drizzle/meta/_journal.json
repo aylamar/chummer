@@ -50,6 +50,13 @@
       "when": 1797412820547,
       "tag": "0006_character_tags",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798078792437,
+      "tag": "0007_record_descriptions",
+      "breakpoints": true
     }
   ]
 }
