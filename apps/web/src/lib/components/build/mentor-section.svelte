@@ -8,6 +8,8 @@
 	let { editor, paragon = false }: { editor: Editor; paragon?: boolean } = $props();
 	const label = $derived(paragon ? 'Paragon' : 'Mentor spirit');
 	const current = $derived(editor.doc.mentorSpirits[0]);
+	const quality = $derived(paragon ? 'Paragon' : 'Mentor Spirit');
+	const allowed = $derived(editor.doc.qualities.some((q) => q.name === quality));
 	let open = $state(false);
 	let asking = $state<PickedRecord | null>(null);
 	let answers = $state<string[]>([]);
@@ -48,9 +50,9 @@
 			Choose {label.toLowerCase()}
 		</Button>
 	</div>
-	<p class="text-xs text-muted-foreground">
-		Needs the {paragon ? 'Paragon' : 'Mentor Spirit'} quality.
-	</p>
+	{#if !allowed}
+		<p class="text-xs text-muted-foreground">Needs the {quality} quality.</p>
+	{/if}
 </section>
 
 <RecordPicker

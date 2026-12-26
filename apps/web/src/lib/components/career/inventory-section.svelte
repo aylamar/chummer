@@ -9,6 +9,7 @@
 	import type { Editor } from '../build/editor.svelte.ts';
 	import { countTree, filterTree, matches } from '../search.ts';
 	import { inventoryGroups, type Group, type Item, type SectionId } from './inventory.ts';
+	import WeaponAmmo from '../weapon-ammo.svelte';
 	import VehicleDetails from './vehicle-details.svelte';
 
 	let {
@@ -52,23 +53,16 @@
 	let notesText = $state('');
 	let sellPercent = $state<number | string>(50);
 	let newLocation = $state<Partial<Record<LocationList, string>>>({});
+	// The item that is being put in a location that does not exist yet.
+	let filing = $state('');
+	let filingName = $state('');
+	const NEW_LOCATION = '/new/';
 	const send = (cmd: Parameters<Editor['send']>[0][number]) => void editor.send([cmd]);
-	// Port of the career screen's Fire button choices: single shot, bursts, full auto and
-	// suppressive fire, by the modes the weapon allows.
-	const shots = (modes: string[]) =>
-		[
-			{ n: 1, label: 'Single', ok: modes.includes('SS') || modes.includes('SA') },
-			{ n: 3, label: 'Burst', ok: modes.includes('SA') || modes.includes('BF') },
-			{ n: 6, label: 'Long burst', ok: modes.includes('BF') || modes.includes('FA') },
-			{ n: 10, label: 'Full auto', ok: modes.includes('FA') },
-			{ n: 20, label: 'Suppressive', ok: modes.includes('FA') }
-		].filter((s) => s.ok);
 	const flat = (list: Character['gear']): Character['gear'] =>
 		list.flatMap((g) => [g, ...flat(g.children)]);
 	const ammoStock = $derived(
 		flat(doc.gear).filter((g) => g.category === 'Ammunition' && g.qty > 0)
 	);
-	let ammoChoice = $state<Record<string, string>>({});
 	const weapons = $derived(new Map(sheet.weapons.map((w) => [w.id, w])));
 	const vehicles = $derived(new Map(sheet.vehicles.map((v) => [v.id, v])));
 	const armor = $derived(new Map(sheet.armor.map((a) => [a.id, a])));
@@ -125,7 +119,7 @@
 		{#if pathOnly}
 			{@render contents(g, it)}
 		{:else}
-			{#if (g.equip && it.equipped !== undefined) || it.wirelessOn !== undefined || (g.list && top && doc.locations[g.list].length)}
+			{#if (g.equip && it.equipped !== undefined) || it.wirelessOn !== undefined || (g.list && top)}
 				<div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
 					{#if g.equip && it.equipped !== undefined}
 						<label class="flex min-h-9 items-center gap-2">
@@ -159,24 +153,57 @@
 							Wireless<span class="sr-only">: {it.name}</span>
 						</label>
 					{/if}
-					{#if g.list && top && doc.locations[g.list].length}
+					{#if g.list && top}
+						{@const list = g.list}
 						<select
 							aria-label="Location of {it.name}"
 							class="h-9 max-w-full rounded-md border bg-background px-2 pr-8 text-sm"
 							value={it.location ?? ''}
-							onchange={(e) =>
-								send({
-									type: 'updateItem',
-									kind: it.kind,
-									id: it.id,
-									location: e.currentTarget.value
-								})}
+							onchange={(e) => {
+								if (e.currentTarget.value === NEW_LOCATION) {
+									e.currentTarget.value = it.location ?? '';
+									filing = it.id;
+									filingName = '';
+								} else
+									send({
+										type: 'updateItem',
+										kind: it.kind,
+										id: it.id,
+										location: e.currentTarget.value
+									});
+							}}
 						>
 							<option value="">No location</option>
 							{#each doc.locations[g.list] as l (l)}
 								<option value={l}>{l}</option>
 							{/each}
+							<option value={NEW_LOCATION}>New location…</option>
 						</select>
+						{#if filing === it.id}
+							<form
+								class="flex gap-2"
+								onsubmit={(e) => {
+									e.preventDefault();
+									const name = filingName.trim();
+									if (!name) return;
+									filing = '';
+									void editor.send([
+										...(doc.locations[list].includes(name)
+											? []
+											: [{ type: 'addLocation' as const, list, name }]),
+										{ type: 'updateItem', kind: it.kind, id: it.id, location: name }
+									]);
+								}}
+							>
+								<Input
+									class="h-9 w-40"
+									placeholder="e.g. Safehouse"
+									aria-label="New location for {it.name}"
+									bind:value={filingName}
+								/>
+								<Button size="sm" variant="outline" type="submit">Put it there</Button>
+							</form>
+						{/if}
 					{/if}
 				</div>
 			{/if}
@@ -187,87 +214,7 @@
 					<p class="text-sm text-muted-foreground">Fitted: {w.accessories.join(', ')}</p>
 				{/if}
 				{#if sw}
-					{@const clip = sw.clips[sw.activeClip]}
-					<div class="space-y-2 text-sm" data-testid="ammo-{it.id}">
-						<p>
-							<span class="font-medium tabular-nums" data-testid="rounds">
-								{clip?.rounds ?? 0}/{sw.capacity}
-							</span>
-							<span class="text-muted-foreground">
-								{clip?.ammo?.replace(/^Ammo: /, '') ?? (sw.requireAmmo ? 'Empty' : '')}
-							</span>
-						</p>
-						<div class="flex flex-wrap items-center gap-2">
-							{#each shots(sw.modes) as s (s.n)}
-								<Button
-									size="sm"
-									variant="outline"
-									type="button"
-									aria-label="Fire {s.label.toLowerCase()} ({s.n}) with {it.name}"
-									disabled={(clip?.rounds ?? 0) < s.n || editor.busy}
-									onclick={() => send({ type: 'fireWeapon', id: it.id, rounds: s.n })}
-								>
-									{s.label} ({s.n})
-								</Button>
-							{/each}
-						</div>
-						<div class="flex flex-wrap items-center gap-2">
-							{#if sw.clips.length > 1}
-								<select
-									aria-label="Clip in use for {it.name}"
-									class="h-9 rounded-md border bg-background px-2 pr-8"
-									value={sw.activeClip}
-									onchange={(e) =>
-										send({
-											type: 'setActiveClip',
-											id: it.id,
-											clip: Number(e.currentTarget.value)
-										})}
-								>
-									{#each sw.clips as c, i (i)}
-										<option value={i}>Clip {i + 1}: {c.rounds}</option>
-									{/each}
-								</select>
-							{/if}
-							{#if sw.requireAmmo}
-								<select
-									aria-label="Ammunition for {it.name}"
-									class="h-9 max-w-48 rounded-md border bg-background px-2 pr-8"
-									bind:value={() => ammoChoice[it.id] ?? '', (v) => (ammoChoice[it.id] = v)}
-								>
-									<option value="">{clip?.ammo ? 'Same rounds' : 'Choose rounds'}</option>
-									{#each ammoStock as a (a.id)}
-										<option value={a.id}>{a.name} ({a.qty})</option>
-									{/each}
-								</select>
-							{/if}
-							<Button
-								size="sm"
-								type="button"
-								aria-label="Reload {it.name}"
-								disabled={editor.busy}
-								onclick={() =>
-									send({
-										type: 'reloadWeapon',
-										id: it.id,
-										...(ammoChoice[it.id] ? { gearId: ammoChoice[it.id] } : {})
-									})}
-							>
-								Reload
-							</Button>
-							{#if clip?.ammo}
-								<Button
-									size="sm"
-									variant="ghost"
-									type="button"
-									aria-label="Unload {it.name}"
-									onclick={() => send({ type: 'unloadWeapon', id: it.id })}
-								>
-									Unload
-								</Button>
-							{/if}
-						</div>
-					</div>
+					<WeaponAmmo weapon={sw} stock={ammoStock} busy={editor.busy} {send} />
 				{/if}
 			{:else if g.id === 'armor'}
 				{@const mods = armor.get(it.id)?.mods ?? []}
@@ -392,7 +339,7 @@
 					{g.title.toLowerCase()}
 				</Button>
 			{/if}
-			{#if g.list && !searching}
+			{#if g.list && !searching && doc.locations[g.list].length}
 				{@const list = g.list}
 				<details class="text-sm">
 					<summary class="cursor-pointer py-1 text-muted-foreground">

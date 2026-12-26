@@ -1,11 +1,17 @@
 <script lang="ts">
 	import type { Sheet } from '@chummer/engine';
+	import { Button } from '#lib/components/ui/index.ts';
 	import ItemName from './item-name.svelte';
 	import PoolValue from './pool-value.svelte';
 	import PoolRow from './pool-row.svelte';
 	import Section from './section.svelte';
+	import { getSheetActions } from './sheet-actions.svelte.ts';
+	import SustainControls from './sustain-controls.svelte';
 
 	let { sheet }: { sheet: Sheet } = $props();
+	const getActions = getSheetActions();
+	const actions = $derived(getActions?.());
+	const sustaining = $derived(new Set(sheet.sustained.map((s) => s.objectId)));
 	const m = $derived(sheet.magic!);
 	const isTechno = $derived(m.kind === 'Technomancer');
 	const drainLabel = $derived(isTechno ? 'Fading' : 'Drain');
@@ -43,16 +49,56 @@
 		</dl>
 	</Section>
 
+	{#if sheet.sustained.length}
+		<Section title="Sustaining" count={sheet.sustained.length}>
+			{#if sheet.sustainingPenalty}
+				<p class="text-sm text-destructive">{sheet.sustainingPenalty} dice on other tests</p>
+			{/if}
+			<ul class="text-sm" data-testid="sheet-sustained">
+				{#each sheet.sustained as x (x.id)}
+					<li class="flex items-center justify-between gap-2 border-b py-2 last:border-b-0">
+						<span class="min-w-0">
+							{x.name}
+							<span class="text-muted-foreground">
+								{x.kind === 'ComplexForm' ? 'Level' : 'Force'}
+								{x.force}
+							</span>
+						</span>
+						{#if actions}
+							<Button
+								size="sm"
+								variant="outline"
+								type="button"
+								aria-label="Stop sustaining {x.name}"
+								disabled={actions.busy}
+								onclick={() => void actions.send({ type: 'dropSustained', id: x.id })}
+							>
+								Stop
+							</Button>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		</Section>
+	{/if}
+
 	{#if m.spells.length}
 		<Section title="Spells" count={m.spells.length}>
 			{#each m.spells as s (s.id)}
 				<PoolRow
 					name={s.name}
 					pool={s.pool}
-					detail="{s.category} · {s.type} · {s.range} · {s.duration} · DV {s.dv}"
+					detail="{s.category} · {s.type} · {s.range} · {s.duration} · DV {s.dv}{sustaining.has(
+						s.id
+					)
+						? ' · Sustaining'
+						: ''}"
 				>
 					{#if s.descriptors}<p class="text-muted-foreground">{s.descriptors}</p>{/if}
 					{#if s.damage && s.damage !== '0'}<p>Damage: {s.damage}</p>{/if}
+					{#if actions && s.duration === 'S'}
+						<SustainControls {actions} kind="Spell" id={s.id} name={s.name} />
+					{/if}
 					<p class="mt-1"><ItemName id={s.id}>What {s.name} does</ItemName></p>
 				</PoolRow>
 			{/each}
@@ -79,7 +125,16 @@
 	{#if m.complexForms.length}
 		<Section title="Complex forms" count={m.complexForms.length}>
 			{#each m.complexForms as c (c.id)}
-				<PoolRow name={c.name} pool={c.pool} detail="Target {c.target} · {c.duration} · FV {c.fv}">
+				<PoolRow
+					name={c.name}
+					pool={c.pool}
+					detail="Target {c.target} · {c.duration} · FV {c.fv}{sustaining.has(c.id)
+						? ' · Sustaining'
+						: ''}"
+				>
+					{#if actions && c.duration === 'S'}
+						<SustainControls {actions} kind="ComplexForm" id={c.id} name={c.name} />
+					{/if}
 					<p class="mt-1"><ItemName id={c.id}>What {c.name} does</ItemName></p>
 				</PoolRow>
 			{/each}

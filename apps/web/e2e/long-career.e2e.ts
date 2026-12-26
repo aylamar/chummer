@@ -3,17 +3,14 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { ADMIN, CHARACTERS_DIR, login } from './helpers.ts';
+import { ADMIN, CHARACTERS_DIR, login, importFiles } from './helpers.ts';
 
 test.skip(!existsSync(CHARACTERS_DIR), 'Run pnpm fixtures to get the sample characters');
 
 test('find, filter and buy on a character with 46 pieces of gear', async ({ page }) => {
 	await login(page, ADMIN.username, ADMIN.password);
 	await page.goto('/characters');
-	await page
-		.getByLabel('.chum5 or .chum5lz files')
-		.setInputFiles(join(CHARACTERS_DIR, 'Serpent.chum5'));
-	await page.getByRole('button', { name: 'Import' }).click();
+	await importFiles(page, join(CHARACTERS_DIR, 'Serpent.chum5'));
 	const results = page.getByTestId('import-results');
 	await expect(results).toContainText('from Serpent.chum5', { timeout: 60_000 });
 	await results.getByRole('link').first().click();
@@ -64,7 +61,8 @@ test('find, filter and buy on a character with 46 pieces of gear', async ({ page
 		.getByRole('button', { name: /^Ballistic Mask/ })
 		.first()
 		.click();
-	await expect(page.getByRole('status')).toHaveText('Bought Ballistic Mask.');
+	await shop.getByRole('button', { name: 'Buy Ballistic Mask' }).click();
+	await expect(page.getByRole('status')).toHaveText(/^Bought Ballistic Mask for [\d,]+¥\.$/);
 	await expect(page.getByRole('button', { name: 'Armor 4' })).toBeVisible();
 
 	// With no karma nothing can be raised; the notice leads to the log.
@@ -84,6 +82,6 @@ test('find, filter and buy on a character with 46 pieces of gear', async ({ page
 	await expect(skills.getByRole('button', { name: /^Raise Compiling/ })).toHaveCount(0);
 
 	// An edit keeps the name the character was imported under.
-	await page.getByRole('link', { name: 'View sheet' }).click();
+	await page.getByRole('link', { name: 'Done' }).click();
 	await expect(page.getByTestId('character-name')).toHaveText('Serpent');
 });

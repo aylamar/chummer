@@ -19,11 +19,11 @@
 		kind,
 		category = undefined,
 		parentId = undefined,
-		options = undefined,
 		description = undefined,
 		several = false,
 		error = '',
-		onpick
+		panel = undefined,
+		onpick = undefined
 	}: {
 		open?: boolean;
 		title: string;
@@ -32,8 +32,6 @@
 		category?: string;
 		/** The item a child item goes into. */
 		parentId?: string;
-		/** Choices that apply to whatever is picked, such as a grade or a discount. */
-		options?: Snippet;
 		/** A line under the title, such as what is left to spend. */
 		description?: string;
 		/** Offer to stay open, for lists that take one item after another. */
@@ -41,18 +39,31 @@
 		/** Why the last pick failed, shown while the picker stays open. */
 		error?: string;
 		/** Resolves to whether the pick was saved. Nothing when it opens a question first. */
-		onpick: (r: PickedRecord) => void | Promise<boolean>;
+		onpick?: (r: PickedRecord) => void | Promise<boolean>;
+		/**
+		 * A last step for the tapped record, shown in place of the list: what to choose about it and
+		 * its price. It calls `done` once the record has been added.
+		 */
+		panel?: Snippet<[PickedRecord, { back: () => void; done: () => void }]>;
 	} = $props();
 
 	let q = $state('');
-	let results = $state<PickedRecord[]>([]);
+	let results = $state.raw<PickedRecord[]>([]);
+	let total = $state(0);
+	let categories = $state.raw<string[]>([]);
+	let only = $state('');
+	let chosen = $state.raw<PickedRecord | null>(null);
 	let loading = $state(false);
 	let added = $state('');
 	let failed = $state(false);
 	async function pick(r: PickedRecord) {
 		added = '';
 		failed = false;
-		const saving = onpick(r);
+		if (panel) {
+			chosen = r;
+			return;
+		}
+		const saving = onpick?.(r);
 		if (!several || !stay.open || !saving) {
 			open = false;
 			return;
@@ -63,26 +74,49 @@
 			await search();
 		} else failed = true;
 	}
+	/** The panel added its record. */
+	function done() {
+		const name = chosen?.name ?? '';
+		chosen = null;
+		if (!several || !stay.open) {
+			open = false;
+			return;
+		}
+		added = name;
+		void search();
+	}
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
 	async function search() {
 		loading = true;
-		const query = Object.entries({ kind, q, category: category ?? '', parentId: parentId ?? '' })
+		const query = Object.entries({ kind, q, category: category ?? only, parentId: parentId ?? '' })
 			.filter(([, v]) => v)
 			.map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
 			.join('&');
 		const res = await fetch(`/api/characters/${characterId}/records?${query}`);
-		results = res.ok ? ((await res.json()) as PickedRecord[]) : [];
+		const page = res.ok
+			? ((await res.json()) as { records: PickedRecord[]; total: number; categories: string[] })
+			: { records: [], total: 0, categories: [] };
+		results = page.records;
+		total = page.total;
+		categories = page.categories;
 		loading = false;
 	}
 	$effect(() => {
 		if (open) return;
+		chosen = null;
 		added = '';
 		failed = false;
+	});
+	// Another kind of item has other categories.
+	$effect(() => {
+		void kind;
+		only = '';
 	});
 	$effect(() => {
 		if (!open) return;
 		void q;
+		void only;
 		clearTimeout(timer);
 		timer = setTimeout(() => void search(), 200);
 	});
@@ -91,7 +125,8 @@
 			r.category,
 			r.stats,
 			r.karma ? `${r.karma} karma` : '',
-			r.cost && kind !== 'quality' ? `${r.cost}${kind === 'power' ? ' PP' : '¥'}` : '',
+			r.price ?? '',
+			r.points ? `${r.points} PP` : '',
 			r.avail ? `Avail ${r.avail}` : '',
 			`${r.source} ${r.page}`
 		]
@@ -100,10 +135,25 @@
 </script>
 
 <Sheet bind:open {title} {description}>
-	<div class="space-y-3">
+	{#if panel && chosen}
+		{#key chosen}{@render panel(chosen, { back: () => (chosen = null), done })}{/key}
+	{/if}
+	<!-- Kept while the panel is up, so going back returns to the same place in the list. -->
+	<div class="space-y-3" hidden={!!chosen}>
 		<div class="sticky -top-4 z-10 -mx-4 -mt-4 space-y-3 border-b bg-background p-4">
 			<Input bind:value={q} placeholder="Search" aria-label="Search {title}" autofocus />
-			{@render options?.()}
+			{#if category === undefined && (categories.length > 1 || only)}
+				<select
+					bind:value={only}
+					aria-label="Category"
+					class="h-10 w-full rounded-md border bg-background px-2 text-sm"
+				>
+					<option value="">All categories</option>
+					{#each only && !categories.includes(only) ? [only, ...categories] : categories as c (c)}
+						<option value={c}>{c}</option>
+					{/each}
+				</select>
+			{/if}
 			{#if several}
 				<label class="flex items-center gap-2 text-sm">
 					<input type="checkbox" bind:checked={stay.open} /> Keep open to add more
@@ -146,5 +196,13 @@
 				{#if !loading}<li class="py-2 text-sm text-muted-foreground">Nothing found.</li>{/if}
 			{/each}
 		</ul>
+		{#if total > results.length}
+			<p class="border-t pt-3 text-sm text-muted-foreground">
+				Showing the first {results.length} of {total.toLocaleString('en-US')}. Search{categories.length >
+				1
+					? ' or pick a category'
+					: ''} to see the rest.
+			</p>
+		{/if}
 	</div>
 </Sheet>

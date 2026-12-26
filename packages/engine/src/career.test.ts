@@ -8,6 +8,7 @@ import {
 	applyCareerCommands,
 	balances,
 	initiationCost,
+	purchase,
 	startCareer,
 	startingNuyenDice,
 	startingNuyenOptions,
@@ -16,7 +17,13 @@ import {
 } from './career.ts';
 import { collectImprovements } from './collect.ts';
 import { expenseLog } from './expenses.ts';
-import { applyCommand, applyCommands, CommandError, type Command } from './commands.ts';
+import {
+	applyCommand,
+	applyCommands,
+	CommandError,
+	purchaseChoices,
+	type Command
+} from './commands.ts';
 import { buildSheet, skillGroupState } from './sheet.ts';
 import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
 
@@ -53,6 +60,25 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 			startingNuyen: { roll: 3 }
 		});
 	}
+
+	it('prices a purchase the way it is charged, and says what there is to choose', () => {
+		const doc = mage();
+		const item = { type: 'addItem', kind: 'cyberware', name: 'Wired Reflexes' } as const;
+		expect(purchaseChoices(doc, item, ctx)).toEqual({ rating: { min: 1, max: 3 } });
+		expect(purchase(doc, { item: { ...item, rating: 2 } }, ctx).cost).toBe(149000);
+		expect(purchase(doc, { item: { ...item, rating: 2 }, markup: 10 }, ctx).cost).toBe(163900);
+		expect(purchase(doc, { item, free: true }, ctx).cost).toBe(0);
+		const ammo = { type: 'addItem', kind: 'gear', name: 'Ammo: Regular Ammo', qty: 50 } as const;
+		expect(purchaseChoices(doc, ammo, ctx)).toEqual({ box: 10 });
+		const bought = purchase(doc, { item: ammo }, ctx);
+		expect(bought.cost).toBe(100);
+		expect(bought.next.gear.find((g) => g.id === bought.id)?.qty).toBe(50);
+		// Nothing is paid until the item is bought.
+		expect(balances(bought.next)).toEqual(balances(doc));
+		const pistol = { type: 'addItem', kind: 'weapon', name: 'Ares Predator V' } as const;
+		expect(purchaseChoices(doc, pistol, ctx)).toEqual({});
+		expect(purchaseChoices(doc, { ...pistol, name: 'Nothing like it' }, ctx)).toEqual({});
+	});
 
 	it('starts with leftover karma (up to 7), nuyen (up to 5,000) and the lifestyle roll', () => {
 		const doc = mage();

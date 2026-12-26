@@ -5,8 +5,10 @@
 	improvement form.
 -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { CUSTOM_IMPROVEMENT_TYPES, LIMITS } from '@chummer/engine';
 	import { Button, Input } from '#lib/components/ui/index.ts';
+	import { findImprovements, improvementName, targetHint } from '#lib/rules/improvement-names.ts';
 	import type { Editor } from './editor.svelte.ts';
 	import Stepper from './stepper.svelte';
 
@@ -29,7 +31,11 @@
 	let limitCondition = $state('');
 
 	let impName = $state('');
-	let impType = $state('Attribute');
+	let impType = $state('');
+	let impQuery = $state('');
+	const found = $derived(findImprovements(CUSTOM_IMPROVEMENT_TYPES, impQuery));
+	// Open when there is something in it to see.
+	let advanced = $state(untrack(() => editor.sheet.customImprovements.length > 0));
 	let impTarget = $state('');
 	let impValue = $state(1);
 </script>
@@ -198,94 +204,146 @@
 		</ul>
 	</section>
 
-	<section class="space-y-3" aria-labelledby="custom-heading">
-		<h2 id="custom-heading" class="text-sm font-semibold">Custom improvements</h2>
-		<p class="text-sm text-muted-foreground">
-			House rules and odd bonuses: any Chummer improvement type, e.g. Attribute BOD +1 or PhysicalCM
-			+2.
-		</p>
-		<form
-			class="flex flex-wrap items-end gap-2"
-			onsubmit={(e) => {
-				e.preventDefault();
-				send({
-					type: 'addCustomImprovement',
-					improvement: {
-						name: impName,
-						type: impType,
-						improvedName: impTarget,
-						value: impValue,
-						augmented: impType === 'Attribute' ? impValue : 0
-					}
-				});
-				impName = '';
-				impTarget = '';
-			}}
-		>
-			<Input
-				bind:value={impName}
-				placeholder="Name"
-				aria-label="Improvement name"
-				class="min-w-32 flex-1"
-			/>
-			<select
-				aria-label="Improvement type"
-				class="h-9 max-w-56 rounded-md border bg-background px-2"
-				bind:value={impType}
-			>
-				{#each CUSTOM_IMPROVEMENT_TYPES as t (t)}<option value={t}>{t}</option>{/each}
-			</select>
-			<Input
-				bind:value={impTarget}
-				placeholder="What, e.g. BOD"
-				aria-label="Improved name"
-				class="w-32"
-			/>
-			<Stepper
-				label="Improvement value"
-				value={impValue}
-				min={-50}
-				max={50}
-				onchange={(v: number) => (impValue = v)}
-			/>
-			<Button type="submit" variant="outline" disabled={!impName.trim() || editor.busy}>
-				Add improvement
-			</Button>
-		</form>
-		<ul class="divide-y text-sm" data-testid="custom-improvements">
-			{#each sheet.customImprovements as c (c.id)}
-				<li class="flex flex-wrap items-center gap-3 py-2">
-					<label class="flex min-w-0 flex-1 items-center gap-2">
-						<input
-							type="checkbox"
-							checked={c.enabled}
-							aria-label="Apply {c.name}"
-							onchange={(e) =>
-								send({
-									type: 'updateCustomImprovement',
-									id: c.id,
-									improvement: { enabled: e.currentTarget.checked }
-								})}
-						/>
-						<span class="font-medium">{c.name}</span>
-						<span class="text-muted-foreground">
-							{c.type}{c.improvedName ? ` ${c.improvedName}` : ''}
-							{c.value >= 0 ? '+' : ''}{c.value}
-						</span>
-					</label>
-					<Button
-						size="sm"
-						variant="ghost"
-						type="button"
-						aria-label="Remove improvement {c.name}"
-						onclick={() => send({ type: 'removeCustomImprovement', id: c.id })}
-					>
-						Remove
+	<details class="group" open={advanced} ontoggle={(e) => (advanced = e.currentTarget.open)}>
+		<summary class="cursor-pointer py-1 text-sm font-semibold">
+			Advanced: custom improvements
+			{#if sheet.customImprovements.length}
+				<span class="font-normal text-muted-foreground">({sheet.customImprovements.length})</span>
+			{/if}
+		</summary>
+		<div class="mt-3 space-y-3">
+			<p class="text-sm text-muted-foreground">
+				A bonus of your own, for house rules and anything the rules data leaves out, such as +1 Body
+				or two more physical damage boxes.
+			</p>
+			{#if impType}
+				<p class="flex items-center gap-2 text-sm">
+					<span class="min-w-0 flex-1">
+						<span class="font-medium">{improvementName(impType)}</span>
+						<span class="text-xs text-muted-foreground">{impType}</span>
+					</span>
+					<Button size="sm" variant="ghost" type="button" onclick={() => (impType = '')}>
+						Change
 					</Button>
-				</li>
+				</p>
 			{:else}
-				<li class="py-2 text-muted-foreground">None yet.</li>
-			{/each}
-		</ul>
-	</section>
+				<div class="space-y-2">
+					<Input
+						type="search"
+						bind:value={impQuery}
+						placeholder="Search bonuses, e.g. stun boxes"
+						aria-label="Search bonuses"
+					/>
+					<ul
+						class="max-h-64 divide-y overflow-y-auto rounded-md border text-sm"
+						aria-label="Bonuses"
+					>
+						{#each found as t (t)}
+							<li>
+								<button
+									type="button"
+									class="flex min-h-10 w-full flex-wrap items-center gap-x-2 px-3 py-1.5 text-left hover:bg-accent"
+									onclick={() => {
+										impType = t;
+										impQuery = '';
+									}}
+								>
+									{improvementName(t)}
+									<span class="text-xs text-muted-foreground">{t}</span>
+								</button>
+							</li>
+						{:else}
+							<li class="p-3 text-muted-foreground">Nothing matches the search.</li>
+						{/each}
+					</ul>
+					{#if !impQuery.trim()}
+						<p class="text-xs text-muted-foreground">
+							These are the usual ones. Search to find the other {CUSTOM_IMPROVEMENT_TYPES.length -
+								found.length}.
+						</p>
+					{/if}
+				</div>
+			{/if}
+			<form
+				class="flex flex-wrap items-end gap-2"
+				onsubmit={(e) => {
+					e.preventDefault();
+					send({
+						type: 'addCustomImprovement',
+						improvement: {
+							name: impName,
+							type: impType,
+							improvedName: impTarget,
+							value: impValue,
+							augmented: impType === 'Attribute' ? impValue : 0
+						}
+					});
+					impName = '';
+					impTarget = '';
+				}}
+			>
+				<Input
+					bind:value={impName}
+					placeholder="Name"
+					aria-label="Improvement name"
+					class="min-w-32 flex-1"
+				/>
+				<Input
+					bind:value={impTarget}
+					placeholder={targetHint(impType)}
+					aria-label="Improved name"
+					class="min-w-32 flex-1"
+				/>
+				<Stepper
+					label="Improvement value"
+					value={impValue}
+					min={-50}
+					max={50}
+					onchange={(v: number) => (impValue = v)}
+				/>
+				<Button
+					type="submit"
+					variant="outline"
+					disabled={!impType || !impName.trim() || editor.busy}
+				>
+					Add improvement
+				</Button>
+			</form>
+			<ul class="divide-y text-sm" data-testid="custom-improvements">
+				{#each sheet.customImprovements as c (c.id)}
+					<li class="flex flex-wrap items-center gap-3 py-2">
+						<label class="flex min-w-0 flex-1 items-center gap-2">
+							<input
+								type="checkbox"
+								checked={c.enabled}
+								aria-label="Apply {c.name}"
+								onchange={(e) =>
+									send({
+										type: 'updateCustomImprovement',
+										id: c.id,
+										improvement: { enabled: e.currentTarget.checked }
+									})}
+							/>
+							<span class="font-medium">{c.name}</span>
+							<span class="text-muted-foreground">
+								{improvementName(c.type)}{c.improvedName ? ` ${c.improvedName}` : ''}
+								{c.value >= 0 ? '+' : ''}{c.value}
+							</span>
+						</label>
+						<Button
+							size="sm"
+							variant="ghost"
+							type="button"
+							aria-label="Remove improvement {c.name}"
+							onclick={() => send({ type: 'removeCustomImprovement', id: c.id })}
+						>
+							Remove
+						</Button>
+					</li>
+				{:else}
+					<li class="py-2 text-muted-foreground">None yet.</li>
+				{/each}
+			</ul>
+		</div>
+	</details>
 </div>

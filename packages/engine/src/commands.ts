@@ -1366,7 +1366,55 @@ function blackMarketCategory(
 	return kind ? (ctx.rules.find(kind, cmd.sourceId ?? '', cmd.name)?.category ?? '') : undefined;
 }
 
-function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx: CommandContext) {
+type AddItem = Extract<Command, { type: 'addItem' }>;
+
+const RATED_KINDS: readonly ListKind[] = [
+	'gear',
+	'armor',
+	'cyberware',
+	'bioware',
+	'accessory',
+	'armorMod',
+	'vehicleMod'
+];
+
+/** The lowest and highest rating a record can be added at; `max` is 0 for one without ratings. */
+function ratingBounds(doc: Character, cmd: AddItem, node: XmlNodeJson, ctx: CommandContext) {
+	const ware =
+		cmd.kind === 'cyberware' || cmd.kind === 'bioware'
+			? wareRatingBounds(doc, cmd, node, ctx)
+			: undefined;
+	return {
+		min: ware?.min ?? numberOf(node, 'minrating'),
+		max: ware?.max ?? Math.max(numberOf(node, 'rating'), numberOf(node, 'maxrating')),
+		// Vehicle mods rated by the vehicle's Body or seats are checked in vehicleModRating.
+		choosable:
+			RATED_KINDS.includes(cmd.kind) &&
+			!(
+				cmd.kind === 'vehicleMod' &&
+				['body', 'seats', 'qty'].includes((textOf(node, 'rating') ?? '').trim().toLowerCase())
+			)
+	};
+}
+
+/** What the buyer decides about an item: its rating, and for gear how many come in a box. */
+export function purchaseChoices(
+	doc: Character,
+	item: AddItem,
+	ctx: CommandContext
+): { rating?: { min: number; max: number }; box?: number } {
+	const kind = RECORD_KIND[item.kind];
+	const node = kind && ctx.rules.find(kind, item.sourceId ?? '', item.name)?.node;
+	if (!node) return {};
+	const b = ratingBounds(doc, item, node, ctx);
+	const min = Math.max(b.min, 1);
+	return {
+		...(b.choosable && b.max > min ? { rating: { min, max: b.max } } : {}),
+		...(item.kind === 'gear' ? { box: Math.max(1, numberOf(node, 'costfor', 1)) } : {})
+	};
+}
+
+function addItem(doc: Character, cmd: AddItem, ctx: CommandContext) {
 	if (cmd.kind === 'drug') {
 		try {
 			doc.drugs.push({ ...newDrug(ctx.rules, cmd, ctx.newId), ...purchaseOptions(doc, cmd, ctx) });
@@ -1381,28 +1429,9 @@ function addItem(doc: Character, cmd: Extract<Command, { type: 'addItem' }>, ctx
 	const rec = ctx.rules.find(kind, cmd.sourceId ?? '', cmd.name);
 	if (!rec) throw new CommandError(`${cmd.name} is not in the ruleset.`);
 	const node = rec.node;
-	const wareBounds =
-		cmd.kind === 'cyberware' || cmd.kind === 'bioware'
-			? wareRatingBounds(doc, cmd, node, ctx)
-			: undefined;
-	const minRating = wareBounds?.min ?? numberOf(node, 'minrating');
-	const maxRating =
-		wareBounds?.max ?? Math.max(numberOf(node, 'rating'), numberOf(node, 'maxrating'));
-	const rated = [
-		'gear',
-		'armor',
-		'cyberware',
-		'bioware',
-		'accessory',
-		'armorMod',
-		'vehicleMod'
-	].includes(cmd.kind);
-	// Vehicle mods rated by the vehicle's Body or seats are checked in vehicleModRating.
-	const ratedByVehicle =
-		cmd.kind === 'vehicleMod' &&
-		['body', 'seats', 'qty'].includes((textOf(node, 'rating') ?? '').trim().toLowerCase());
+	const { min: minRating, max: maxRating, choosable } = ratingBounds(doc, cmd, node, ctx);
 	const rating =
-		cmd.rating === undefined || !rated || ratedByVehicle
+		cmd.rating === undefined || !choosable
 			? Math.max(minRating, maxRating ? 1 : 0)
 			: int(cmd.rating, rec.name, minRating, maxRating || 0);
 	const base = {

@@ -17,6 +17,8 @@ import {
 	wareGrades,
 	drugOptions,
 	gameplayOptions,
+	priorityOptions,
+	type PriorityOptions,
 	type DrugOptions,
 	type BuildSettings,
 	buildSettings,
@@ -29,6 +31,8 @@ import {
 	hardProblems,
 	newCharacter,
 	parseCharacter,
+	purchase,
+	purchaseChoices,
 	type BuildCheck,
 	type Character,
 	type Command,
@@ -40,6 +44,7 @@ import { getRuleset, rulesetSettings } from './rules/rulesets.ts';
 import type { PackStorage } from './rules/storage.ts';
 import { QuotaError, requireRoom } from './quota.ts';
 import { improvementsFor, rulesFor } from './sheets.ts';
+import { undoStore } from './undo.ts';
 import type { AppDb } from './users.ts';
 
 export class EditError extends Error {
@@ -79,6 +84,8 @@ export interface EditResult {
 	settings: BuildSettings;
 	/** Gameplay options the character could be built with. */
 	gameplayOptions: ReturnType<typeof gameplayOptions>;
+	/** What each priority letter gives, while building with priorities. */
+	priorityOptions: PriorityOptions | null;
 	/** The user's other characters, which contacts and spirits can link to. */
 	linkableCharacters: { id: string; name: string }[];
 }
@@ -97,6 +104,50 @@ async function checkLinks(db: AppDb, viewer: Viewer, self: string, commands: unk
 		if (typeof link !== 'string' || link === '') continue;
 		if (link === self || !(await getCharacter(db, viewer, link)))
 			throw new EditError('Link to one of your other characters.', 400);
+	}
+}
+
+/** What buying an item comes to, and what there is to choose about it. */
+export interface PurchaseQuote {
+	cost: number;
+	/** Essence the ware takes, at its grade. */
+	essence?: number;
+	/** The ratings it comes in, when there is a choice. */
+	rating?: { min: number; max: number };
+	/** Gear: how many come in a box. */
+	box?: number;
+}
+
+/** Price an item for a character before it is bought, with the same rules that charge for it. */
+export async function quotePurchase(
+	db: AppDb,
+	storage: PackStorage,
+	viewer: Viewer,
+	id: string,
+	buy: Parameters<typeof purchase>[1]
+): Promise<PurchaseQuote> {
+	const row = await getCharacter(db, viewer, id);
+	if (!row) throw new EditError('Character not found.', 404);
+	const rules = await rulesFor(db, storage, row);
+	const doc = parseCharacter(row.doc);
+	const ctx = { rules, newId: randomUUID };
+	try {
+		const { next, cost, id: itemId } = purchase(doc, buy, ctx);
+		const quote: PurchaseQuote = { cost, ...purchaseChoices(doc, buy.item, ctx) };
+		if (buy.item.kind === 'cyberware' || buy.item.kind === 'bioware') {
+			const improvements = await improvementsFor(db, row.id, next, rules);
+			const find = (list: Sheet['cyberware']): Sheet['cyberware'][number] | undefined => {
+				for (const w of list) {
+					const hit = w.id === itemId ? w : find(w.children);
+					if (hit) return hit;
+				}
+			};
+			quote.essence = find(buildSheet(next, { rules, improvements }).cyberware)?.essence;
+		}
+		return quote;
+	} catch (e) {
+		if (e instanceof CommandError) throw new EditError(e.message, 400);
+		throw e;
 	}
 }
 
@@ -216,6 +267,7 @@ export async function loadForEdit(
 		drugOptions: drugOptions(rules),
 		settings: buildSettings(doc, rules),
 		gameplayOptions: gameplayOptions(rules),
+		priorityOptions: (!doc.created && priorityOptions(doc, rules)) || null,
 		linkableCharacters: await linkableCharacters(db, viewer, id)
 	};
 }
@@ -223,13 +275,20 @@ export async function loadForEdit(
 /**
  * Apply edit commands to a character and save it. `finish` also ends creation, which needs a
  * build with no problems (or the player's word to ignore them) and the starting nuyen roll.
+ * `undo` puts back the document from before the latest edit instead of applying commands.
  */
 export async function editCharacter(
 	db: AppDb,
 	storage: PackStorage,
 	viewer: Viewer,
 	id: string,
-	opts: { version: number; commands: AnyCommand[]; finish?: FinishOptions; quota?: number }
+	opts: {
+		version: number;
+		commands: AnyCommand[];
+		finish?: FinishOptions;
+		undo?: boolean;
+		quota?: number;
+	}
 ): Promise<EditResult> {
 	const row = await getCharacter(db, viewer, id);
 	if (!row) throw new EditError('Character not found.', 404);
@@ -244,16 +303,22 @@ export async function editCharacter(
 	let doc: Character;
 	try {
 		const ctx = { rules, newId: randomUUID };
-		doc = before.created
-			? applyCareerCommands(before, opts.commands, ctx)
-			: applyCommands(before, opts.commands as Command[], ctx);
+		if (opts.undo) {
+			const earlier = undoStore.before(id, row.version);
+			if (!earlier) throw new EditError('That change can no longer be undone.', 400);
+			doc = earlier;
+		} else
+			doc = before.created
+				? applyCareerCommands(before, opts.commands, ctx)
+				: applyCommands(before, opts.commands as Command[], ctx);
 	} catch (e) {
 		if (e instanceof CommandError) throw new EditError(e.message, 400);
 		throw e;
 	}
 	const improvements = await improvementsFor(db, row.id, doc, rules);
 	const sheet = buildSheet(doc, { rules, improvements });
-	const hard = hardProblems(doc, { rules, improvements, sheet });
+	// The document that undo puts back was saved before, whatever the check says of it now.
+	const hard = opts.undo ? [] : hardProblems(doc, { rules, improvements, sheet });
 	if (hard.length) throw new EditError('That change breaks the rules.', 422, hard);
 	let build: BuildCheck | null = doc.created
 		? null
@@ -292,6 +357,8 @@ export async function editCharacter(
 		.returning({ version: schema.characters.version });
 	if (!updated.length)
 		throw new EditError('Someone else changed this character. Reload to see their changes.', 409);
+	if (opts.finish || opts.undo) undoStore.forget(id);
+	else undoStore.remember(id, updated[0].version, before);
 	if (opts.finish)
 		await db.insert(schema.auditLog).values({
 			actorId: viewer.id,
@@ -317,6 +384,7 @@ export async function editCharacter(
 		drugOptions: drugOptions(rules),
 		settings: buildSettings(doc, rules),
 		gameplayOptions: gameplayOptions(rules),
+		priorityOptions: (!doc.created && priorityOptions(doc, rules)) || null,
 		linkableCharacters: await linkableCharacters(db, viewer, id)
 	};
 }
