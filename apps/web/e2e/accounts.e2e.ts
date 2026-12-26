@@ -20,6 +20,31 @@ test('sign-up without an invite is refused in invite mode', async ({ page }) => 
 	await expect(page.getByText('Sign-up needs an invite link from an admin.')).toBeVisible();
 });
 
+test("Better Auth's own routes are off, so sign-up rules cannot be skipped", async ({
+	request
+}) => {
+	const res = await request.post('/api/auth/sign-up/email', {
+		data: { email: 'x@example.com', password: 'password-1', name: 'x', username: 'sneaky' },
+		maxRedirects: 0
+	});
+	expect(res.status()).toBe(303);
+	expect(res.headers()['set-cookie']).toBeUndefined();
+});
+
+test('pages send security headers and large anonymous bodies are refused', async ({
+	request,
+	baseURL
+}) => {
+	const headers = (await request.get('/login')).headers();
+	expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
+	expect(headers['x-frame-options']).toBe('DENY');
+	const big = await request.post('/login', {
+		headers: { origin: new URL(baseURL!).origin },
+		form: { username: 'x'.repeat(100_000) }
+	});
+	expect(big.status()).toBe(413);
+});
+
 test('admin creates a user and an invite; invited user signs up; users are kept out of admin', async ({
 	page
 }, testInfo) => {
@@ -71,6 +96,21 @@ test('admin creates a user and an invite; invited user signs up; users are kept 
 	// The admin-created user can log in.
 	await login(page, created.username, created.password);
 	await expect(page).toHaveURL(/\/characters$/);
+
+	// And change the password the admin picked.
+	await page.getByRole('link', { name: /^Account of/ }).click();
+	await page.getByLabel('Current password').fill('not the password');
+	await page.getByLabel('New password', { exact: true }).fill('my-own-password');
+	await page.getByLabel('Confirm new password').fill('my-own-password');
+	await page.getByRole('button', { name: 'Change password' }).click();
+	await expect(page.getByRole('alert')).toHaveText('Your current password is not right.');
+	await page.getByLabel('Current password').fill(created.password);
+	await page.getByLabel('New password', { exact: true }).fill('my-own-password');
+	await page.getByLabel('Confirm new password').fill('my-own-password');
+	await page.getByRole('button', { name: 'Change password' }).click();
+	await expect(page.getByRole('status')).toContainText('Password changed.');
+	await logout(page);
+	await login(page, created.username, 'my-own-password');
 });
 
 test('admin can disable a user, who then cannot log in', async ({ page }, testInfo) => {

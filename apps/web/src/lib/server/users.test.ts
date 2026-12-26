@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import * as schema from './db/schema.ts';
 import { createTestAuth, type TestAuth } from './test-auth.ts';
 import {
-	consumeInvite,
+	claimInvite,
 	countAdmins,
 	countUsers,
 	createAccount,
@@ -15,6 +15,7 @@ import {
 	findUserByUsername,
 	listInvites,
 	logAudit,
+	settleInvite,
 	signUpAllowed,
 	syntheticEmail,
 	validatePassword,
@@ -121,8 +122,14 @@ describe('registration modes and invites', () => {
 			reason: /invalid/
 		});
 		const user = await createAccount(t.auth, { username: 'ana', password: 'password1' });
-		expect(await consumeInvite(t.db, token, user.id)).toBe(true);
-		expect(await consumeInvite(t.db, token, user.id)).toBe(false);
+		// Sign-ups sent at once: one gets the invite. A failed sign-up gives it back.
+		const claims = await Promise.all([1, 2, 3, 4].map(() => claimInvite(t.db, token)));
+		expect(claims.filter(Boolean)).toHaveLength(1);
+		await settleInvite(t.db, token, null);
+		expect(await claimInvite(t.db, token)).toBe(true);
+		await settleInvite(t.db, token, user.id);
+		await settleInvite(t.db, token, null);
+		expect(await claimInvite(t.db, token)).toBe(false);
 		expect(await findUsableInvite(t.db, token)).toBeUndefined();
 		expect(await findUsableInvite(t.db, '')).toBeUndefined();
 
@@ -132,6 +139,7 @@ describe('registration modes and invites', () => {
 			.set({ expiresAt: new Date(Date.now() - 1000) })
 			.where(eq(schema.invites.token, expired.token));
 		expect(await findUsableInvite(t.db, expired.token)).toBeUndefined();
+		expect(await claimInvite(t.db, expired.token)).toBe(false);
 
 		expect((await listInvites(t.db)).length).toBe(2);
 		await deleteInvite(t.db, expired.token);

@@ -115,6 +115,26 @@ jobs:
         with:
           context: .
           push: false
-          tags: chummer-web:ci
+          load: true
+          tags: chummer-web:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Start the compose stack behind its HTTPS proxy
+        run: |
+          sed -e 's|^ORIGIN=.*|ORIGIN=https://localhost|' \
+            -e 's|^BETTER_AUTH_SECRET=.*|BETTER_AUTH_SECRET=ci-secret-ci-secret-ci-secret-ci-secret|' \
+            -e 's|^ADMIN_PASSWORD=.*|ADMIN_PASSWORD=ci-admin-password|' .env.example > .env
+          printf 'COMPOSE_PROFILES=https\nDOMAIN=localhost\n' >> .env
+          docker compose up -d --no-build --wait --wait-timeout 120
+          curl -fsS http://127.0.0.1:3000/healthz
+          # Caddy signs the certificate for localhost itself, so the check has to skip trust.
+          curl -fskS --retry 10 --retry-all-errors https://localhost/healthz
+          curl -fskSi https://localhost/login -H 'Origin: https://localhost' \
+            -d 'username=admin&password=ci-admin-password' | grep -i 'set-cookie: __Secure-'
+          docker compose run --rm backup once
+          docker compose exec -T app sh -c '! touch /app/x 2>/dev/null && touch /data/x && rm /data/x'
+          time docker compose stop -t 20 app
+          test "$(docker compose ps -a app --format '{{.ExitCode}}')" = 0
+      - name: Show the logs
+        if: failure()
+        run: docker compose logs --no-color

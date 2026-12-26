@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { and, asc, eq } from 'drizzle-orm';
 import { getCharacter, type Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
+import { requireRoom } from './quota.ts';
 import { getSharedCharacter } from './sheets.ts';
 import type { AppDb } from './users.ts';
 
@@ -141,15 +142,17 @@ export async function addPortrait(
 	db: AppDb,
 	viewer: Viewer,
 	characterId: string,
-	bytes: Uint8Array
+	bytes: Uint8Array,
+	quota?: number
 ): Promise<string> {
-	if (!(await getCharacter(db, viewer, characterId)))
-		throw new PortraitError('Character not found.');
+	const character = await getCharacter(db, viewer, characterId);
+	if (!character) throw new PortraitError('Character not found.');
 	if (bytes.byteLength > MAX_PORTRAIT_BYTES)
 		throw new PortraitError('The image is too large (5 MB at most).');
 	if (!sniffImage(bytes)) throw new PortraitError('Upload a PNG, JPEG, GIF or WebP image.');
 	if ((await rows(db, characterId)).length >= MAX_PORTRAITS)
 		throw new PortraitError(`A character can have ${MAX_PORTRAITS} portraits at most.`);
+	await requireRoom(db, character.ownerId, bytes.byteLength, quota);
 	const [id] = await storePortraits(db, characterId, [bytes]);
 	return id;
 }

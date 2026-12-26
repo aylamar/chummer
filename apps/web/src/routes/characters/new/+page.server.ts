@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { fail, redirect } from '@sveltejs/kit';
+import { STORAGE_QUOTA_MB } from '$app/env/private';
 import { BUILD_METHODS } from '@chummer/engine';
 import { db } from '#lib/server/db/index.ts';
 import { createCharacter, EditError } from '#lib/server/edit.ts';
@@ -31,6 +32,7 @@ export const actions: Actions = {
 		try {
 			id = await createCharacter(db, me, {
 				name: text(form.get('name')),
+				quota: STORAGE_QUOTA_MB * 1024 * 1024,
 				rulesetId: text(form.get('rulesetId')),
 				buildMethod: text(form.get('buildMethod'))
 			});

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { error, fail, redirect } from '@sveltejs/kit';
+import { STORAGE_QUOTA_MB } from '$app/env/private';
 import {
 	deleteCharacter,
 	duplicateCharacter,
@@ -16,6 +17,7 @@ import {
 	removePortrait,
 	setMainPortrait
 } from '#lib/server/portraits.ts';
+import { QuotaError } from '#lib/server/quota.ts';
 import { packStorage } from '#lib/server/rules/index.ts';
 import {
 	createShare,
@@ -91,9 +93,16 @@ export const actions: Actions = {
 		if (!(file instanceof File) || file.size === 0)
 			return fail(400, { portraitError: 'Pick an image.' });
 		try {
-			await addPortrait(db, me, params.id, new Uint8Array(await file.arrayBuffer()));
+			await addPortrait(
+				db,
+				me,
+				params.id,
+				new Uint8Array(await file.arrayBuffer()),
+				STORAGE_QUOTA_MB * 1024 * 1024
+			);
 		} catch (e) {
-			if (e instanceof PortraitError) return fail(400, { portraitError: e.message });
+			if (e instanceof PortraitError || e instanceof QuotaError)
+				return fail(400, { portraitError: e.message });
 			throw e;
 		}
 		return { portraitAdded: true };
@@ -119,7 +128,13 @@ export const actions: Actions = {
 	},
 	duplicate: async ({ locals, params }) => {
 		const me = requireUser(locals.user);
-		const id = await duplicateCharacter(db, me, params.id);
+		let id: string | undefined;
+		try {
+			id = await duplicateCharacter(db, me, params.id, STORAGE_QUOTA_MB * 1024 * 1024);
+		} catch (e) {
+			if (e instanceof QuotaError) return fail(400, { duplicateError: e.message });
+			throw e;
+		}
 		if (!id) error(404, 'Character not found');
 		redirect(303, `/characters/${id}`);
 	},

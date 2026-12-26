@@ -164,6 +164,9 @@
 			<form method="POST" action="?/duplicate">
 				<Button type="submit" variant="outline">Duplicate character</Button>
 			</form>
+			{#if form && 'duplicateError' in form}
+				<p class="text-sm text-destructive" role="alert">{form.duplicateError}</p>
+			{/if}
 			<div class="space-y-2" data-testid="portraits">
 				<p class="text-sm font-medium">Portraits</p>
 				{#if data.portraits.length}

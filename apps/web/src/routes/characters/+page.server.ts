@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { fail } from '@sveltejs/kit';
+import { STORAGE_QUOTA_MB } from '$app/env/private';
 import {
 	importCharacters,
 	listCharacters,
@@ -54,6 +55,7 @@ export const actions: Actions = {
 		try {
 			const results = await importCharacters(db, packStorage, {
 				owner: me,
+				quota: STORAGE_QUOTA_MB * 1024 * 1024,
 				rulesetId,
 				files: await Promise.all(
 					files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))

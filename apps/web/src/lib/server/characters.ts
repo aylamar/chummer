@@ -7,6 +7,7 @@ import { importChum5, ImportError, itemIds, RulesIndex, type ImportReport } from
 import type { Character } from '@chummer/engine';
 import * as schema from './db/schema.ts';
 import { storePortraits } from './portraits.ts';
+import { characterSize, QuotaError, requireRoom } from './quota.ts';
 import { compileRulesetById, getRuleset, loadBundle } from './rules/rulesets.ts';
 import type { PackStorage } from './rules/storage.ts';
 import type { AppDb } from './users.ts';
@@ -23,6 +24,8 @@ const isAdmin = (v: Viewer) => v.role === 'admin';
 
 /** Largest file accepted; the biggest sample character is about 3 MB. */
 export const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
+/** Most files in one import. */
+export const MAX_IMPORT_FILES = 30;
 
 export interface ImportFile {
 	name: string;
@@ -43,8 +46,10 @@ const displayName = (c: Character, fallback: string) =>
 export async function importCharacters(
 	db: AppDb,
 	storage: PackStorage,
-	opts: { owner: Viewer; rulesetId: string; files: ImportFile[] }
+	opts: { owner: Viewer; rulesetId: string; files: ImportFile[]; quota?: number }
 ): Promise<ImportOutcome[]> {
+	if (opts.files.length > MAX_IMPORT_FILES)
+		throw new Error(`Import up to ${MAX_IMPORT_FILES} files at a time.`);
 	const ruleset = await getRuleset(db, opts.rulesetId);
 	if (!ruleset) throw new Error('Pick a ruleset.');
 	const compiled = await compileRulesetById(db, storage, ruleset.id);
@@ -54,6 +59,8 @@ export async function importCharacters(
 
 	const out: ImportOutcome[] = [];
 	for (const file of opts.files) {
+		// Reading a file blocks the process, so let other requests in between files.
+		await new Promise((done) => setImmediate(done));
 		if (file.bytes.byteLength > MAX_IMPORT_BYTES) {
 			out.push({ ok: false, fileName: file.name, error: 'The file is too large.' });
 			continue;
@@ -65,6 +72,15 @@ export async function importCharacters(
 			const error =
 				e instanceof ImportError ? e.message : 'The file could not be read as a character.';
 			out.push({ ok: false, fileName: file.name, error });
+			continue;
+		}
+		try {
+			// The document is about the size of the file's text; its portraits come on top.
+			const portraits = result.mugshots.images.reduce((n, m) => n + m.length * 0.75, 0);
+			await requireRoom(db, opts.owner.id, file.bytes.byteLength + portraits, opts.quota);
+		} catch (e) {
+			if (!(e instanceof QuotaError)) throw e;
+			out.push({ ok: false, fileName: file.name, error: e.message });
 			continue;
 		}
 		const c = result.character;
@@ -228,10 +244,12 @@ export async function listTags(db: AppDb, viewer: Viewer): Promise<string[]> {
 export async function duplicateCharacter(
 	db: AppDb,
 	viewer: Viewer,
-	id: string
+	id: string,
+	quota?: number
 ): Promise<string | undefined> {
 	const row = await getCharacter(db, viewer, id);
 	if (!row) return undefined;
+	await requireRoom(db, viewer.id, await characterSize(db, id), quota);
 	const doc = structuredClone(row.doc) as Character;
 	if (doc.identity?.name) doc.identity.name = `${doc.identity.name} (copy)`;
 	else if (doc.identity?.alias) doc.identity.alias = `${doc.identity.alias} (copy)`;

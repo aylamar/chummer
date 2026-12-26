@@ -3,6 +3,8 @@
 # /backups every BACKUP_INTERVAL seconds, and deletes backups older than BACKUP_KEEP_DAYS days.
 # Run once with: docker compose run --rm backup once
 set -eu
+# Backups hold every account and character: only root on the host may read them.
+umask 077
 
 INTERVAL="${BACKUP_INTERVAL:-86400}"
 KEEP_DAYS="${BACKUP_KEEP_DAYS:-14}"

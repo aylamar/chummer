@@ -1,0 +1,46 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import { Alert, Button, Card, Field } from '#lib/components/ui/index.ts';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+</script>
+
+<svelte:head><title>Account · Chummer Web</title></svelte:head>
+
+<div class="mx-auto max-w-sm space-y-4 pt-6">
+	<h1 class="text-2xl font-semibold">Account</h1>
+	<p class="text-sm text-muted-foreground">Signed in as {data.user?.username}.</p>
+	<Card>
+		<form method="POST" action="?/password" class="space-y-4" use:enhance>
+			<h2 class="font-semibold">Change password</h2>
+			{#if form && 'message' in form}<Alert>{form.message}</Alert>{/if}
+			{#if form && 'ok' in form}
+				<p class="text-sm" role="status">Password changed. Other devices are logged out.</p>
+			{/if}
+			<Field
+				label="Current password"
+				name="current"
+				type="password"
+				autocomplete="current-password"
+				required
+			/>
+			<Field
+				label="New password"
+				name="password"
+				type="password"
+				autocomplete="new-password"
+				required
+				minlength={8}
+			/>
+			<Field
+				label="Confirm new password"
+				name="confirm"
+				type="password"
+				autocomplete="new-password"
+				required
+			/>
+			<Button type="submit" class="w-full">Change password</Button>
+		</form>
+	</Card>
+</div>

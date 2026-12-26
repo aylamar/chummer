@@ -23,6 +23,15 @@ export const variables = defineEnvVars({
 			'Folder for uploaded data packs. Default `./data` (the Docker image uses `/data`).',
 		schema: (value: string | undefined) => value || './data'
 	},
+	STORAGE_QUOTA_MB: {
+		description:
+			"Database space for one user's characters and portraits, in MB. Default 500; 0 is no limit.",
+		schema: (value: string | undefined) => {
+			const n = Number(value || 500);
+			if (!Number.isFinite(n) || n < 0) throw new Error('STORAGE_QUOTA_MB must be a number');
+			return n;
+		}
+	},
 	REGISTRATION: {
 		description:
 			'Who can sign up: `open`, `invite` (admin-issued links) or `closed`. Default `invite`.',

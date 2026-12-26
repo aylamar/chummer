@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
+import { error } from '@sveltejs/kit';
 import { building } from '$app/env';
-import { ADMIN_PASSWORD, ADMIN_USERNAME } from '$app/env/private';
+import { ADMIN_PASSWORD, ADMIN_USERNAME, ORIGIN } from '$app/env/private';
 import { auth } from '#lib/server/auth.ts';
-import { db } from '#lib/server/db/index.ts';
+import { client, db } from '#lib/server/db/index.ts';
 import { enforce } from '#lib/server/guards.ts';
+import { bodyLimit, refuseBody } from '#lib/server/body-limit.ts';
+import { securityHeaders } from '#lib/server/security-headers.ts';
 import { ensureAdmin } from '#lib/server/users.ts';
-import { svelteKitHandler } from 'better-auth/svelte-kit';
 
 export const init: ServerInit = async () => {
 	if (building) return;
+	// adapter-node emits this once the last request is done. Open connections would keep the process
+	// alive until Docker kills it.
+	process.once('sveltekit:shutdown', () => void client.end({ timeout: 5 }));
 	try {
 		const result = await ensureAdmin(auth, db, {
 			username: ADMIN_USERNAME,
@@ -29,8 +34,18 @@ export const handle: Handle = async ({ event, resolve }) => {
 		event.locals.session = session.session;
 		event.locals.user = session.user;
 	}
+	const refused = refuseBody(
+		event.request.headers,
+		bodyLimit(event.url.pathname, event.locals.user)
+	);
+	if (refused) error(refused, refused === 413 ? 'That upload is too large.' : 'Length required');
 	enforce(event.url.pathname, event.locals.user);
-	return svelteKitHandler({ event, resolve, auth, building });
+	// Better Auth's own HTTP routes (/api/auth) stay off: its sign-up and login would skip the
+	// REGISTRATION rules, invites and login limits. The app calls auth.api on the server instead.
+	const response = await resolve(event);
+	for (const [name, value] of Object.entries(securityHeaders(ORIGIN)))
+		if (!response.headers.has(name)) response.headers.set(name, value);
+	return response;
 };
 
 export const handleError: HandleServerError = (input) => {

@@ -146,14 +146,31 @@ export async function findUsableInvite(db: AppDb, token: string) {
 	return row;
 }
 
-/** Mark an invite used. Returns false if it was already used (or does not exist). */
-export async function consumeInvite(db: AppDb, token: string, userId: string): Promise<boolean> {
+/**
+ * Take an invite before creating its account, so that sign-ups sent at once cannot share it.
+ * Returns false if it is used, expired or does not exist. Follow with settleInvite.
+ */
+export async function claimInvite(db: AppDb, token: string): Promise<boolean> {
 	const rows = await db
 		.update(schema.invites)
-		.set({ usedAt: new Date(), usedBy: userId })
-		.where(and(eq(schema.invites.token, token), isNull(schema.invites.usedAt)))
+		.set({ usedAt: new Date() })
+		.where(
+			and(
+				eq(schema.invites.token, token),
+				isNull(schema.invites.usedAt),
+				or(isNull(schema.invites.expiresAt), gt(schema.invites.expiresAt, new Date()))
+			)
+		)
 		.returning({ token: schema.invites.token });
 	return rows.length > 0;
+}
+
+/** Record who used a claimed invite, or free it again (null) when the sign-up failed. */
+export async function settleInvite(db: AppDb, token: string, userId: string | null) {
+	await db
+		.update(schema.invites)
+		.set(userId ? { usedBy: userId } : { usedAt: null })
+		.where(and(eq(schema.invites.token, token), isNull(schema.invites.usedBy)));
 }
 
 export async function listInvites(db: AppDb) {

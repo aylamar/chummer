@@ -15,7 +15,8 @@ import {
 	getCharacterImport,
 	importCharacters,
 	listCharacters,
-	MAX_IMPORT_BYTES
+	MAX_IMPORT_BYTES,
+	MAX_IMPORT_FILES
 } from './characters.ts';
 import * as schema from './db/schema.ts';
 import { addPortrait, listPortraits } from './portraits.ts';
@@ -129,6 +130,25 @@ describe('importCharacters', () => {
 		await expect(
 			importCharacters(t.db, storage, { owner: alice, rulesetId: 'nope', files: [] })
 		).rejects.toThrow('Pick a ruleset.');
+	});
+
+	it('limits the files in one import and the storage they take', async () => {
+		const file = { name: 'x.chum5', bytes: character('X') };
+		await expect(
+			importCharacters(t.db, storage, {
+				owner: admin,
+				rulesetId,
+				files: Array.from({ length: MAX_IMPORT_FILES + 1 }, () => file)
+			})
+		).rejects.toThrow('files at a time');
+		const opts = { owner: admin, rulesetId, files: [file] };
+		expect(await importCharacters(t.db, storage, { ...opts, quota: 10 })).toMatchObject([
+			{ ok: false, error: /storage is full/ }
+		]);
+		const [ok] = await importCharacters(t.db, storage, { ...opts, quota: 1e6 });
+		if (!ok.ok) throw new Error('expected success');
+		await expect(duplicateCharacter(t.db, admin, ok.id, 10)).rejects.toThrow('storage is full');
+		await deleteCharacter(t.db, admin, ok.id);
 	});
 
 	it.skipIf(!existsSync(sample))('imports a real sample character', async () => {
