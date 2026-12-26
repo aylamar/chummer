@@ -238,7 +238,9 @@ function one(cmd: AnyCommand, before: Moment, after: Moment): string {
 		case 'updateSustained':
 			return 'Changed the sustained spell';
 		case 'dropSustained':
-			return 'Stopped sustaining';
+			return `Stopped sustaining ${name(
+				before.doc.sustained.find((x) => x.id === cmd.id)?.objectId ?? cmd.id
+			)}`;
 		case 'addLimitModifier':
 		case 'removeLimitModifier':
 			return cmd.type === 'addLimitModifier'

@@ -6,27 +6,9 @@
 	import PoolValue from './pool-value.svelte';
 	import Section from './section.svelte';
 
-	let {
-		sheet,
-		editable = false,
-		editBase = undefined
-	}: { sheet: Sheet; editable?: boolean; editBase?: string } = $props();
+	let { sheet, editable = false }: { sheet: Sheet; editable?: boolean } = $props();
 	const d = $derived(sheet.derived);
 </script>
-
-{#snippet logged(value: string, log: 'karma' | 'nuyen')}
-	{#if editBase}
-		<a
-			class="text-primary underline underline-offset-2"
-			href="{editBase}/career?tab={log}"
-			aria-label="{value}, open the {log} log"
-		>
-			{value}
-		</a>
-	{:else}
-		{value}
-	{/if}
-{/snippet}
 
 <!--
 	Two columns on tablets. On wide screens the right column is the same rail the other tabs show, so
@@ -73,16 +55,6 @@
 			<dd class="text-right tabular-nums">
 				{d.movement.ground.walk}/{d.movement.ground.run} m
 			</dd>
-			{#if sheet.created}
-				<dt class="text-muted-foreground">Karma</dt>
-				<dd class="text-right tabular-nums">
-					{@render logged(String(sheet.karma), 'karma')}
-				</dd>
-				<dt class="text-muted-foreground">Nuyen</dt>
-				<dd class="text-right tabular-nums">
-					{@render logged(`${sheet.nuyen.toLocaleString('en-US')}¥`, 'nuyen')}
-				</dd>
-			{/if}
 			<dt class="text-muted-foreground">Street cred</dt>
 			<dd class="text-right tabular-nums">{sheet.streetCred}</dd>
 			<dt class="text-muted-foreground">Notoriety</dt>

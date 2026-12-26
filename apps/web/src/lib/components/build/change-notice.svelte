@@ -1,8 +1,14 @@
 <!-- Says what the latest change did and offers to undo it, above the phone's tab bar. -->
 <script lang="ts">
-	import type { Editor } from './editor.svelte.ts';
-
-	let { editor }: { editor: Editor } = $props();
+	let {
+		editor
+	}: {
+		/** An Editor, or the sheet's actions. */
+		editor: {
+			notice: { text: string; undo: boolean } | null;
+			undo: () => Promise<unknown>;
+		};
+	} = $props();
 	/** How long a notice stays, unless it is pointed at or focused. */
 	const SHOWN_MS = 10_000;
 	let held = $state(false);

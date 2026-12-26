@@ -1,0 +1,171 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Behind "More" beside the character's name: share, tag, export, duplicate, portraits, delete. -->
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import { page } from '$app/state';
+	import { Button, Card, Sheet } from '#lib/components/ui/index.ts';
+	import type { PageProps } from '../../../routes/characters/[id]/$types';
+
+	let {
+		open = $bindable(false),
+		data,
+		form
+	}: { open: boolean; data: PageProps['data']; form: PageProps['form'] } = $props();
+	const c = $derived(data.character);
+	const shareUrl = (token: string) => `${page.url.origin}/share/${token}`;
+	let copied = $state('');
+	async function copy(token: string) {
+		await navigator.clipboard?.writeText(shareUrl(token));
+		copied = token;
+	}
+</script>
+
+<Sheet bind:open title="Share and manage">
+	<div class="space-y-6">
+		<div class="space-y-2">
+			<p class="text-sm text-muted-foreground">
+				Anyone with a share link can view this sheet without logging in. They cannot change it.
+			</p>
+			<ul class="space-y-2" data-testid="share-links">
+				{#each data.shares as sh (sh.id)}
+					<li>
+						<Card class="flex flex-wrap items-center gap-2 p-2 text-sm">
+							<a class="min-w-0 flex-1 truncate text-primary" href="/share/{sh.token}">
+								{shareUrl(sh.token)}
+							</a>
+							<Button size="sm" variant="outline" type="button" onclick={() => copy(sh.token)}>
+								{copied === sh.token ? 'Copied' : 'Copy'}
+							</Button>
+							<form method="POST" action="?/unshare" use:enhance>
+								<input type="hidden" name="share" value={sh.id} />
+								<Button size="sm" variant="ghost" type="submit">Revoke</Button>
+							</form>
+						</Card>
+					</li>
+				{/each}
+			</ul>
+			<form method="POST" action="?/share" use:enhance>
+				<Button type="submit" variant="outline">Create share link</Button>
+			</form>
+		</div>
+		<form
+			method="POST"
+			action="?/tags"
+			use:enhance={() =>
+				async ({ update }) =>
+					update({ reset: false })}
+			class="space-y-1"
+		>
+			<label for="tags" class="text-sm font-medium">Tags</label>
+			<div class="flex gap-2">
+				<input
+					id="tags"
+					name="tags"
+					value={c.tags.join(', ')}
+					placeholder="Campaign, team, role…"
+					class="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"
+				/>
+				<Button type="submit" variant="outline">Save tags</Button>
+			</div>
+			<p class="text-xs text-muted-foreground">Separate tags with commas.</p>
+		</form>
+		<div class="flex flex-wrap gap-2">
+			<Button
+				variant="outline"
+				href="/characters/{c.id}/export.chum5"
+				download
+				data-sveltekit-reload
+			>
+				Export .chum5
+			</Button>
+			{#if data.imported}
+				<Button variant="outline" href="/characters/{c.id}/import">
+					Import report{data.imported.unmatched
+						? ` (${data.imported.unmatched} items not in the ruleset)`
+						: ''}
+				</Button>
+			{/if}
+		</div>
+		<form
+			method="POST"
+			action="?/duplicate"
+			use:enhance={() =>
+				async ({ result, update }) => {
+					if (result.type === 'redirect') open = false;
+					await update();
+				}}
+		>
+			<Button type="submit" variant="outline">Duplicate character</Button>
+		</form>
+		{#if form && 'duplicateError' in form}
+			<p class="text-sm text-destructive" role="alert">{form.duplicateError}</p>
+		{/if}
+		<div class="space-y-2" data-testid="portraits">
+			<p class="text-sm font-medium">Portraits</p>
+			{#if data.portraits.length}
+				<ul class="flex flex-wrap gap-3">
+					{#each data.portraits as p, i (p.id)}
+						<li class="space-y-1">
+							<img
+								src="/characters/{c.id}/portraits/{p.id}"
+								alt="Portrait {i + 1}{p.main ? ' (main)' : ''}"
+								class={['size-24 rounded-lg border object-cover', p.main && 'ring-2 ring-primary']}
+							/>
+							<div class="flex gap-1">
+								{#if !p.main}
+									<form method="POST" action="?/mainPortrait" use:enhance>
+										<input type="hidden" name="portraitId" value={p.id} />
+										<Button size="sm" variant="outline" type="submit">Main</Button>
+									</form>
+								{/if}
+								<form method="POST" action="?/removePortrait" use:enhance>
+									<input type="hidden" name="portraitId" value={p.id} />
+									<Button
+										size="sm"
+										variant="ghost"
+										type="submit"
+										aria-label="Remove portrait {i + 1}"
+									>
+										Remove
+									</Button>
+								</form>
+							</div>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+			<form
+				method="POST"
+				action="?/portrait"
+				enctype="multipart/form-data"
+				use:enhance
+				class="flex flex-wrap items-center gap-2"
+			>
+				<input
+					name="portrait"
+					type="file"
+					accept="image/png,image/jpeg,image/gif,image/webp"
+					aria-label="Portrait image"
+					class="text-sm"
+				/>
+				<Button type="submit" variant="outline" size="sm">Add portrait</Button>
+			</form>
+			{#if form && 'portraitError' in form}
+				<p class="text-sm text-destructive" role="alert">{form.portraitError}</p>
+			{/if}
+		</div>
+		{#if c.mine}
+			<form method="POST" action="?/delete">
+				<Button
+					type="submit"
+					variant="destructive"
+					onclick={(e: MouseEvent) => {
+						if (!confirm(`Delete ${c.name}? This cannot be undone.`)) e.preventDefault();
+					}}
+				>
+					Delete character
+				</Button>
+			</form>
+		{/if}
+	</div>
+</Sheet>
