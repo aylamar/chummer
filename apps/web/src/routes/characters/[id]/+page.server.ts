@@ -43,6 +43,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	return {
 		character: {
 			id: row.id,
+			version: row.version,
 			name: row.name,
 			metatype: row.metatype,
 			buildMethod: row.buildMethod,

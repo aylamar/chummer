@@ -6,7 +6,9 @@
   - definition:
     - button "Shinto"
   - term: Drain resistance
-  - definition: /WIL \+ CHA = \d+/
+  - definition:
+    - text: WIL + CHA =
+    - 'button /Roll Drain resistance: \d+/'
   - term: Initiate grade
   - definition: "0"
   - term: Mentor spirit

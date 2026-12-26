@@ -50,7 +50,7 @@
 			<button
 				type="button"
 				class="mt-2 rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-accent"
-				onclick={() => roll(pool, name)}
+				onclick={() => roll({ dice: pool, label: name })}
 			>
 				Roll {pool} dice
 			</button>

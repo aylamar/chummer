@@ -80,7 +80,7 @@ test('damage stays beside every tab of the sheet', async ({ page }) => {
 
 test('build with the totals in view and add several spells in one go', async ({ page }) => {
 	await importByDrop(page, 'Miko.chum5');
-	await page.getByRole('link', { name: 'Edit character' }).click();
+	await page.getByRole('link', { name: 'Edit attributes' }).click();
 	const totals = page.getByTestId('live-totals');
 	await expect(totals).toContainText('Skill points: 29 used of 28.');
 

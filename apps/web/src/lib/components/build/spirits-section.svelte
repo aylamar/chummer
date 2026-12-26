@@ -10,7 +10,7 @@
 	const sprite = $derived(options.kind === 'Sprite');
 	const title = $derived(sprite ? 'Registered sprites' : 'Bound spirits');
 	let pick = $state('');
-	const chosen = $derived(options.names.includes(pick) ? pick : (options.names[0] ?? ''));
+	const chosen = $derived(options.names.includes(pick) ? pick : '');
 </script>
 
 <section class="space-y-2" data-testid="spirits">
@@ -85,13 +85,14 @@
 			<label class="flex-1 space-y-1 text-sm">
 				<span>{sprite ? 'Sprite' : 'Spirit'} type</span>
 				<select bind:value={pick} class="h-10 w-full rounded-md border bg-background px-2">
+					<option value="">Choose a {sprite ? 'sprite' : 'spirit'}</option>
 					{#each options.names as name (name)}<option value={name}>{name}</option>{/each}
 				</select>
 			</label>
 			<Button
 				type="button"
 				variant="outline"
-				disabled={!chosen}
+				disabled={!chosen || editor.busy}
 				onclick={() =>
 					void editor.send([{ type: 'addSpirit', name: chosen, force: 1, services: 1 }])}
 			>

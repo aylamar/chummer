@@ -1,9 +1,4 @@
 - tabpanel "Notes":
-  - heading "Contacts(3)" [level=3]
-  - list:
-    - listitem: Johnston Fixer · Redmond C4 / L3
-    - listitem: Erika Infobroker · Bellevue C4 / L3
-    - listitem: Larry Police Chief · Hollywood C4 / L3
   - heading "Personal details" [level=3]
   - term: Player
   - definition: Patches the Pirate Panda

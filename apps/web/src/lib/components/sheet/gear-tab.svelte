@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import type {
+		AnyCommand,
 		Sheet,
 		SheetArmor,
 		SheetGear,
@@ -13,11 +14,20 @@
 	import GroupByMenu from '../group-by-menu.svelte';
 	import ItemGroups from '../item-groups.svelte';
 	import { countTree, filterTree, matches } from '../search.ts';
+	import WeaponAmmo from '../weapon-ammo.svelte';
 	import ItemName from './item-name.svelte';
 	import PoolRow from './pool-row.svelte';
 	import Section from './section.svelte';
+	import { getSheetActions } from './sheet-actions.svelte.ts';
 
 	let { sheet }: { sheet: Sheet } = $props();
+	const getActions = getSheetActions();
+
+	const actions = $derived(getActions?.());
+	const flat = (list: SheetGear[]): SheetGear[] => list.flatMap((g) => [g, ...flat(g.children)]);
+	const ammoStock = $derived(
+		flat(sheet.gear).filter((g) => g.category === 'Ammunition' && g.qty > 0)
+	);
 
 	let query = $state('');
 	const searching = $derived(query.trim() !== '');
@@ -196,7 +206,16 @@
 					Range ({w.ranges.category}) {rangeText(w.ranges)}
 				</p>
 			{/if}
-			{#if loaded(w)}<p class="mt-1">{loaded(w)}</p>{/if}
+			{#if actions && w.type === 'Ranged' && w.capacity > 0}
+				<div class="mt-2">
+					<WeaponAmmo
+						weapon={w}
+						stock={ammoStock}
+						busy={actions.busy}
+						send={(cmd: AnyCommand) => void actions.send(cmd)}
+					/>
+				</div>
+			{:else if loaded(w)}<p class="mt-1">{loaded(w)}</p>{/if}
 			{#if w.accessories.length}
 				<p class="mt-1 text-muted-foreground">{w.accessories.join(', ')}</p>
 			{/if}

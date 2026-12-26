@@ -3,29 +3,12 @@
 	import AttributeBlock from './attribute-block.svelte';
 	import ConditionSection from './condition-section.svelte';
 	import LimitsSection from './limits-section.svelte';
+	import PoolValue from './pool-value.svelte';
 	import Section from './section.svelte';
 
-	let {
-		sheet,
-		editable = false,
-		editBase = undefined
-	}: { sheet: Sheet; editable?: boolean; editBase?: string } = $props();
+	let { sheet, editable = false }: { sheet: Sheet; editable?: boolean } = $props();
 	const d = $derived(sheet.derived);
 </script>
-
-{#snippet logged(value: string, log: 'karma' | 'nuyen')}
-	{#if editBase}
-		<a
-			class="text-primary underline underline-offset-2"
-			href="{editBase}/career?tab={log}"
-			aria-label="{value}, open the {log} log"
-		>
-			{value}
-		</a>
-	{:else}
-		{value}
-	{/if}
-{/snippet}
 
 <!--
 	Two columns on tablets. On wide screens the right column is the same rail the other tabs show, so
@@ -49,29 +32,29 @@
 			<dt class="text-muted-foreground">Armor</dt>
 			<dd class="text-right tabular-nums">{d.armor}</dd>
 			<dt class="text-muted-foreground">Composure</dt>
-			<dd class="text-right tabular-nums">{d.composure}</dd>
+			<dd class="text-right tabular-nums">
+				<PoolValue roll={{ dice: d.composure, label: 'Composure' }} />
+			</dd>
 			<dt class="text-muted-foreground">Judge intentions</dt>
-			<dd class="text-right tabular-nums">{d.judgeIntentions}</dd>
+			<dd class="text-right tabular-nums">
+				<PoolValue roll={{ dice: d.judgeIntentions, label: 'Judge intentions' }} />
+			</dd>
 			<dt class="text-muted-foreground">Memory</dt>
-			<dd class="text-right tabular-nums">{d.memory}</dd>
+			<dd class="text-right tabular-nums">
+				<PoolValue roll={{ dice: d.memory, label: 'Memory' }} />
+			</dd>
 			<dt class="text-muted-foreground">Lift and carry</dt>
-			<dd class="text-right tabular-nums">{d.liftAndCarry}</dd>
+			<dd class="text-right tabular-nums">
+				<PoolValue roll={{ dice: d.liftAndCarry, label: 'Lift and carry' }} />
+			</dd>
 			<dt class="text-muted-foreground">Dodge</dt>
-			<dd class="text-right tabular-nums">{d.dodge}</dd>
+			<dd class="text-right tabular-nums">
+				<PoolValue roll={{ dice: d.dodge, label: 'Dodge' }} />
+			</dd>
 			<dt class="text-muted-foreground">Movement</dt>
 			<dd class="text-right tabular-nums">
 				{d.movement.ground.walk}/{d.movement.ground.run} m
 			</dd>
-			{#if sheet.created}
-				<dt class="text-muted-foreground">Karma</dt>
-				<dd class="text-right tabular-nums">
-					{@render logged(String(sheet.karma), 'karma')}
-				</dd>
-				<dt class="text-muted-foreground">Nuyen</dt>
-				<dd class="text-right tabular-nums">
-					{@render logged(`${sheet.nuyen.toLocaleString('en-US')}¥`, 'nuyen')}
-				</dd>
-			{/if}
 			<dt class="text-muted-foreground">Street cred</dt>
 			<dd class="text-right tabular-nums">{sheet.streetCred}</dd>
 			<dt class="text-muted-foreground">Notoriety</dt>

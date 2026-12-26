@@ -9,8 +9,10 @@ import type {
 	Sheet,
 	UpgradeCosts,
 	DrugOptions,
-	BuildSettings
+	BuildSettings,
+	PriorityOptions
 } from '@chummer/engine';
+import { describeChange } from '#lib/rules/describe-change.ts';
 
 /** A record from the picker API. */
 export interface PickedRecord {
@@ -19,10 +21,11 @@ export interface PickedRecord {
 	category: string;
 	source: string;
 	page: string;
-	cost?: string;
+	/** In nuyen, over its ratings. */
+	price?: string;
+	points?: string;
 	karma?: string;
 	avail?: string;
-	rating?: string;
 	/** The numbers to compare by, e.g. a weapon's damage and accuracy. */
 	stats?: string;
 	/** What the item does, from its bonuses. */
@@ -59,6 +62,8 @@ export interface EditorState {
 	settings?: BuildSettings;
 	/** Gameplay options the character could be built with. */
 	gameplayOptions?: { id: string; name: string; buildMethod: string }[];
+	/** What each priority letter gives, while building with priorities. */
+	priorityOptions?: PriorityOptions | null;
 	/** The user's other characters, which contacts and spirits can link to. */
 	linkableCharacters?: { id: string; name: string }[];
 }
@@ -93,6 +98,7 @@ export class Editor {
 	drugOptions = $state<DrugOptions>({ grades: ['Standard'], components: [] });
 	settings = $state<BuildSettings | null>(null);
 	gameplayOptions = $state<NonNullable<EditorState['gameplayOptions']>>([]);
+	priorityOptions = $state<PriorityOptions | null>(null);
 	linkableCharacters = $state<NonNullable<EditorState['linkableCharacters']>>([]);
 	busy = $state(false);
 	/** Purchase options for the next item bought in the builder (black market, stolen). */
@@ -100,6 +106,10 @@ export class Editor {
 	error = $state('');
 	problems = $state<string[]>([]);
 	conflict = $state(false);
+	/** What the latest change did, to say so and offer to undo it. */
+	notice = $state<{ text: string; undo: boolean } | null>(null);
+	/** Something was saved since the page opened. */
+	saved = $state(false);
 	private queue: Promise<unknown> = Promise.resolve();
 
 	constructor(initial: EditorState) {
@@ -116,20 +126,35 @@ export class Editor {
 		if (initial.drugOptions) this.drugOptions = initial.drugOptions;
 		this.settings = initial.settings ?? null;
 		this.gameplayOptions = initial.gameplayOptions ?? [];
+		this.priorityOptions = initial.priorityOptions ?? null;
 		this.linkableCharacters = initial.linkableCharacters ?? [];
 	}
 
 	/** Send commands; resolves true when saved. Calls are queued so versions stay in order. */
 	send(commands: AnyCommand[], finish?: FinishOptions): Promise<boolean> {
+		return this.post(commands, { finish });
+	}
+
+	/** Take back the latest change. */
+	undo(): Promise<boolean> {
+		return this.post([], { undo: true });
+	}
+
+	private post(
+		commands: AnyCommand[],
+		opts: { finish?: FinishOptions; undo?: boolean }
+	): Promise<boolean> {
 		const run = async () => {
+			const before = { doc: this.doc, balances: this.career?.balances };
 			this.busy = true;
 			this.error = '';
 			this.problems = [];
+			this.notice = null;
 			try {
 				const res = await fetch(`/api/characters/${this.id}/edit`, {
 					method: 'POST',
 					headers: { 'content-type': 'application/json' },
-					body: JSON.stringify({ version: this.version, commands, finish })
+					body: JSON.stringify({ version: this.version, commands, ...opts })
 				});
 				const body = (await res.json()) as {
 					message?: string;
@@ -148,12 +173,23 @@ export class Editor {
 				this.career = body.career ?? null;
 				this.startingNuyen = body.startingNuyen ?? null;
 				this.spiritOptions = body.spiritOptions ?? null;
+				this.priorityOptions = body.priorityOptions ?? null;
 				if (body.wareGrades) this.wareGrades = body.wareGrades;
 				if (body.skillGroupOptions) this.skillGroupOptions = body.skillGroupOptions;
 				if (body.drugOptions) this.drugOptions = body.drugOptions;
 				if (body.settings) this.settings = body.settings;
 				if (body.gameplayOptions) this.gameplayOptions = body.gameplayOptions;
 				if (body.linkableCharacters) this.linkableCharacters = body.linkableCharacters;
+				this.saved = true;
+				this.notice = opts.undo
+					? { text: 'Undone.', undo: false }
+					: {
+							text: describeChange(commands, before, {
+								doc: body.doc!,
+								balances: body.career?.balances
+							}),
+							undo: !opts.finish
+						};
 				return true;
 			} catch {
 				this.error = 'The server could not be reached. Check your connection and try again.';

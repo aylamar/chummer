@@ -3,15 +3,14 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { ADMIN, CHARACTERS_DIR, login } from './helpers.ts';
+import { ADMIN, CHARACTERS_DIR, login, importFiles } from './helpers.ts';
 
 test.skip(!existsSync(CHARACTERS_DIR), 'Run pnpm fixtures to get the sample characters');
 
 async function importOne(page: Page, file: string) {
 	await login(page, ADMIN.username, ADMIN.password);
 	await page.goto('/characters');
-	await page.getByLabel('.chum5 or .chum5lz files').setInputFiles(join(CHARACTERS_DIR, file));
-	await page.getByRole('button', { name: 'Import' }).click();
+	await importFiles(page, join(CHARACTERS_DIR, file));
 	const results = page.getByTestId('import-results');
 	await expect(results).toContainText(`from ${file}`, { timeout: 60_000 });
 	await results.getByRole('link').first().click();
@@ -23,10 +22,10 @@ test('an imported career character: edit links and both logs', async ({ page, is
 	await page.getByRole('tab', { name: 'Gear' }).click();
 	await page.getByRole('link', { name: 'Edit gear' }).click();
 	await expect(page.getByRole('tab', { name: 'Gear' })).toHaveAttribute('aria-selected', 'true');
-	await page.getByRole('link', { name: 'View sheet' }).click();
+	await page.getByRole('link', { name: 'Done' }).click();
 
 	// The logs hold what Chummer saved: 3 karma entries and 22 nuyen entries, one of them free.
-	await page.getByRole('link', { name: 'Karma and nuyen logs' }).click();
+	await page.getByRole('link', { name: /^Karma \d/ }).click();
 	const karma = page.getByTestId('karma-log');
 	const nuyen = page.getByTestId('nuyen-log');
 	await expect(karma.locator('tbody tr')).toHaveCount(3);
@@ -74,7 +73,7 @@ test('an imported character in creation moves to career mode', async ({ page }) 
 		'aria-selected',
 		'true'
 	);
-	await page.getByRole('link', { name: 'View sheet' }).click();
+	await page.getByRole('link', { name: 'Done' }).click();
 	await page.getByRole('link', { name: 'Move to career mode' }).click();
 	await expect(page.getByTestId('build-problems')).toContainText('Negative qualities');
 	const roll = page.getByRole('button', { name: 'Roll', exact: true });
@@ -84,6 +83,6 @@ test('an imported character in creation moves to career mode', async ({ page }) 
 	await page.getByLabel(/Ignore these/).check();
 	await move.click();
 	await expect(page.getByText('Career ·')).toBeVisible();
-	await page.getByRole('link', { name: 'Karma and nuyen logs' }).click();
+	await page.getByRole('link', { name: /^Karma \d/ }).click();
 	await expect(page.getByTestId('nuyen-log')).toContainText('Starting Nuyen');
 });
