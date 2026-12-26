@@ -11,6 +11,7 @@ import type {
 	DrugOptions,
 	BuildSettings
 } from '@chummer/engine';
+import { describeChange } from '#lib/rules/describe-change.ts';
 
 /** A record from the picker API. */
 export interface PickedRecord {
@@ -101,6 +102,10 @@ export class Editor {
 	error = $state('');
 	problems = $state<string[]>([]);
 	conflict = $state(false);
+	/** What the latest change did, to say so and offer to undo it. */
+	notice = $state<{ text: string; undo: boolean } | null>(null);
+	/** Something was saved since the page opened. */
+	saved = $state(false);
 	private queue: Promise<unknown> = Promise.resolve();
 
 	constructor(initial: EditorState) {
@@ -122,15 +127,29 @@ export class Editor {
 
 	/** Send commands; resolves true when saved. Calls are queued so versions stay in order. */
 	send(commands: AnyCommand[], finish?: FinishOptions): Promise<boolean> {
+		return this.post(commands, { finish });
+	}
+
+	/** Take back the latest change. */
+	undo(): Promise<boolean> {
+		return this.post([], { undo: true });
+	}
+
+	private post(
+		commands: AnyCommand[],
+		opts: { finish?: FinishOptions; undo?: boolean }
+	): Promise<boolean> {
 		const run = async () => {
+			const before = { doc: this.doc, balances: this.career?.balances };
 			this.busy = true;
 			this.error = '';
 			this.problems = [];
+			this.notice = null;
 			try {
 				const res = await fetch(`/api/characters/${this.id}/edit`, {
 					method: 'POST',
 					headers: { 'content-type': 'application/json' },
-					body: JSON.stringify({ version: this.version, commands, finish })
+					body: JSON.stringify({ version: this.version, commands, ...opts })
 				});
 				const body = (await res.json()) as {
 					message?: string;
@@ -155,6 +174,16 @@ export class Editor {
 				if (body.settings) this.settings = body.settings;
 				if (body.gameplayOptions) this.gameplayOptions = body.gameplayOptions;
 				if (body.linkableCharacters) this.linkableCharacters = body.linkableCharacters;
+				this.saved = true;
+				this.notice = opts.undo
+					? { text: 'Undone.', undo: false }
+					: {
+							text: describeChange(commands, before, {
+								doc: body.doc!,
+								balances: body.career?.balances
+							}),
+							undo: !opts.finish
+						};
 				return true;
 			} catch {
 				this.error = 'The server could not be reached. Check your connection and try again.';

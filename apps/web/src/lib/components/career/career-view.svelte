@@ -19,6 +19,8 @@
 	import IdentitySection from '../build/identity-section.svelte';
 	import HouseRulesSection from '../build/house-rules-section.svelte';
 	import AdvanceSection from './advance-section.svelte';
+	import EditorHeader from '../build/editor-header.svelte';
+	import ChangeNotice from '../build/change-notice.svelte';
 	import GearTab from './gear-tab.svelte';
 	import ReputationSection from './reputation-section.svelte';
 
@@ -51,8 +53,10 @@
 	$effect(() => {
 		if (tab === shownTab) return;
 		shownTab = tab;
-		bought = '';
-		untrack(() => onTabChange(tab, panel));
+		untrack(() => {
+			editor.notice = null;
+			onTabChange(tab, panel);
+		});
 	});
 	async function openLog(kind: 'karma' | 'nuyen') {
 		tab = 'Log';
@@ -63,8 +67,6 @@
 	onMount(() => {
 		if (startTab === 'karma' || startTab === 'nuyen') void openLog(startTab);
 	});
-	// What was just bought, to say so.
-	let bought = $state('');
 	const nuyen = (n: number) => `${n.toLocaleString('en-US')}¥`;
 
 	let pickSpell = $state(false);
@@ -75,7 +77,6 @@
 	function startBuying(kind: ListKind, parent?: { id: string; name: string }) {
 		buyKind = kind;
 		buyParent = parent ?? null;
-		bought = '';
 		buyOpen = true;
 	}
 	let buyOpen = $state(false);
@@ -94,7 +95,8 @@
 </script>
 
 <div class="space-y-4" aria-busy={editor.busy}>
-	<!-- The balances, the tabs and what came of the last change stay in view on long pages. -->
+	<EditorHeader {editor} fallback="Runner" />
+	<!-- The balances, the tabs and any error stay in view on long pages. -->
 	<div
 		class="sticky top-[3.625rem] z-20 -mx-4 space-y-2 border-b bg-background/95 px-4 py-2 backdrop-blur"
 	>
@@ -141,11 +143,6 @@
 					</Button>
 				{/if}
 			</Alert>
-		{/if}
-		{#if bought}
-			<p role="status" class="rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">
-				Bought {bought}.
-			</p>
 		{/if}
 	</div>
 
@@ -331,15 +328,13 @@
 				parentId={buyParent?.id}
 				onback={back}
 				onbuy={async (command: AnyCommand) => {
-					bought = '';
 					const ok = await editor.send([command]);
-					if (ok) {
-						bought = record.name;
-						done();
-					}
+					if (ok) done();
 					return ok;
 				}}
 			/>
 		{/snippet}
 	</RecordPicker>
 {/if}
+
+<ChangeNotice {editor} />

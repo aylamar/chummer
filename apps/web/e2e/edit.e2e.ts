@@ -23,7 +23,7 @@ test('an imported career character: edit links and both logs', async ({ page, is
 	await page.getByRole('tab', { name: 'Gear' }).click();
 	await page.getByRole('link', { name: 'Edit gear' }).click();
 	await expect(page.getByRole('tab', { name: 'Gear' })).toHaveAttribute('aria-selected', 'true');
-	await page.getByRole('link', { name: 'View sheet' }).click();
+	await page.getByRole('link', { name: 'Done' }).click();
 
 	// The logs hold what Chummer saved: 3 karma entries and 22 nuyen entries, one of them free.
 	await page.getByRole('link', { name: 'Karma and nuyen logs' }).click();
@@ -74,7 +74,7 @@ test('an imported character in creation moves to career mode', async ({ page }) 
 		'aria-selected',
 		'true'
 	);
-	await page.getByRole('link', { name: 'View sheet' }).click();
+	await page.getByRole('link', { name: 'Done' }).click();
 	await page.getByRole('link', { name: 'Move to career mode' }).click();
 	await expect(page.getByTestId('build-problems')).toContainText('Negative qualities');
 	const roll = page.getByRole('button', { name: 'Roll', exact: true });

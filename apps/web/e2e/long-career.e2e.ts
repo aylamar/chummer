@@ -65,7 +65,7 @@ test('find, filter and buy on a character with 46 pieces of gear', async ({ page
 		.first()
 		.click();
 	await shop.getByRole('button', { name: 'Buy Ballistic Mask' }).click();
-	await expect(page.getByRole('status')).toHaveText('Bought Ballistic Mask.');
+	await expect(page.getByRole('status')).toHaveText(/^Bought Ballistic Mask for [\d,]+¥\.$/);
 	await expect(page.getByRole('button', { name: 'Armor 4' })).toBeVisible();
 
 	// With no karma nothing can be raised; the notice leads to the log.
@@ -85,6 +85,6 @@ test('find, filter and buy on a character with 46 pieces of gear', async ({ page
 	await expect(skills.getByRole('button', { name: /^Raise Compiling/ })).toHaveCount(0);
 
 	// An edit keeps the name the character was imported under.
-	await page.getByRole('link', { name: 'View sheet' }).click();
+	await page.getByRole('link', { name: 'Done' }).click();
 	await expect(page.getByTestId('character-name')).toHaveText('Serpent');
 });

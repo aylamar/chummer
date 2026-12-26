@@ -39,6 +39,14 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	await raise.click();
 	expect(cost).toBe(30);
 	await expect(karma).toHaveText(String(51 - cost));
+	// The change says what it was, and can be taken back right there.
+	await expect(page.getByRole('status')).toHaveText(`Raised Willpower for ${cost} karma.`);
+	await expect(page.getByTestId('save-state')).toHaveText('Saved');
+	await page.getByRole('button', { name: 'Undo', exact: true }).click();
+	await expect(page.getByRole('status')).toHaveText('Undone.');
+	await expect(karma).toHaveText('51');
+	await raise.click();
+	await expect(karma).toHaveText(String(51 - cost));
 
 	await page.getByRole('tab', { name: 'Karma and nuyen' }).click();
 	await page.getByRole('button', { name: 'Undo Improve WIL' }).click();
@@ -159,6 +167,11 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	await page.getByRole('tab', { name: 'Gear' }).click();
 	await vest.last().click();
 	await page.getByRole('button', { name: 'Sell Armor Vest' }).click();
+	await expect(page.getByRole('status')).toHaveText('Sold Armor Vest for 375¥.');
+	// A sale can be taken back: the vest returns with its mod.
+	await page.getByRole('button', { name: 'Undo', exact: true }).click();
+	await expect(page.getByRole('status')).toHaveText('Undone.');
+	await page.getByRole('button', { name: 'Sell Armor Vest' }).click();
 	await expect(nuyen).toHaveText('8,480¥');
 
 	// Gear whose bonus needs a text asks for it before buying.
@@ -255,7 +268,7 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	await dialog.getByRole('button', { name: 'Buy Meta Link' }).click();
 	await expect(dialog).toHaveCount(0);
 	// Until it is saved, the last device is the one he already had.
-	await expect(page.getByText('Bought Meta Link.')).toBeVisible();
+	await expect(page.getByText(/^Bought Meta Link for/)).toBeVisible();
 	await page.getByRole('tab', { name: 'Gear' }).click();
 	// Glessner already carries a Meta Link; the new one is listed last.
 	const metaLink = page.getByTestId('matrix-devices').locator('li').last();
