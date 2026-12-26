@@ -49,6 +49,7 @@ async function pick(page: Page, button: string, search: string, name = search) {
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 async function priorities(page: Page, p: Record<string, string>) {
+	await expect(page.locator('#prio-skills')).toContainText('A: 46 skill points, 10 group points');
 	for (const [key, value] of Object.entries(p)) {
 		await page.locator(`#prio-${key}`).selectOption(value);
 		await settled(page);
