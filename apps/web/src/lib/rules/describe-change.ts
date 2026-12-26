@@ -263,11 +263,12 @@ function one(cmd: AnyCommand, before: Moment, after: Moment): string {
 	}
 }
 
-/** One sentence for an edit. Edits of several commands are named by their first. */
+/** One sentence for an edit. An edit of several commands is named by its last, such as moving
+ * an item to a location that is made first. */
 export function describeChange(
 	commands: readonly AnyCommand[],
 	before: Moment,
 	after: Moment
 ): string {
-	return commands.length ? `${one(commands[0], before, after)}.` : 'Saved.';
+	return commands.length ? `${one(commands.at(-1)!, before, after)}.` : 'Saved.';
 }

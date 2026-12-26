@@ -14,7 +14,7 @@
 			icon: UserPlusIcon
 		},
 		{
-			href: '/characters',
+			href: '/characters?import=1',
 			title: 'Import from Chummer',
 			text: 'Bring in .chum5 and .chum5lz files, with a report of anything the ruleset lacks.',
 			icon: UploadIcon
@@ -29,29 +29,36 @@
 </script>
 
 <section class="space-y-8 py-2 md:py-8">
-	<div class="space-y-4">
-		<p class="text-sm font-medium tracking-wide text-secondary uppercase">Shadowrun 5e</p>
-		<h1 class="text-4xl font-bold tracking-tight md:text-5xl">
-			<span class="brand-gradient bg-clip-text text-transparent">Chummer Web</span>
-		</h1>
-		<p class="max-w-2xl text-lg text-muted-foreground">
-			A self-hosted character manager that reads Chummer5a data files and imports .chum5 characters.
-			Build at the table on your phone, track karma and nuyen in career mode, and share read-only
-			sheets.
-		</p>
-		<div class="flex flex-wrap gap-2">
-			{#if data.user}
-				<Button href="/characters" size="lg">Your characters</Button>
-				<Button href="/characters/new" size="lg" variant="outline">New character</Button>
-			{:else}
-				<Button href="/login" size="lg">Log in</Button>
-				<Button href="/signup" size="lg" variant="outline">Sign up</Button>
+	{#if data.user}
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<h1 class="text-2xl font-semibold">
+				{data.recent.length ? 'Pick up where you left off' : 'Welcome to Chummer Web'}
+			</h1>
+			{#if data.recent.length}
+				<a href="/characters" class="text-sm text-primary underline underline-offset-2">
+					All characters
+				</a>
 			{/if}
 		</div>
-	</div>
+	{:else}
+		<div class="space-y-4">
+			<p class="text-sm font-medium tracking-wide text-secondary uppercase">Shadowrun 5e</p>
+			<h1 class="text-4xl font-bold tracking-tight md:text-5xl">
+				<span class="brand-gradient bg-clip-text text-transparent">Chummer Web</span>
+			</h1>
+			<p class="max-w-2xl text-lg text-muted-foreground">
+				A self-hosted character manager that reads Chummer5a data files and imports .chum5
+				characters. Build at the table on your phone, track karma and nuyen in career mode, and
+				share read-only sheets.
+			</p>
+			<div class="flex flex-wrap gap-2">
+				<Button href="/login" size="lg">Log in</Button>
+				<Button href="/signup" size="lg" variant="outline">Sign up</Button>
+			</div>
+		</div>
+	{/if}
 	{#if data.recent.length}
-		<div class="space-y-3" data-testid="recent">
-			<h2 class="font-semibold">Pick up where you left off</h2>
+		<div data-testid="recent">
 			<ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
 				{#each data.recent as c (c.id)}
 					<li>

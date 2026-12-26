@@ -32,17 +32,18 @@
 	const career = $derived(editor.career);
 	const costs = $derived(career?.costs);
 	const awakened = $derived(doc.magEnabled || doc.resEnabled);
+	const MORE = ['Profile', 'Effects', 'Calendar'];
 	const tabs = $derived([
 		'Advance',
 		'Log',
 		...(awakened ? ['Magic'] : []),
 		'Gear',
-		'Buy',
 		'Contacts',
-		'Profile',
-		'Effects',
-		'Calendar'
+		...MORE
 	]);
+	// The pages opened now and then share one tab.
+	const mainTabs = $derived([...tabs.filter((t) => !MORE.includes(t)), 'More']);
+	let lastMore = $state('Profile');
 	const label = (t: string) => (t === 'Log' ? 'Karma and nuyen' : t);
 	// Links open a tab by name; `karma` and `nuyen` open that log.
 	const wantsLog = (t: string | null) => t === 'karma' || t === 'nuyen';
@@ -53,6 +54,7 @@
 	$effect(() => {
 		if (tab === shownTab) return;
 		shownTab = tab;
+		if (MORE.includes(tab)) lastMore = tab;
 		untrack(() => {
 			editor.notice = null;
 			onTabChange(tab, panel);
@@ -80,15 +82,6 @@
 		buyOpen = true;
 	}
 	let buyOpen = $state(false);
-	const BUY: { kind: ListKind; label: string }[] = [
-		{ kind: 'weapon', label: 'Weapon' },
-		{ kind: 'armor', label: 'Armor' },
-		{ kind: 'gear', label: 'Gear' },
-		{ kind: 'cyberware', label: 'Cyberware' },
-		{ kind: 'bioware', label: 'Bioware' },
-		{ kind: 'vehicle', label: 'Vehicle' },
-		{ kind: 'lifestyle', label: 'Lifestyle' }
-	];
 
 	let initiation = $state({ group: false, ordeal: false, schooling: false });
 	const technomancer = $derived(doc.resEnabled && !doc.magEnabled);
@@ -128,8 +121,10 @@
 				</div>
 			{/if}
 			<TabList
-				tabs={tabs.map((t) => ({ id: t, label: label(t) }))}
-				bind:value={tab}
+				tabs={mainTabs.map((t) => ({ id: t, label: label(t) }))}
+				bind:value={
+					() => (MORE.includes(tab) ? 'More' : tab), (t) => (tab = t === 'More' ? lastMore : t)
+				}
 				label="Career"
 				class="xl:min-w-0 xl:flex-1"
 			/>
@@ -153,6 +148,11 @@
 			: 'xl:grid xl:grid-cols-[minmax(0,1fr)_18rem] xl:items-start xl:gap-x-8'}
 	>
 		<div role="tabpanel" aria-label={label(tab)} bind:this={panel} class="min-w-0 scroll-mt-40">
+			{#if MORE.includes(tab)}
+				<div class="mb-4">
+					<TabList tabs={MORE.map((t) => ({ id: t, label: t }))} bind:value={tab} label="More" />
+				</div>
+			{/if}
 			{#if tab === 'Advance' && costs}
 				<AdvanceSection {editor} onlog={() => void openLog('karma')} />
 			{:else if tab === 'Magic' && costs}
@@ -224,52 +224,6 @@
 					{#if doc.magician || doc.technomancer}<SpiritsSection {editor} />{/if}
 					{#if doc.magEnabled}<FociSection {editor} />{/if}
 				</div>
-			{:else if tab === 'Buy'}
-				<div class="grid grid-cols-2 gap-2 md:grid-cols-4">
-					{#each BUY as b (b.kind)}
-						<Button variant="outline" type="button" onclick={() => startBuying(b.kind)}>
-							Buy {b.label.toLowerCase()}
-						</Button>
-					{/each}
-				</div>
-				{#if sheet.lifestyles.length}
-					<section class="mt-6 space-y-2">
-						<h3 class="font-semibold">Lifestyles</h3>
-						<ul class="divide-y text-sm" data-testid="career-lifestyles">
-							{#each sheet.lifestyles as l (l.id)}
-								<li class="flex items-center justify-between gap-2 py-1.5">
-									<span class="min-w-0 flex-1">
-										{l.name}
-										<span class="text-xs text-muted-foreground">
-											{l.months}
-											{l.months === 1 ? 'month' : 'months'}, {nuyen(l.cost)} a month
-										</span>
-									</span>
-									<Button
-										size="sm"
-										variant="outline"
-										type="button"
-										aria-label="Pay a month of {l.name}"
-										disabled={l.cost > (career?.balances.nuyen ?? 0) || editor.busy}
-										onclick={() => void editor.send([{ type: 'payLifestyle', id: l.id }])}
-									>
-										+1 month
-									</Button>
-								</li>
-							{/each}
-						</ul>
-					</section>
-				{/if}
-				<p class="mt-6 text-sm text-muted-foreground">
-					To sell something, or to buy an accessory or mod for it, open it on the
-					<button
-						type="button"
-						class="text-primary underline underline-offset-2"
-						onclick={() => (tab = 'Gear')}
-					>
-						Gear tab
-					</button>.
-				</p>
 			{:else if tab === 'Gear'}
 				<GearTab {editor} onbuy={startBuying} />
 			{:else if tab === 'Contacts'}

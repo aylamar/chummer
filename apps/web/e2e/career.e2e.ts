@@ -3,7 +3,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { ADMIN, CHARACTERS_DIR, login } from './helpers.ts';
+import { ADMIN, CHARACTERS_DIR, login, importFiles } from './helpers.ts';
 
 test.skip(!existsSync(CHARACTERS_DIR), 'Run pnpm fixtures to get the sample characters');
 test.skip(({ isMobile }) => !isMobile, 'Career mode is tested on the phone');
@@ -11,10 +11,7 @@ test.skip(({ isMobile }) => !isMobile, 'Career mode is tested on the phone');
 test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	await login(page, ADMIN.username, ADMIN.password);
 	await page.goto('/characters');
-	await page
-		.getByLabel('.chum5 or .chum5lz files')
-		.setInputFiles(join(CHARACTERS_DIR, 'Glessner.chum5'));
-	await page.getByRole('button', { name: 'Import' }).click();
+	await importFiles(page, join(CHARACTERS_DIR, 'Glessner.chum5'));
 	const results = page.getByTestId('import-results');
 	await expect(results).toContainText('from Glessner.chum5', { timeout: 60_000 });
 	await results.getByRole('link').first().click();
@@ -120,7 +117,7 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 		.check();
 	await page.getByRole('button', { name: 'Undo Add negative quality Bad Luck' }).click();
 
-	await page.getByRole('tab', { name: 'Buy' }).click();
+	await page.getByRole('tab', { name: 'Gear' }).click();
 	await page.getByRole('button', { name: 'Buy armor' }).click();
 	const dialog = page.getByRole('dialog');
 	await dialog.getByRole('textbox').fill('Armor Vest');
@@ -149,7 +146,7 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	await expect(nuyen).toHaveText('8,105¥');
 
 	// Another month of a lifestyle is paid from the Buy tab.
-	await page.getByRole('tab', { name: 'Buy' }).click();
+	await page.getByRole('tab', { name: 'Gear' }).click();
 	const lifestyles = page.getByTestId('career-lifestyles');
 	const first = lifestyles.getByRole('button', { name: /^Pay a month of / }).first();
 	const row = lifestyles.locator('li').first();
@@ -210,10 +207,7 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 test('manage gear, contacts, reputation and notes in play', async ({ page }) => {
 	await login(page, ADMIN.username, ADMIN.password);
 	await page.goto('/characters');
-	await page
-		.getByLabel('.chum5 or .chum5lz files')
-		.setInputFiles(join(CHARACTERS_DIR, 'Glessner.chum5'));
-	await page.getByRole('button', { name: 'Import' }).click();
+	await importFiles(page, join(CHARACTERS_DIR, 'Glessner.chum5'));
 	const results = page.getByTestId('import-results');
 	await expect(results).toContainText('from Glessner.chum5', { timeout: 60_000 });
 	await results.getByRole('link').first().click();
@@ -221,7 +215,7 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	await expect(page).toHaveURL(/\/career(\?|$)/);
 
 	// Buy a pistol and a box of rounds, then load and fire it.
-	await page.getByRole('tab', { name: 'Buy' }).click();
+	await page.getByRole('tab', { name: 'Gear' }).click();
 	const dialog = page.getByRole('dialog');
 	await page.getByRole('button', { name: 'Buy weapon' }).click();
 	await dialog.getByRole('textbox').fill('Ares Predator V');
@@ -258,7 +252,7 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	await expect(pistolAmmo.getByTestId('rounds')).toHaveText('14/15');
 
 	// Matrix: buy a commlink, make it the active device, and mark matrix damage.
-	await page.getByRole('tab', { name: 'Buy' }).click();
+	await page.getByRole('tab', { name: 'Gear' }).click();
 	await page.getByRole('button', { name: 'Buy gear' }).click();
 	await dialog.getByRole('textbox').fill('Meta Link');
 	await dialog
@@ -283,7 +277,7 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	await expect(metaLink.getByTestId('matrix-cm')).toHaveText('1/9');
 
 	// Vehicles: buy a drone and mark damage on it.
-	await page.getByRole('tab', { name: 'Buy' }).click();
+	await page.getByRole('tab', { name: 'Gear' }).click();
 	await page.getByRole('button', { name: 'Buy vehicle' }).click();
 	await dialog.getByRole('textbox').fill('MCT Fly-Spy');
 	await dialog
@@ -317,6 +311,7 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	await expect(page.getByTestId('drug-Red Line')).toContainText('Tank, Crush');
 
 	// Calendar: start it, add a week and write notes.
+	await page.getByRole('tab', { name: 'More' }).click();
 	await page.getByRole('tab', { name: 'Calendar' }).click();
 	const calendar = page.getByTestId('calendar');
 	await calendar.getByLabel('Start year').fill('2080');
@@ -330,18 +325,22 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	await calendar.getByLabel('Notes for 2081, week 1').blur();
 	await noted;
 	await page.reload();
+	await page.getByRole('tab', { name: 'More' }).click();
 	await page.getByRole('tab', { name: 'Calendar' }).click();
 	await expect(calendar.getByLabel('Notes for 2081, week 1')).toHaveValue('Ran the Ares job');
 
 	// Effects: a limit modifier and a custom improvement that can be switched off.
+	await page.getByRole('tab', { name: 'More' }).click();
 	await page.getByRole('tab', { name: 'Effects' }).click();
 	const effects = page.getByTestId('effects');
 	await effects.getByLabel('Limit modifier name').fill('Formal wear');
 	await effects.getByLabel('Limit', { exact: true }).selectOption('Social');
 	await effects.getByRole('button', { name: 'Add modifier' }).click();
 	await expect(effects.getByTestId('limit-modifiers')).toContainText('Formal wear');
+	await effects.getByText('Advanced: custom improvements').click();
+	await effects.getByLabel('Search bonuses').fill('physical boxes');
+	await effects.getByRole('button', { name: /^Physical damage boxes PhysicalCM/ }).click();
 	await effects.getByLabel('Improvement name').fill('Old injury');
-	await effects.getByLabel('Improvement type').selectOption('PhysicalCM');
 	await effects.getByRole('button', { name: 'Add improvement' }).click();
 	const toggle = effects.getByRole('checkbox', { name: 'Apply Old injury' });
 	await expect(toggle).toBeChecked();
@@ -352,17 +351,17 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	await page.getByRole('tab', { name: 'Gear' }).click();
 	const inventory = page.getByTestId('inventory');
 	const armor = page.getByTestId('inventory-armor');
-	await armor.getByText('Locations (0)').click();
-	await armor.getByLabel('New armor location').fill('Safehouse');
-	await armor.getByRole('button', { name: 'Add location' }).click();
-	await expect(inventory.getByRole('button', { name: 'Remove location Safehouse' })).toBeVisible();
 	await armor
 		.getByRole('button', { name: /Armor \d/ })
 		.first()
 		.click();
 	const location = inventory.getByRole('combobox', { name: /^Location of / }).first();
-	await location.selectOption('Safehouse');
+	await location.selectOption({ label: 'New location…' });
+	await armor.getByLabel(/^New location for /).fill('Safehouse');
+	await armor.getByRole('button', { name: 'Put it there' }).click();
 	await expect(location).toHaveValue('Safehouse');
+	await armor.getByText('Locations (1)').click();
+	await expect(inventory.getByRole('button', { name: 'Remove location Safehouse' })).toBeVisible();
 	const equipped = inventory.getByRole('checkbox', { name: /^Equipped/ }).first();
 	const was = await equipped.isChecked();
 	await equipped.click();
@@ -391,6 +390,7 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	await expect(open).toHaveCount(0);
 
 	// Reputation adjustments change the totals; notes are kept.
+	await page.getByRole('tab', { name: 'More' }).click();
 	await page.getByRole('tab', { name: 'Profile' }).click();
 	const cred = page.getByTestId('rep-streetCred');
 	const before = Number(await cred.innerText());
@@ -401,6 +401,7 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	await page.getByLabel('Game notes').blur();
 	await saved;
 	await page.reload();
+	await page.getByRole('tab', { name: 'More' }).click();
 	await page.getByRole('tab', { name: 'Profile' }).click();
 	await expect(page.getByLabel('Game notes')).toHaveValue('Owes Sly a favour');
 });

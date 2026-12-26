@@ -4,17 +4,14 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { ADMIN, CHARACTERS_DIR, login } from './helpers.ts';
+import { ADMIN, CHARACTERS_DIR, login, importFiles } from './helpers.ts';
 
 test.skip(!existsSync(CHARACTERS_DIR), 'Run pnpm fixtures to get the sample characters');
 
 test('see what an item does and describe it for everyone', async ({ page, browser }, info) => {
 	await login(page, ADMIN.username, ADMIN.password);
 	await page.goto('/characters');
-	await page
-		.getByLabel('.chum5 or .chum5lz files')
-		.setInputFiles(join(CHARACTERS_DIR, 'Gentle Earthquake.chum5'));
-	await page.getByRole('button', { name: 'Import' }).click();
+	await importFiles(page, join(CHARACTERS_DIR, 'Gentle Earthquake.chum5'));
 	const results = page.getByTestId('import-results');
 	await expect(results).toContainText('from Gentle Earthquake.chum5', { timeout: 60_000 });
 	await results.getByRole('link').first().click();

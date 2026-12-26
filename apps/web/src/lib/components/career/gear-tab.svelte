@@ -9,6 +9,7 @@
 	import { matches } from '../search.ts';
 	import { inventoryGroups } from './inventory.ts';
 	import InventorySection from './inventory-section.svelte';
+	import LifestylesSection from './lifestyles-section.svelte';
 	import MatrixSection from './matrix-section.svelte';
 
 	let {
@@ -29,7 +30,7 @@
 		...[
 			{ id: 'matrix', label: 'Matrix devices', count: sheet.matrixDevices.length },
 			{ id: 'drugs', label: 'Drugs', count: sheet.drugs.length },
-			{ id: 'lifestyles', label: 'Lifestyle points', count: sheet.lifestyles.length }
+			{ id: 'lifestyles', label: 'Lifestyles', count: sheet.lifestyles.length }
 		].filter((c) => c.count)
 	]);
 	// Selling the last item of a section takes its chip away: fall back to everything.
@@ -66,5 +67,8 @@
 		<MatrixSection {editor} {devices} />
 	{/if}
 	{#if show('drugs')}<DrugsSection {editor} />{/if}
-	{#if show('lifestyles')}<LifestylePoints {editor} />{/if}
+	{#if show('lifestyles')}
+		<LifestylesSection {editor} onbuy={() => onbuy('lifestyle')} />
+		<LifestylePoints {editor} />
+	{/if}
 </div>
