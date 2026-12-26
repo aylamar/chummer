@@ -64,6 +64,7 @@ test('find, filter and buy on a character with 46 pieces of gear', async ({ page
 		.getByRole('button', { name: /^Ballistic Mask/ })
 		.first()
 		.click();
+	await shop.getByRole('button', { name: 'Buy Ballistic Mask' }).click();
 	await expect(page.getByRole('status')).toHaveText('Bought Ballistic Mask.');
 	await expect(page.getByRole('button', { name: 'Armor 4' })).toBeVisible();
 

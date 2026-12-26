@@ -29,6 +29,8 @@ import {
 	hardProblems,
 	newCharacter,
 	parseCharacter,
+	purchase,
+	purchaseChoices,
 	type BuildCheck,
 	type Character,
 	type Command,
@@ -97,6 +99,50 @@ async function checkLinks(db: AppDb, viewer: Viewer, self: string, commands: unk
 		if (typeof link !== 'string' || link === '') continue;
 		if (link === self || !(await getCharacter(db, viewer, link)))
 			throw new EditError('Link to one of your other characters.', 400);
+	}
+}
+
+/** What buying an item comes to, and what there is to choose about it. */
+export interface PurchaseQuote {
+	cost: number;
+	/** Essence the ware takes, at its grade. */
+	essence?: number;
+	/** The ratings it comes in, when there is a choice. */
+	rating?: { min: number; max: number };
+	/** Gear: how many come in a box. */
+	box?: number;
+}
+
+/** Price an item for a character before it is bought, with the same rules that charge for it. */
+export async function quotePurchase(
+	db: AppDb,
+	storage: PackStorage,
+	viewer: Viewer,
+	id: string,
+	buy: Parameters<typeof purchase>[1]
+): Promise<PurchaseQuote> {
+	const row = await getCharacter(db, viewer, id);
+	if (!row) throw new EditError('Character not found.', 404);
+	const rules = await rulesFor(db, storage, row);
+	const doc = parseCharacter(row.doc);
+	const ctx = { rules, newId: randomUUID };
+	try {
+		const { next, cost, id: itemId } = purchase(doc, buy, ctx);
+		const quote: PurchaseQuote = { cost, ...purchaseChoices(doc, buy.item, ctx) };
+		if (buy.item.kind === 'cyberware' || buy.item.kind === 'bioware') {
+			const improvements = await improvementsFor(db, row.id, next, rules);
+			const find = (list: Sheet['cyberware']): Sheet['cyberware'][number] | undefined => {
+				for (const w of list) {
+					const hit = w.id === itemId ? w : find(w.children);
+					if (hit) return hit;
+				}
+			};
+			quote.essence = find(buildSheet(next, { rules, improvements }).cyberware)?.essence;
+		}
+		return quote;
+	} catch (e) {
+		if (e instanceof CommandError) throw new EditError(e.message, 400);
+		throw e;
 	}
 }
 

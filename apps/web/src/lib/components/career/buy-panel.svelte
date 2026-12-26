@@ -1,0 +1,266 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!--
+	The last step of a purchase: rating, quantity, grade and what the item's bonus asks for, with the
+	price for exactly that. The server prices it with the rules that charge for it. Port of the
+	purchase forms' Free, Black Market Discount and Markup options.
+-->
+<script lang="ts">
+	import type { CareerCommand, ListKind } from '@chummer/engine';
+	import { Button, Input } from '#lib/components/ui/index.ts';
+	import type { Editor, PickedRecord } from '../build/editor.svelte.ts';
+	import Stepper from '../build/stepper.svelte';
+
+	type Buy = Extract<CareerCommand, { type: 'buy' }>;
+	interface Quote {
+		cost: number;
+		essence?: number;
+		rating?: { min: number; max: number };
+		box?: number;
+	}
+	let {
+		editor,
+		record,
+		kind,
+		parentId = undefined,
+		onback,
+		onbuy
+	}: {
+		editor: Editor;
+		record: PickedRecord;
+		kind: ListKind;
+		/** The item it is fitted to. */
+		parentId?: string;
+		onback: () => void;
+		onbuy: (command: Buy) => Promise<boolean>;
+	} = $props();
+
+	const prompt = $derived(
+		record.prompt?.kind === 'choice' && record.prompt.options.length < 2 ? undefined : record.prompt
+	);
+	const grades = $derived(
+		(kind === 'cyberware' || kind === 'bioware') && !parentId ? editor.wareGrades[kind] : []
+	);
+	let answer = $derived(prompt?.kind === 'choice' ? (prompt.options[0] ?? '') : '');
+	let rating = $state<number>();
+	let qty = $state<number | null>();
+	let grade = $derived(grades.includes('Standard') ? 'Standard' : (grades[0] ?? 'Standard'));
+	let free = $state(false);
+	let discounted = $state(false);
+	let markup = $state<number | null>(0);
+
+	const command = (extra: string): Buy => ({
+		type: 'buy',
+		item: {
+			type: 'addItem',
+			kind,
+			name: record.name,
+			sourceId: record.id,
+			...(extra ? { extra } : {}),
+			...(rating === undefined ? {} : { rating }),
+			...(qty ? { qty } : {}),
+			...(grades.length ? { grade } : {}),
+			...(parentId ? { parentId } : {}),
+			...(discounted ? { discounted: true } : {})
+		},
+		...(free ? { free: true } : {}),
+		...(markup ? { markup } : {})
+	});
+
+	let quote = $state.raw<Quote | null>(null);
+	let problem = $state('');
+	let pricing = $state(true);
+	let asked = 0;
+	$effect(() => {
+		// A text the buyer still has to type does not change the price.
+		const body = JSON.stringify(command(answer.trim() || (prompt ? '?' : '')));
+		const mine = ++asked;
+		pricing = true;
+		const ask = async () => {
+			const res = await fetch(`/api/characters/${editor.id}/quote`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body
+			}).catch(() => null);
+			const answered = res
+				? ((await res.json().catch(() => ({}))) as Quote & { message?: string })
+				: null;
+			if (mine !== asked) return;
+			pricing = false;
+			if (res?.ok && answered) {
+				quote = answered;
+				problem = '';
+			} else problem = answered?.message ?? 'The price could not be worked out. Try again.';
+		};
+		const timer = setTimeout(() => void ask(), 120);
+		return () => clearTimeout(timer);
+	});
+
+	const nuyen = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}¥`;
+	const have = $derived(editor.career?.balances.nuyen ?? 0);
+	const short = $derived(quote ? quote.cost - have : 0);
+	const ready = $derived(
+		!!quote && !pricing && !problem && short <= 0 && (!prompt || !!answer.trim()) && !editor.busy
+	);
+	let failed = $state(false);
+	async function submit() {
+		if (!ready) return;
+		failed = !(await onbuy(command(answer.trim())));
+	}
+	const ratings = $derived(
+		quote?.rating
+			? Array.from(
+					{ length: quote.rating.max - quote.rating.min + 1 },
+					(_, i) => quote!.rating!.min + i
+				)
+			: []
+	);
+	const shownRating = $derived(rating ?? quote?.rating?.min ?? 1);
+	const box = $derived(quote?.box ?? 1);
+</script>
+
+<form
+	class="space-y-5"
+	data-testid="buy-panel"
+	onsubmit={(e) => {
+		e.preventDefault();
+		void submit();
+	}}
+>
+	<div>
+		<button type="button" class="text-sm text-muted-foreground hover:underline" onclick={onback}>
+			← Back to the list
+		</button>
+		<h3 class="mt-2 text-lg font-semibold">{record.name}</h3>
+		<p class="text-sm text-muted-foreground">
+			{[record.category, record.stats, record.avail && `Avail ${record.avail}`]
+				.filter(Boolean)
+				.join(' · ')}
+		</p>
+		{#if record.effects}<p class="mt-2 text-sm">{record.effects}</p>{/if}
+		{#if record.description}
+			<p class="mt-2 text-sm whitespace-pre-line">{record.description}</p>
+		{/if}
+	</div>
+
+	{#if prompt}
+		<label class="block space-y-1 text-sm">
+			<span class="font-medium">{prompt.label}</span>
+			{#if prompt.kind === 'choice'}
+				<select bind:value={answer} class="h-10 w-full rounded-md border bg-background px-2">
+					{#each prompt.options as o (o)}<option value={o}>{o}</option>{/each}
+				</select>
+			{:else}
+				<Input bind:value={answer} maxlength={200} list="buy-suggestions" required />
+				<datalist id="buy-suggestions">
+					{#each prompt.suggestions as o (o)}<option value={o}></option>{/each}
+				</datalist>
+			{/if}
+		</label>
+	{/if}
+
+	{#if ratings.length > 8}
+		<div class="flex items-center justify-between gap-2 text-sm">
+			<span class="font-medium">Rating</span>
+			<Stepper
+				label="Rating"
+				value={shownRating}
+				min={quote?.rating?.min}
+				max={quote?.rating?.max}
+				onchange={(v: number) => (rating = v)}
+			/>
+		</div>
+	{:else if ratings.length}
+		<fieldset class="space-y-1.5 text-sm">
+			<legend class="font-medium">Rating</legend>
+			<div class="flex flex-wrap gap-1.5">
+				{#each ratings as r (r)}
+					<label
+						class="grid size-10 cursor-pointer place-items-center rounded-md border font-semibold tabular-nums focus-within:ring-2 focus-within:ring-ring has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground"
+					>
+						<input
+							type="radio"
+							class="sr-only"
+							name="rating"
+							value={r}
+							checked={r === shownRating}
+							onchange={() => (rating = r)}
+						/>
+						{r}
+					</label>
+				{/each}
+			</div>
+		</fieldset>
+	{/if}
+
+	{#if quote?.box}
+		<label class="flex items-center justify-between gap-2 text-sm">
+			<span>
+				<span class="font-medium">Quantity</span>
+				{#if box > 1}
+					<span class="block text-xs text-muted-foreground">Sold in boxes of {box}</span>
+				{/if}
+			</span>
+			<Input
+				type="number"
+				inputmode="numeric"
+				class="w-24 text-right"
+				min={box}
+				max={10_000}
+				step={box}
+				required
+				bind:value={() => (qty === undefined ? box : qty), (v) => (qty = v)}
+			/>
+		</label>
+	{/if}
+
+	{#if grades.length > 1}
+		<label class="flex items-center justify-between gap-2 text-sm">
+			<span class="font-medium">Grade</span>
+			<select class="h-10 rounded-md border bg-background px-2 pr-8" bind:value={grade}>
+				{#each grades as g (g)}<option value={g}>{g}</option>{/each}
+			</select>
+		</label>
+	{/if}
+
+	{#if editor.sheet.purchase.blackMarketDiscount}
+		<label class="flex items-center gap-2 text-sm">
+			<input type="checkbox" bind:checked={discounted} /> Black market discount (10%)
+		</label>
+	{/if}
+	<details class="text-sm" open={free || !!markup}>
+		<summary class="cursor-pointer text-muted-foreground">Change the price</summary>
+		<div class="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2" data-testid="purchase-options">
+			<label class="flex items-center gap-2">
+				<input type="checkbox" bind:checked={free} /> Free
+			</label>
+			<label class="flex items-center gap-2">
+				Markup %
+				<Input type="number" min={-99} max={9999} step={1} class="h-9 w-24" bind:value={markup} />
+			</label>
+		</div>
+	</details>
+
+	<div class="space-y-3 border-t pt-4">
+		<dl class="grid grid-cols-2 gap-y-1 text-sm" aria-live="polite">
+			<dt class="text-lg font-semibold">Total</dt>
+			<dd
+				class={['text-right text-lg font-semibold tabular-nums', pricing && 'opacity-60']}
+				data-testid="buy-total"
+			>
+				{quote ? nuyen(quote.cost) : '…'}
+			</dd>
+			{#if quote?.essence}
+				<dt class="text-muted-foreground">Essence</dt>
+				<dd class="text-right tabular-nums">{Number(quote.essence.toFixed(2))}</dd>
+			{/if}
+			<dt class="text-muted-foreground">Nuyen after</dt>
+			<dd class="text-right tabular-nums">{quote ? nuyen(have - quote.cost) : '…'}</dd>
+		</dl>
+		{#if problem || failed}
+			<p class="text-sm text-destructive" role="alert">{problem || editor.error}</p>
+		{:else if short > 0}
+			<p class="text-sm text-destructive">You need {nuyen(short)} more.</p>
+		{/if}
+		<Button type="submit" class="w-full" disabled={!ready}>Buy {record.name}</Button>
+	</div>
+</form>
