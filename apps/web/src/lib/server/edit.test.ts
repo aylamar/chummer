@@ -118,6 +118,24 @@ describe('creating and editing characters', () => {
 		expect((await getCharacter(t.db, alice, id))!.name).toBe('Serpent');
 	});
 
+	it('takes back the latest change once, and not after another one', async () => {
+		const id = await createCharacter(t.db, alice, { name: 'x', rulesetId, buildMethod: 'Karma' });
+		const edit = (version: number, opts: { value?: string; undo?: boolean }) =>
+			editCharacter(t.db, storage, alice, id, {
+				version,
+				commands: opts.value ? [{ type: 'setIdentity', field: 'name', value: opts.value }] : [],
+				undo: opts.undo
+			});
+		await fails(edit(1, { undo: true }), 400);
+		await edit(1, { value: 'Razor' });
+		await edit(2, { value: 'Blade' });
+		await fails(edit(2, { undo: true }), 409);
+		const back = await edit(3, { undo: true });
+		expect(back).toMatchObject({ version: 4, doc: { identity: { name: 'Razor' } } });
+		expect((await getCharacter(t.db, alice, id))!.name).toBe('Razor');
+		await fails(edit(4, { undo: true }), 400);
+	});
+
 	it('creates, edits with commands and locks against stale versions', async () => {
 		await fails(
 			createCharacter(t.db, alice, { name: 'x', rulesetId: 'nope', buildMethod: 'Karma' }),

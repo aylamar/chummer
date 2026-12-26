@@ -14,6 +14,8 @@
 	import HouseRulesSection from './house-rules-section.svelte';
 	import ContactsSection from './contacts-section.svelte';
 	import { Editor, type EditorState, type PickedRecord } from './editor.svelte.ts';
+	import EditorHeader from './editor-header.svelte';
+	import ChangeNotice from './change-notice.svelte';
 	import ItemListSection from './item-list-section.svelte';
 	import LifeModulesSection from './life-modules-section.svelte';
 	import MentorSection from './mentor-section.svelte';
@@ -66,7 +68,10 @@
 	$effect(() => {
 		if (tab === shownTab) return;
 		shownTab = tab;
-		untrack(() => onTabChange(tab, panel));
+		untrack(() => {
+			editor.notice = null;
+			onTabChange(tab, panel);
+		});
 	});
 	let grade = $state('Standard');
 	let pickTradition = $state(false);
@@ -118,6 +123,7 @@
 </script>
 
 <div class="flex flex-col gap-4" aria-busy={editor.busy}>
+	<EditorHeader {editor} fallback="New runner" />
 	<!-- The points and, from tablets up, the tabs and errors stay in view on long pages. A phone
 		has no room for all of them, so there `contents` leaves only the points bar sticky. -->
 	<div
@@ -540,3 +546,5 @@
 		/>
 	</div>
 </div>
+
+<ChangeNotice {editor} />

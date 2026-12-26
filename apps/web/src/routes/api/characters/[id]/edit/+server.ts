@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Save edit commands. Body: { version, commands, finish? }, where finish is
-// { roll, lifestyleId?, ignoreProblems? }. Answers with the new version, the
+// Save edit commands. Body: { version, commands, finish?, undo? }, where finish is
+// { roll, lifestyleId?, ignoreProblems? } and undo takes back the latest edit. Answers with the new version, the
 // sheet and the build check, or { message, problems } with 400, 404, 409 or 422.
 import { error, json } from '@sveltejs/kit';
 import { STORAGE_QUOTA_MB } from '$app/env/private';
@@ -11,7 +11,7 @@ import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ params, locals, request }) => {
 	if (!locals.user) error(401, 'Sign in first');
-	let body: { version?: unknown; commands?: unknown; finish?: unknown };
+	let body: { version?: unknown; commands?: unknown; finish?: unknown; undo?: unknown };
 	try {
 		body = (await request.json()) as typeof body;
 	} catch {
@@ -22,7 +22,8 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 			version: Number(body.version),
 			quota: STORAGE_QUOTA_MB * 1024 * 1024,
 			commands: (body.commands ?? []) as never,
-			finish: finishOptions(body.finish)
+			finish: finishOptions(body.finish),
+			undo: body.undo === true
 		});
 		return json({
 			version: r.version,
