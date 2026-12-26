@@ -19,10 +19,11 @@ export interface PickedRecord {
 	category: string;
 	source: string;
 	page: string;
-	cost?: string;
+	/** In nuyen, over its ratings. */
+	price?: string;
+	points?: string;
 	karma?: string;
 	avail?: string;
-	rating?: string;
 	/** The numbers to compare by, e.g. a weapon's damage and accuracy. */
 	stats?: string;
 	/** What the item does, from its bonuses. */

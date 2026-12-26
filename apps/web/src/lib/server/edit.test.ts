@@ -7,8 +7,8 @@ import { parseCharacter, type Command } from '@chummer/engine';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as schema from './db/schema.ts';
 import { createTestDb, type TestDb } from './db/test-db.ts';
-import { createCharacter, editCharacter, EditError, loadForEdit } from './edit.ts';
-import { listRecords } from './records.ts';
+import { createCharacter, editCharacter, EditError, loadForEdit, quotePurchase } from './edit.ts';
+import { listRecordPage, listRecords } from './records.ts';
 import { importPackUpload } from './rules/packs.ts';
 import { createRuleset } from './rules/rulesets.ts';
 import { PackStorage } from './rules/storage.ts';
@@ -26,6 +26,8 @@ const tinyBase = {
 		'<chummer><qualities><quality><id>11111111-1111-1111-1111-111111111111</id><name>Lucky</name><bonus><memory>2</memory></bonus><karma>12</karma><category>Positive</category><source>SR5</source></quality><quality><id>11111111-1111-1111-1111-111111111112</id><name>Hidden</name><hide /></quality><quality><id>11111111-1111-1111-1111-111111111113</id><name>Fortunate</name><karma>5</karma><category>Positive</category><source>SR5</source><required><oneof><quality>Lucky</quality></oneof></required></quality></qualities></chummer>',
 	'data/weapons.xml':
 		'<chummer><weapons><weapon><id>55555555-5555-5555-5555-555555555555</id><name>Ares Predator V</name><category>Heavy Pistols</category><damage>8P</damage><ap>-1</ap><accuracy>5 (7)</accuracy><mode>SA</mode><ammo>15(c)</ammo><cost>725</cost><source>SR5</source></weapon><weapon><id>55555555-5555-5555-5555-555555555556</id><name>Stick</name><category>Clubs</category><damage>({STR}+1)P</damage><ap>-</ap><ammo>0</ammo><source>SR5</source></weapon></weapons></chummer>',
+	'data/gear.xml':
+		'<chummer><gears><gear><id>66666666-6666-6666-6666-666666666661</id><name>Medkit</name><category>Biotech</category><rating>6</rating><avail>Rating</avail><cost>Rating * 250</cost><source>SR5</source></gear><gear><id>66666666-6666-6666-6666-666666666662</id><name>Critter Medkit</name><category>Critter Gear</category><rating>6</rating><cost>Rating * 250</cost><source>SR5</source></gear><gear><id>66666666-6666-6666-6666-666666666663</id><name>[Model] Autosoft</name><category>Autosofts</category><cost>500</cost><source>SR5</source></gear></gears></chummer>',
 	'data/skills.xml':
 		'<chummer><skills><skill><id>33333333-3333-3333-3333-333333333333</id><name>Pistols</name><attribute>AGI</attribute><category>Combat Active</category><default>True</default></skill></skills></chummer>',
 	'data/lifestyles.xml':
@@ -289,6 +291,32 @@ describe('creating and editing characters', () => {
 		expect(done.doc.created).toBe(true);
 		// Overspent karma does not carry over as a debt.
 		expect(done.career?.balances.karma).toBe(0);
+	});
+
+	it('prices an item before it is bought, without saving it', async () => {
+		const id = await createCharacter(t.db, alice, { name: 'Q', rulesetId, buildMethod: 'Karma' });
+		const item = { type: 'addItem', kind: 'gear', name: 'Medkit', rating: 3, qty: 2 } as const;
+		expect(await quotePurchase(t.db, storage, alice, id, { item })).toEqual({
+			cost: 1500,
+			rating: { min: 1, max: 6 },
+			box: 1
+		});
+		expect((await quotePurchase(t.db, storage, alice, id, { item, free: true })).cost).toBe(0);
+		await fails(quotePurchase(t.db, storage, alice, id, { item: { ...item, rating: 7 } }), 400);
+		await fails(quotePurchase(t.db, storage, bob, id, { item }), 404);
+		const doc = parseCharacter((await getCharacter(t.db, alice, id))!.doc);
+		expect(doc.gear).toEqual([]);
+	});
+
+	it('puts the best match first and says how many there are', async () => {
+		const id = await createCharacter(t.db, alice, { name: 'R', rulesetId, buildMethod: 'Karma' });
+		const rules = await rulesFor(t.db, storage, (await getCharacter(t.db, alice, id))!);
+		const names = (q: string) => listRecords(rules, 'gear', { q }).map((r) => r.name);
+		expect(names('medkit')).toEqual(['Medkit', 'Critter Medkit']);
+		expect(names('')).toEqual(['Critter Medkit', 'Medkit', '[Model] Autosoft']);
+		const page = listRecordPage(rules, 'gear', { limit: 1, category: 'Biotech' });
+		expect(page).toMatchObject({ total: 1, categories: ['Autosofts', 'Biotech', 'Critter Gear'] });
+		expect(page.records[0]).toMatchObject({ price: '250 to 1,500¥', avail: '1 to 6' });
 	});
 
 	it('lists records for pickers, hiding hidden ones', async () => {

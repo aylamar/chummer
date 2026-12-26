@@ -379,6 +379,31 @@ function careerQualityKarma(
 	return textOf(node, 'doublecareer') === 'False' ? karma : karma * 2;
 }
 
+/**
+ * The character with an item bought, what that costs with the markup, and the item's id. Nothing
+ * is paid here, so it also prices an item before it is bought. A free item costs nothing.
+ */
+export function purchase(
+	doc: Character,
+	buy: Pick<Extract<CareerCommand, { type: 'buy' }>, 'item' | 'free' | 'markup'>,
+	ctx: CareerContext
+): { next: Character; cost: number; id: string } {
+	const { rules } = ctx;
+	const worth = (d: Character) =>
+		nuyenOfItems(d, rules, { improvements: collectImprovements(d, rules).improvements });
+	const ids: string[] = [];
+	const next = applyCommand(
+		doc,
+		{ ...buy.item, type: 'addItem' },
+		{ ...ctx, newId: () => (ids[ids.length] = ctx.newId()) }
+	);
+	const markup = buy.markup ?? 0;
+	if (typeof markup !== 'number' || !Number.isFinite(markup) || markup < -99 || markup > 9999)
+		throw new CommandError('Enter a markup from -99% to 9,999%.');
+	const cost = Math.round((worth(next) - worth(doc)) * (100 + markup)) / 100;
+	return { next, cost: buy.free ? 0 : cost, id: ids[0]! };
+}
+
 /** Apply one career-mode command. Creation-only commands are refused. */
 export function applyCareerCommand(
 	input: Character,
@@ -839,28 +864,13 @@ export function applyCareerCommand(
 			const kind = career.item.kind;
 			const undoKind = NUYEN_UNDO[kind];
 			if (!undoKind) throw new CommandError('That cannot be bought with nuyen.');
-			const before = nuyenOfItems(doc, rules, {
-				improvements: collectImprovements(doc, rules).improvements
-			});
-			const ids: string[] = [];
-			const next = applyCommand(
-				doc,
-				{ ...career.item, type: 'addItem' },
-				{ ...ctx, newId: () => (ids[ids.length] = ctx.newId()) }
-			);
-			const after = nuyenOfItems(next, rules, {
-				improvements: collectImprovements(next, rules).improvements
-			});
-			const markup = career.markup ?? 0;
-			if (typeof markup !== 'number' || !Number.isFinite(markup) || markup < -99 || markup > 9999)
-				throw new CommandError('Enter a markup from -99% to 9,999%.');
-			const cost = Math.round((after - before) * (100 + markup)) / 100;
+			const { next, cost, id } = purchase(doc, career, ctx);
 			if (career.free) return next;
 			spend(next, ctx, {
 				type: 'Nuyen',
 				cost,
 				reason: `Purchased ${career.item.name}`,
-				undo: { kind: undoKind, objectId: ids[0]! }
+				undo: { kind: undoKind, objectId: id }
 			});
 			return next;
 		}

@@ -120,6 +120,8 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 		.getByRole('button', { name: /^Armor Vest/ })
 		.first()
 		.click();
+	await dialog.getByRole('button', { name: 'Buy Armor Vest' }).click();
+	await expect(dialog).toHaveCount(0);
 	await expect(nuyen).toHaveText('8,355¥');
 	await page.getByRole('tab', { name: 'Karma and nuyen' }).click();
 	await expect(page.getByTestId('nuyen-log')).toContainText('Purchased Armor Vest');
@@ -134,6 +136,8 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 		.getByRole('button', { name: /^Fire Resistance/ })
 		.first()
 		.click();
+	await dialog.getByRole('button', { name: 'Buy Fire Resistance' }).click();
+	await expect(dialog).toHaveCount(0);
 	await expect(nuyen).toHaveText('8,105¥');
 
 	// Another month of a lifestyle is paid from the Buy tab.
@@ -164,11 +168,19 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 		.getByRole('button', { name: /^Fake SIN/ })
 		.first()
 		.click();
-	const ask = page.getByRole('dialog', { name: 'Choose for Fake SIN' });
-	await ask.getByLabel('Text').fill('Jane Roe');
-	await ask.getByRole('button', { name: 'Buy Fake SIN' }).click();
+	// Its price follows the rating.
+	await expect(dialog.getByTestId('buy-total')).toHaveText('2,500¥');
+	await dialog.getByText('2', { exact: true }).click();
+	await expect(dialog.getByTestId('buy-total')).toHaveText('5,000¥');
+	await dialog.getByLabel('Text').fill('Jane Roe');
+	await dialog.getByRole('button', { name: 'Buy Fake SIN' }).click();
 	await page.getByRole('tab', { name: 'Karma and nuyen' }).click();
 	await expect(page.getByTestId('nuyen-log')).toContainText('Purchased Fake SIN');
+	await page.getByRole('tab', { name: 'Gear' }).click();
+	await page.getByLabel('Search gear').fill('Jane Roe');
+	await expect(
+		page.getByTestId('inventory-gear').getByText('Fake SIN (Jane Roe) R2')
+	).toBeVisible();
 
 	// Spirits bind for free in play.
 	await page.getByRole('tab', { name: 'Magic' }).click();
@@ -204,12 +216,18 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 		.getByRole('button', { name: /^Ares Predator V/ })
 		.first()
 		.click();
+	await dialog.getByRole('button', { name: 'Buy Ares Predator V' }).click();
+	await expect(dialog).toHaveCount(0);
 	await page.getByRole('button', { name: 'Buy gear' }).click();
 	await dialog.getByRole('textbox').fill('Ammo: Regular Ammo');
 	await dialog
 		.getByRole('button', { name: /^Ammo: Regular Ammo/ })
 		.first()
 		.click();
+	await dialog.getByLabel(/^Quantity/).fill('20');
+	await expect(dialog.getByTestId('buy-total')).toHaveText('40¥');
+	await dialog.getByRole('button', { name: 'Buy Ammo: Regular Ammo' }).click();
+	await expect(dialog).toHaveCount(0);
 	await page.getByRole('tab', { name: 'Gear' }).click();
 	await page
 		.getByTestId('inventory-weapon')
@@ -220,11 +238,11 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	});
 	await pistolAmmo
 		.getByRole('combobox', { name: 'Ammunition for Ares Predator V' })
-		.selectOption({ label: 'Ammo: Regular Ammo (10)' });
+		.selectOption({ label: 'Ammo: Regular Ammo (20)' });
 	await pistolAmmo.getByRole('button', { name: 'Reload Ares Predator V' }).click();
-	await expect(pistolAmmo.getByTestId('rounds')).toHaveText('10/15');
+	await expect(pistolAmmo.getByTestId('rounds')).toHaveText('15/15');
 	await pistolAmmo.getByRole('button', { name: 'Fire single (1) with Ares Predator V' }).click();
-	await expect(pistolAmmo.getByTestId('rounds')).toHaveText('9/15');
+	await expect(pistolAmmo.getByTestId('rounds')).toHaveText('14/15');
 
 	// Matrix: buy a commlink, make it the active device, and mark matrix damage.
 	await page.getByRole('tab', { name: 'Buy' }).click();
@@ -234,6 +252,8 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 		.getByRole('button', { name: /^Meta Link/ })
 		.first()
 		.click();
+	await dialog.getByRole('button', { name: 'Buy Meta Link' }).click();
+	await expect(dialog).toHaveCount(0);
 	// Until it is saved, the last device is the one he already had.
 	await expect(page.getByText('Bought Meta Link.')).toBeVisible();
 	await page.getByRole('tab', { name: 'Gear' }).click();
@@ -257,6 +277,8 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 		.getByRole('button', { name: /^MCT Fly-Spy/ })
 		.first()
 		.click();
+	await dialog.getByRole('button', { name: 'Buy MCT Fly-Spy' }).click();
+	await expect(dialog).toHaveCount(0);
 	await page.getByRole('tab', { name: 'Gear' }).click();
 	const drone = page.getByTestId('inventory-vehicle').locator('li').last();
 	await drone.getByRole('button', { name: /^MCT Fly-Spy/ }).click();

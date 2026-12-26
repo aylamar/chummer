@@ -3,11 +3,11 @@
 	import { onMount, tick, untrack } from 'svelte';
 	import LiveTotals from '../live-totals.svelte';
 	import EffectsSection from '../build/effects-section.svelte';
-	import type { ListKind } from '@chummer/engine';
+	import type { AnyCommand, ListKind } from '@chummer/engine';
 	import { onTabChange } from '../tab-memory.ts';
 	import { Alert, Button, TabList } from '#lib/components/ui/index.ts';
 	import { Editor, type EditorState, type PickedRecord } from '../build/editor.svelte.ts';
-	import PromptSheet from '../build/prompt-sheet.svelte';
+	import BuyPanel from './buy-panel.svelte';
 	import RecordPicker from '../build/record-picker.svelte';
 	import FociSection from '../build/foci-section.svelte';
 	import ExpenseLog from './expense-log.svelte';
@@ -63,10 +63,6 @@
 	onMount(() => {
 		if (startTab === 'karma' || startTab === 'nuyen') void openLog(startTab);
 	});
-	// Port of the purchase forms' Free, Black Market Discount and Markup options.
-	let buyFree = $state(false);
-	let buyDiscount = $state(false);
-	let buyMarkup = $state(0);
 	// What was just bought, to say so.
 	let bought = $state('');
 	const nuyen = (n: number) => `${n.toLocaleString('en-US')}¥`;
@@ -75,51 +71,14 @@
 	let buyKind = $state<ListKind | null>(null);
 	// The weapon, armor or vehicle a bought accessory or mod is fitted to.
 	let buyParent = $state<{ id: string; name: string } | null>(null);
-	// A picked record whose bonus asks for a choice before it is bought.
-	let asking = $state<PickedRecord | null>(null);
-	function buy(r: PickedRecord, extra?: string) {
-		if (!buyKind) return;
-		const what = r.name;
-		const send = editor.send([
-			{
-				type: 'buy',
-				item: {
-					type: 'addItem',
-					kind: buyKind,
-					name: r.name,
-					sourceId: r.id,
-					...(extra ? { extra } : {}),
-					...(buyKind === 'cyberware' || buyKind === 'bioware'
-						? { grade: wareGrade(buyKind) }
-						: {}),
-					...(buyParent ? { parentId: buyParent.id } : {}),
-					...(buyDiscount && editor.sheet.purchase.blackMarketDiscount ? { discounted: true } : {})
-				},
-				...(buyFree ? { free: true } : {}),
-				...(buyMarkup ? { markup: buyMarkup } : {})
-			}
-		]);
-		return send.then((ok) => {
-			bought = ok ? what : '';
-			return ok;
-		});
-	}
-	/** Open the shop. Free, discount and markup are for one purchase, so they start off. */
+	/** Open the shop. */
 	function startBuying(kind: ListKind, parent?: { id: string; name: string }) {
 		buyKind = kind;
 		buyParent = parent ?? null;
-		buyFree = buyDiscount = false;
-		buyMarkup = 0;
 		bought = '';
 		buyOpen = true;
 	}
 	let buyOpen = $state(false);
-	// The grade of bought cyberware and bioware, from the grades the character may pick.
-	let grade = $state('Standard');
-	const wareGrade = (kind: 'cyberware' | 'bioware') => {
-		const list = editor.wareGrades[kind];
-		return list.includes(grade) ? grade : (list[0] ?? 'Standard');
-	};
 	const BUY: { kind: ListKind; label: string }[] = [
 		{ kind: 'weapon', label: 'Weapon' },
 		{ kind: 'armor', label: 'Armor' },
@@ -354,44 +313,6 @@
 			{ type: doc.magician ? 'learnSpell' : 'learnComplexForm', name: r.name, sourceId: r.id }
 		])}
 />
-{#snippet purchaseOptions()}
-	<div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm" data-testid="purchase-options">
-		<label class="flex items-center gap-2">
-			<input type="checkbox" bind:checked={buyFree} />
-			Free
-		</label>
-		{#if editor.sheet.purchase.blackMarketDiscount}
-			<label class="flex items-center gap-2">
-				<input type="checkbox" bind:checked={buyDiscount} />
-				Black market discount (10%)
-			</label>
-		{/if}
-		<label class="flex items-center gap-2">
-			Markup %
-			<input
-				type="number"
-				min="-99"
-				max="9999"
-				step="1"
-				class="h-9 w-20 rounded-md border bg-background px-2"
-				bind:value={buyMarkup}
-			/>
-		</label>
-		{#if buyKind === 'cyberware' || buyKind === 'bioware'}
-			<label class="flex items-center gap-2">
-				Grade
-				<select
-					class="h-9 rounded-md border bg-background px-2 pr-8"
-					bind:value={() => wareGrade(buyKind as 'cyberware' | 'bioware'), (g) => (grade = g)}
-				>
-					{#each editor.wareGrades[buyKind].length ? editor.wareGrades[buyKind] : ['Standard'] as g (g)}
-						<option value={g}>{g}</option>
-					{/each}
-				</select>
-			</label>
-		{/if}
-	</div>
-{/snippet}
 {#if buyKind}
 	<RecordPicker
 		bind:open={buyOpen}
@@ -399,15 +320,26 @@
 		characterId={editor.id}
 		kind={buyKind}
 		parentId={buyParent?.id}
-		options={purchaseOptions}
 		description={career ? `${nuyen(career.balances.nuyen)} left` : undefined}
 		several
-		error={editor.error}
-		onpick={(r: PickedRecord) => {
-			const p = r.prompt;
-			if (p && !(p.kind === 'choice' && p.options.length === 1)) asking = r;
-			else return buy(r);
-		}}
-	/>
+	>
+		{#snippet panel(record: PickedRecord, { back, done }: { back: () => void; done: () => void })}
+			<BuyPanel
+				{editor}
+				{record}
+				kind={buyKind!}
+				parentId={buyParent?.id}
+				onback={back}
+				onbuy={async (command: AnyCommand) => {
+					bought = '';
+					const ok = await editor.send([command]);
+					if (ok) {
+						bought = record.name;
+						done();
+					}
+					return ok;
+				}}
+			/>
+		{/snippet}
+	</RecordPicker>
 {/if}
-<PromptSheet bind:record={asking} verb="Buy" onanswer={(r: PickedRecord, a: string) => buy(r, a)} />
