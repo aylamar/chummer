@@ -1,30 +1,77 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
-	The dice roller: roll a pool, read hits and glitches, and reroll the misses. Port of Chummer's
-	DiceRoller form; the rules live in @chummer/engine (dice.ts).
+	The dice roller: roll a pool, read hits and glitches, and spend Edge before or after. Port of
+	Chummer's DiceRoller form; the rules live in @chummer/engine (dice.ts). Nothing is rolled until
+	the player presses Roll, so Edge can be decided on first.
 -->
 <script lang="ts">
-	import { rerollMisses, rollDice, type DiceMethod, type DiceRoll } from '@chummer/engine';
+	import { untrack } from 'svelte';
+	import {
+		rerollMisses,
+		rollDice,
+		rollInitiative,
+		type DiceMethod,
+		type DiceRoll
+	} from '@chummer/engine';
 	import { Button, Sheet } from '#lib/components/ui/index.ts';
 	import { cn } from '#lib/utils.ts';
+	import type { RollRequest } from './dice-context.ts';
 
 	let {
 		open = $bindable(false),
-		dice = $bindable(1),
-		label = '',
-		gremlins = 0
-	}: { open?: boolean; dice?: number; label?: string; gremlins?: number } = $props();
+		request,
+		gremlins = 0,
+		edge = 0,
+		edgeLeft = 0,
+		onspendedge
+	}: {
+		open?: boolean;
+		/** What to roll. A new request clears the last result. */
+		request: RollRequest;
+		gremlins?: number;
+		/** The Edge attribute: the dice that pushing the limit adds. */
+		edge?: number;
+		edgeLeft?: number;
+		/** Mark a point of Edge as spent. Resolves to whether it was saved. */
+		onspendedge: () => Promise<boolean>;
+	} = $props();
 
-	let method = $state<DiceMethod>('Standard');
+	let dice = $derived(request.dice);
 	let threshold = $state(0);
+	let method = $state<DiceMethod>('Standard');
 	let ruleOf6 = $state(false);
 	let rushJob = $state(false);
 	let cinematic = $state(false);
 	let variableGlitch = $state(false);
 	let bubbleDie = $state(false);
 	let gremlinRating = $derived(gremlins);
-	let result = $state<DiceRoll | null>(null);
+	let push = $state(false);
+	/** One point of Edge can be spent on a test, before or after the roll. */
+	let edgeUsed = $state(false);
+	let busy = $state(false);
+	let result = $state.raw<DiceRoll | null>(null);
+	let initiative = $state.raw<{ total: number; dice: number[] } | null>(null);
 	let error = $state('');
+	$effect.pre(() => {
+		void request;
+		untrack(() => {
+			result = initiative = null;
+			push = edgeUsed = false;
+			threshold = 0;
+			error = '';
+		});
+	});
+	const changed = $derived(
+		[
+			method !== 'Standard',
+			ruleOf6,
+			rushJob,
+			cinematic,
+			variableGlitch,
+			bubbleDie,
+			Number(gremlinRating) > 0
+		].filter(Boolean).length
+	);
 
 	/** An unbiased d6 from the browser's crypto random numbers. */
 	function d6(): number {
@@ -34,25 +81,50 @@
 			if (buf[0] < 252) return (buf[0] % 6) + 1;
 		}
 	}
-	const options = () => ({
-		dice: Number(dice),
+	const options = (pushed: boolean) => ({
+		dice: Number(dice) + (pushed ? edge : 0),
 		method,
 		threshold: Number(threshold) || 0,
-		ruleOf6: ruleOf6 && method === 'Standard',
+		ruleOf6: (ruleOf6 || pushed) && method === 'Standard',
 		rushJob,
 		cinematic,
 		variableGlitch,
 		bubbleDie,
 		gremlins: Number(gremlinRating) || 0
 	});
-	function run(reroll: boolean) {
+	async function attempt(spend: boolean, act: () => void) {
+		if (busy) return;
 		error = '';
+		busy = true;
 		try {
-			result = reroll && result ? rerollMisses(result, options(), d6) : rollDice(options(), d6);
+			if (spend && !(await onspendedge())) {
+				error = 'The point of Edge could not be spent. Nothing was rolled.';
+				return;
+			}
+			act();
 		} catch (e) {
 			error = e instanceof Error ? e.message : String(e);
+		} finally {
+			busy = false;
 		}
 	}
+	const roll = () => {
+		const pushed = push;
+		return attempt(pushed, () => {
+			if (request.initiative !== undefined) {
+				initiative = rollInitiative(request.initiative, Number(dice), d6);
+				return;
+			}
+			result = rollDice(options(pushed), d6);
+			edgeUsed = pushed;
+			push = false;
+		});
+	};
+	const secondChance = () =>
+		attempt(true, () => {
+			result = rerollMisses(result!, options(false), d6);
+			edgeUsed = true;
+		});
 	const verdict = (r: DiceRoll) => {
 		const hits = `${r.hits} ${r.hits === 1 ? 'hit' : 'hits'}`;
 		const head = r.success === undefined ? '' : r.success ? 'Success: ' : 'Failure: ';
@@ -62,67 +134,122 @@
 	const box = 'h-10 rounded-md border bg-background px-2 text-sm';
 </script>
 
-<Sheet bind:open title="Dice roller" description={label || undefined}>
-	<div class="space-y-4 p-4" data-testid="dice-roller">
+<Sheet bind:open title="Dice roller" description={request.label || undefined}>
+	<div class="space-y-4" data-testid="dice-roller">
+		{#if request.note}<p class="text-sm text-muted-foreground">{request.note}</p>{/if}
 		<div class="grid grid-cols-2 gap-3 text-sm">
 			<label class="space-y-1">
 				<span class="block text-xs text-muted-foreground">Dice</span>
 				<input class="{box} w-full" type="number" min="1" max="200" bind:value={dice} />
 			</label>
-			<label class="space-y-1">
-				<span class="block text-xs text-muted-foreground">Threshold</span>
-				<input class="{box} w-full" type="number" min="0" bind:value={threshold} />
-			</label>
-			<label class="space-y-1">
-				<span class="block text-xs text-muted-foreground">Method</span>
-				<select class="{box} w-full" bind:value={method}>
-					<option value="Standard">Standard (5+)</option>
-					<option value="Large">Large pool (3+)</option>
-					<option value="ReallyLarge">Really large pool (sum)</option>
-				</select>
-			</label>
-			<label class="space-y-1">
-				<span class="block text-xs text-muted-foreground">Gremlins rating</span>
-				<input class="{box} w-full" type="number" min="0" bind:value={gremlinRating} />
-			</label>
+			{#if request.initiative === undefined}
+				<label class="space-y-1">
+					<span class="block text-xs text-muted-foreground">Threshold (optional)</span>
+					<input
+						class="{box} w-full"
+						type="number"
+						min="0"
+						placeholder="None"
+						bind:value={() => threshold || null, (v) => (threshold = v ?? 0)}
+					/>
+				</label>
+			{:else}
+				<p class="space-y-1">
+					<span class="block text-xs text-muted-foreground">Added to</span>
+					<span class="flex h-10 items-center font-semibold tabular-nums">
+						{request.initiative}
+					</span>
+				</p>
+			{/if}
 		</div>
-		<fieldset class="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
-			<legend class="sr-only">Options</legend>
-			<label class="flex items-center gap-2" class:opacity-50={method !== 'Standard'}>
-				<input
-					type="checkbox"
-					class="size-4"
-					bind:checked={ruleOf6}
-					disabled={method !== 'Standard'}
-				/>
-				Rule of six (Edge)
-			</label>
-			<label class="flex items-center gap-2">
-				<input type="checkbox" class="size-4" bind:checked={cinematic} /> Cinematic (4+ hits)
-			</label>
-			<label class="flex items-center gap-2">
-				<input type="checkbox" class="size-4" bind:checked={rushJob} /> Rush job
-			</label>
-			<label class="flex items-center gap-2">
-				<input type="checkbox" class="size-4" bind:checked={variableGlitch} /> Variable glitch
-			</label>
-			<label class="flex items-center gap-2">
-				<input type="checkbox" class="size-4" bind:checked={bubbleDie} /> Bubble die
-			</label>
-		</fieldset>
-		<div class="flex gap-2">
-			<Button type="button" class="flex-1" onclick={() => run(false)}>Roll</Button>
-			<Button
-				type="button"
-				variant="outline"
-				class="flex-1"
-				disabled={!result || result.dice.every((d) => d.hit || d.bubble)}
-				onclick={() => run(true)}
-			>
-				Reroll misses
-			</Button>
-		</div>
+		{#if request.initiative === undefined}
+			{#if edge > 0}
+				<label
+					class={cn(
+						'flex items-start gap-2 rounded-md border p-3 text-sm',
+						edgeLeft < 1 && !push && 'opacity-60'
+					)}
+				>
+					<input
+						type="checkbox"
+						class="mt-0.5 size-4"
+						bind:checked={push}
+						disabled={edgeLeft < 1 || method !== 'Standard'}
+					/>
+					<span>
+						<span class="font-medium">Push the limit</span>
+						<span class="block text-xs text-muted-foreground">
+							{edgeLeft < 1
+								? 'No Edge left to spend.'
+								: `Spends 1 of ${edgeLeft} Edge: +${edge} dice, and sixes roll again.`}
+						</span>
+					</span>
+				</label>
+			{/if}
+			<details class="rounded-md border text-sm">
+				<summary class="cursor-pointer px-3 py-2 text-muted-foreground">
+					More options{changed ? ` (${changed} on)` : ''}
+				</summary>
+				<div class="space-y-3 border-t p-3">
+					<div class="grid grid-cols-2 gap-3">
+						<label class="space-y-1">
+							<span class="block text-xs text-muted-foreground">Method</span>
+							<select
+								class="{box} w-full"
+								bind:value={method}
+								onchange={() => {
+									if (method !== 'Standard') push = false;
+								}}
+							>
+								<option value="Standard">Standard (5+)</option>
+								<option value="Large">Large pool (3+)</option>
+								<option value="ReallyLarge">Really large pool (sum)</option>
+							</select>
+						</label>
+						<label class="space-y-1">
+							<span class="block text-xs text-muted-foreground">Gremlins rating</span>
+							<input class="{box} w-full" type="number" min="0" bind:value={gremlinRating} />
+						</label>
+					</div>
+					<fieldset class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+						<legend class="sr-only">Options</legend>
+						<label class="flex items-center gap-2" class:opacity-50={method !== 'Standard'}>
+							<input
+								type="checkbox"
+								class="size-4"
+								bind:checked={ruleOf6}
+								disabled={method !== 'Standard'}
+							/>
+							Rule of six, without spending Edge
+						</label>
+						<label class="flex items-center gap-2">
+							<input type="checkbox" class="size-4" bind:checked={cinematic} /> Cinematic (4+ hits)
+						</label>
+						<label class="flex items-center gap-2">
+							<input type="checkbox" class="size-4" bind:checked={rushJob} /> Rush job
+						</label>
+						<label class="flex items-center gap-2">
+							<input type="checkbox" class="size-4" bind:checked={variableGlitch} /> Variable glitch
+						</label>
+						<label class="flex items-center gap-2">
+							<input type="checkbox" class="size-4" bind:checked={bubbleDie} /> Bubble die
+						</label>
+					</fieldset>
+				</div>
+			</details>
+		{/if}
+		<Button type="button" class="w-full" disabled={busy} onclick={() => void roll()}>
+			{result || initiative ? 'Roll again' : 'Roll'}
+		</Button>
 		{#if error}<p class="text-sm text-destructive" role="alert">{error}</p>{/if}
+		{#if initiative}
+			<div class="space-y-1" aria-live="polite">
+				<p class="text-lg font-semibold" data-testid="dice-result">
+					Initiative {initiative.total}
+				</p>
+				<p class="text-sm text-muted-foreground">Rolled {initiative.dice.join(', ')}</p>
+			</div>
+		{/if}
 		{#if result}
 			<div class="space-y-3" aria-live="polite">
 				<p
@@ -131,7 +258,6 @@
 				>
 					{verdict(result)}
 				</p>
-				<p class="text-sm text-muted-foreground">Sum {result.sum}</p>
 				<ul class="flex flex-wrap gap-1.5" aria-label="Dice">
 					{#each result.dice as d, i (i)}
 						<li
@@ -147,6 +273,18 @@
 						</li>
 					{/each}
 				</ul>
+				<p class="text-sm text-muted-foreground">Sum {result.sum}</p>
+				{#if edge > 0 && !edgeUsed && result.dice.some((d) => !d.hit && !d.bubble)}
+					<Button
+						type="button"
+						variant="outline"
+						class="w-full"
+						disabled={busy || edgeLeft < 1}
+						onclick={() => void secondChance()}
+					>
+						{edgeLeft < 1 ? 'Reroll misses: no Edge left' : 'Reroll misses (spends 1 Edge)'}
+					</Button>
+				{/if}
 			</div>
 		{/if}
 	</div>
