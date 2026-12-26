@@ -38,8 +38,14 @@ export function num(n: Node | undefined, name: string, fallback = 0): number {
 	return Number.isFinite(x) ? x : fallback;
 }
 
+/**
+ * Largest whole number read from a file. These are ratings, levels and counts, and the engine
+ * counts through some of them one by one, so a made-up value of billions would hang the server.
+ */
+export const MAX_INT = 1_000_000;
+
 export const int = (n: Node | undefined, name: string, fallback = 0): number =>
-	Math.trunc(num(n, name, fallback));
+	Math.max(-MAX_INT, Math.min(MAX_INT, Math.trunc(num(n, name, fallback))));
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isGuid = (s: string | undefined): s is string => !!s && GUID.test(s.trim());

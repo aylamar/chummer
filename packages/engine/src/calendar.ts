@@ -35,6 +35,8 @@ const weeksIn = (year: number) => (isLongYear(year) ? 53 : 52);
 export function normalizeWeek(year: number, week: number): { year: number; week: number } {
 	let y = year;
 	let w = week;
+	// CHUMMER: Chummer counts any number of weeks; more than about 190 years of them is a broken file.
+	if (Math.abs(w) > 10_000) w = 1;
 	while (w < 1) {
 		y -= 1;
 		if (y === 0) y = -1;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { guard, isPublicPath, safeNext, type AppUser } from './guards.ts';
+import { crossSite, guard, isPublicPath, safeNext, type AppUser } from './guards.ts';
 
 const user = { id: 'u', role: 'user' } as AppUser;
 const admin = { id: 'a', role: 'admin' } as AppUser;
@@ -33,6 +33,17 @@ describe('guards', () => {
 		expect(safeNext('https://evil.example')).toBe('/characters');
 		expect(safeNext('//evil.example')).toBe('/characters');
 		expect(safeNext('/\\evil')).toBe('/characters');
+		expect(safeNext('/\t/evil.example')).toBe('/characters');
+		expect(safeNext('/\n/evil.example')).toBe('/characters');
 		expect(safeNext(null, '/')).toBe('/');
+	});
+
+	it('knows changes asked for by another site', () => {
+		const site = 'https://chummer.example.com/';
+		expect(crossSite('POST', 'https://chummer.example.com', site)).toBe(false);
+		expect(crossSite('POST', 'https://evil.example', site)).toBe(true);
+		expect(crossSite('DELETE', 'null', site)).toBe(true);
+		expect(crossSite('POST', null, site)).toBe(false);
+		expect(crossSite('GET', 'https://evil.example', site)).toBe(false);
 	});
 });

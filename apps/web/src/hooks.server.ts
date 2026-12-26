@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
 import { error } from '@sveltejs/kit';
-import { building } from '$app/env';
+import { building, dev } from '$app/env';
 import { ADMIN_PASSWORD, ADMIN_USERNAME, ORIGIN } from '$app/env/private';
 import { auth } from '#lib/server/auth.ts';
 import { client, db } from '#lib/server/db/index.ts';
-import { enforce } from '#lib/server/guards.ts';
+import { crossSite, enforce } from '#lib/server/guards.ts';
 import { bodyLimit, refuseBody } from '#lib/server/body-limit.ts';
 import { securityHeaders } from '#lib/server/security-headers.ts';
 import { ensureAdmin } from '#lib/server/users.ts';
@@ -34,6 +34,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 		event.locals.session = session.session;
 		event.locals.user = session.user;
 	}
+	// As SvelteKit's own check, not in development, where the address may differ from ORIGIN.
+	if (!dev && crossSite(event.request.method, event.request.headers.get('origin'), ORIGIN))
+		error(403, 'Cross-site requests are not allowed');
 	const refused = refuseBody(
 		event.request.headers,
 		bodyLimit(event.url.pathname, event.locals.user)

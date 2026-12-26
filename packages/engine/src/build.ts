@@ -536,8 +536,8 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 		// character in creation: levels above the maximum (after Essence loss, say) are dropped,
 		// base first while the base alone is over it, then karma.
 		let from = a.totalBase;
-		for (let base = c.base; a.totalMaximum - from < 0 && base > 0; base--)
-			from = Math.max(from - 1, a.totalMinimum);
+		const dropped = Math.min(from - a.totalMaximum, c.base);
+		if (dropped > 0) from = Math.max(from - dropped, a.totalMinimum);
 		const karma = Math.min(c.karma, Math.max(a.totalMaximum - from, 0));
 		attributeKarma += attributeKarmaCost(a.abbrev, from, karma, k, list, o);
 		if (a.value > a.totalMaximum) problems.push(`${a.abbrev} is above its maximum.`);

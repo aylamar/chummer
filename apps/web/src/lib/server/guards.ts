@@ -42,10 +42,21 @@ export function enforce(pathname: string, user: AppUser | undefined): void {
 	error(r.status, 'Admins only');
 }
 
+/**
+ * Whether a request that changes something comes from another site. SvelteKit checks this for form
+ * posts only; the JSON routes need it too. Tools that send no Origin header are not browsers.
+ */
+export function crossSite(method: string, origin: string | null, site: string): boolean {
+	if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return false;
+	return origin !== null && origin !== new URL(site).origin;
+}
+
 /** A safe local redirect target from a ?next= parameter. */
 export function safeNext(next: string | null | undefined, fallback = '/characters'): string {
 	if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\'))
 		return fallback;
+	// Browsers drop tabs and line breaks from addresses, so "/<tab>/evil.example" leaves the site.
+	if (/\p{Cc}/u.test(next)) return fallback;
 	return next;
 }
 
