@@ -160,6 +160,8 @@ describe.skipIf(!have)('exportChum5', () => {
 						.map((g) => g.id)
 				);
 				for (const g of allGearOf(again.character)) if (fresh.has(g.id)) delete g.matrixAttributes;
+				// The special attributes' minimums the export works out come back as saved ones.
+				for (const a of Object.values(again.character.attributes)) delete a?.metatypeMin;
 				const want = normalise(doc);
 				const got = normalise(again.character);
 				// The export names the setting the engine built with, by id, and the Essence a new
@@ -227,6 +229,38 @@ describe.skipIf(!have)('exportChum5', () => {
 		expect(coating).toContain('<armorcapacity>[0]</armorcapacity>');
 		expect(coating).toContain('<maxrating>3</maxrating>');
 		expect(coating).toContain('<included>True</included>');
+	});
+
+	it('writes what Chummer keeps from a save: special minimums, leftover nuyen and lifestyle multipliers', () => {
+		const load = (file: string) => {
+			const first = importChum5(new Uint8Array(readFileSync(join(CHARACTERS, file))), { rules });
+			return {
+				first,
+				xml: exportChum5(first.character, {
+					rules: rules!,
+					improvements: first.savedImprovements,
+					karma: 0,
+					nuyen: 0
+				})
+			};
+		};
+		const minimum = (xml: string, name: string) =>
+			new RegExp(`<name>${name}</name>\\s*<metatypemin>(\\d+)</metatypemin>`).exec(xml)?.[1];
+		// Glessner, a magician, was saved with RES 0; the metatype's own minimum is 1.
+		const glessner = load('Glessner.chum5');
+		expect(glessner.first.character.attributes.RES?.metatypeMin).toBe(0);
+		expect(minimum(glessner.xml, 'RES')).toBe('0');
+		expect(minimum(glessner.xml, 'MAG')).toBe('6');
+		// SCSi, in creation, has 55¥ left, which Chummer saves as Character.Nuyen.
+		expect(load('SCSi.chum5').xml).toMatch(/<nuyen>55<\/nuyen>/);
+		// BLUE's Extra Secure: +20% of the base cost, saved as <basemultiplier>.
+		const secure =
+			/<lifestylequality>(?:(?!<\/lifestylequality>)[\s\S])*?<name>Extra Secure<\/name>[\s\S]*?<\/lifestylequality>/.exec(
+				load('BLUE.chum5').xml
+			)?.[0];
+		expect(secure).toContain('<basemultiplier>20</basemultiplier>');
+		expect(secure).toContain('<lifestylequalitytype>Positive</lifestylequalitytype>');
+		expect(secure).not.toContain('multiplierbaseonly');
 	});
 
 	it('writes the karma the metatype cost, which Chummer loads and never works out again', () => {

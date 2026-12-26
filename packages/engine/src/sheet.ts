@@ -19,7 +19,14 @@ import {
 	type XmlNodeJson
 } from '@chummer/data';
 import { computeAttribute, type AttributeValues } from './attributes.ts';
-import { LIMITS, type Character, type Cyberware, type Gear, type Weapon } from './character.ts';
+import {
+	LIMITS,
+	type AttributeName,
+	type Character,
+	type Cyberware,
+	type Gear,
+	type Weapon
+} from './character.ts';
 import { matrixDevices, type MatrixDevice } from './matrix.ts';
 import { drugStats, type DrugStats } from './drugs.ts';
 import { sustainingPenalty } from './effects.ts';
@@ -511,6 +518,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 				)
 			: undefined;
 	const limit = (abbrev: string, kind: 'min' | 'max' | 'aug', fallback: number) => {
+		const saved = kind === 'min' ? doc.attributes[abbrev as AttributeName]?.metatypeMin : undefined;
+		if (saved !== undefined) return saved;
 		const talentValue = kind === 'min' ? talentMinimum(doc, rules, abbrev) : undefined;
 		if (talentValue !== undefined) return numeric(talentValue);
 		const key = `${abbrev.toLowerCase()}${kind}`;
