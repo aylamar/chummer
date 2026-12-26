@@ -1,7 +1,17 @@
 <script lang="ts">
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
-	import type { Sheet, SheetGear, SheetWare, SheetWeapon } from '@chummer/engine';
+	import type {
+		Sheet,
+		SheetArmor,
+		SheetGear,
+		SheetVehicle,
+		SheetWare,
+		SheetWeapon
+	} from '@chummer/engine';
 	import { FilterBar } from '#lib/components/ui/index.ts';
+	import { GROUP_OVER } from '../item-groups.ts';
+	import GroupByMenu from '../group-by-menu.svelte';
+	import ItemGroups from '../item-groups.svelte';
 	import { countTree, filterTree, matches } from '../search.ts';
 	import ItemName from './item-name.svelte';
 	import PoolRow from './pool-row.svelte';
@@ -178,58 +188,128 @@
 	{/each}
 {/snippet}
 
+{#snippet weaponList(list: SheetWeapon[])}
+	{#each list as w (w.id)}
+		<PoolRow name={w.name} pool={w.pool} breakdown={w.breakdown} detail={weaponDetail(w)}>
+			{#if w.ranges}
+				<p class="mt-1 text-muted-foreground">
+					Range ({w.ranges.category}) {rangeText(w.ranges)}
+				</p>
+			{/if}
+			{#if loaded(w)}<p class="mt-1">{loaded(w)}</p>{/if}
+			{#if w.accessories.length}
+				<p class="mt-1 text-muted-foreground">{w.accessories.join(', ')}</p>
+			{/if}
+			<p class="mt-1"><ItemName id={w.id}>About {w.name}</ItemName></p>
+		</PoolRow>
+	{/each}
+{/snippet}
+
+{#snippet armorList(list: SheetArmor[])}
+	{#each list as a (a.id)}
+		<li class="flex justify-between gap-2 py-1">
+			<span class={a.equipped ? '' : 'text-muted-foreground'}>
+				<ItemName id={a.id}>
+					{a.name}{a.mods.length ? ` (${a.mods.join(', ')})` : ''}
+				</ItemName>
+			</span>
+			<span class="tabular-nums">{a.rating}{a.equipped ? '' : ' (off)'}</span>
+		</li>
+	{/each}
+{/snippet}
+
+{#snippet vehicleList(list: SheetVehicle[])}
+	<div class="space-y-3 text-sm">
+		{#each list as v (v.id)}
+			<div class="border-b pb-2 last:border-b-0">
+				<p class="font-medium"><ItemName id={v.id}>{v.name}</ItemName></p>
+				<p class="text-xs text-muted-foreground tabular-nums">
+					Handling {v.handling} · Speed {v.speed} · Accel {v.accel} · Body {v.body} · Armor {v.armor}
+					· Pilot {v.pilot} · Sensor {v.sensor}{v.seats && v.seats !== '0'
+						? ` · Seats ${v.seats}`
+						: ''}
+				</p>
+				<p class="text-xs tabular-nums">
+					Condition {v.physicalCMFilled}/{v.physicalCM} · Matrix {v.matrixCMFilled}/{v.matrixCM}
+					· DR {v.deviceRating}
+				</p>
+				{#if vehicleExtras(v).length}
+					<details class="mt-1" open={searching}>
+						<summary class="flex cursor-pointer list-none items-center gap-1 text-xs">
+							<ChevronRightIcon
+								class="size-4 shrink-0 text-muted-foreground transition-transform [[open]>summary_&]:rotate-90"
+								aria-hidden="true"
+							/>
+							<span class="hidden [[open]>summary_&]:inline">Weapons, mods and autosofts</span>
+							{@render inside(vehicleExtras(v), vehicleExtras(v).length)}
+						</summary>
+						<div class="mt-1 space-y-1 pl-5">
+							{#if v.autosofts.length}
+								<p class="text-xs">
+									Autosofts: {v.autosofts
+										.map((a) => `${a.name} ${a.rating} (pool ${a.pool})`)
+										.join(', ')}
+								</p>
+							{/if}
+							{#if v.mods.length}<p class="text-xs">Mods: {v.mods.join(', ')}</p>{/if}
+							{#each v.weapons as w (w.id)}
+								<p class="text-xs">{w.name}: {weaponDetail(w)}</p>
+							{/each}
+						</div>
+					</details>
+				{/if}
+			</div>
+		{/each}
+	</div>
+{/snippet}
+
 {#if total > 15}
 	<div class="mb-4"><FilterBar bind:query label="Search gear" /></div>
 	{#if searching && nothing}
 		<p class="text-sm text-muted-foreground">Nothing matches the search.</p>
 	{/if}
 {/if}
+{#if [sheet.weapons, sheet.armor, sheet.cyberware, sheet.vehicles, sheet.gear].some((l) => l.length > GROUP_OVER)}
+	<div class="mb-4"><GroupByMenu /></div>
+{/if}
 <div class="gap-4 md:columns-2">
 	{#if shown.weapons.length}
 		<Section class="mb-4 break-inside-avoid" title="Weapons" count={sheet.weapons.length}>
 			<div data-testid="weapons">
-				{#each byLocation(shown.weapons) as [location, list] (location)}
-					{#if location}<p class="mt-2 text-xs font-medium text-muted-foreground">
-							{location}
-						</p>{/if}
-					{#each list as w (w.id)}
-						<PoolRow name={w.name} pool={w.pool} breakdown={w.breakdown} detail={weaponDetail(w)}>
-							{#if w.ranges}
-								<p class="mt-1 text-muted-foreground">
-									Range ({w.ranges.category}) {rangeText(w.ranges)}
-								</p>
-							{/if}
-							{#if loaded(w)}<p class="mt-1">{loaded(w)}</p>{/if}
-							{#if w.accessories.length}
-								<p class="mt-1 text-muted-foreground">{w.accessories.join(', ')}</p>
-							{/if}
-							<p class="mt-1"><ItemName id={w.id}>About {w.name}</ItemName></p>
-						</PoolRow>
+				{#if sheet.weapons.length > GROUP_OVER}
+					<ItemGroups kind="weapon" items={shown.weapons} {searching} startOpen>
+						{#snippet children(items: SheetWeapon[])}{@render weaponList(items)}{/snippet}
+					</ItemGroups>
+				{:else}
+					{#each byLocation(shown.weapons) as [location, list] (location)}
+						{#if location}<p class="mt-2 text-xs font-medium text-muted-foreground">
+								{location}
+							</p>{/if}
+						{@render weaponList(list)}
 					{/each}
-				{/each}
+				{/if}
 			</div>
 		</Section>
 	{/if}
 
 	{#if shown.armor.length}
 		<Section class="mb-4 break-inside-avoid" title="Armor" count={sheet.armor.length}>
-			<ul class="text-sm">
-				{#each byLocation(shown.armor) as [location, list] (location)}
-					{#if location}<li class="mt-2 text-xs font-medium text-muted-foreground">
-							{location}
-						</li>{/if}
-					{#each list as a (a.id)}
-						<li class="flex justify-between gap-2 py-1">
-							<span class={a.equipped ? '' : 'text-muted-foreground'}>
-								<ItemName id={a.id}>
-									{a.name}{a.mods.length ? ` (${a.mods.join(', ')})` : ''}
-								</ItemName>
-							</span>
-							<span class="tabular-nums">{a.rating}{a.equipped ? '' : ' (off)'}</span>
-						</li>
+			{#if sheet.armor.length > GROUP_OVER}
+				<ItemGroups kind="armor" items={shown.armor} {searching}>
+					{#snippet children(items: SheetArmor[])}<ul class="text-sm">
+							{@render armorList(items)}
+						</ul>{/snippet}
+				</ItemGroups>
+			{:else}
+				<ul class="text-sm">
+					{#each byLocation(shown.armor) as [location, list] (location)}
+						{#if location}<li class="mt-2 text-xs font-medium text-muted-foreground">
+								{location}
+							</li>{/if}
+						{@render armorList(list)}
 					{/each}
-				{/each}
-			</ul>
+				</ul>
+			{/if}
 		</Section>
 	{/if}
 
@@ -239,7 +319,17 @@
 			title="Cyberware and bioware"
 			count={sheet.cyberware.length}
 		>
-			<ul class="text-sm" data-testid="cyberware">{@render wareList(shown.cyberware, true)}</ul>
+			<div data-testid="cyberware">
+				{#if sheet.cyberware.length > GROUP_OVER}
+					<ItemGroups kind="ware" items={shown.cyberware} {searching}>
+						{#snippet children(items: SheetWare[])}
+							<ul class="text-sm">{@render wareList(items, true)}</ul>
+						{/snippet}
+					</ItemGroups>
+				{:else}
+					<ul class="text-sm">{@render wareList(shown.cyberware, true)}</ul>
+				{/if}
+			</div>
 		</Section>
 	{/if}
 
@@ -272,61 +362,34 @@
 			title="Vehicles and drones"
 			count={sheet.vehicles.length}
 		>
-			<div class="space-y-3 text-sm">
-				{#each shown.vehicles as v (v.id)}
-					<div class="border-b pb-2 last:border-b-0">
-						<p class="font-medium"><ItemName id={v.id}>{v.name}</ItemName></p>
-						<p class="text-xs text-muted-foreground tabular-nums">
-							Handling {v.handling} · Speed {v.speed} · Accel {v.accel} · Body {v.body} · Armor {v.armor}
-							· Pilot {v.pilot} · Sensor {v.sensor}{v.seats && v.seats !== '0'
-								? ` · Seats ${v.seats}`
-								: ''}
-						</p>
-						<p class="text-xs tabular-nums">
-							Condition {v.physicalCMFilled}/{v.physicalCM} · Matrix {v.matrixCMFilled}/{v.matrixCM}
-							· DR {v.deviceRating}
-						</p>
-						{#if vehicleExtras(v).length}
-							<details class="mt-1" open={searching}>
-								<summary class="flex cursor-pointer list-none items-center gap-1 text-xs">
-									<ChevronRightIcon
-										class="size-4 shrink-0 text-muted-foreground transition-transform [[open]>summary_&]:rotate-90"
-										aria-hidden="true"
-									/>
-									<span class="hidden [[open]>summary_&]:inline">Weapons, mods and autosofts</span>
-									{@render inside(vehicleExtras(v), vehicleExtras(v).length)}
-								</summary>
-								<div class="mt-1 space-y-1 pl-5">
-									{#if v.autosofts.length}
-										<p class="text-xs">
-											Autosofts: {v.autosofts
-												.map((a) => `${a.name} ${a.rating} (pool ${a.pool})`)
-												.join(', ')}
-										</p>
-									{/if}
-									{#if v.mods.length}<p class="text-xs">Mods: {v.mods.join(', ')}</p>{/if}
-									{#each v.weapons as w (w.id)}
-										<p class="text-xs">{w.name}: {weaponDetail(w)}</p>
-									{/each}
-								</div>
-							</details>
-						{/if}
-					</div>
-				{/each}
-			</div>
+			{#if sheet.vehicles.length > GROUP_OVER}
+				<ItemGroups kind="vehicle" items={shown.vehicles} {searching}>
+					{#snippet children(items: SheetVehicle[])}{@render vehicleList(items)}{/snippet}
+				</ItemGroups>
+			{:else}
+				{@render vehicleList(shown.vehicles)}
+			{/if}
 		</Section>
 	{/if}
 
 	{#if shown.gear.length}
 		<Section class="mb-4 break-inside-avoid" title="Gear" count={sheet.gear.length}>
-			<ul class="text-sm">
-				{#each byLocation(shown.gear) as [location, list] (location)}
-					{#if location}<li class="mt-2 text-xs font-medium text-muted-foreground">
-							{location}
-						</li>{/if}
-					{@render gearList(list)}
-				{/each}
-			</ul>
+			{#if sheet.gear.length > GROUP_OVER}
+				<ItemGroups kind="gear" items={shown.gear} {searching}>
+					{#snippet children(items: SheetGear[])}<ul class="text-sm">
+							{@render gearList(items)}
+						</ul>{/snippet}
+				</ItemGroups>
+			{:else}
+				<ul class="text-sm">
+					{#each byLocation(shown.gear) as [location, list] (location)}
+						{#if location}<li class="mt-2 text-xs font-medium text-muted-foreground">
+								{location}
+							</li>{/if}
+						{@render gearList(list)}
+					{/each}
+				</ul>
+			{/if}
 		</Section>
 	{/if}
 

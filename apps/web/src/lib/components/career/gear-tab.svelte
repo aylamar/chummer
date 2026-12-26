@@ -54,13 +54,7 @@
 		}
 	/>
 	{#if searching || section === 'all' || !['matrix', 'drugs', 'lifestyles'].includes(section)}
-		<InventorySection
-			{editor}
-			{query}
-			only={searching ? 'all' : section}
-			onshow={(id: string) => (picked = id)}
-			{onbuy}
-		/>
+		<InventorySection {editor} {query} only={searching ? 'all' : section} {onbuy} />
 	{/if}
 	{#if show('matrix') || (searching && devices.length)}
 		<MatrixSection {editor} {devices} />
