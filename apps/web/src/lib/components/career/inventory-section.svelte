@@ -53,6 +53,10 @@
 	let notesText = $state('');
 	let sellPercent = $state<number | string>(50);
 	let newLocation = $state<Partial<Record<LocationList, string>>>({});
+	// The item that is being put in a location that does not exist yet.
+	let filing = $state('');
+	let filingName = $state('');
+	const NEW_LOCATION = '/new/';
 	const send = (cmd: Parameters<Editor['send']>[0][number]) => void editor.send([cmd]);
 	const flat = (list: Character['gear']): Character['gear'] =>
 		list.flatMap((g) => [g, ...flat(g.children)]);
@@ -115,7 +119,7 @@
 		{#if pathOnly}
 			{@render contents(g, it)}
 		{:else}
-			{#if (g.equip && it.equipped !== undefined) || it.wirelessOn !== undefined || (g.list && top && doc.locations[g.list].length)}
+			{#if (g.equip && it.equipped !== undefined) || it.wirelessOn !== undefined || (g.list && top)}
 				<div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
 					{#if g.equip && it.equipped !== undefined}
 						<label class="flex min-h-9 items-center gap-2">
@@ -149,24 +153,57 @@
 							Wireless<span class="sr-only">: {it.name}</span>
 						</label>
 					{/if}
-					{#if g.list && top && doc.locations[g.list].length}
+					{#if g.list && top}
+						{@const list = g.list}
 						<select
 							aria-label="Location of {it.name}"
 							class="h-9 max-w-full rounded-md border bg-background px-2 pr-8 text-sm"
 							value={it.location ?? ''}
-							onchange={(e) =>
-								send({
-									type: 'updateItem',
-									kind: it.kind,
-									id: it.id,
-									location: e.currentTarget.value
-								})}
+							onchange={(e) => {
+								if (e.currentTarget.value === NEW_LOCATION) {
+									e.currentTarget.value = it.location ?? '';
+									filing = it.id;
+									filingName = '';
+								} else
+									send({
+										type: 'updateItem',
+										kind: it.kind,
+										id: it.id,
+										location: e.currentTarget.value
+									});
+							}}
 						>
 							<option value="">No location</option>
 							{#each doc.locations[g.list] as l (l)}
 								<option value={l}>{l}</option>
 							{/each}
+							<option value={NEW_LOCATION}>New location…</option>
 						</select>
+						{#if filing === it.id}
+							<form
+								class="flex gap-2"
+								onsubmit={(e) => {
+									e.preventDefault();
+									const name = filingName.trim();
+									if (!name) return;
+									filing = '';
+									void editor.send([
+										...(doc.locations[list].includes(name)
+											? []
+											: [{ type: 'addLocation' as const, list, name }]),
+										{ type: 'updateItem', kind: it.kind, id: it.id, location: name }
+									]);
+								}}
+							>
+								<Input
+									class="h-9 w-40"
+									placeholder="e.g. Safehouse"
+									aria-label="New location for {it.name}"
+									bind:value={filingName}
+								/>
+								<Button size="sm" variant="outline" type="submit">Put it there</Button>
+							</form>
+						{/if}
 					{/if}
 				</div>
 			{/if}
@@ -302,7 +339,7 @@
 					{g.title.toLowerCase()}
 				</Button>
 			{/if}
-			{#if g.list && !searching}
+			{#if g.list && !searching && doc.locations[g.list].length}
 				{@const list = g.list}
 				<details class="text-sm">
 					<summary class="cursor-pointer py-1 text-muted-foreground">

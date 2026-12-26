@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { Alert, Button, Card, Field } from '#lib/components/ui/index.ts';
+	import ThemeToggle from '#lib/components/layout/theme-toggle.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -10,7 +11,16 @@
 
 <div class="mx-auto max-w-sm space-y-4 pt-6">
 	<h1 class="text-2xl font-semibold">Account</h1>
-	<p class="text-sm text-muted-foreground">Signed in as {data.user?.username}.</p>
+	<div class="flex items-center justify-between gap-3">
+		<p class="text-sm text-muted-foreground">Signed in as {data.user?.username}.</p>
+		<form method="POST" action="/logout">
+			<Button type="submit" variant="outline">Log out</Button>
+		</form>
+	</div>
+	<Card class="flex items-center justify-between gap-3">
+		<h2 class="font-semibold">Theme</h2>
+		<ThemeToggle showLabel />
+	</Card>
 	<Card>
 		<form method="POST" action="?/password" class="space-y-4" use:enhance>
 			<h2 class="font-semibold">Change password</h2>

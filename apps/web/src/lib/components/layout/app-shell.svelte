@@ -65,7 +65,6 @@
 				{/each}
 			</nav>
 			<div class="ml-auto flex items-center gap-1 text-sm">
-				<ThemeToggle />
 				{#if user}
 					<a
 						href="/account"
@@ -75,10 +74,8 @@
 						<AccountIcon class="size-5" aria-hidden="true" />
 						<span class="hidden sm:inline" data-testid="current-user">{user.username}</span>
 					</a>
-					<form method="POST" action="/logout">
-						<button class="rounded-md px-3 py-2 hover:bg-accent" type="submit">Log out</button>
-					</form>
 				{:else}
+					<ThemeToggle />
 					<a class="rounded-md px-3 py-2 hover:bg-accent" href="/login">Log in</a>
 				{/if}
 			</div>
