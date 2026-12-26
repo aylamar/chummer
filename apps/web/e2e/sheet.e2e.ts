@@ -122,7 +122,7 @@ test('roll a skill pool with the dice roller', async ({ page }) => {
 	await page.getByRole('tab', { name: 'Overview' }).click();
 	const left = page.getByTestId('edge-left').locator('visible=true');
 	const [now, all] = (await left.innerText()).match(/\d+/g)!.map(Number);
-	expect(now).toBe(all! - 1);
+	expect(now).toBe(all - 1);
 
 	// Attributes, derived pools and initiative open the roller too.
 	await page.getByRole('button', { name: /^Roll Agility:/ }).click();
