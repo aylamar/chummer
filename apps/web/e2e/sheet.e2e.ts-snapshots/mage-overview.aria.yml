@@ -2,36 +2,46 @@
   - heading "Attributes" [level=3]
   - heading "Physical" [level=4]
   - term: BOD · Body
-  - definition: "2"
+  - definition:
+    - 'button "Roll Body: 2"'
   - definition: of 6
   - term: AGI · Agility
-  - definition: "4"
+  - definition:
+    - 'button "Roll Agility: 4"'
   - definition: of 7
   - term: REA · Reaction
-  - definition: "3"
+  - definition:
+    - 'button "Roll Reaction: 3"'
   - definition: of 6
   - term: STR · Strength
-  - definition: "2"
+  - definition:
+    - 'button "Roll Strength: 2"'
   - definition: of 4
   - heading "Mental" [level=4]
   - term: CHA · Charisma
-  - definition: "7"
+  - definition:
+    - 'button "Roll Charisma: 7"'
   - definition: of 8
   - term: INT · Intuition
-  - definition: "4"
+  - definition:
+    - 'button "Roll Intuition: 4"'
   - definition: of 6
   - term: LOG · Logic
-  - definition: "3"
+  - definition:
+    - 'button "Roll Logic: 3"'
   - definition: of 6
   - term: WIL · Willpower
-  - definition: "6"
+  - definition:
+    - 'button "Roll Willpower: 6"'
   - definition: max
   - heading "Special" [level=4]
   - term: EDG · Edge
-  - definition: "1"
+  - definition:
+    - 'button "Roll Edge: 1"'
   - definition: of 6
   - term: MAG · Magic
-  - definition: "6"
+  - definition:
+    - 'button "Roll Magic: 6"'
   - definition: max
   - term: ESS · Essence
   - definition: "6"
@@ -75,28 +85,38 @@
   - term: Astral limit
   - definition: "9"
   - term: Initiative
-  - definition: 7 + 1d6
+  - definition:
+    - 'button "Roll Initiative: 7 + 1d6"'
   - term: Astral
-  - definition: 8 + 3d6
+  - definition:
+    - 'button "Roll Astral initiative: 8 + 3d6"'
   - term: Matrix (AR)
-  - definition: 7 + 1d6
+  - definition:
+    - 'button "Roll Matrix initiative (AR): 7 + 1d6"'
   - term: Matrix (cold sim)
-  - definition: 9 + 3d6
+  - definition:
+    - 'button "Roll Matrix initiative (cold sim): 9 + 3d6"'
   - term: Matrix (hot sim)
-  - definition: 9 + 4d6
+  - definition:
+    - 'button "Roll Matrix initiative (hot sim): 9 + 4d6"'
   - heading "Other values" [level=3]
   - term: Armor
   - definition: "8"
   - term: Composure
-  - definition: /\d+/
+  - definition:
+    - 'button /Roll Composure: \d+/'
   - term: Judge intentions
-  - definition: /\d+/
+  - definition:
+    - 'button /Roll Judge intentions: \d+/'
   - term: Memory
-  - definition: "9"
+  - definition:
+    - 'button "Roll Memory: 9"'
   - term: Lift and carry
-  - definition: "4"
+  - definition:
+    - 'button "Roll Lift and carry: 4"'
   - term: Dodge
-  - definition: "7"
+  - definition:
+    - 'button "Roll Dodge: 7"'
   - term: Movement
   - definition: /8\/\d+ m/
   - term: Street cred
