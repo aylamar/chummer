@@ -5,6 +5,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
+	import AccountIcon from '@lucide/svelte/icons/circle-user';
 	import { cn } from '#lib/utils.ts';
 	import { navFor, isActive } from './nav.ts';
 	import ThemeToggle from './theme-toggle.svelte';
@@ -66,9 +67,14 @@
 			<div class="ml-auto flex items-center gap-1 text-sm">
 				<ThemeToggle />
 				{#if user}
-					<span class="hidden text-muted-foreground sm:inline" data-testid="current-user">
-						{user.username}
-					</span>
+					<a
+						href="/account"
+						class="flex items-center gap-2 rounded-md px-2 py-2 text-muted-foreground hover:text-foreground"
+						aria-label={`Account of ${user.username}`}
+					>
+						<AccountIcon class="size-5" aria-hidden="true" />
+						<span class="hidden sm:inline" data-testid="current-user">{user.username}</span>
+					</a>
 					<form method="POST" action="/logout">
 						<button class="rounded-md px-3 py-2 hover:bg-accent" type="submit">Log out</button>
 					</form>

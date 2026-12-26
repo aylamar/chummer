@@ -38,6 +38,7 @@ import { getCharacter, listCharacters, type Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import { getRuleset, rulesetSettings } from './rules/rulesets.ts';
 import type { PackStorage } from './rules/storage.ts';
+import { QuotaError, requireRoom } from './quota.ts';
 import { improvementsFor, rulesFor } from './sheets.ts';
 import type { AppDb } from './users.ts';
 
@@ -130,16 +131,27 @@ const careerState = (doc: Character, sheet: Sheet, rules: RulesIndex): CareerSta
 const nuyenState = (doc: Character, rules: RulesIndex) =>
 	doc.created ? null : startingNuyenOptions(doc, rules);
 
+/** requireRoom, as an error the editor shows. */
+async function room(db: AppDb, ownerId: string, adding: number, quota: number | undefined) {
+	try {
+		await requireRoom(db, ownerId, adding, quota);
+	} catch (e) {
+		if (e instanceof QuotaError) throw new EditError(e.message, 400);
+		throw e;
+	}
+}
+
 /** Start a new character in creation mode. */
 export async function createCharacter(
 	db: AppDb,
 	owner: Viewer,
-	opts: { name: string; rulesetId: string; buildMethod: string }
+	opts: { name: string; rulesetId: string; buildMethod: string; quota?: number }
 ): Promise<string> {
 	const ruleset = await getRuleset(db, opts.rulesetId);
 	if (!ruleset) throw new EditError('Pick a ruleset.', 400);
 	if (!(BUILD_METHODS as readonly string[]).includes(opts.buildMethod))
 		throw new EditError('Pick a build method.', 400);
+	await room(db, owner.id, 0, opts.quota);
 	const name = opts.name.trim().slice(0, 200) || 'New runner';
 	// The ruleset's imported settings file, unless the player picks another build method.
 	const file = rulesetSettings(ruleset);
@@ -217,7 +229,7 @@ export async function editCharacter(
 	storage: PackStorage,
 	viewer: Viewer,
 	id: string,
-	opts: { version: number; commands: AnyCommand[]; finish?: FinishOptions }
+	opts: { version: number; commands: AnyCommand[]; finish?: FinishOptions; quota?: number }
 ): Promise<EditResult> {
 	const row = await getCharacter(db, viewer, id);
 	if (!row) throw new EditError('Character not found.', 404);
@@ -261,6 +273,9 @@ export async function editCharacter(
 		ignored = build.problems;
 		build = null;
 	}
+	// Only an edit that makes the document larger needs room, so a full account can still trim.
+	const growth = JSON.stringify(doc).length - JSON.stringify(row.doc).length;
+	if (growth > 0) await room(db, row.ownerId, growth, opts.quota);
 	// The same name an import gives it: Chummer lists characters by alias.
 	const name = doc.identity.alias.trim() || doc.identity.name.trim() || row.name;
 	const updated = await db

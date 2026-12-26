@@ -3,6 +3,7 @@
 // { roll, lifestyleId?, ignoreProblems? }. Answers with the new version, the
 // sheet and the build check, or { message, problems } with 400, 404, 409 or 422.
 import { error, json } from '@sveltejs/kit';
+import { STORAGE_QUOTA_MB } from '$app/env/private';
 import { db } from '#lib/server/db/index.ts';
 import { editCharacter, EditError, type FinishOptions } from '#lib/server/edit.ts';
 import { packStorage } from '#lib/server/rules/index.ts';
@@ -19,6 +20,7 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 	try {
 		const r = await editCharacter(db, packStorage, locals.user, params.id, {
 			version: Number(body.version),
+			quota: STORAGE_QUOTA_MB * 1024 * 1024,
 			commands: (body.commands ?? []) as never,
 			finish: finishOptions(body.finish)
 		});

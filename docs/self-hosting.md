@@ -15,11 +15,13 @@ cp .env.example .env
 Edit `.env`:
 
 - `ORIGIN`: the address people type to reach the app, such as `https://chummer.example.com` or
-  `http://192.168.1.20:3000`. Logins fail if this does not match.
+  `http://localhost:3000`. Logins fail if this does not match.
 - `BETTER_AUTH_SECRET`: a long random string. `openssl rand -base64 32` makes one.
 - `POSTGRES_PASSWORD`: any password for the bundled database.
 - `ADMIN_USERNAME` and `ADMIN_PASSWORD`: the first admin account, created on the first start.
-  Leave the password empty to create the admin in the browser at `/setup` instead.
+  Leave the password empty to create the admin in the browser at `/setup` instead. Until you do,
+  anyone who can open `/setup` can become the admin, so set the password if the app is on the
+  internet.
 
 Then start it:
 
@@ -31,8 +33,41 @@ docker compose ps        # app shows "healthy" after about 30 seconds
 The app listens on port 3000 (change `PORT` in `.env` for another host port). It applies database
 migrations every time it starts, so upgrades need no extra step.
 
-To serve it over HTTPS, put a reverse proxy such as Caddy, Traefik or nginx in front of port 3000
-and set `ORIGIN` to the `https://` address.
+Port 3000 answers on this machine only. To let other devices on your home network use it without
+HTTPS, set `BIND_ADDRESS=0.0.0.0`, `ORIGIN=http://<this machine's address>:3000` and an empty
+`ADDRESS_HEADER=`. Do not forward that port to the internet.
+
+### Put it on the internet
+
+People reach the app through a proxy that adds HTTPS. Pick one:
+
+**The bundled Caddy proxy.** Point a domain name at your public address, forward ports 80 and 443 on
+your router to this machine, and set in `.env`:
+
+```sh
+COMPOSE_PROFILES=https
+DOMAIN=chummer.example.com
+ORIGIN=https://chummer.example.com
+```
+
+Then run `docker compose up -d`. Caddy gets the certificate by itself. On Docker Desktop (Windows and
+macOS), containers may see every visitor under one address, which makes everyone share the login
+limits; a tunnel avoids that.
+
+**A Cloudflare Tunnel.** No ports to forward. Run `cloudflared` on this machine, point the tunnel at
+`http://localhost:3000`, and set `ORIGIN` to the tunnel's `https://` address and
+`ADDRESS_HEADER=cf-connecting-ip`.
+
+**Your own proxy** (nginx, Traefik). Point it at `http://127.0.0.1:3000`. It must set
+`X-Forwarded-For`, and allow uploads of 100 MB. With several proxies in a row, set `XFF_DEPTH` to how
+many there are.
+
+Before you open it up, check that:
+
+- `ADMIN_PASSWORD`, `POSTGRES_PASSWORD` and `BETTER_AUTH_SECRET` are long and random.
+- `REGISTRATION` is `invite` or `closed`.
+- `BIND_ADDRESS` is `127.0.0.1`, and your router does not forward port 3000. Docker's published ports
+  can bypass host firewalls such as `ufw`.
 
 ## 2. Upload rules data
 
@@ -85,6 +120,9 @@ and undo logged purchases.
 - `REGISTRATION=open`: anyone who can reach the site can sign up.
 - `REGISTRATION=closed`: only admins create accounts.
 
+Users change their own password on the **Account** page, the person icon at the top. That logs out
+their other devices.
+
 Admins can see and open every character on **Admin**, **Characters**, and reset passwords or disable
 users on **Admin**, **Users**. Owners can share a read-only link to a sheet from the sheet's
 **Share and manage** section.
@@ -100,6 +138,12 @@ users on **Admin**, **Users**. Owners can share a read-only link to a sheet from
 | `POSTGRES_PASSWORD`  | `chummer`         | Password of the bundled database. Change it.                               |
 | `POSTGRES_DB`        | `chummer`         | Name of the bundled database.                                              |
 | `PORT`               | `3000`            | Host port for the app.                                                     |
+| `BIND_ADDRESS`       | `127.0.0.1`       | Host address the port listens on. `0.0.0.0` opens it to your network.      |
+| `COMPOSE_PROFILES`   | (none)            | `https` starts the bundled Caddy proxy.                                    |
+| `DOMAIN`             | (none)            | Domain name Caddy gets a certificate for.                                  |
+| `ADDRESS_HEADER`     | `x-forwarded-for` | Header with the visitor's address, set by the proxy. Empty without one.    |
+| `APP_MEMORY`         | `1g`              | Most memory the app container may use.                                     |
+| `STORAGE_QUOTA_MB`   | `500`             | Database space per user for characters and portraits. `0` is no limit.     |
 | `ADMIN_USERNAME`     | (none)            | Creates this admin on start if no admin exists yet.                        |
 | `ADMIN_PASSWORD`     | (none)            | Password for `ADMIN_USERNAME`, 8 or more characters.                       |
 | `REGISTRATION`       | `invite`          | Who can sign up: `open`, `invite` or `closed`.                             |
@@ -113,8 +157,9 @@ users on **Admin**, **Users**. Owners can share a read-only link to a sheet from
 
 The `backup` service in `docker-compose.yml` writes two files to `./backups` once a day:
 `chummer-<time>.dump`, a Postgres dump of every account and character, and
-`datapacks-<time>.tar.gz`, the uploaded rules data. Copy that folder somewhere safe, such as
-another machine or cloud storage.
+`datapacks-<time>.tar.gz`, the uploaded rules data. Only root can read them. They are not encrypted, and they
+hold every account and character, so encrypt them (for example with `restic` or `age`) when you copy
+them to another machine or cloud storage. Do copy them: a backup on the same disk dies with it.
 
 Take a backup right now:
 
@@ -129,10 +174,10 @@ file names with the backup you want.
 
 ```sh
 docker compose stop app backup
-docker compose exec -T db pg_restore --clean --if-exists --no-owner -U chummer -d chummer \
-  < backups/chummer-20260101-030000.dump
-docker compose run --rm --no-deps -v "$PWD/backups:/backups:ro" --entrypoint sh app \
-  -c 'tar -xzf /backups/datapacks-20260101-030000.tar.gz -C /data'
+sudo cat backups/chummer-20260101-030000.dump | \
+  docker compose exec -T db pg_restore --clean --if-exists --no-owner -U chummer -d chummer
+sudo cat backups/datapacks-20260101-030000.tar.gz | \
+  docker compose run --rm --no-deps -T --entrypoint tar app -xzf - -C /data
 docker compose up -d
 ```
 
@@ -148,6 +193,9 @@ docker compose up -d --build
 ```
 
 Migrations run on start. Take a backup first.
+
+If you upgrade from a version without `BIND_ADDRESS`, port 3000 now answers on this machine only. See
+[Start the app](#1-start-the-app) to open it to your network or the internet.
 
 ## Capacity
 

@@ -1,0 +1,6 @@
+# HTTPS for the app, used by the "https" profile in docker-compose.yml. Caddy gets and renews the
+# certificate for DOMAIN by itself, and replaces any X-Forwarded-For a visitor sends.
+{$DOMAIN} {
+	encode
+	reverse_proxy app:3000
+}

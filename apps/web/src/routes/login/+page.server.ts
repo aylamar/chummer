@@ -4,7 +4,8 @@ import { APIError } from 'better-auth/api';
 import { auth } from '#lib/server/auth.ts';
 import { db } from '#lib/server/db/index.ts';
 import { safeNext } from '#lib/server/guards.ts';
-import { loginLimiter } from '#lib/server/rate-limit.ts';
+import { addressLimiter, loginLimiter, visitorAddress } from '#lib/server/rate-limit.ts';
+import { USERNAME_MAX } from '#lib/server/auth-config.ts';
 import { countAdmins } from '#lib/server/users.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -24,19 +25,22 @@ export const actions: Actions = {
 		if (!username || !password)
 			return fail(400, { username, message: 'Enter your username and password.' });
 
-		const key = `${getClientAddress()}|${username.toLowerCase()}`;
-		const wait = loginLimiter.retryAfter(key);
+		const address = visitorAddress(getClientAddress);
+		const key = `${address}|${username.toLowerCase().slice(0, USERNAME_MAX + 1)}`;
+		const wait = Math.max(loginLimiter.retryAfter(key), addressLimiter.retryAfter(address));
 		if (wait > 0)
 			return fail(429, {
 				username,
 				message: `Too many failed attempts. Try again in ${Math.ceil(wait / 60_000)} minutes.`
 			});
 
+		// Count the attempt before checking it, so attempts sent at once cannot pass the limit together.
+		loginLimiter.fail(key);
+		addressLimiter.fail(address);
 		try {
 			await auth.api.signInUsername({ body: { username, password }, headers: request.headers });
 		} catch (e) {
 			if (e instanceof APIError) {
-				loginLimiter.fail(key);
 				const banned = /banned/i.test(e.message);
 				return fail(400, {
 					username,
@@ -46,6 +50,7 @@ export const actions: Actions = {
 			throw e;
 		}
 		loginLimiter.reset(key);
+		addressLimiter.forgive(address);
 		redirect(303, safeNext(url.searchParams.get('next')));
 	}
 };

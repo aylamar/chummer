@@ -10,7 +10,7 @@ export type AppUser = User & {
 	banned?: boolean | null;
 };
 
-const publicPrefixes = ['/login', '/signup', '/setup', '/healthz', '/api/auth', '/share'];
+const publicPrefixes = ['/login', '/signup', '/setup', '/healthz', '/share'];
 
 export function isPublicPath(pathname: string): boolean {
 	if (pathname === '/') return true;

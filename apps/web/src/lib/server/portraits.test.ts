@@ -15,6 +15,7 @@ import {
 	sniffImage,
 	storePortraits
 } from './portraits.ts';
+import { QuotaError, storageUsed } from './quota.ts';
 import { createShare } from './sheets.ts';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
@@ -116,5 +117,22 @@ describe('portraits', () => {
 		const have = (await listPortraits(t.db, alice, 'c1')).length;
 		await storePortraits(t.db, 'c1', Array(MAX_PORTRAITS - have).fill(PNG));
 		await expect(addPortrait(t.db, alice, 'c1', PNG)).rejects.toThrow('at most');
+	});
+
+	it('counts portraits towards the storage quota', async () => {
+		await t.db.insert(schema.characters).values({
+			id: 'c2',
+			ownerId: bob.id,
+			name: 'Pawn',
+			metatype: 'Elf',
+			buildMethod: 'Karma',
+			doc: {},
+			schemaVersion: 1
+		});
+		const before = await storageUsed(t.db, bob.id);
+		await expect(addPortrait(t.db, bob, 'c2', PNG, before)).rejects.toThrow(QuotaError);
+		await addPortrait(t.db, bob, 'c2', PNG, before + PNG.length);
+		expect(await storageUsed(t.db, bob.id)).toBeGreaterThan(before);
+		await addPortrait(t.db, bob, 'c2', PNG, 0); // no limit
 	});
 });

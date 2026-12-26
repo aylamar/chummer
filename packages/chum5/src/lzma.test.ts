@@ -38,6 +38,15 @@ describe('decodeLzma', () => {
 		expect(() => decodeLzma(huge)).toThrow('too large');
 	});
 
+	it('stops at the output limit, whether or not the size is stated', () => {
+		const sized = read('sample-sized.chum5lz');
+		const unsized = read('sample-endmarker.chum5lz');
+		for (const data of [sized, unsized]) {
+			expect(decodeLzma(data, want.length)).toEqual(want);
+			expect(() => decodeLzma(data, want.length - 1)).toThrow('too large');
+		}
+	});
+
 	it('rejects a corrupt body', () => {
 		const data = read('sample-endmarker.chum5lz').slice();
 		for (let i = 40; i < data.length; i += 7) data[i] = data[i]! ^ 0x5a;

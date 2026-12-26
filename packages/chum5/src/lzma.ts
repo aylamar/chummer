@@ -109,8 +109,14 @@ class LenDecoder {
 	}
 }
 
-/** Decode an LZMA-alone stream (.lzma, .chum5lz). */
-export function decodeLzma(input: Uint8Array): Uint8Array {
+/** Largest output accepted. The biggest sample character is about 3 MB of XML. */
+export const MAX_LZMA_OUTPUT = 32 * 1024 * 1024;
+
+/**
+ * Decode an LZMA-alone stream (.lzma, .chum5lz). A few KB can unpack to gigabytes, so output over
+ * `maxOutput` bytes is refused.
+ */
+export function decodeLzma(input: Uint8Array, maxOutput = MAX_LZMA_OUTPUT): Uint8Array {
 	if (input.length < 13) throw new LzmaError('Input is too short for LZMA');
 	let d = input[0]!;
 	if (d >= 9 * 5 * 5) throw new LzmaError('Bad LZMA properties');
@@ -130,14 +136,17 @@ export function decodeLzma(input: Uint8Array): Uint8Array {
 		if (b !== 0xff) sizeKnown = true;
 		unpackSize += b * 2 ** (8 * i);
 	}
-	if (sizeKnown && unpackSize > 2 ** 32) throw new LzmaError('LZMA output is too large');
+	if (sizeKnown && unpackSize > maxOutput) throw new LzmaError('LZMA output is too large');
 
 	const rc = new RangeDecoder(input, 13);
-	let out = new Uint8Array(sizeKnown ? unpackSize : Math.max(input.length * 4, 1 << 16));
+	let out = new Uint8Array(
+		sizeKnown ? unpackSize : Math.min(Math.max(input.length * 4, 1 << 16), maxOutput)
+	);
 	let outPos = 0;
 	const grow = (need: number) => {
+		if (need > maxOutput) throw new LzmaError('LZMA output is too large');
 		if (need <= out.length) return;
-		const next = new Uint8Array(Math.max(need, out.length * 2));
+		const next = new Uint8Array(Math.min(Math.max(need, out.length * 2), maxOutput));
 		next.set(out);
 		out = next;
 	};

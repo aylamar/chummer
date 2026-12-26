@@ -5,9 +5,10 @@ import { REGISTRATION } from '$app/env/private';
 import { auth } from '#lib/server/auth.ts';
 import { db } from '#lib/server/db/index.ts';
 import {
-	consumeInvite,
+	claimInvite,
 	countAdmins,
 	logAudit,
+	settleInvite,
 	signUpAllowed,
 	syntheticEmail,
 	validatePassword,
@@ -41,6 +42,10 @@ export const actions: Actions = {
 			(password !== confirm ? 'The passwords do not match.' : null);
 		if (problem) return fail(400, { username, message: problem });
 
+		const needsInvite = REGISTRATION === 'invite';
+		if (needsInvite && !(await claimInvite(db, invite)))
+			return fail(403, { username, message: 'This invite link is invalid, used or expired.' });
+
 		let userId: string;
 		try {
 			const res = await auth.api.signUpEmail({
@@ -55,6 +60,7 @@ export const actions: Actions = {
 			});
 			userId = res.user.id;
 		} catch (e) {
+			if (needsInvite) await settleInvite(db, invite, null);
 			if (e instanceof APIError) {
 				const taken = /already|exists|taken/i.test(e.message);
 				return fail(400, {
@@ -64,7 +70,7 @@ export const actions: Actions = {
 			}
 			throw e;
 		}
-		if (REGISTRATION === 'invite') await consumeInvite(db, invite, userId);
+		if (needsInvite) await settleInvite(db, invite, userId);
 		await logAudit(db, {
 			actorId: userId,
 			action: 'user.signup',
