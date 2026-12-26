@@ -15,6 +15,7 @@ describe('calendar (CalendarWeek.cs)', () => {
 		expect(normalizeWeek(2026, 53)).toEqual({ year: 2026, week: 53 });
 		expect(normalizeWeek(2026, 0)).toEqual({ year: 2025, week: 52 });
 		expect(normalizeWeek(2027, -52)).toEqual({ year: 2026, week: 1 });
+		expect(normalizeWeek(2026, 1e15)).toEqual({ year: 2026, week: 1 });
 	});
 
 	it('adds weeks after the latest, edits, removes and moves the start', () => {

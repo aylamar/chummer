@@ -31,6 +31,14 @@ test("Better Auth's own routes are off, so sign-up rules cannot be skipped", asy
 	expect(res.headers()['set-cookie']).toBeUndefined();
 });
 
+test('changes asked for by another site are refused, JSON included', async ({ request }) => {
+	const res = await request.post('/api/characters/x/edit', {
+		headers: { origin: 'https://evil.example' },
+		data: { version: 1, commands: [] }
+	});
+	expect(res.status()).toBe(403);
+});
+
 test('pages send security headers and large anonymous bodies are refused', async ({
 	request,
 	baseURL

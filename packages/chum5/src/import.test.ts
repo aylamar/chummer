@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import type { DataRecord, RulesBundle } from '@chummer/data';
 import { describe, expect, it } from 'vitest';
 import { chum5Text, importChum5, ImportError } from './import.ts';
+import { MAX_INT } from './xml.ts';
 import { RulesIndex } from './link.ts';
 
 // A synthetic character in the .chum5 layout, written for these tests.
@@ -454,5 +455,14 @@ describe('importChum5', () => {
 		expect(
 			importChum5(CHARACTER, { rules: new RulesIndex(BUNDLE), newId }).report.missingBooks
 		).toEqual(['XX9']);
+	});
+
+	it('cuts absurd numbers, so that levels can be counted through', () => {
+		const xml = CHARACTER.replace(
+			'<base>3</base><karma>1</karma>',
+			'<base>9000000000000000</base><karma>-1e300</karma>'
+		);
+		const { character } = importChum5(xml, { newId });
+		expect(character.attributes.BOD).toMatchObject({ base: MAX_INT, karma: -MAX_INT });
 	});
 });

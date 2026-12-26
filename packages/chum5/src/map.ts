@@ -176,7 +176,7 @@ function attributes(ch: Node): Input['attributes'] {
 		// Port of Attribute.Core.cs: Load, which keeps the saved <metatypemin>; see attributeChoice.
 		const min = text(a, 'metatypemin');
 		if (SAVED_MINIMUM.has(name) && min !== undefined && /^-?\d+$/.test(min.trim()))
-			out[name].metatypeMin = Number(min);
+			out[name].metatypeMin = int(a, 'metatypemin');
 	}
 	return out;
 }
