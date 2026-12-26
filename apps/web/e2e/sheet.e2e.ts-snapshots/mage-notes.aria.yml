@@ -1,9 +1,4 @@
 - tabpanel "Notes":
-  - heading "Contacts(3)" [level=3]
-  - list:
-    - listitem: "Yoshida Masahiro Teacher: Sorcery · Kyoto, Japan C3 / L4"
-    - listitem: Teo Verville Fixer · Downtown, Seattle C3 / L4
-    - listitem: "Ksena Jordan Gear: Magic · Tacoma, Seattle C3 / L4"
   - heading "Personal details" [level=3]
   - term: Player
   - definition: yourdoom9898

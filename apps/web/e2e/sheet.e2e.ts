@@ -20,12 +20,16 @@ async function importOne(page: Page, file: string): Promise<string> {
 }
 
 const CHARACTERS = [
-	{ role: 'mage', file: 'Miko.chum5', tabs: ['Overview', 'Skills', 'Magic', 'Gear', 'Notes'] },
-	{ role: 'decker', file: 'BLUE.chum5', tabs: ['Overview', 'Skills', 'Gear', 'Notes'] },
+	{
+		role: 'mage',
+		file: 'Miko.chum5',
+		tabs: ['Overview', 'Skills', 'Magic', 'Gear', 'Contacts', 'Notes']
+	},
+	{ role: 'decker', file: 'BLUE.chum5', tabs: ['Overview', 'Skills', 'Gear', 'Contacts', 'Notes'] },
 	{
 		role: 'samurai',
 		file: 'Gentle Earthquake.chum5',
-		tabs: ['Overview', 'Skills', 'Gear', 'Notes']
+		tabs: ['Overview', 'Skills', 'Gear', 'Contacts', 'Notes']
 	}
 ];
 
@@ -57,7 +61,7 @@ test('tap damage boxes, then share the sheet read-only', async ({ page, browser 
 	await page.getByRole('button', { name: 'Stun box 1', exact: true }).click();
 	await expect(page.getByTestId('stun-filled')).toHaveText(/^1 \//);
 
-	await page.getByText('Share and manage').click();
+	await page.getByRole('button', { name: 'More', exact: true }).click();
 	await page.getByRole('button', { name: 'Create share link' }).click();
 	const link = page.getByTestId('share-links').getByRole('link').first();
 	await expect(link).toBeVisible();
@@ -78,12 +82,13 @@ test('tap damage boxes, then share the sheet read-only', async ({ page, browser 
 
 	// Revoking the link takes the sheet down.
 	await page.goto(url);
-	await page.getByText('Share and manage').click();
+	await page.getByRole('button', { name: 'More', exact: true }).click();
 	await page.getByRole('button', { name: 'Revoke' }).click();
 	await expect(page.getByTestId('share-links').getByRole('link')).toHaveCount(0);
 	const gone = await view.goto(shareUrl!);
 	expect(gone?.status()).toBe(404);
 	await guest.close();
+	await page.keyboard.press('Escape');
 	await logout(page);
 });
 
@@ -143,7 +148,7 @@ test('imported mugshots become portraits, and more can be added', async ({ page 
 	const main = page.getByTestId('main-portrait');
 	await expect(main).toBeVisible();
 	expect(await main.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
-	await page.getByText('Share and manage').click();
+	await page.getByRole('button', { name: 'More', exact: true }).click();
 	const portraits = page.getByTestId('portraits');
 	await expect(portraits.getByRole('img')).toHaveCount(1);
 	// A 1x1 PNG.
@@ -173,7 +178,7 @@ test('tag a character, filter the roster by tag and duplicate it', async ({ page
 	const url = await importOne(page, 'Barrett.chum5');
 	const name = await page.getByTestId('character-name').innerText();
 	const tag = `run-${Date.now()}`;
-	await page.getByText('Share and manage').click();
+	await page.getByRole('button', { name: 'More', exact: true }).click();
 	await page.getByLabel('Tags').fill(`${tag}, Team`);
 	const saved = page.waitForResponse((r) => r.url().includes('?/tags') && r.ok());
 	await page.getByRole('button', { name: 'Save tags' }).click();
@@ -187,10 +192,43 @@ test('tag a character, filter the roster by tag and duplicate it', async ({ page
 	await expect(list).toContainText('Team');
 
 	await page.goto(url);
-	await page.getByText('Share and manage').click();
+	await page.getByRole('button', { name: 'More', exact: true }).click();
 	await page.getByRole('button', { name: 'Duplicate character' }).click();
 	await expect(page).not.toHaveURL(url);
 	await expect(page.getByTestId('character-name')).toHaveText(`${name} (copy)`);
 	await page.goto(`/characters?tag=${tag}`);
 	await expect(page.getByTestId('character-list').getByRole('listitem')).toHaveCount(2);
+});
+
+test('fire, reload and sustain from the sheet, and take it back', async ({ page }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	await importOne(page, 'BLUE.chum5');
+	await page.getByRole('tab', { name: 'Gear' }).click();
+	const row = page.getByTestId('weapons').locator('details', { hasText: 'Ares Predator V' });
+	await row.locator('summary').click();
+	const rounds = row.getByTestId('rounds');
+	await expect(rounds).toHaveText('0/15');
+	await row
+		.getByRole('combobox', { name: 'Ammunition for Ares Predator V' })
+		.selectOption({ label: 'Ammo: APDS (40)' });
+	await row.getByRole('button', { name: 'Reload Ares Predator V' }).click();
+	await expect(rounds).toHaveText('15/15');
+	await row.getByRole('button', { name: 'Fire single (1) with Ares Predator V' }).click();
+	await expect(rounds).toHaveText('14/15');
+	await expect(page.getByRole('status')).toHaveText('Fired 1 round from Ares Predator V.');
+	await page.getByRole('button', { name: 'Undo', exact: true }).click();
+	await expect(rounds).toHaveText('15/15');
+
+	await importOne(page, 'Miko.chum5');
+	await page.getByRole('tab', { name: 'Magic' }).click();
+	const spell = page.locator('details', { hasText: 'Improved Invisibility' });
+	await spell.locator('summary').click();
+	await spell.getByRole('button', { name: 'Raise Force of Improved Invisibility' }).click();
+	await spell.getByRole('button', { name: 'Sustain Improved Invisibility' }).click();
+	const list = page.getByTestId('sheet-sustained');
+	await expect(list).toContainText(/Improved Invisibility\s+Force\s+2/);
+	await expect(page.getByText('-2 dice on other tests')).toBeVisible();
+	await list.getByRole('button', { name: 'Stop sustaining Improved Invisibility' }).click();
+	await expect(list).toHaveCount(0);
+	await expect(page.getByRole('status')).toHaveText('Stopped sustaining Improved Invisibility.');
 });

@@ -8,6 +8,7 @@
 	import type { Description } from '#lib/rules/descriptions.ts';
 	import { editLink, tabFrom } from '../edit-links.ts';
 	import { onTabChange } from '../tab-memory.ts';
+	import ContactsTab from './contacts-tab.svelte';
 	import ConditionSection from './condition-section.svelte';
 	import GearTab from './gear-tab.svelte';
 	import ItemInfoSheet from './item-info-sheet.svelte';
@@ -54,6 +55,7 @@
 			? [{ id: 'magic', label: sheet.magic.kind === 'Technomancer' ? 'Resonance' : 'Magic' }]
 			: []),
 		{ id: 'gear', label: 'Gear' },
+		{ id: 'contacts', label: 'Contacts' },
 		{ id: 'notes', label: 'Notes' }
 	]);
 	// The address names the open tab, so coming back from the editor returns to it.
@@ -89,7 +91,7 @@
 			class="mx-0 min-w-0 flex-1 px-0"
 		/>
 		{#if edit}
-			<Button size="sm" variant="outline" href={edit.href} aria-label={edit.label}>
+			<Button size="sm" href={edit.href} aria-label={edit.label}>
 				<PencilIcon class="size-3.5" /> Edit
 			</Button>
 		{/if}
@@ -110,13 +112,15 @@
 			class="min-w-0 scroll-mt-32"
 		>
 			{#if tab === 'overview'}
-				<OverviewTab {sheet} {editable} {editBase} />
+				<OverviewTab {sheet} {editable} />
 			{:else if tab === 'skills'}
 				<SkillsTab {sheet} />
 			{:else if tab === 'magic' && sheet.magic}
 				<MagicTab {sheet} />
 			{:else if tab === 'gear'}
 				<GearTab {sheet} />
+			{:else if tab === 'contacts'}
+				<ContactsTab {sheet} />
 			{:else}
 				<NotesTab {sheet} />
 			{/if}

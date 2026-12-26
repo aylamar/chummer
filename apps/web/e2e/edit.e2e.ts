@@ -26,7 +26,7 @@ test('an imported career character: edit links and both logs', async ({ page, is
 	await page.getByRole('link', { name: 'Done' }).click();
 
 	// The logs hold what Chummer saved: 3 karma entries and 22 nuyen entries, one of them free.
-	await page.getByRole('link', { name: 'Karma and nuyen logs' }).click();
+	await page.getByRole('link', { name: /^Karma \d/ }).click();
 	const karma = page.getByTestId('karma-log');
 	const nuyen = page.getByTestId('nuyen-log');
 	await expect(karma.locator('tbody tr')).toHaveCount(3);
@@ -84,6 +84,6 @@ test('an imported character in creation moves to career mode', async ({ page }) 
 	await page.getByLabel(/Ignore these/).check();
 	await move.click();
 	await expect(page.getByText('Career ·')).toBeVisible();
-	await page.getByRole('link', { name: 'Karma and nuyen logs' }).click();
+	await page.getByRole('link', { name: /^Karma \d/ }).click();
 	await expect(page.getByTestId('nuyen-log')).toContainText('Starting Nuyen');
 });
