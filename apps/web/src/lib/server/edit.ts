@@ -42,6 +42,7 @@ import { getRuleset, rulesetSettings } from './rules/rulesets.ts';
 import type { PackStorage } from './rules/storage.ts';
 import { QuotaError, requireRoom } from './quota.ts';
 import { improvementsFor, rulesFor } from './sheets.ts';
+import { undoStore } from './undo.ts';
 import type { AppDb } from './users.ts';
 
 export class EditError extends Error {
@@ -269,13 +270,20 @@ export async function loadForEdit(
 /**
  * Apply edit commands to a character and save it. `finish` also ends creation, which needs a
  * build with no problems (or the player's word to ignore them) and the starting nuyen roll.
+ * `undo` puts back the document from before the latest edit instead of applying commands.
  */
 export async function editCharacter(
 	db: AppDb,
 	storage: PackStorage,
 	viewer: Viewer,
 	id: string,
-	opts: { version: number; commands: AnyCommand[]; finish?: FinishOptions; quota?: number }
+	opts: {
+		version: number;
+		commands: AnyCommand[];
+		finish?: FinishOptions;
+		undo?: boolean;
+		quota?: number;
+	}
 ): Promise<EditResult> {
 	const row = await getCharacter(db, viewer, id);
 	if (!row) throw new EditError('Character not found.', 404);
@@ -290,16 +298,22 @@ export async function editCharacter(
 	let doc: Character;
 	try {
 		const ctx = { rules, newId: randomUUID };
-		doc = before.created
-			? applyCareerCommands(before, opts.commands, ctx)
-			: applyCommands(before, opts.commands as Command[], ctx);
+		if (opts.undo) {
+			const earlier = undoStore.before(id, row.version);
+			if (!earlier) throw new EditError('That change can no longer be undone.', 400);
+			doc = earlier;
+		} else
+			doc = before.created
+				? applyCareerCommands(before, opts.commands, ctx)
+				: applyCommands(before, opts.commands as Command[], ctx);
 	} catch (e) {
 		if (e instanceof CommandError) throw new EditError(e.message, 400);
 		throw e;
 	}
 	const improvements = await improvementsFor(db, row.id, doc, rules);
 	const sheet = buildSheet(doc, { rules, improvements });
-	const hard = hardProblems(doc, { rules, improvements, sheet });
+	// The document that undo puts back was saved before, whatever the check says of it now.
+	const hard = opts.undo ? [] : hardProblems(doc, { rules, improvements, sheet });
 	if (hard.length) throw new EditError('That change breaks the rules.', 422, hard);
 	let build: BuildCheck | null = doc.created
 		? null
@@ -338,6 +352,8 @@ export async function editCharacter(
 		.returning({ version: schema.characters.version });
 	if (!updated.length)
 		throw new EditError('Someone else changed this character. Reload to see their changes.', 409);
+	if (opts.finish || opts.undo) undoStore.forget(id);
+	else undoStore.remember(id, updated[0].version, before);
 	if (opts.finish)
 		await db.insert(schema.auditLog).values({
 			actorId: viewer.id,
