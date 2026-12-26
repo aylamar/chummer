@@ -43,10 +43,10 @@ test('main pages pass axe', async ({ page }) => {
 	await results.getByRole('link').first().click();
 	await expect(page.getByTestId('character-name')).toBeVisible();
 	await check(page, 'sheet');
-	await page.getByRole('link', { name: 'Edit character' }).click();
+	await page.getByRole('link', { name: 'Edit attributes' }).click();
 	await expect(page.getByTestId('karma')).toBeVisible();
 	await check(page, 'career');
-	const career = page.url();
+	const career = page.url().split('?')[0];
 	await page.goto(`${career}?tab=gear`);
 	await expect(page.getByTestId('inventory')).toBeVisible();
 	await check(page, 'career gear');

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import BalanceLinks from '#lib/components/sheet/balance-links.svelte';
 	import SheetView from '#lib/components/sheet/sheet-view.svelte';
 	import { buildMethodLabel } from '#lib/build-methods.ts';
 	import type { PageProps } from './$types';
@@ -29,6 +30,7 @@
 			{s.metatype}{s.metavariant ? ` (${s.metavariant})` : ''} · {c.career ? 'Career' : 'Creation'}
 			· {buildMethodLabel(c.buildMethod)}
 		</p>
+		{#if c.career}<BalanceLinks sheet={s} />{/if}
 	</div>
 	<SheetView sheet={s} info={data.info} descriptions={data.descriptions} />
 </div>

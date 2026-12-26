@@ -18,8 +18,8 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	const results = page.getByTestId('import-results');
 	await expect(results).toContainText('from Glessner.chum5', { timeout: 60_000 });
 	await results.getByRole('link').first().click();
-	await page.getByRole('link', { name: 'Edit character' }).click();
-	await expect(page).toHaveURL(/\/career$/);
+	await page.getByRole('link', { name: 'Edit attributes' }).click();
+	await expect(page).toHaveURL(/\/career(\?|$)/);
 
 	const karma = page.getByTestId('karma');
 	const nuyen = page.getByTestId('nuyen');
@@ -217,8 +217,8 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	const results = page.getByTestId('import-results');
 	await expect(results).toContainText('from Glessner.chum5', { timeout: 60_000 });
 	await results.getByRole('link').first().click();
-	await page.getByRole('link', { name: 'Edit character' }).click();
-	await expect(page).toHaveURL(/\/career$/);
+	await page.getByRole('link', { name: 'Edit attributes' }).click();
+	await expect(page).toHaveURL(/\/career(\?|$)/);
 
 	// Buy a pistol and a box of rounds, then load and fire it.
 	await page.getByRole('tab', { name: 'Buy' }).click();

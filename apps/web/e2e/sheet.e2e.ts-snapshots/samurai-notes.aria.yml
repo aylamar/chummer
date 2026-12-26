@@ -1,7 +1,4 @@
 - tabpanel "Notes":
-  - heading "Contacts(1)" [level=3]
-  - list:
-    - listitem: Umlag Fixer · Seattle C4 / L2
   - heading "Personal details" [level=3]
   - term: Player
   - definition: Maxderkuh

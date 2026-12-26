@@ -37,7 +37,7 @@ test('see what an item does and describe it for everyone', async ({ page, browse
 	await dialog.getByRole('button', { name: 'Close' }).click();
 
 	// It is there after a reload, and for a visitor with a share link, who cannot change it.
-	await page.getByText('Share and manage').click();
+	await page.getByRole('button', { name: 'More', exact: true }).click();
 	await page.getByRole('button', { name: 'Create share link' }).click();
 	const link = page.getByTestId('share-links').getByRole('link').first();
 	await expect(link).toBeVisible();
