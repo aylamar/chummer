@@ -159,7 +159,7 @@
 			{#if tab === 'Basics'}
 				<div class="space-y-6">
 					<BasicsSection {editor} />
-					<IdentitySection {editor} />
+					<IdentitySection {editor} names={false} />
 					<HouseRulesSection {editor} />
 				</div>
 			{:else if tab === 'Life modules'}

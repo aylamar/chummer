@@ -17,6 +17,8 @@ import {
 	wareGrades,
 	drugOptions,
 	gameplayOptions,
+	priorityOptions,
+	type PriorityOptions,
 	type DrugOptions,
 	type BuildSettings,
 	buildSettings,
@@ -82,6 +84,8 @@ export interface EditResult {
 	settings: BuildSettings;
 	/** Gameplay options the character could be built with. */
 	gameplayOptions: ReturnType<typeof gameplayOptions>;
+	/** What each priority letter gives, while building with priorities. */
+	priorityOptions: PriorityOptions | null;
 	/** The user's other characters, which contacts and spirits can link to. */
 	linkableCharacters: { id: string; name: string }[];
 }
@@ -263,6 +267,7 @@ export async function loadForEdit(
 		drugOptions: drugOptions(rules),
 		settings: buildSettings(doc, rules),
 		gameplayOptions: gameplayOptions(rules),
+		priorityOptions: (!doc.created && priorityOptions(doc, rules)) || null,
 		linkableCharacters: await linkableCharacters(db, viewer, id)
 	};
 }
@@ -379,6 +384,7 @@ export async function editCharacter(
 		drugOptions: drugOptions(rules),
 		settings: buildSettings(doc, rules),
 		gameplayOptions: gameplayOptions(rules),
+		priorityOptions: (!doc.created && priorityOptions(doc, rules)) || null,
 		linkableCharacters: await linkableCharacters(db, viewer, id)
 	};
 }

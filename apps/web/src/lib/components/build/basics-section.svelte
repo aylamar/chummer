@@ -1,7 +1,8 @@
 <script lang="ts">
 	import type { Command } from '@chummer/engine';
-	import { Button, Input, Label } from '#lib/components/ui/index.ts';
+	import { Button } from '#lib/components/ui/index.ts';
 	import type { Editor, PickedRecord } from './editor.svelte.ts';
+	import NameFields from './name-fields.svelte';
 	import RecordPicker from './record-picker.svelte';
 	import Stepper from './stepper.svelte';
 
@@ -15,22 +16,29 @@
 		['skills', 'Skills'],
 		['resources', 'Resources']
 	] as const;
+	type Category = (typeof CATEGORIES)[number][0];
+	const options = $derived(editor.priorityOptions);
+	const letterOf = (key: Category) => doc.priorities?.[key]?.[0] ?? '';
+	/** Priority builds use each letter once: the other categories that have this one's letter. */
+	const sameLetter = (key: Category) =>
+		doc.buildMethod === 'Priority' && letterOf(key)
+			? CATEGORIES.filter(([k]) => k !== key && letterOf(k) === letterOf(key)).map(([, l]) => l)
+			: [];
+	/** A type of magic user with what it starts with at the picked letter. */
+	function talentLabel(t: string): string {
+		if (!t) return 'Mundane';
+		if (!options || !letterOf('special')) return t;
+		const at = options.talents.find((x) => x.value === t);
+		return at ? `${t} (${at.gives})` : `${t} (not at priority ${letterOf('special')})`;
+	}
 	const TALENTS = ['', 'Magician', 'Mystic Adept', 'Adept', 'Aspected Magician', 'Technomancer'];
 	let pickMetatype = $state(false);
-	let name = $derived(editor.doc.identity.name);
 	const save = (cmd: Command) => void editor.send([cmd]);
 </script>
 
 <div class="space-y-6 lg:grid lg:grid-cols-2 lg:items-start lg:space-y-0 lg:gap-x-10 lg:gap-y-6">
 	<div class="space-y-6">
-		<div class="space-y-2">
-			<Label for="char-name">Name</Label>
-			<Input
-				id="char-name"
-				bind:value={name}
-				onchange={() => save({ type: 'setIdentity', field: 'name', value: name })}
-			/>
-		</div>
+		<NameFields {editor} />
 
 		<div class="space-y-2">
 			<p class="text-sm font-medium">Metatype</p>
@@ -49,33 +57,61 @@
 			<fieldset class="space-y-3">
 				<legend class="text-sm font-medium">Priorities</legend>
 				{#each CATEGORIES as [key, label] (key)}
-					<div class="flex items-center justify-between gap-2">
-						<label for="prio-{key}" class="text-sm">{label}</label>
-						<select
-							id="prio-{key}"
-							class="h-10 rounded-md border bg-background px-2"
-							value={doc.priorities?.[key] ?? ''}
-							onchange={(e) =>
-								save({ type: 'setPriority', category: key, value: e.currentTarget.value })}
-						>
-							<option value="" disabled>Pick</option>
-							{#each ['A', 'B', 'C', 'D', 'E'] as l (l)}<option value={l}>{l}</option>{/each}
-						</select>
+					{@const twice = sameLetter(key)}
+					<div class="space-y-1">
+						<div class="space-y-1 sm:flex sm:items-center sm:justify-between sm:gap-3 sm:space-y-0">
+							<label for="prio-{key}" class="block shrink-0 text-sm">{label}</label>
+							<select
+								id="prio-{key}"
+								class={[
+									'h-10 w-full min-w-0 rounded-md border bg-background px-2 pr-8 text-sm sm:w-3/5',
+									twice.length && 'border-destructive'
+								]}
+								aria-invalid={twice.length > 0}
+								aria-describedby={twice.length ? `prio-${key}-twice` : undefined}
+								value={letterOf(key)}
+								onchange={(e) =>
+									save({ type: 'setPriority', category: key, value: e.currentTarget.value })}
+							>
+								<option value="" disabled>Pick</option>
+								{#each options?.categories[key] ?? [] as o (o.letter)}
+									<option value={o.letter}>{o.letter}: {o.gives}</option>
+								{/each}
+							</select>
+						</div>
+						{#if twice.length}
+							<p id="prio-{key}-twice" class="text-xs text-destructive sm:text-right">
+								{letterOf(key)} is also used for {twice.join(' and ')}.
+							</p>
+						{/if}
 					</div>
 				{/each}
+				{#if options?.sum}
+					<p
+						class={[
+							'text-right text-xs',
+							options.sum.used > options.sum.available
+								? 'text-destructive'
+								: 'text-muted-foreground'
+						]}
+						data-testid="priority-sum"
+					>
+						Adds up to {options.sum.used} of {options.sum.available} (A is 4, E is 0)
+					</p>
+				{/if}
 			</fieldset>
 		{/if}
 
-		<div class="flex items-center justify-between gap-2">
-			<label for="talent" class="text-sm font-medium">Magic or Resonance</label>
+		<div class="space-y-1 sm:flex sm:items-center sm:justify-between sm:gap-2 sm:space-y-0">
+			<label for="talent" class="block shrink-0 text-sm font-medium">Type of magic user</label>
 			{#if priority}
 				<select
 					id="talent"
-					class="h-10 rounded-md border bg-background px-2"
+					class="h-10 w-full min-w-0 rounded-md border bg-background px-2 pr-8 text-sm sm:w-3/5"
 					value={doc.priorities?.talent ?? ''}
 					onchange={(e) => save({ type: 'setTalent', talent: e.currentTarget.value })}
 				>
-					{#each TALENTS as t (t)}<option value={t}>{t || 'Mundane'}</option>{/each}
+					{#each TALENTS as t (t)}<option value={t}>{talentLabel(t)}</option>{/each}
 				</select>
 			{:else}
 				<span class="text-sm text-muted-foreground">

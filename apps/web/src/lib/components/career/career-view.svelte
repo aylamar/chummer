@@ -82,9 +82,6 @@
 		buyOpen = true;
 	}
 	let buyOpen = $state(false);
-
-	let initiation = $state({ group: false, ordeal: false, schooling: false });
-	const technomancer = $derived(doc.resEnabled && !doc.magEnabled);
 </script>
 
 <div class="space-y-4" aria-busy={editor.busy}>
@@ -157,30 +154,7 @@
 				<AdvanceSection {editor} onlog={() => void openLog('karma')} />
 			{:else if tab === 'Magic' && costs}
 				<div class="space-y-6">
-					<section class="space-y-2">
-						<h3 class="font-semibold">{technomancer ? 'Submersion' : 'Initiation'}</h3>
-						<p class="text-sm" data-testid="grade">
-							Grade {doc.initiationGrades.length}
-						</p>
-						<div class="flex flex-wrap gap-4 text-sm">
-							<label class="flex items-center gap-2">
-								<input type="checkbox" bind:checked={initiation.group} /> Group
-							</label>
-							<label class="flex items-center gap-2">
-								<input type="checkbox" bind:checked={initiation.ordeal} /> Ordeal
-							</label>
-							<label class="flex items-center gap-2">
-								<input type="checkbox" bind:checked={initiation.schooling} /> Schooling
-							</label>
-						</div>
-						<Button
-							type="button"
-							disabled={editor.busy}
-							onclick={() => void editor.send([{ type: 'initiate', ...initiation }])}
-						>
-							{technomancer ? 'Submerge' : 'Initiate'} (about {costs.initiation} karma before discounts)
-						</Button>
-					</section>
+					<InitiationSection {editor} />
 					{#if doc.magician || doc.technomancer}
 						<section class="space-y-2">
 							<div class="flex items-center justify-between">
@@ -220,7 +194,6 @@
 							</Button>
 						</section>
 					{/if}
-					<InitiationSection {editor} manageGrades={false} />
 					{#if doc.magician || doc.technomancer}<SpiritsSection {editor} />{/if}
 					{#if doc.magEnabled}<FociSection {editor} />{/if}
 				</div>
