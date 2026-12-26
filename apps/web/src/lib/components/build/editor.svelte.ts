@@ -9,7 +9,8 @@ import type {
 	Sheet,
 	UpgradeCosts,
 	DrugOptions,
-	BuildSettings
+	BuildSettings,
+	PriorityOptions
 } from '@chummer/engine';
 import { describeChange } from '#lib/rules/describe-change.ts';
 
@@ -61,6 +62,8 @@ export interface EditorState {
 	settings?: BuildSettings;
 	/** Gameplay options the character could be built with. */
 	gameplayOptions?: { id: string; name: string; buildMethod: string }[];
+	/** What each priority letter gives, while building with priorities. */
+	priorityOptions?: PriorityOptions | null;
 	/** The user's other characters, which contacts and spirits can link to. */
 	linkableCharacters?: { id: string; name: string }[];
 }
@@ -95,6 +98,7 @@ export class Editor {
 	drugOptions = $state<DrugOptions>({ grades: ['Standard'], components: [] });
 	settings = $state<BuildSettings | null>(null);
 	gameplayOptions = $state<NonNullable<EditorState['gameplayOptions']>>([]);
+	priorityOptions = $state<PriorityOptions | null>(null);
 	linkableCharacters = $state<NonNullable<EditorState['linkableCharacters']>>([]);
 	busy = $state(false);
 	/** Purchase options for the next item bought in the builder (black market, stolen). */
@@ -122,6 +126,7 @@ export class Editor {
 		if (initial.drugOptions) this.drugOptions = initial.drugOptions;
 		this.settings = initial.settings ?? null;
 		this.gameplayOptions = initial.gameplayOptions ?? [];
+		this.priorityOptions = initial.priorityOptions ?? null;
 		this.linkableCharacters = initial.linkableCharacters ?? [];
 	}
 
@@ -168,6 +173,7 @@ export class Editor {
 				this.career = body.career ?? null;
 				this.startingNuyen = body.startingNuyen ?? null;
 				this.spiritOptions = body.spiritOptions ?? null;
+				this.priorityOptions = body.priorityOptions ?? null;
 				if (body.wareGrades) this.wareGrades = body.wareGrades;
 				if (body.skillGroupOptions) this.skillGroupOptions = body.skillGroupOptions;
 				if (body.drugOptions) this.drugOptions = body.drugOptions;

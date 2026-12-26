@@ -4,10 +4,17 @@
 	import type { IdentityField } from '@chummer/engine';
 	import { Button, Input, Label } from '#lib/components/ui/index.ts';
 	import type { Editor } from './editor.svelte.ts';
+	import NameFields from './name-fields.svelte';
 
-	let { editor }: { editor: Editor } = $props();
+	let {
+		editor,
+		names = true
+	}: {
+		editor: Editor;
+		/** Name and alias too; the builder has them at the top. */
+		names?: boolean;
+	} = $props();
 	const SHORT: [IdentityField, string][] = [
-		['alias', 'Alias'],
 		['playerName', 'Player'],
 		['sex', 'Sex'],
 		['age', 'Age'],
@@ -47,6 +54,7 @@
 
 <section class="space-y-3" data-testid="identity">
 	<h3 class="font-semibold">Identity and notes</h3>
+	{#if names}<NameFields {editor} />{/if}
 	<div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
 		{#each SHORT as [field, label] (field)}
 			<div class="space-y-1">

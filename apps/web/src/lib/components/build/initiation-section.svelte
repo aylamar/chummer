@@ -1,12 +1,12 @@
 <!-- Initiation (or submersion) grades and the metamagics (or echoes) on each. One a grade is free;
-     more cost KarmaMetamagic. At creation grades are added here; in play the career view initiates
-     and this section adds metamagics, logged as karma expenses. -->
+     more cost KarmaMetamagic. In play a grade and its metamagics are logged as karma
+     expenses, and undone from the log. -->
 <script lang="ts">
 	import { Button } from '#lib/components/ui/index.ts';
 	import type { Editor, PickedRecord } from './editor.svelte.ts';
 	import RecordPicker from './record-picker.svelte';
 
-	let { editor, manageGrades = true }: { editor: Editor; manageGrades?: boolean } = $props();
+	let { editor }: { editor: Editor } = $props();
 	const doc = $derived(editor.doc);
 	const technomancer = $derived(doc.resEnabled && !doc.magEnabled);
 	const word = $derived(technomancer ? 'Submersion' : 'Initiation');
@@ -49,40 +49,45 @@
 
 <section class="space-y-2" data-testid="initiation">
 	<h3 class="font-semibold">{word}</h3>
-	{#if manageGrades}
-		<div class="flex flex-wrap items-center gap-4 text-sm">
-			<label class="flex items-center gap-2">
-				<input type="checkbox" bind:checked={opts.group} /> Group
-			</label>
-			<label class="flex items-center gap-2">
-				<input type="checkbox" bind:checked={opts.ordeal} /> Ordeal
-			</label>
-			<label class="flex items-center gap-2">
-				<input type="checkbox" bind:checked={opts.schooling} /> Schooling
-			</label>
-		</div>
-		<div class="flex flex-wrap gap-2">
+	<div class="flex flex-wrap items-center gap-4 text-sm">
+		<label class="flex items-center gap-2">
+			<input type="checkbox" bind:checked={opts.group} /> Group
+		</label>
+		<label class="flex items-center gap-2">
+			<input type="checkbox" bind:checked={opts.ordeal} /> Ordeal
+		</label>
+		<label class="flex items-center gap-2">
+			<input type="checkbox" bind:checked={opts.schooling} /> Schooling
+		</label>
+	</div>
+	<div class="flex flex-wrap gap-2">
+		<Button
+			size="sm"
+			type="button"
+			disabled={editor.busy}
+			onclick={() =>
+				void editor.send([
+					doc.created
+						? { type: 'initiate', ...opts }
+						: { type: 'addInitiationGrade', technomancer, ...opts }
+				])}
+		>
+			{technomancer ? 'Submerge' : 'Initiate'} to grade {grades.length + 1}{editor.career
+				? ` (${editor.career.costs.initiation} karma before discounts)`
+				: ''}
+		</Button>
+		{#if grades.length && !doc.created}
 			<Button
 				size="sm"
+				variant="ghost"
 				type="button"
 				disabled={editor.busy}
-				onclick={() => void editor.send([{ type: 'addInitiationGrade', technomancer, ...opts }])}
+				onclick={() => void editor.send([{ type: 'removeInitiationGrade', technomancer }])}
 			>
-				{technomancer ? 'Submerge' : 'Initiate'} to grade {grades.length + 1}
+				Take back grade {grades.length}
 			</Button>
-			{#if grades.length}
-				<Button
-					size="sm"
-					variant="ghost"
-					type="button"
-					disabled={editor.busy}
-					onclick={() => void editor.send([{ type: 'removeInitiationGrade', technomancer }])}
-				>
-					Take back grade {grades.length}
-				</Button>
-			{/if}
-		</div>
-	{/if}
+		{/if}
+	</div>
 	<ul class="divide-y text-sm">
 		{#each grades as g (g.id)}
 			{@const list = [
