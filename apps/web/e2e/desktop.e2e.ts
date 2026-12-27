@@ -21,8 +21,11 @@ async function dropFile(page: Page, file: string, as = file) {
 		[bytes, as]
 	);
 	const target = page.getByTestId('character-list');
-	await target.dispatchEvent('dragover', { dataTransfer: data });
-	await expect(page.getByText('Drop to import')).toBeVisible();
+	// Nothing answers a drag until the page's scripts have started.
+	await expect(async () => {
+		await target.dispatchEvent('dragover', { dataTransfer: data });
+		await expect(page.getByText('Drop to import')).toBeVisible({ timeout: 500 });
+	}).toPass();
 	await target.dispatchEvent('drop', { dataTransfer: data });
 }
 

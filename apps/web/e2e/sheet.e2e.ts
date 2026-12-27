@@ -232,7 +232,8 @@ test('fire, reload and sustain from the sheet, and take it back', async ({ page 
 	await expect(page.getByRole('status')).toHaveText('Stopped sustaining Improved Invisibility.');
 });
 
-test('damage from any tab, and notes written on the sheet', async ({ page }) => {
+test('damage from any tab, and notes written on the sheet', async ({ page, isMobile }) => {
+	test.skip(!isMobile, 'Wide screens show the damage beside every tab');
 	await login(page, ADMIN.username, ADMIN.password);
 	const url = await importOne(page, 'Munin_Career.chum5');
 	// On phones what changes in play comes before the attributes.
