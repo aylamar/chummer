@@ -4,57 +4,20 @@
 # publishes packages/chum5/reports/oracle-accuracy.md. See tools/chummer-oracle/README.md.
 name: Chummer oracle
 
+# ci.yml calls this when something it depends on changed; it can also be started by hand.
 on:
+  workflow_call:
   workflow_dispatch:
-  # No path filter here: master requires two of these jobs, and a workflow that never starts leaves
-  # the pull request waiting for them forever. The changes job skips the work instead.
-  pull_request:
-  push:
-    branches: [master]
-    paths:
-      - 'packages/**'
-      - 'tools/chummer-oracle/**'
-      - 'tools/fetch-fixtures/**'
-      - '.github/workflows/chummer-oracle.yml'
 
 permissions:
   contents: read
-
-concurrency:
-  group: oracle-${{ github.ref }}
-  cancel-in-progress: true
 
 env:
   TURBO_TELEMETRY_DISABLED: '1'
 
 jobs:
-  changes:
-    name: Check for changes to compare
-    runs-on: ubuntu-latest
-    outputs:
-      compare: ${{ steps.diff.outputs.compare }}
-    steps:
-      # On a pull request github.sha is its merge commit, whose first parent is the base branch.
-      # Keep the paths the same as under push above. If the diff fails, the comparison runs.
-      - name: Look for changes the comparison depends on
-        id: diff
-        if: github.event_name == 'pull_request'
-        run: |
-          git init -q --object-format=sha256 .
-          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
-          git fetch -q --depth 2 origin "${{ github.sha }}"
-          git checkout -q FETCH_HEAD
-          if git diff --quiet HEAD^1 HEAD -- packages tools/chummer-oracle tools/fetch-fixtures \
-            .github/workflows/chummer-oracle.yml; then
-            echo 'compare=false' >> "$GITHUB_OUTPUT"
-          fi
-
-  # GitHub counts a skipped job as passed, so a job here is skipped only when there is nothing to
-  # compare. After a failure, the compare job still runs and fails.
   inputs:
     name: Characters for Chummer to load
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.compare != 'false' }}
     runs-on: ubuntu-latest
     steps:
       # The repository uses SHA-256 object IDs, which actions/checkout does not support yet.
@@ -97,7 +60,6 @@ jobs:
   chummer:
     name: Run Chummer
     needs: inputs
-    if: ${{ !cancelled() && needs.inputs.result == 'success' }}
     runs-on: windows-latest
     timeout-minutes: 70
     defaults:
@@ -195,15 +157,9 @@ jobs:
 
   compare:
     name: Compare the engine with Chummer
-    needs: [changes, chummer]
-    if: ${{ always() && needs.changes.outputs.compare != 'false' }}
+    needs: chummer
     runs-on: ubuntu-latest
     steps:
-      - name: Stop if Chummer did not run
-        if: needs.chummer.result != 'success'
-        run: |
-          echo '::error::Chummer did not load the characters, so there is nothing to compare.'
-          exit 1
       - name: Checkout
         run: |
           git init -q --object-format=sha256 .
