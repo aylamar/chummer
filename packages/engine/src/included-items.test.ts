@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { RulesIndex } from '@chummer/data';
+import { RulesIndex, toNodeJson } from '@chummer/data';
+import { parseXml, rootOf } from '@chummer/xml';
 import { newCharacter, type Character } from './character.ts';
 import { applyCommand, applyCommands, type Command } from './commands.ts';
 import { nuyenOfItems } from './build.ts';
 import { collectImprovements } from './collect.ts';
+import { vehicleWeapons } from './included-items.ts';
 import { buildSheet } from './sheet.ts';
 import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
 
@@ -90,6 +92,77 @@ describe.skipIf(!haveCharacters)('items that come with a weapon or vehicle', () 
 		const [mount] = doc.vehicles[0]!.weaponMounts;
 		expect(mount!.name).toBe('Heavy [SR5]');
 		expect(mount!.weapons.map((w) => w.name)).toEqual(['Stoner-Ares M202']);
+	});
+
+	it('adds the mods a built-in mount comes with, free', () => {
+		const name = 'Messerschmitt-Kawasaki Harbor Sentry';
+		const doc = start([{ type: 'addItem', kind: 'vehicle', name }]);
+		const mounts = doc.vehicles[0]!.weaponMounts;
+		expect(mounts.map((m) => m.mods.map((x) => x.name))).toEqual([['Ammo Bin'], ['Ammo Bin']]);
+		expect(mounts[0]!.mods[0]).toMatchObject({ includedInParent: true, equipped: true });
+		expect(worth(doc)).toBe(cost('vehicle', name));
+	});
+
+	describe('weapons without a built-in mount', () => {
+		// Chummer's own vehicles have a mount for each weapon, but custom data need not.
+		type Mods = Parameters<typeof vehicleWeapons>[1];
+		const vehicle = (s: string) => toNodeJson(rootOf(parseXml(`<vehicle>${s}</vehicle>`)));
+		const weapons = (...names: string[]) =>
+			`<weapons>${names.map((w) => `<weapon><name>${w}</name></weapon>`).join('')}</weapons>`;
+		const mod = (name: string) =>
+			({
+				name,
+				sourceId: rules.find('vehicleMod', '', name)?.id,
+				weapons: []
+			}) as unknown as Mods[0];
+		const inMods = (xml: string, mods: Mods) => {
+			expect(vehicleWeapons(vehicle(xml), mods, ctx)).toEqual([]);
+			return mods.map((m) => m.weapons.map((w) => w.name));
+		};
+
+		it('go in a mod that takes their category', () => {
+			const taking = rules.bundle.files['vehicles.xml']!.mods!.find(
+				(r) =>
+					!r.name.includes('Weapon Mount') &&
+					r.node.c!.some((c) => c.n === 'weaponmountcategories' && c.t?.includes('Heavy Pistols'))
+			)!.name;
+			const mods = [mod('Searchlight'), mod(taking), mod(taking)];
+			// An empty one first; the third pistol shares.
+			expect(inMods(weapons(...Array<string>(3).fill('Ares Predator V')), mods)).toEqual([
+				[],
+				['Ares Predator V', 'Ares Predator V'],
+				['Ares Predator V']
+			]);
+		});
+
+		it('go in a mod named "Weapon Mount" whatever they are, or are dropped', () => {
+			const mods = [mod('Searchlight'), mod('Weapon Mount (Custom)')];
+			expect(inMods(weapons('Ares Predator V', 'Not A Weapon'), mods)).toEqual([
+				[],
+				['Ares Predator V']
+			]);
+			expect(inMods(weapons('Ares Predator V'), [mod('Searchlight')])).toEqual([[]]);
+		});
+
+		it("get the entry's accessories on the mounts it names", () => {
+			const mods = [mod('Weapon Mount (Custom)')];
+			const xml = `<weapons><weapon><name>Ares Predator V</name><accessories>
+				<accessory><name>Imaging Scope</name><mount>Top</mount><rating>2</rating></accessory>
+				<accessory><name>Shock Pad</name></accessory>
+				<accessory><name>Not An Accessory</name></accessory>
+			</accessories></weapon></weapons>`;
+			inMods(xml, mods);
+			expect(mods[0]!.weapons[0]!.accessories).toMatchObject([
+				{ name: 'Smartgun System, Internal', mount: 'Internal' },
+				{ name: 'Imaging Scope', mount: 'Top', rating: 2, includedInParent: true },
+				{ name: 'Shock Pad', mount: 'Internal', rating: 0 }
+			]);
+		});
+
+		it('leaves out a mount of unknown size', () => {
+			const xml = '<weaponmounts><weaponmount><size>Gigantic</size></weaponmount></weaponmounts>';
+			expect(vehicleWeapons(vehicle(xml), [], ctx)).toEqual([]);
+		});
 	});
 });
 

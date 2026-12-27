@@ -50,6 +50,9 @@ Set `TURBO_TELEMETRY_DISABLED=1` in sandboxes without internet access to Vercel.
 - **Database access** goes through repository functions that take the `db` as a parameter, so tests
   can pass the per-file schema from `createTestDb()` (`apps/web/src/lib/server/db/test-db.ts`).
   Character queries are scoped to the owner unless the caller is an admin.
+- **Route tests** call the real load functions, actions and endpoints through
+  `apps/web/src/lib/server/test-app.ts`. `pnpm test` fails if the web app's `.ts` files fall below
+  90% of lines or 80% of branches; Svelte components are left to `pnpm e2e`.
 - **Schema changes:** edit `apps/web/src/lib/server/db/schema.ts`, then
   `pnpm --filter @chummer/web exec drizzle-kit generate --name <change>`. Never edit applied
   migrations. Avoid `pgEnum` (it pins tables to the `public` schema and breaks per-test schemas).
