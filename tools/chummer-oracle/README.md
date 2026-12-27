@@ -14,7 +14,7 @@ it on pull requests and pushes to `master` that touch `packages/`, `tools/chumme
      `packages/chum5/src/oracle.test.ts`), chosen to cover each build method, career mode, every
      kind of magic and resonance user, heavy ware and vehicles;
    - `roundtrip/`: this repository's export of each of those;
-   - `generated/`: 6 random characters built through the engine's commands
+   - `generated/`: six random characters built through the engine's commands
      (`packages/engine/src/test-utils/random-character.ts`) and exported;
    - `extra/`: characters from `ORACLE_EXTRA_CHARACTERS_URL`, if that secret is set (see below).
 2. **chummer** (Windows) builds the pinned Chummer5a (the commit in
@@ -44,14 +44,15 @@ pnpm --filter @chummer/chum5 exec vitest run src/oracle.test.ts
 ```
 
 The test skips when `.fixtures/oracle/` is missing, so `pnpm test` works without it.
-`ORACLE_MIN` (a fraction, e.g. `0.95`) makes the test fail below that share of matching values.
+`ORACLE_MIN` (a fraction, e.g. `0.95`) makes the test fail below that share of matching values; CI
+uses `0.97`.
 
 ## Adding characters
 
 The 34 sample characters lean on street samurai, adepts and mages saved by older Chummer
-versions. Before this change they had:
+versions. On their own they leave these gaps:
 
-| Gap                                     | Samples |
+| Kind of character                       | Samples |
 | --------------------------------------- | ------- |
 | Point buy (Karma) or Life Module builds | 0       |
 | A.I. characters (programs)              | 0       |
