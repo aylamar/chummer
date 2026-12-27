@@ -12,12 +12,14 @@
 		id: string;
 		name: string;
 		detail?: string;
+		/** What it cost to get, such as "350¥" or "7 karma". */
+		cost?: string;
 		rating?: number;
 		maxRating?: number;
 		/** How many there are, for things that come in numbers. */
 		qty?: number;
 		/** Items fitted to this one (accessories, mods). */
-		children?: { id: string; name: string; detail?: string }[];
+		children?: { id: string; name: string; detail?: string; cost?: string }[];
 		/** Added by another item: it goes with that item and cannot be removed alone. */
 		fixed?: boolean;
 		/** A yes/no setting of the item, e.g. prototype transhuman ware. */
@@ -124,7 +126,15 @@
 				<!-- On a phone the name has its own line above a rating or a quantity. -->
 				<span class={['min-w-0 flex-1', numbers && 'basis-full sm:basis-0']}>
 					<span class="block font-medium">{r.name}</span>
-					{#if r.detail}<span class="block text-xs text-muted-foreground">{r.detail}</span>{/if}
+					{#if r.detail || r.cost}
+						<span class="block text-xs text-muted-foreground">
+							{r.detail}{#if r.cost}{r.detail ? ' · ' : ''}<span
+									class="font-medium whitespace-nowrap text-foreground tabular-nums"
+								>
+									{r.cost}
+								</span>{/if}
+						</span>
+					{/if}
 				</span>
 				{#if r.rating !== undefined && r.maxRating}
 					<span class="flex items-center gap-1 text-sm">
@@ -206,8 +216,8 @@
 							<li class="flex items-center justify-between gap-2 text-sm">
 								<span class="min-w-0 flex-1">
 									{c.name}
-									{#if c.detail}<span class="text-xs text-muted-foreground">
-											· {c.detail}
+									{#if c.detail || c.cost}<span class="text-xs text-muted-foreground">
+											· {[c.detail, c.cost].filter(Boolean).join(' · ')}
 										</span>{/if}
 								</span>
 								<Button

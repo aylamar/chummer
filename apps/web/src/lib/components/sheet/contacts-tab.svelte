@@ -24,9 +24,13 @@
 							.filter(Boolean)
 							.join(' · ')}
 					</span>
+					{#if c.notes?.trim()}
+						<span class="mt-1 block whitespace-pre-line">{c.notes}</span>
+					{/if}
 				</span>
 				<span class="shrink-0 text-muted-foreground tabular-nums">
-					C{c.connection} / L{c.loyalty}
+					<span class="block">Connection {c.connection}</span>
+					<span class="block">Loyalty {c.loyalty}</span>
 				</span>
 			</li>
 		{:else}

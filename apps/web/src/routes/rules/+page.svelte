@@ -135,23 +135,25 @@
 				{/key}
 			{/if}
 		</div>
-		<h3 class="border-t pt-3 text-sm font-medium">Data fields</h3>
-		<dl class="divide-y text-sm" data-testid="record-fields">
-			{#each fields as f, i (i)}
-				<div class="grid grid-cols-[8rem_1fr] gap-2 py-1.5">
-					<dt class="font-medium break-words text-muted-foreground">{f.name}</dt>
-					<dd class="min-w-0 break-words">
-						{#if f.nested}
-							<pre class="overflow-x-auto text-xs whitespace-pre">{f.value}</pre>
-						{:else}
-							{f.value}{#if f.evaluated}<span class="ml-1 text-xs text-muted-foreground">
-									(at rating {maxR ? rating : 0})
-								</span>{/if}
-						{/if}
-					</dd>
-				</div>
-			{/each}
-		</dl>
+		<details class="border-t pt-3">
+			<summary class="cursor-pointer text-sm font-medium text-muted-foreground">Raw data</summary>
+			<dl class="divide-y text-sm" data-testid="record-fields">
+				{#each fields as f, i (i)}
+					<div class="grid grid-cols-[8rem_1fr] gap-2 py-1.5">
+						<dt class="font-medium break-words text-muted-foreground">{f.name}</dt>
+						<dd class="min-w-0 break-words">
+							{#if f.nested}
+								<pre class="overflow-x-auto text-xs whitespace-pre">{f.value}</pre>
+							{:else}
+								{f.value}{#if f.evaluated}<span class="ml-1 text-xs text-muted-foreground">
+										(at rating {maxR ? rating : 0})
+									</span>{/if}
+							{/if}
+						</dd>
+					</div>
+				{/each}
+			</dl>
+		</details>
 	{/if}
 {/snippet}
 

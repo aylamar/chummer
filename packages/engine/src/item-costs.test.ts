@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { RulesIndex, numberOf, textOf } from '@chummer/data';
-import { armor, cyberware, gear, vehicle, weapon } from './character.ts';
+import { armor, cyberware, gear, newCharacter, vehicle, weapon } from './character.ts';
 import { improvement } from './improvement.ts';
 import {
 	armorTotalCost,
 	costText,
 	evaluateCost,
 	gearTotalCost,
+	itemPrices,
 	vehicleModOwnCost,
 	vehicleTotalCost,
 	wareTotalCost,
@@ -59,6 +60,55 @@ describe.skipIf(!haveCharacters)('item costs', () => {
 		expect(gearTotalCost(cheap, ctx)).toBeCloseTo(2 * medkit * 0.9);
 		expect(gearTotalCost(cheap, ctx, undefined, 'exclude')).toBe(0);
 		expect(gearTotalCost(cheap, ctx, undefined, 'only')).toBeCloseTo(2 * medkit * 0.9);
+	});
+
+	it('lists what each item and each fitted item costs', () => {
+		const item = (id: string, name: string) => ({ id, sourceId: '', name });
+		const doc = newCharacter({ buildMethod: 'Priority', metatype: { name: 'Human' } });
+		doc.gear = [
+			gear.parse({
+				...item('g', 'Medkit'),
+				rating: 3,
+				qty: 2,
+				children: [
+					{ ...item('gc', 'Medkit Supplies'), rating: 3 },
+					{ ...item('free', 'Medkit Supplies'), rating: 3, includedInParent: true }
+				]
+			})
+		];
+		doc.weapons = [
+			weapon.parse({ ...item('w', 'Ares Alpha'), accessories: [item('wa', 'Bipod')] })
+		];
+		doc.armor = [
+			armor.parse({
+				...item('a', 'Armor Jacket'),
+				mods: [{ ...item('am', 'Fire Resistance'), rating: 2 }]
+			})
+		];
+		doc.cyberware = [
+			cyberware.parse({
+				...item('c', 'Cybereyes Basic System'),
+				kind: 'Cyberware',
+				grade: 'Alphaware',
+				rating: 2,
+				children: [{ ...item('cc', 'Low-Light Vision'), kind: 'Cyberware', grade: 'Alphaware' }]
+			})
+		];
+		doc.vehicles = [
+			vehicle.parse({
+				...item('v', 'Dodge Scoot (Scooter)'),
+				mods: [{ ...item('vm', 'GridLink') }]
+			})
+		];
+		const p = itemPrices(doc, ctx);
+		expect(p.free).toBeUndefined();
+		expect(p.g).toBe(gearTotalCost(doc.gear[0]!, ctx));
+		expect(p.gc).toBe(gearTotalCost({ ...doc.gear[0]!.children[0]!, qty: 2 }, ctx));
+		expect(p.w).toBe(weaponTotalCost(doc.weapons[0]!, ctx));
+		expect(p.w! - p.wa!).toBe(cost('weapon', 'Ares Alpha'));
+		expect(p.a! - p.am!).toBe(cost('armor', 'Armor Jacket'));
+		expect(p.v! - p.vm!).toBe(cost('vehicle', 'Dodge Scoot (Scooter)'));
+		for (const id of ['wa', 'am', 'cc', 'vm']) expect(p[id], id).toBeGreaterThan(0);
 	});
 
 	it('uses the saved price of a Variable cost', () => {

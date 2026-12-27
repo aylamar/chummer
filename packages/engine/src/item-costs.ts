@@ -428,3 +428,69 @@ export function vehicleTotalCost(v: Vehicle, ctx: ItemCostContext, stolen?: Stol
 	for (const g of v.gear) total += gearTotalCost(g, ctx, undefined, stolen);
 	return total;
 }
+
+/**
+ * What each bought item costs, by id. An item's price includes what is fitted to it, and a fitted
+ * item's price is what taking it out would save, so grade and accessory multipliers count.
+ */
+export function itemPrices(doc: Character, ctx: ItemCostContext): Record<string, number> {
+	const out: Record<string, number> = {};
+	const round = (n: number) => Math.round(n * 100) / 100;
+	const price = <T extends { id: string }, C extends { id: string; includedInParent?: boolean }>(
+		item: T,
+		total: (item: T) => number,
+		parts: readonly C[],
+		without: (item: T, parts: C[]) => T
+	) => {
+		const all = total(item);
+		out[item.id] = round(all);
+		for (const c of parts) {
+			if (c.includedInParent) continue;
+			out[c.id] = round(
+				all -
+					total(
+						without(
+							item,
+							[...parts].filter((x) => x !== c)
+						)
+					)
+			);
+		}
+	};
+	for (const g of doc.gear)
+		price(
+			g,
+			(x) => gearTotalCost(x, ctx),
+			g.children,
+			(x, children) => ({ ...x, children })
+		);
+	for (const w of doc.cyberware)
+		price(
+			w,
+			(x) => wareTotalCost(x, ctx),
+			w.children,
+			(x, children) => ({ ...x, children })
+		);
+	for (const w of doc.weapons)
+		price(
+			w,
+			(x) => weaponTotalCost(x, ctx),
+			w.accessories,
+			(x, accessories) => ({ ...x, accessories })
+		);
+	for (const a of doc.armor)
+		price(
+			a,
+			(x) => armorTotalCost(x, ctx),
+			a.mods,
+			(x, mods) => ({ ...x, mods })
+		);
+	for (const v of doc.vehicles)
+		price(
+			v,
+			(x) => vehicleTotalCost(x, ctx),
+			v.mods,
+			(x, mods) => ({ ...x, mods })
+		);
+	return out;
+}

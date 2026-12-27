@@ -102,6 +102,14 @@ async function nationality(page: Page, m: Method) {
 for (const { method, label } of METHODS) {
 	test(`build a street samurai (${label})`, async ({ page }) => {
 		await start(page, `Razor ${method}`, label);
+		// Points mean nothing before the priorities, so the other steps lead back to them.
+		await tab(page, 'Skills');
+		const first = page.getByRole('button', { name: 'Pick your priorities first' });
+		if (usesPriorities(method)) await first.click();
+		else {
+			await expect(first).toHaveCount(0);
+			await tab(page, 'Basics');
+		}
 		if (usesPriorities(method))
 			await priorities(page, {
 				metatype: 'C',
@@ -131,6 +139,8 @@ for (const { method, label } of METHODS) {
 		await pick(page, 'Add cyberware', 'Wired Reflexes');
 		await expect(page.getByTestId('items-cyberware')).toContainText('Wired Reflexes');
 		await expect(page.getByTestId('items-weapon')).toContainText('Ares Alpha');
+		await expect(page.getByTestId('items-weapon')).toContainText('2,650¥');
+		await expect(first).toHaveCount(0);
 
 		await tab(page, 'Contacts');
 		await page.getByLabel('Contact name').fill('Mister Johnson');
@@ -139,6 +149,15 @@ for (const { method, label } of METHODS) {
 		await expect(page.getByTestId('contact-editor')).toContainText('Mister Johnson');
 		await page.getByLabel('Mister Johnson Family').check();
 		await expect(page.getByLabel('Mister Johnson Family')).toBeChecked();
+		const contact = page.getByTestId('contact-editor');
+		await contact.getByLabel('Location', { exact: true }).fill('Redmond');
+		await contact.getByLabel('Notes', { exact: true }).fill('Pays late.');
+		await contact.getByLabel('Name', { exact: true }).fill('Mister Smith');
+		await contact.getByLabel('Name', { exact: true }).blur();
+		await settled(page);
+		await expect(contact).toContainText('Mister Smith');
+		await expect(contact).toContainText('Redmond');
+		await expect(contact.getByLabel('Notes', { exact: true })).toHaveValue('Pays late.');
 
 		// The points bar shows Chummer's arithmetic. Karma build: 800 - Ork 50 - 25 for nuyen
 		// - attributes 250 (BOD 4->7 90, AGI 1->5 70, REA 1->4 45, STR 3->5 45, at new rating x 5)

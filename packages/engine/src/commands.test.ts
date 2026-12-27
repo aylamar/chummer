@@ -205,6 +205,7 @@ describe.skipIf(!haveCharacters)('every command', () => {
 					loyalty: 3,
 					role: 'Fence',
 					location: 'Redmond',
+					notes: 'Owes me one.',
 					linkedCharacter: 'c-2'
 				},
 				{ type: 'setSkillGroup', name: 'Athletics', base: 0 },
@@ -215,7 +216,12 @@ describe.skipIf(!haveCharacters)('every command', () => {
 		expect(d.knowledgeSkills[0]).toMatchObject({ base: 3, karma: 1 });
 		expect(d.gear[0]).toMatchObject({ qty: 2, equipped: false, location: 'Car' });
 		expect(d.gear[0]!.children[0]!.name).toBe('Medkit');
-		expect(d.contacts[0]).toMatchObject({ loyalty: 3, role: 'Fence', linkedCharacter: 'c-2' });
+		expect(d.contacts[0]).toMatchObject({
+			loyalty: 3,
+			role: 'Fence',
+			notes: 'Owes me one.',
+			linkedCharacter: 'c-2'
+		});
 		expect(d.skillGroups).toEqual([]);
 		expect(d.skills).toEqual([]);
 
@@ -253,6 +259,7 @@ describe.skipIf(!haveCharacters)('every command', () => {
 			{ type: 'removeItem', kind: 'gear', id: 'nope' },
 			{ type: 'setTradition', name: 'Nope' },
 			{ type: 'updateContact', id: 'nope' },
+			{ type: 'updateContact', id: 'c1', notes: 'x'.repeat(20_001) },
 			{ type: 'updateContact', id: 'c1', linkedCharacter: 'x'.repeat(65) },
 			{ type: 'addItem', kind: 'cyberware', name: 'Wired Reflexes', rating: 9 },
 			{ type: 'addItem', kind: 'cyberware', name: 'Wired Reflexes', rating: 1, grade: 'Gold' },

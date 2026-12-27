@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Name and alias side by side, saying which of them the character goes by in the app. -->
 <script lang="ts">
-	import { Input, Label } from '#lib/components/ui/index.ts';
+	import { Label } from '#lib/components/ui/index.ts';
 	import type { Editor } from './editor.svelte.ts';
+	import SavedField from './saved-field.svelte';
 
 	let { editor }: { editor: Editor } = $props();
 	const identity = $derived(editor.doc.identity);
@@ -19,14 +20,10 @@
 		{#each FIELDS as [field, label] (field)}
 			<div class="space-y-2">
 				<Label for="char-{field}">{label}</Label>
-				<Input
+				<SavedField
 					id="char-{field}"
 					value={identity[field]}
-					onchange={(e: Event) => {
-						const value = (e.currentTarget as HTMLInputElement).value;
-						if (value !== identity[field])
-							void editor.send([{ type: 'setIdentity', field, value }]);
-					}}
+					onsave={(value: string) => void editor.send([{ type: 'setIdentity', field, value }])}
 				/>
 			</div>
 		{/each}
