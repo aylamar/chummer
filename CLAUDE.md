@@ -15,6 +15,9 @@ Chummer5a's XML rules data and imports `.chum5` characters. The project plan liv
 | `packages/engine`      | Pure rules engine: improvements, derived values, requirements             |
 | `packages/chum5`       | `.chum5` / `.chum5lz` importer                                            |
 | `tools/fetch-fixtures` | Downloads Chummer data, custom packs, test characters and C# source       |
+| `tools/chummer-oracle` | Differential test against Chummer itself, run by CI (see its README)      |
+| `docs/`                | Guides for self-hosters and players                                       |
+| `docker/`              | Container entrypoint, backup script and Caddy config                      |
 | `.fixtures/` (ignored) | Output of `pnpm fixtures`; tests read real data from here                 |
 
 ## Commands
@@ -23,12 +26,17 @@ Chummer5a's XML rules data and imports `.chum5` characters. The project plan liv
 pnpm install
 pnpm fixtures          # once; downloads Chummer5a data at the pinned commit into .fixtures/
 pnpm db:up             # dev Postgres via docker-compose.dev.yml (or use any local Postgres)
+cp apps/web/.env.example apps/web/.env   # read by pnpm dev
+export DATABASE_URL=postgres://chummer:chummer@localhost:5432/chummer   # db:migrate needs it
 pnpm --filter @chummer/web db:migrate
 pnpm dev               # http://localhost:5173
 pnpm test              # Vitest in every package (web tests need Postgres)
 pnpm lint && pnpm check
 pnpm --filter @chummer/web build && pnpm e2e   # Playwright, phone (390x844) and desktop
 ```
+
+`pnpm e2e` uses its own `<database>_e2e` database. `pnpm dev` works with an empty
+`BETTER_AUTH_SECRET`, but the build fails until you set one in `apps/web/.env`.
 
 Set `TURBO_TELEMETRY_DISABLED=1` in sandboxes without internet access to Vercel.
 
@@ -46,6 +54,8 @@ Set `TURBO_TELEMETRY_DISABLED=1` in sandboxes without internet access to Vercel.
 - **Every rules function has unit tests** built from real data records and, where possible, a real
   test character. Engine code keeps 90%+ line coverage.
 - **Snapshots** are fine for whole-record output, reviewed by hand the first time.
+- **Accuracy reports** (`packages/*/reports/*.md`) are written by the tests. Don't edit them by hand;
+  commit the new version when a change moves the numbers.
 - **Character documents store choices, never derived totals.** The engine recomputes totals.
 - **Database access** goes through repository functions that take the `db` as a parameter, so tests
   can pass the per-file schema from `createTestDb()` (`apps/web/src/lib/server/db/test-db.ts`).
@@ -63,10 +73,13 @@ Set `TURBO_TELEMETRY_DISABLED=1` in sandboxes without internet access to Vercel.
 - **Licence:** GPL-3.0-or-later. Start new source files with
   `// SPDX-License-Identifier: GPL-3.0-or-later`.
 - **Env vars:** any new one goes in `.env.example`, `apps/web/src/env.ts` and the self-hosting doc.
+- **Docs:** when a button, page or step changes, update `docs/` in the same PR.
 
 ## Definition of done for a work package
 
 1. `pnpm lint`, `pnpm check` and `pnpm test` pass, and `pnpm e2e` if the UI changed.
 2. New code has tests; engine code has 90%+ line coverage.
-3. The PR lists what was ported, what was skipped and why, and open questions.
-4. One package per PR where possible, under about 1,000 changed lines excluding snapshots.
+3. CI's **Build success** check passes. It is the only one `master` requires and covers every other
+   job, including the comparison with Chummer when `packages/` changed.
+4. The PR lists what was ported, what was skipped and why, and open questions.
+5. One package per PR where possible, under about 1,000 changed lines excluding snapshots.

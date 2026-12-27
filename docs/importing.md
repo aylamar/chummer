@@ -1,38 +1,45 @@
 # Importing characters from Chummer
 
-Chummer Web imports `.chum5` files and compressed `.chum5lz` files saved by Chummer5a for
-Shadowrun 5th edition.
+Chummer Web imports the `.chum5` and compressed `.chum5lz` files that Chummer5a saves for Shadowrun
+5th edition.
 
 ## How to import
 
-1. Make sure an admin has uploaded rules data and built a ruleset that has the books and custom
-   data your characters use (see the [self-hosting guide](self-hosting.md)).
-2. Open **Characters**, choose one or more files, pick the ruleset, and choose **Import**.
-3. Each file gets a line in the results. Open a character to see its sheet, or its
-   **Import report** under **Share and manage**.
+An admin first needs to upload rules data and create a ruleset with the books and custom data your
+characters use (see the [self-hosting guide](self-hosting.md#2-upload-rules-data)).
+
+1. Open **Characters** and choose **Import**.
+2. Choose one or more files, pick the ruleset, and choose **Import files**. On a computer you can
+   also drop the files anywhere on the page.
+3. Each file gets a line in the results, with a link to the character's sheet.
+
+You can import up to 30 files at a time. A file can be up to 20 MB, and one import up to 40 MB.
+
+To read a character's import report later, open **More** on its sheet and choose **Import report**.
 
 ## What is kept
 
 Everything in the file is read: identity and notes, attributes, skills and specializations,
 qualities, magic and resonance, gear, weapons, armor, cyberware, vehicles, lifestyles, contacts,
-the karma and nuyen expense log, and the calendar.
+the karma and nuyen logs, and the calendar.
 
 Items are matched to the ruleset by their Chummer id, then by name. An item the ruleset does not
-know is still kept exactly as it was saved and shown on the sheet; the import report lists it so
-you can add the missing book or custom data to the ruleset.
+know is kept exactly as it was saved and still shows on the sheet. The import report lists it, so an
+admin can add the missing book or custom data to the ruleset.
 
 Imported characters use the bonuses Chummer saved with them, so their sheets match what Chummer
-showed. After you change an imported character, items you add get their bonuses from Chummer Web's
-own rules engine.
+showed. Items you add afterwards get their bonuses from Chummer Web's own rules engine.
 
 ## Creation and career mode
 
-A character saved in Chummer's creation mode opens in the builder, where you can finish it. A
-character saved in career mode opens in career mode with its karma and nuyen balances taken from its
-expense log.
+A character saved in creation mode opens in the builder, where you can finish it. A character saved
+in career mode stays in career mode, with its karma and nuyen balances taken from its logs.
+
+## Exporting back to Chummer
+
+Open **More** on the sheet and choose **Export .chum5**.
 
 ## Limits
 
-- To export back to `.chum5`, open **Share and manage** on the sheet and choose **Export .chum5**.
 - Shadowrun 4th and 6th edition files are not supported.
-- Chummer's print sheets are not available; use the sheet page or the browser's print.
+- Chummer's print sheets are not available. Print the sheet page from your browser instead.
