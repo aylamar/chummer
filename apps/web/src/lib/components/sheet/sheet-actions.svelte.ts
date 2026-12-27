@@ -11,6 +11,9 @@ export class SheetActions {
 	busy = $state(false);
 	notice = $state<{ text: string; undo: boolean } | null>(null);
 
+	/** Notes being written, by field: they outlive the tab they are written on. */
+	drafts = $state<Partial<Record<keyof Sheet['notes'], string>>>({});
+
 	constructor(
 		private readonly options: {
 			characterId: () => string;
@@ -21,7 +24,8 @@ export class SheetActions {
 		}
 	) {}
 
-	send(command: AnyCommand): Promise<void> {
+	/** Resolves to whether the change was saved. */
+	send(command: AnyCommand): Promise<boolean> {
 		// The sheet lists its items with the same ids and names as the character document, which is
 		// all the description of these commands looks at.
 		const shown: Moment = { doc: this.options.sheet() as unknown as Character };
@@ -31,15 +35,15 @@ export class SheetActions {
 		}));
 	}
 
-	undo(): Promise<void> {
+	undo(): Promise<boolean> {
 		return this.post({ commands: [], undo: true }, () => ({ text: 'Undone.', undo: false }));
 	}
 
 	private async post(
 		body: { commands: AnyCommand[]; undo?: boolean },
 		done: () => { text: string; undo: boolean }
-	): Promise<void> {
-		if (this.busy) return;
+	): Promise<boolean> {
+		if (this.busy) return false;
 		this.busy = true;
 		this.notice = null;
 		const post = () =>
@@ -60,8 +64,10 @@ export class SheetActions {
 			this.notice = res.ok
 				? done()
 				: { text: answer.message ?? 'The change could not be saved.', undo: false };
+			return res.ok;
 		} catch {
 			this.notice = { text: 'The server could not be reached. Try again.', undo: false };
+			return false;
 		} finally {
 			this.busy = false;
 		}

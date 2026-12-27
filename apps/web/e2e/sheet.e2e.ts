@@ -261,3 +261,52 @@ test('fire, reload and sustain from the sheet, and take it back', async ({ page 
 	await expect(list).toHaveCount(0);
 	await expect(page.getByRole('status')).toHaveText('Stopped sustaining Improved Invisibility.');
 });
+
+test('damage from any tab, and notes written on the sheet', async ({ page, isMobile }) => {
+	test.skip(!isMobile, 'Wide screens show the damage beside every tab');
+	await login(page, ADMIN.username, ADMIN.password);
+	const url = await importOne(page, 'Munin_Career.chum5');
+	// On phones what changes in play comes before the attributes.
+	const headings = page.getByRole('tabpanel').getByRole('heading', { level: 3 });
+	expect((await headings.allInnerTexts()).map((t) => t.toLowerCase())).toEqual([
+		'condition',
+		'limits and initiative',
+		'attributes',
+		'other values'
+	]);
+
+	await page.getByRole('tab', { name: 'Skills' }).click();
+	const line = page.getByTestId('status-line');
+	await expect(line).toContainText(/^\s*Physical 0\/\d+ · Stun 0\/\d+ · Edge \d+\/\d+/);
+	await line.click();
+	const panel = page.getByRole('dialog', { name: 'Damage and Edge' });
+	await panel.getByRole('button', { name: /^Physical box \d+ -1$/ }).click();
+	await expect(panel.getByTestId('wound-modifier')).toHaveText('Wound modifier -1');
+	await page.goBack();
+	await expect(panel).toHaveCount(0);
+	await expect(line).toContainText(/Physical [1-9]/);
+	await expect(line).toContainText('-1 dice');
+
+	await page.getByRole('tab', { name: 'Notes' }).click();
+	const tab = page.getByRole('tabpanel');
+	await tab.getByRole('button', { name: /^(Edit|Write) game notes$/ }).click();
+	await tab.getByLabel('Game notes', { exact: true }).fill('Owes the Triad a favor.');
+	await tab.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(tab.getByRole('paragraph')).toContainText(['Owes the Triad a favor.']);
+	await expect(page.getByRole('status')).toContainText('Changed the game notes');
+
+	// A note that can't be saved is kept, also after a look at another tab.
+	await page.route('**/api/characters/*/edit', (r) => r.abort());
+	await tab.getByRole('button', { name: 'Edit game notes' }).click();
+	const box = tab.getByLabel('Game notes', { exact: true });
+	await box.fill('Paid the Triad back.');
+	await page.getByRole('tab', { name: 'Contacts' }).click();
+	await expect(page.getByRole('status')).toContainText('could not be reached');
+	await page.getByRole('tab', { name: 'Notes' }).click();
+	await expect(box).toHaveValue('Paid the Triad back.');
+	await page.unroute('**/api/characters/*/edit');
+	await tab.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(box).toHaveCount(0);
+	await page.goto(`${url}?tab=notes`);
+	await expect(tab.getByRole('paragraph')).toContainText(['Paid the Triad back.']);
+});

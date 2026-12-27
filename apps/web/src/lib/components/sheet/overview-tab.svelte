@@ -12,18 +12,19 @@
 
 <!--
 	Two columns on tablets. On wide screens the right column is the same rail the other tabs show, so
-	it stays put when the tab changes; the flexible middle row lets the columns differ in height.
+	it stays put when the tab changes. Elsewhere what changes in play comes first. The
+	flexible middle row lets the columns differ in height.
 -->
 <div
 	class="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_20rem] xl:grid-rows-[auto_1fr_auto] xl:gap-x-6"
 >
-	<Section title="Attributes" class="xl:col-start-1 xl:row-start-1">
-		<AttributeBlock {sheet} />
-	</Section>
-
 	<ConditionSection {sheet} {editable} class="xl:col-start-2 xl:row-span-2 xl:row-start-1" />
 
 	<LimitsSection {sheet} class="xl:col-start-2 xl:row-start-3" />
+
+	<Section title="Attributes" class="xl:col-start-1 xl:row-start-1">
+		<AttributeBlock {sheet} />
+	</Section>
 
 	<Section title="Other values" class="xl:col-start-1 xl:row-span-2 xl:row-start-2">
 		<dl
