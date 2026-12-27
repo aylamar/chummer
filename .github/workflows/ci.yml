@@ -8,8 +8,10 @@ on:
 permissions:
   contents: read
 
+# A new push replaces the run of a pull request. On master every commit gets its own run: one that
+# only changes docs skips most jobs, so it must not cancel the run of the code before it.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -19,8 +21,48 @@ env:
   BETTER_AUTH_SECRET: ci-secret-ci-secret-ci-secret-ci-secret
 
 jobs:
+  changes:
+    name: Check what changed
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+      docker: ${{ steps.diff.outputs.docker }}
+      compare: ${{ steps.diff.outputs.compare }}
+    steps:
+      # On a pull request github.sha is its merge commit, whose first parent is the base branch.
+      # If the diff cannot be made, every job runs.
+      - name: Look for changes each job depends on
+        id: diff
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          git fetch -q --depth 2 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+          base='HEAD^1'
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            base="$BEFORE"
+            git fetch -q --depth 1 origin "$base" || true
+          fi
+          changed() {
+            if git diff --quiet "$base" HEAD -- "$@"; then echo false; else echo true; fi
+          }
+          # Files that no build, lint or test reads. Keep it a list of paths, not *.md: the tests
+          # compare packages/*/reports/*.md with what they compute.
+          docs=(':!docs' ':!README.md' ':!CLAUDE.md' ':!LICENSE' ':!tools/chummer-oracle/README.md')
+          {
+            # Only the Docker job reads .env.example.
+            echo "code=$(changed . "${docs[@]}" ':!.env.example')"
+            echo "docker=$(changed . "${docs[@]}")"
+            echo "compare=$(changed packages tools/chummer-oracle tools/fetch-fixtures \
+              .github/workflows/chummer-oracle.yml "${docs[@]}")"
+          } | tee -a "$GITHUB_OUTPUT"
+
   test:
     name: Lint, typecheck and unit tests
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -58,6 +100,8 @@ jobs:
 
   e2e:
     name: End-to-end tests
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -101,6 +145,8 @@ jobs:
 
   docker:
     name: Docker build
+    needs: changes
+    if: needs.changes.outputs.docker == 'true'
     runs-on: ubuntu-latest
     steps:
       # The repository uses SHA-256 object IDs, which actions/checkout does not support yet.
@@ -152,35 +198,6 @@ jobs:
           # What listens on this runner, for when a port the stack needs is taken.
           sudo ss -lntup
 
-  changes:
-    name: Check for changes to compare
-    runs-on: ubuntu-latest
-    outputs:
-      compare: ${{ steps.diff.outputs.compare }}
-    steps:
-      # On a pull request github.sha is its merge commit, whose first parent is the base branch.
-      # If the diff cannot be made, the comparison runs.
-      - name: Look for changes the comparison with Chummer depends on
-        id: diff
-        env:
-          BEFORE: ${{ github.event.before }}
-        run: |
-          git init -q --object-format=sha256 .
-          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
-          git fetch -q --depth 2 origin "${{ github.sha }}"
-          git checkout -q FETCH_HEAD
-          base='HEAD^1'
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            base="$BEFORE"
-            git fetch -q --depth 1 origin "$base" || true
-          fi
-          compare=true
-          if git diff --quiet "$base" HEAD -- packages tools/chummer-oracle tools/fetch-fixtures \
-            .github/workflows/chummer-oracle.yml; then
-            compare=false
-          fi
-          echo "compare=$compare" | tee -a "$GITHUB_OUTPUT"
-
   oracle:
     name: Chummer comparison
     needs: changes
@@ -189,11 +206,11 @@ jobs:
     secrets: inherit
 
   # The one check that master requires. Every other job must be in needs. It always runs, because
-  # GitHub counts a skipped job as passed. Only the comparison may be skipped, and only when the
-  # changes job said it is not needed.
+  # GitHub counts a skipped job as passed. A job may be skipped only when the changes job said that
+  # nothing it depends on changed.
   success:
     name: Build success
-    needs: [test, e2e, docker, changes, oracle]
+    needs: [changes, test, e2e, docker, oracle]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -203,7 +220,11 @@ jobs:
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
           jq -e '
-            (.changes.outputs.compare == "false") as $skip
+            {test: "code", e2e: "code", docker: "docker", oracle: "compare"} as $output
+            | .changes.outputs as $changed
             | to_entries
-            | all(.value.result == "success" or (.key == "oracle" and $skip and .value.result == "skipped"))
+            | all(
+                .value.result == "success"
+                or (.value.result == "skipped" and $output[.key] != null and $changed[$output[.key]] == "false")
+              )
           ' <<< "$NEEDS"
