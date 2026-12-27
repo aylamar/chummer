@@ -85,10 +85,19 @@
 	<main
 		id="main"
 		tabindex="-1"
-		class="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-24 outline-none md:pb-8 xl:max-w-[84rem]"
+		class="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-8 outline-none xl:max-w-[84rem]"
 	>
 		{@render children()}
 	</main>
+
+	<!-- On every page, shared sheets included: whoever gets the app's code can find its source. -->
+	<footer
+		class="mx-auto w-full max-w-6xl px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] text-center text-xs text-muted-foreground md:pb-6 xl:max-w-[84rem]"
+	>
+		<a class="inline-block py-2 underline underline-offset-2" href="/about">
+			About, licence and source code
+		</a>
+	</footer>
 
 	<nav
 		class="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"

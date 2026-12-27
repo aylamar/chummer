@@ -10,7 +10,7 @@ does not ship any sourcebook data.
 3. [Add characters](#3-add-characters)
 
 For later: [accounts](#accounts), [configuration](#configuration), [backups](#backups),
-[upgrading](#upgrading), [capacity](#capacity) and [health checks](#health-checks).
+[upgrading](#upgrading), [changing the code](#if-you-change-the-code), [capacity](#capacity) and [health checks](#health-checks).
 
 ## 1. Start the app
 
@@ -209,6 +209,12 @@ docker compose up -d --build
 
 If you upgrade from a version without `BIND_ADDRESS`, port 3000 now answers on this machine only. See
 [Start the app](#1-start-the-app) to open it to your network or the internet.
+
+## If you change the code
+
+Chummer Web is licensed under the GPL, and its About page links to the source code of this
+repository. If other people use a version you have changed, point `SOURCE_URL` in
+`apps/web/src/lib/about.ts` to your own source.
 
 ## Capacity
 

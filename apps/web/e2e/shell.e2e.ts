@@ -21,6 +21,19 @@ test('home page renders with navigation for the viewport', async ({ page, isMobi
 	await expect(page.getByRole('heading', { level: 1, name: 'Log in' })).toBeVisible();
 });
 
+test('anyone can reach the credits, the source code and the licence', async ({ page }) => {
+	await page.goto('/login');
+	await page.getByRole('link', { name: 'About, licence and source code' }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'About Chummer Web' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Chummer5a', exact: true })).toHaveAttribute(
+		'href',
+		'https://github.com/chummer5a/chummer5a'
+	);
+	await expect(page.getByRole('link', { name: 'Get the source code' })).toBeVisible();
+	await page.getByRole('link', { name: 'Read the licence' }).click();
+	await expect(page.locator('body')).toContainText('GNU GENERAL PUBLIC LICENSE');
+});
+
 test('health check reports the database is reachable', async ({ request }) => {
 	const res = await request.get('/healthz');
 	expect(res.ok()).toBe(true);

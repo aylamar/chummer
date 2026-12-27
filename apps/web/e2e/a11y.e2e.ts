@@ -30,6 +30,8 @@ test('main pages pass axe', async ({ page }) => {
 	await check(page, 'home');
 	await page.goto('/login');
 	await check(page, 'login');
+	await page.goto('/about');
+	await check(page, 'about');
 	await login(page, ADMIN.username, ADMIN.password);
 	await page.goto('/characters');
 	await check(page, 'characters');
