@@ -9,6 +9,7 @@ import {
 	buildSheet,
 	fillAttributes,
 	spellDv,
+	spellName,
 	spellImprovements,
 	weaponAccuracy,
 	weaponSkillName
@@ -410,6 +411,12 @@ describe.skipIf(!haveCharacters)('buildSheet with the Chummer data', () => {
 
 	it('works out spell drain values', () => {
 		expect(spellDv('F-3', 0, false, false, false)).toBe('F-3');
+		expect(spellName({ name: 'Increase [Attribute]', extra: 'LOG' })).toBe('Increase Logic');
+		expect(spellName({ name: '[Sense] Cryptesthesia', extra: 'Hearing' })).toBe(
+			'Hearing Cryptesthesia'
+		);
+		expect(spellName({ name: 'Manabolt', extra: 'Barehanded' })).toBe('Manabolt (Barehanded)');
+		expect(spellName({ name: 'Manabolt' })).toBe('Manabolt');
 		expect(spellDv('F-3', 3, true, false, false)).toBe('F');
 		expect(spellDv('F-3', 4, true, false, false)).toBe('F+1');
 		expect(spellDv('F', 0, false, true, false)).toBe('F-2');

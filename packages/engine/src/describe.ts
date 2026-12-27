@@ -37,7 +37,7 @@ const ATTRIBUTES: Record<string, string> = {
 	ESS: 'Essence',
 	INI: 'Initiative'
 };
-const attributeName = (a: string) => ATTRIBUTES[a] ?? a;
+export const attributeName = (a: string) => ATTRIBUTES[a] ?? a;
 
 /** "a, b or c" */
 function orList(items: string[]): string {

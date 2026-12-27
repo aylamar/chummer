@@ -49,6 +49,7 @@ import {
 	type EssenceSettings
 } from './essence.ts';
 import { valueOf, type Improvement } from './improvement.ts';
+import { attributeName } from './describe.ts';
 import type { ImprovementType } from './improvement-types.ts';
 import { cyberlimbTotals, limbAttributeTotal, type LimbContext, type LimbWare } from './limbs.ts';
 import { computeSkill, type SkillValues } from './skills.ts';
@@ -1322,7 +1323,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			// shows it only when there is one.
 			const damageBonus = Math.round(sum('SpellCategoryDamage', 'SpellDescriptorDamage'));
 			return {
-				...base({ ...s, category }),
+				...base({ ...s, name: spellName(s), category }),
 				type: textOf(node, 'type') ?? '',
 				range: textOf(node, 'range') ?? '',
 				damage:
@@ -1508,7 +1509,9 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 					: x.kind === 'ComplexForm'
 						? doc.complexForms
 						: doc.critterPowers;
-			return { ...x, name: from.find((o) => o.id === x.objectId)?.name ?? '' };
+			const source = from.find((o) => o.id === x.objectId);
+			const name = source && x.kind === 'Spell' ? spellName(source) : source?.name;
+			return { ...x, name: name ?? '' };
 		}),
 		sustainingPenalty: sustainPenalty,
 		purchase: {
@@ -1597,6 +1600,18 @@ export function spellImprovements(
 				return false;
 		}
 	});
+}
+
+/**
+ * A spell's name with the choice made for it: "Increase [Attribute]" for LOG is "Increase Logic".
+ * CHUMMER: Spell.cs: DisplayName appends the choice, "Increase [Attribute] (LOG)", which hides it at
+ * the end of a long name. Names without a placeholder still get it appended.
+ */
+export function spellName(s: { name: string; extra?: string }): string {
+	if (!s.extra) return s.name;
+	const extra = attributeName(s.extra);
+	const filled = s.name.replace(/\[[^\]]+\]/, () => extra);
+	return filled === s.name ? `${s.name} (${extra})` : filled;
 }
 
 /**

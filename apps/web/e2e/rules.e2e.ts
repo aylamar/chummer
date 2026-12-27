@@ -23,6 +23,10 @@ test('browse rules data with evaluated costs, cached between visits', async ({
 	// Phones open a sheet; wide screens show the record beside the list.
 	const sheet = isMobile ? page.getByRole('dialog') : page.getByRole('region', { name: 'Details' });
 	await expect(sheet.getByRole('heading', { name: 'Ambidextrous' })).toBeVisible();
+	// The data as the files have it is folded away.
+	await expect(sheet.getByTestId('record-fields')).toBeHidden();
+	await sheet.getByText('Raw data', { exact: true }).click();
+	await expect(sheet.getByTestId('record-fields')).toBeVisible();
 	await expect(sheet.getByTestId('record-fields')).toContainText('karma');
 	if (isMobile) await sheet.getByRole('button', { name: 'Close' }).click();
 

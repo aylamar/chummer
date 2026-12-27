@@ -37,6 +37,7 @@ import { roundAwayFromZero } from './essence.ts';
 import { lifestyleMonthlyCost } from './lifestyles.ts';
 import {
 	armorTotalCost,
+	itemPrices,
 	gearTotalCost,
 	itemRecord,
 	vehicleTotalCost,
@@ -431,6 +432,10 @@ export interface BuildCheck {
 	};
 	/** Karma spent, by what it was spent on. */
 	karmaSpent: { label: string; karma: number }[];
+	/** What each bought item costs in nuyen, by id, with what is fitted to it. */
+	prices: Record<string, number>;
+	/** The karma each quality and martial art costs, or gives when negative, by id. */
+	karmaPrices: Record<string, number>;
 	/** Rules a finished build breaks. Empty means the build is legal. */
 	problems: string[];
 }
@@ -715,6 +720,7 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	let cachedView: RequirementView | undefined;
 	const view = () =>
 		(cachedView ??= requirementView(doc, rules, { improvements: ctx.improvements, sheet }));
+	const karmaPrices: Record<string, number> = {};
 	let positive = 0;
 	let negative = 0;
 	let positiveLimit = 0;
@@ -746,6 +752,7 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 			else metagenicNegative -= karma;
 			continue;
 		}
+		karmaPrices[q.id] = karma;
 		if (karma >= 0) positive += karma;
 		else negative -= karma;
 		if (!q.contributesToLimit) continue;
@@ -855,7 +862,9 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 				const node = record('martialArt', m);
 				if (textOf(node, 'isquality') === 'True') return n;
 				const cost = textOf(node, 'cost');
-				return n + (cost ? num(cost) : 7) + Math.max(m.techniques.length - 1, 0) * k.technique;
+				const karma = (cost ? num(cost) : 7) + Math.max(m.techniques.length - 1, 0) * k.technique;
+				karmaPrices[m.id] = karma;
+				return n + karma;
 			}, 0)
 	);
 	// A.I. programs past the free ones the priority gives (advanced slots take ordinary programs
@@ -1127,7 +1136,13 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 		if (pools.karma.used > pools.karma.available)
 			problems.push(`Karma: ${pools.karma.used} used of ${pools.karma.available}.`);
 	}
-	return { settings, pools, karmaSpent, problems };
+	const prices = itemPrices(doc, {
+		rules,
+		improvements: ctx.improvements,
+		attributeTotal,
+		attributeMaximum
+	});
+	return { settings, pools, karmaSpent, prices, karmaPrices, problems };
 }
 
 /**

@@ -1,5 +1,6 @@
 <!-- The character builder: sections as tabs, the points bar, and the finish step. -->
 <script lang="ts">
+	import { spellName } from '@chummer/engine';
 	import DrugsSection from './drugs-section.svelte';
 	import LifestylePoints from './lifestyle-points.svelte';
 	import EffectsSection from './effects-section.svelte';
@@ -27,6 +28,8 @@
 	import PointsBar from './points-bar.svelte';
 	import RecordPicker from './record-picker.svelte';
 	import SkillsSection from './skills-section.svelte';
+
+	const PRIORITY_KEYS = ['metatype', 'attributes', 'special', 'skills', 'resources'] as const;
 
 	let {
 		initial,
@@ -102,6 +105,21 @@
 		};
 		return find(sheet.cyberware);
 	};
+	/** What an item cost, with what is fitted to it. Nothing for what came free with something else. */
+	const price = (id: string) => {
+		const n = editor.build?.prices[id];
+		return !n ? undefined : `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}¥`;
+	};
+	const karma = (id: string) => {
+		const n = editor.build?.karmaPrices[id];
+		if (!n) return undefined;
+		return n < 0 ? `gives ${-n} karma` : `${n} karma`;
+	};
+	/** Point pools depend on the priorities, so the other steps say when they are missing. */
+	const missingPriorities = $derived(
+		(doc.buildMethod === 'Priority' || doc.buildMethod === 'SumtoTen') &&
+			PRIORITY_KEYS.some((k) => !doc.priorities?.[k])
+	);
 	// Starting nuyen: Chummer asks for a roll of the lifestyle's dice when creation ends
 	// (SelectLifestyleStartingNuyen). The player rolls real dice or lets the app roll.
 	let lifestyleId = $state('');
@@ -168,6 +186,18 @@
 
 	<div class="xl:grid xl:grid-cols-[minmax(0,1fr)_18rem] xl:items-start xl:gap-x-8">
 		<div role="tabpanel" aria-label={tab} bind:this={panel} class="min-w-0 scroll-mt-48">
+			{#if missingPriorities && tab !== 'Basics' && tab !== 'Finish'}
+				<p class="mb-4 rounded-md border bg-muted/60 p-3 text-sm" data-testid="priorities-first">
+					<button
+						type="button"
+						class="font-medium underline underline-offset-4"
+						onclick={() => (tab = 'Basics')}
+					>
+						Pick your priorities first
+					</button>
+					to know how many points and how much money there is to spend.
+				</p>
+			{/if}
 			{#if tab === 'Basics'}
 				<div class="space-y-6">
 					<BasicsSection {editor} />
@@ -193,6 +223,7 @@
 								id: q.id,
 								name: q.extra ? `${q.name} (${q.extra})` : q.name,
 								detail: q.addedBy ? `${q.type} · from ${addedByName(q.addedBy)}` : q.type,
+								cost: karma(q.id),
 								fixed: !!q.addedBy
 							}))}
 					/>
@@ -205,6 +236,7 @@
 						rows={doc.martialArts.map((m) => ({
 							id: m.id,
 							name: m.name,
+							cost: karma(m.id),
 							children: m.techniques.map((t) => ({ id: t.id, name: t.name }))
 						}))}
 					/>
@@ -250,7 +282,7 @@
 							title="Spells"
 							kind="spell"
 							addLabel="Add spell"
-							rows={doc.spells.map((s) => ({ id: s.id, name: s.name, detail: s.category }))}
+							rows={doc.spells.map((s) => ({ id: s.id, name: spellName(s), detail: s.category }))}
 						/>
 					{/if}
 					{#if doc.adept && doc.magician}
@@ -331,10 +363,16 @@
 							id: w.id,
 							name: w.name,
 							detail: `DV ${w.damage} · AP ${w.ap} · pool ${w.pool}`,
+							cost: price(w.id),
 							children: doc.weapons
 								.find((x) => x.id === w.id)
 								?.accessories.filter((a) => !a.includedInParent)
-								.map((a) => ({ id: a.id, name: a.name, detail: a.mount }))
+								.map((a) => ({
+									id: a.id,
+									name: a.name,
+									detail: a.mount === 'None' ? undefined : a.mount,
+									cost: price(a.id)
+								}))
 						}))}
 					/>
 					<ItemListSection
@@ -346,6 +384,7 @@
 						rows={sheet.armor.map((a) => ({
 							id: a.id,
 							name: a.name,
+							cost: price(a.id),
 							detail:
 								a.capacityLeft === undefined
 									? `Armor ${a.rating}`
@@ -356,6 +395,7 @@
 								.map((m) => ({
 									id: m.id,
 									name: m.name,
+									cost: price(m.id),
 									detail: m.rating ? `Rating ${m.rating}` : undefined
 								}))
 						}))}
@@ -378,6 +418,7 @@
 							.map((w) => ({
 								id: w.id,
 								name: w.name,
+								cost: price(w.id),
 								detail: [w.location, w.grade, `${essence(w.id) ?? 0} essence`]
 									.filter(Boolean)
 									.join(' · '),
@@ -389,6 +430,7 @@
 									.map((c) => ({
 										id: c.id,
 										name: c.name,
+										cost: price(c.id),
 										detail: c.rating ? `Rating ${c.rating}` : undefined
 									}))
 							}))}
@@ -404,6 +446,7 @@
 							.map((w) => ({
 								id: w.id,
 								name: w.name,
+								cost: price(w.id),
 								detail: `${w.grade} · ${essence(w.id) ?? 0} essence`,
 								rating: w.rating || undefined,
 								maxRating: w.rating ? 6 : undefined,
@@ -419,6 +462,7 @@
 						rows={doc.gear.map((g) => ({
 							id: g.id,
 							name: g.extra ? `${g.name} (${g.extra})` : g.name,
+							cost: price(g.id),
 							rating: g.rating || undefined,
 							maxRating: g.rating ? 12 : undefined,
 							qty: g.qty,
@@ -427,6 +471,7 @@
 								.map((c) => ({
 									id: c.id,
 									name: c.name,
+									cost: price(c.id),
 									detail:
 										[c.rating && `Rating ${c.rating}`, c.qty > 1 && `Quantity ${c.qty}`]
 											.filter(Boolean)
@@ -443,9 +488,10 @@
 						rows={doc.vehicles.map((v) => ({
 							id: v.id,
 							name: v.name,
+							cost: price(v.id),
 							children: v.mods
 								.filter((m) => !m.includedInParent)
-								.map((m) => ({ id: m.id, name: m.name }))
+								.map((m) => ({ id: m.id, name: m.name, cost: price(m.id) }))
 						}))}
 					/>
 					<ItemListSection

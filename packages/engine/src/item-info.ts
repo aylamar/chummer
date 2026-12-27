@@ -15,7 +15,7 @@ import {
 } from '@chummer/data';
 import type { Character, Cyberware, Gear, Weapon } from './character.ts';
 import { describeBonus, describeEffects, spellRange, type DescribeOptions } from './describe.ts';
-import type { Sheet } from './sheet.ts';
+import { spellName, type Sheet } from './sheet.ts';
 
 export interface RecordInfo {
 	/** What it does, one line for each effect. */
@@ -297,7 +297,7 @@ export function characterItemInfo(
 		}
 	};
 	for (const q of doc.qualities) add('quality', q);
-	for (const s of doc.spells) add('spell', s);
+	for (const s of doc.spells) add('spell', s).name = spellName(s);
 	for (const p of doc.powers) add('power', p, { rating: p.rating });
 	for (const c of doc.complexForms) add('complexForm', c);
 	for (const c of doc.critterPowers) add('critterPower', c, { rating: c.rating });

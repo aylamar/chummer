@@ -3,7 +3,7 @@
 	import { onMount, tick, untrack } from 'svelte';
 	import LiveTotals from '../live-totals.svelte';
 	import EffectsSection from '../build/effects-section.svelte';
-	import type { AnyCommand, ListKind } from '@chummer/engine';
+	import { spellName, type AnyCommand, type ListKind } from '@chummer/engine';
 	import { onTabChange } from '../tab-memory.ts';
 	import { Alert, Button, TabList } from '#lib/components/ui/index.ts';
 	import { Editor, type EditorState, type PickedRecord } from '../build/editor.svelte.ts';
@@ -184,7 +184,9 @@
 							</div>
 							<ul class="gap-x-8 text-sm md:columns-2" data-testid="known-spells">
 								{#each doc.magician ? doc.spells : doc.complexForms as s (s.id)}
-									<li class="break-inside-avoid border-b py-1.5">{s.name}</li>
+									<li class="break-inside-avoid border-b py-1.5">
+										{doc.magician ? spellName(s) : s.name}
+									</li>
 								{/each}
 							</ul>
 						</section>

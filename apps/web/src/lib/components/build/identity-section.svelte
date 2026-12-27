@@ -2,9 +2,10 @@
 <!-- Identity details and the character's notes, saved as each field loses focus. -->
 <script lang="ts">
 	import type { IdentityField } from '@chummer/engine';
-	import { Button, Input, Label } from '#lib/components/ui/index.ts';
+	import { Button, Label } from '#lib/components/ui/index.ts';
 	import type { Editor } from './editor.svelte.ts';
 	import NameFields from './name-fields.svelte';
+	import SavedField from './saved-field.svelte';
 
 	let {
 		editor,
@@ -32,10 +33,8 @@
 		['gameNotes', 'Game notes']
 	];
 	const value = (f: IdentityField) => editor.doc.identity[f] ?? '';
-	function save(field: IdentityField, e: Event) {
-		const v = (e.currentTarget as HTMLInputElement | HTMLTextAreaElement).value;
-		if (v !== value(field)) void editor.send([{ type: 'setIdentity', field, value: v }]);
-	}
+	const save = (field: IdentityField, text: string) =>
+		void editor.send([{ type: 'setIdentity', field, value: text }]);
 
 	// The story builder writes a background from the life modules.
 	const hasModules = $derived(editor.doc.qualities.some((q) => q.type === 'LifeModule'));
@@ -59,18 +58,19 @@
 		{#each SHORT as [field, label] (field)}
 			<div class="space-y-1">
 				<Label for="id-{field}">{label}</Label>
-				<Input id="id-{field}" value={value(field)} onchange={(e: Event) => save(field, e)} />
+				<SavedField id="id-{field}" value={value(field)} onsave={(v: string) => save(field, v)} />
 			</div>
 		{/each}
 	</div>
 	{#each LONG as [field, label] (field)}
 		<div class="space-y-1">
 			<Label for="id-{field}">{label}</Label>
-			<textarea
+			<SavedField
+				multiline
 				id="id-{field}"
-				class="min-h-20 w-full rounded-md border bg-background px-3 py-2 text-sm"
 				value={value(field)}
-				onchange={(e: Event) => save(field, e)}></textarea>
+				onsave={(v: string) => save(field, v)}
+			/>
 			{#if field === 'background' && hasModules}
 				<div class="space-y-2" data-testid="story-builder">
 					<Button size="sm" variant="outline" type="button" disabled={writing} onclick={writeStory}>

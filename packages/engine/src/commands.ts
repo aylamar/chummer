@@ -205,6 +205,7 @@ export type Command =
 			name?: string;
 			role?: string;
 			location?: string;
+			notes?: string;
 			connection?: number;
 			loyalty?: number;
 			/** A character id, or null to unlink. */
@@ -952,6 +953,11 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			if (cmd.name !== undefined) c.name = String(cmd.name).slice(0, 200);
 			if (cmd.role !== undefined) c.role = String(cmd.role).slice(0, 200);
 			if (cmd.location !== undefined) c.location = String(cmd.location).slice(0, 200);
+			if (cmd.notes !== undefined) {
+				if (typeof cmd.notes !== 'string' || cmd.notes.length > 20_000)
+					throw new CommandError('Text is too long.');
+				c.notes = cmd.notes || undefined;
+			}
 			if (cmd.connection !== undefined) c.connection = int(cmd.connection, 'Connection', 1, 12);
 			if (cmd.loyalty !== undefined) c.loyalty = int(cmd.loyalty, 'Loyalty', 1, 6);
 			Object.assign(c, contactFlags(cmd));

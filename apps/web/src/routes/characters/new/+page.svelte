@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Alert, Button, Card, Input } from '#lib/components/ui/index.ts';
-	import { buildMethodLabel } from '#lib/build-methods.ts';
+	import { BUILD_METHOD_HINTS, buildMethodLabel } from '#lib/build-methods.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -35,9 +35,24 @@
 			<fieldset class="space-y-2">
 				<legend class="text-sm font-medium">Build method</legend>
 				{#each data.buildMethods as m (m)}
-					<label class="flex items-center gap-2 text-sm">
-						<input type="radio" name="buildMethod" value={m} bind:group={buildMethod} />
-						{buildMethodLabel(m)}
+					<label class="flex items-start gap-2 py-1 text-sm">
+						<input
+							type="radio"
+							name="buildMethod"
+							value={m}
+							class="mt-1"
+							aria-labelledby="method-{m}-name"
+							aria-describedby={BUILD_METHOD_HINTS[m] ? `method-${m}` : undefined}
+							bind:group={buildMethod}
+						/>
+						<span>
+							<span id="method-{m}-name" class="block font-medium">{buildMethodLabel(m)}</span>
+							{#if BUILD_METHOD_HINTS[m]}
+								<span id="method-{m}" class="block text-xs text-muted-foreground">
+									{BUILD_METHOD_HINTS[m]}
+								</span>
+							{/if}
+						</span>
 					</label>
 				{/each}
 			</fieldset>

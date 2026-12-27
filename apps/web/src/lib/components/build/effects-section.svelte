@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { CUSTOM_IMPROVEMENT_TYPES, LIMITS } from '@chummer/engine';
+	import { CUSTOM_IMPROVEMENT_TYPES, LIMITS, spellName } from '@chummer/engine';
 	import { Button, Input } from '#lib/components/ui/index.ts';
 	import { findImprovements, improvementName, targetHint } from '#lib/rules/improvement-names.ts';
 	import type { Editor } from './editor.svelte.ts';
@@ -18,7 +18,7 @@
 	const send = (cmd: Parameters<Editor['send']>[0][number]) => void editor.send([cmd]);
 
 	const sustainable = $derived([
-		...doc.spells.map((s) => ({ kind: 'Spell' as const, id: s.id, name: s.name })),
+		...doc.spells.map((s) => ({ kind: 'Spell' as const, id: s.id, name: spellName(s) })),
 		...doc.complexForms.map((c) => ({ kind: 'ComplexForm' as const, id: c.id, name: c.name })),
 		...doc.critterPowers.map((c) => ({ kind: 'CritterPower' as const, id: c.id, name: c.name }))
 	]);

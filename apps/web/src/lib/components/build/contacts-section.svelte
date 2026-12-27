@@ -3,6 +3,7 @@
 	import { matches } from '../search.ts';
 	import type { Editor } from './editor.svelte.ts';
 	import LinkedCharacter from './linked-character.svelte';
+	import SavedField from './saved-field.svelte';
 	import Stepper from './stepper.svelte';
 
 	let { editor }: { editor: Editor } = $props();
@@ -12,9 +13,17 @@
 	let opened = $state<Record<string, boolean>>({});
 	const contacts = $derived(editor.doc.contacts);
 	const shown = $derived(contacts.filter((c) => matches(query, c.name, c.role, c.location)));
+	const TEXTS = [
+		{ key: 'name', label: 'Name' },
+		{ key: 'role', label: 'Role' },
+		{ key: 'location', label: 'Location' }
+	] as const;
+	const rewrite = (id: string, key: (typeof TEXTS)[number]['key'] | 'notes', value: string) =>
+		void editor.send([{ type: 'updateContact', id, [key]: value }]);
 	const summary = (c: (typeof contacts)[number]) =>
 		[
 			c.role,
+			c.location,
 			`Connection ${c.connection}`,
 			`Loyalty ${c.loyalty}`,
 			...flags.filter((f) => isSet(c, f.key)).map((f) => f.label)
@@ -63,6 +72,18 @@
 				subtitle={summary(c)}
 				bind:open={() => opened[c.id] ?? false, (v) => (opened[c.id] = v)}
 			>
+				<div class="grid gap-3 sm:grid-cols-3">
+					{#each TEXTS as t (t.key)}
+						<label class="space-y-1 text-sm">
+							<span class="block text-muted-foreground">{t.label}</span>
+							<SavedField
+								value={c[t.key]}
+								maxlength={200}
+								onsave={(v: string) => rewrite(c.id, t.key, v)}
+							/>
+						</label>
+					{/each}
+				</div>
 				<div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
 					<span class="flex items-center gap-2">
 						Connection
@@ -103,6 +124,14 @@
 						</label>
 					{/each}
 				</div>
+				<label class="block space-y-1 text-sm">
+					<span class="block text-muted-foreground">Notes</span>
+					<SavedField
+						multiline
+						value={c.notes ?? ''}
+						onsave={(v: string) => rewrite(c.id, 'notes', v)}
+					/>
+				</label>
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<LinkedCharacter
 						{editor}
