@@ -63,9 +63,10 @@ export const actions: Actions = {
 			if (needsInvite) await settleInvite(db, invite, null);
 			if (e instanceof APIError) {
 				const taken = /already|exists|taken/i.test(e.message);
+				// Don't pass Better Auth's internal error text back to the browser.
 				return fail(400, {
 					username,
-					message: taken ? 'That username is taken.' : e.message || 'Sign-up failed.'
+					message: taken ? 'That username is taken.' : 'Sign-up failed. Please try again.'
 				});
 			}
 			throw e;

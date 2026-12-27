@@ -35,7 +35,15 @@ export const handle: Handle = async ({ event, resolve }) => {
 		event.locals.user = session.user;
 	}
 	// As SvelteKit's own check, not in development, where the address may differ from ORIGIN.
-	if (!dev && crossSite(event.request.method, event.request.headers.get('origin'), ORIGIN))
+	if (
+		!dev &&
+		crossSite(
+			event.request.method,
+			event.request.headers.get('origin'),
+			ORIGIN,
+			event.request.headers.get('sec-fetch-site')
+		)
+	)
 		error(403, 'Cross-site requests are not allowed');
 	const refused = refuseBody(
 		event.request.headers,

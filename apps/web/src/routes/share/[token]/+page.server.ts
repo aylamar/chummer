@@ -4,7 +4,7 @@ import { error } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { packStorage } from '#lib/server/rules/index.ts';
 import { getSharedPortrait } from '#lib/server/portraits.ts';
-import { getSharedCharacter, sheetWithInfo } from '#lib/server/sheets.ts';
+import { getSharedCharacter, redactSharedSheet, sheetWithInfo } from '#lib/server/sheets.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, setHeaders }) => {
@@ -16,7 +16,8 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	for (const d of Object.values(descriptions)) delete d.by;
 	return {
 		character: { name: row.name, buildMethod: row.buildMethod, career: row.career },
-		sheet,
+		// Read-only visitors must not see the owner's private notes or the player's real name.
+		sheet: redactSharedSheet(sheet),
 		info,
 		descriptions,
 		portrait: !!(await getSharedPortrait(db, params.token))

@@ -46,8 +46,17 @@ export function enforce(pathname: string, user: AppUser | undefined): void {
  * Whether a request that changes something comes from another site. SvelteKit checks this for form
  * posts only; the JSON routes need it too. Tools that send no Origin header are not browsers.
  */
-export function crossSite(method: string, origin: string | null, site: string): boolean {
+export function crossSite(
+	method: string,
+	origin: string | null,
+	site: string,
+	secFetchSite?: string | null
+): boolean {
 	if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return false;
+	// Browsers that send Sec-Fetch-Site say where the request came from: allow only a same-origin
+	// request, or a user-initiated one ("none", e.g. a typed address). "same-site" (another
+	// subdomain) and "cross-site" are refused even if an Origin header is missing or forged.
+	if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') return true;
 	return origin !== null && origin !== new URL(site).origin;
 }
 

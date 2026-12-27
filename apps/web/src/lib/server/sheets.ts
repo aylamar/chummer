@@ -96,6 +96,21 @@ export async function sheetWithInfo(
 	return { sheet, info, descriptions: await descriptionsOf(db, refs) };
 }
 
+/**
+ * A copy of a sheet safe to hand to anyone holding a share link. Share links are read-only but
+ * need no account, so the owner's private notes (including the GM-facing game notes), the player's
+ * real name and each contact's private notes are removed. The character's own fiction (concept,
+ * description, background) stays, since that is what sharing a sheet is for.
+ */
+export function redactSharedSheet(sheet: Sheet): Sheet {
+	return {
+		...sheet,
+		notes: { ...sheet.notes, notes: '', gameNotes: '' },
+		identity: { ...sheet.identity, playerName: '', notes: '', gameNotes: '' },
+		contacts: sheet.contacts.map((c) => ({ ...c, notes: undefined }))
+	};
+}
+
 export type DamageTrack = 'physical' | 'stun' | 'edge';
 
 /**

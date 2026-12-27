@@ -80,33 +80,52 @@ export async function createAccount(
 }
 
 /**
+ * Serialize the creation of the first admin. The "is there an admin yet?" check and the insert
+ * that follows are not one atomic step, so without this two sign-ups to /setup sent at once could
+ * both pass the check and each create an admin. One process serves a self-hosted instance (as the
+ * login limiter and undo store already assume), so an in-process queue is enough; across replicas,
+ * setting ADMIN_PASSWORD before the first start remains the real guard.
+ */
+let firstAdminGate: Promise<unknown> = Promise.resolve();
+export function serializeFirstAdmin<T>(fn: () => Promise<T>): Promise<T> {
+	const run = firstAdminGate.then(fn, fn);
+	firstAdminGate = run.then(
+		() => undefined,
+		() => undefined
+	);
+	return run;
+}
+
+/**
  * First run: create the admin from ADMIN_USERNAME and ADMIN_PASSWORD when no admin exists.
  * Returns what happened, for logging.
  */
-export async function ensureAdmin(
+export function ensureAdmin(
 	auth: Auth,
 	db: AppDb,
 	creds: { username?: string; password?: string }
 ): Promise<'exists' | 'created' | 'promoted' | 'skipped'> {
-	if ((await countAdmins(db)) > 0) return 'exists';
-	if (!creds.username || !creds.password) return 'skipped';
-	const existing = await findUserByUsername(db, creds.username);
-	if (existing) {
-		await db.update(schema.user).set({ role: 'admin' }).where(eq(schema.user.id, existing.id));
-		await logAudit(db, {
-			action: 'admin.bootstrap.promote',
-			targetType: 'user',
-			targetId: existing.id
+	return serializeFirstAdmin(async () => {
+		if ((await countAdmins(db)) > 0) return 'exists';
+		if (!creds.username || !creds.password) return 'skipped';
+		const existing = await findUserByUsername(db, creds.username);
+		if (existing) {
+			await db.update(schema.user).set({ role: 'admin' }).where(eq(schema.user.id, existing.id));
+			await logAudit(db, {
+				action: 'admin.bootstrap.promote',
+				targetType: 'user',
+				targetId: existing.id
+			});
+			return 'promoted';
+		}
+		const user = await createAccount(auth, {
+			username: creds.username,
+			password: creds.password,
+			role: 'admin'
 		});
-		return 'promoted';
-	}
-	const user = await createAccount(auth, {
-		username: creds.username,
-		password: creds.password,
-		role: 'admin'
+		await logAudit(db, { action: 'admin.bootstrap.create', targetType: 'user', targetId: user.id });
+		return 'created';
 	});
-	await logAudit(db, { action: 'admin.bootstrap.create', targetType: 'user', targetId: user.id });
-	return 'created';
 }
 
 // ---------------------------------------------------------------- invites

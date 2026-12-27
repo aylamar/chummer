@@ -65,6 +65,21 @@ describe('accounts and first run', () => {
 		expect(audit.map((a) => a.action)).toContain('admin.bootstrap.create');
 	});
 
+	it('creates only one admin when first-run bootstrap races', async () => {
+		const fresh = await createTestAuth();
+		try {
+			const results = await Promise.all(
+				['alpha', 'bravo', 'charlie', 'delta', 'echo'].map((username) =>
+					ensureAdmin(fresh.auth, fresh.db, { username, password: 'correct horse' })
+				)
+			);
+			expect(results.filter((r) => r === 'created' || r === 'promoted')).toHaveLength(1);
+			expect(await countAdmins(fresh.db)).toBe(1);
+		} finally {
+			await fresh.cleanup();
+		}
+	});
+
 	it('the created admin can sign in by username', async () => {
 		const res = await t.auth.api.signInUsername({
 			body: { username: 'root', password: 'correct horse' }

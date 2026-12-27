@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Sheet } from '@chummer/engine';
 import { getCharacter, importCharacters } from './characters.ts';
 import * as schema from './db/schema.ts';
 import { createTestDb, type TestDb } from './db/test-db.ts';
@@ -13,6 +14,7 @@ import { PackStorage } from './rules/storage.ts';
 import {
 	createShare,
 	getSharedCharacter,
+	redactSharedSheet,
 	listShares,
 	revokeShare,
 	setDamage,
@@ -151,5 +153,40 @@ describe('share links', () => {
 		expect(await revokeShare(t.db, alice, id, share.id)).toBe(true);
 		expect(await revokeShare(t.db, alice, id, share.id)).toBe(false);
 		expect(await getSharedCharacter(t.db, share.token)).toBeUndefined();
+	});
+
+	it('hides private notes, the player name and contact notes from shared sheets', () => {
+		const sheet = {
+			notes: {
+				description: 'desc',
+				background: 'bg',
+				concept: 'con',
+				notes: 'owner secret',
+				gameNotes: 'gm secret'
+			},
+			identity: {
+				alias: 'Runner',
+				playerName: 'Real Name',
+				notes: 'owner secret',
+				gameNotes: 'gm'
+			},
+			contacts: [{ id: 'c1', name: 'Fixer', notes: 'owes me a favour' }]
+		} as unknown as Sheet;
+		const out = redactSharedSheet(sheet);
+		expect(out.notes).toEqual({
+			description: 'desc',
+			background: 'bg',
+			concept: 'con',
+			notes: '',
+			gameNotes: ''
+		});
+		expect(out.identity.playerName).toBe('');
+		expect(out.identity.notes).toBe('');
+		expect(out.identity.gameNotes).toBe('');
+		expect(out.identity.alias).toBe('Runner');
+		expect(out.contacts[0].notes).toBeUndefined();
+		expect(out.contacts[0].name).toBe('Fixer');
+		// The original sheet is left untouched.
+		expect(sheet.notes.gameNotes).toBe('gm secret');
 	});
 });
