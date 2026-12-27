@@ -82,7 +82,8 @@
 			<ul class="divide-y text-sm" data-testid="sustained">
 				{#each sheet.sustained as s (s.id)}
 					<li class="flex flex-wrap items-center gap-3 py-2">
-						<span class="min-w-0 flex-1 font-medium">{s.name}</span>
+						<!-- On a phone the name has its own line above the controls. -->
+						<span class="min-w-0 basis-full font-medium sm:flex-1 sm:basis-0">{s.name}</span>
 						<span class="flex items-center gap-1">
 							<span class="text-muted-foreground">Force</span>
 							<Stepper

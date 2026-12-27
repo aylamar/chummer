@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { deserialize } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
+	import { refreshAll } from '$app/navigation';
 	import DicesIcon from '@lucide/svelte/icons/dices';
 	import MoreIcon from '@lucide/svelte/icons/ellipsis';
 	import { gremlinsRating } from '@chummer/engine';
@@ -24,7 +24,7 @@
 		characterId: () => c.id,
 		version: () => c.version,
 		sheet: () => s,
-		refresh: invalidateAll
+		refresh: refreshAll
 	});
 	setSheetActions(() => (c.mine ? actions : undefined));
 	let rolling = $state(false);
@@ -47,7 +47,7 @@
 			headers: { 'x-sveltekit-action': 'true' }
 		}).catch(() => null);
 		if (!res || deserialize(await res.text()).type !== 'success') return false;
-		await invalidateAll();
+		await refreshAll();
 		return true;
 	}
 </script>

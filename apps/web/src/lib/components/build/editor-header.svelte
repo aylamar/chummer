@@ -2,9 +2,22 @@
 <script lang="ts">
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import { Button } from '#lib/components/ui/index.ts';
+	import { doneLink } from '../edit-links.ts';
 	import type { Editor } from './editor.svelte.ts';
 
-	let { editor, fallback }: { editor: Editor; fallback: string } = $props();
+	let {
+		editor,
+		fallback,
+		tab,
+		from
+	}: {
+		editor: Editor;
+		fallback: string;
+		/** The editor's open tab. */
+		tab: string;
+		/** The sheet tab the editor was opened from, until another editor tab is opened. */
+		from: string | null;
+	} = $props();
 	const identity = $derived(editor.doc.identity);
 </script>
 
@@ -27,5 +40,7 @@
 			Saves as you go
 		{/if}
 	</span>
-	<Button size="sm" class="ml-auto" href="/characters/{editor.id}">Done</Button>
+	<Button size="sm" class="ml-auto" href={doneLink(`/characters/${editor.id}`, from, tab)}>
+		Done
+	</Button>
 </div>

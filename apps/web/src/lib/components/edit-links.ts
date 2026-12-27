@@ -11,12 +11,31 @@ const TARGETS: Record<string, { build: string; career: string; label: string }> 
 	notes: { build: 'basics', career: 'profile', label: 'Edit profile and notes' }
 };
 
+/** `from` names the sheet tab in the address, so that Done can return to it. */
 export function editLink(base: string, created: boolean, sheetTab: string) {
 	const t = TARGETS[sheetTab] ?? TARGETS.overview;
+	const [tab, section] = (created ? t.career : t.build).split('#');
 	return {
-		href: created ? `${base}/career?tab=${t.career}` : `${base}/build?tab=${t.build}`,
+		href: `${base}/${created ? 'career' : 'build'}?tab=${tab}&from=${sheetTab}${section ? `#${section}` : ''}`,
 		label: t.label
 	};
+}
+
+/** The sheet tab that shows what each editor tab changes. The rest are on the overview. */
+const SHEET_TABS: Record<string, string> = {
+	skills: 'skills',
+	qualities: 'skills',
+	magic: 'magic',
+	resonance: 'magic',
+	gear: 'gear',
+	contacts: 'contacts',
+	profile: 'notes'
+};
+
+/** Where Done goes: the tab the editor was opened from, or the one for the editor's open tab. */
+export function doneLink(base: string, from: string | null, editorTab: string) {
+	const tab = from ?? SHEET_TABS[editorTab.toLowerCase()] ?? 'overview';
+	return tab === 'overview' ? base : `${base}?tab=${encodeURIComponent(tab)}`;
 }
 
 /** The editor tab a `?tab=` value names, if the character has it. */

@@ -1,7 +1,8 @@
 <!-- A list of items of one kind with an add picker, ratings and remove buttons. -->
 <script lang="ts">
-	import type { Command, ListKind } from '@chummer/engine';
-	import { Button } from '#lib/components/ui/index.ts';
+	import type { AnyCommand, Command, ListKind } from '@chummer/engine';
+	import { Button, Input } from '#lib/components/ui/index.ts';
+	import BuyPanel from '../career/buy-panel.svelte';
 	import type { Editor, PickedRecord } from './editor.svelte.ts';
 	import PromptSheet from './prompt-sheet.svelte';
 	import RecordPicker from './record-picker.svelte';
@@ -13,6 +14,8 @@
 		detail?: string;
 		rating?: number;
 		maxRating?: number;
+		/** How many there are, for things that come in numbers. */
+		qty?: number;
 		/** Items fitted to this one (accessories, mods). */
 		children?: { id: string; name: string; detail?: string }[];
 		/** Added by another item: it goes with that item and cannot be removed alone. */
@@ -30,7 +33,7 @@
 		kind,
 		rows,
 		addLabel = 'Add',
-		extra = undefined,
+		grade = undefined,
 		child = undefined
 	}: {
 		editor: Editor;
@@ -38,8 +41,8 @@
 		kind: ListKind;
 		rows: Row[];
 		addLabel?: string;
-		/** Extra fields for the add command, e.g. a cyberware grade. */
-		extra?: () => Partial<Extract<Command, { type: 'addItem' }>>;
+		/** The grade new ware starts at. */
+		grade?: string;
 		/** Items that fit inside a row: weapon accessories, armor or vehicle mods. */
 		child?: { kind: ListKind; label: string };
 	} = $props();
@@ -73,15 +76,7 @@
 				name: r.name,
 				sourceId: r.id,
 				...(choice ? { extra: choice } : {}),
-				...(into.parentId ? { parentId: into.parentId } : (extra?.() ?? {})),
-				...(PRICED.has(into.kind) &&
-				editor.purchase.discounted &&
-				editor.sheet.purchase.blackMarketDiscount
-					? { discounted: true }
-					: {}),
-				...(PRICED.has(into.kind) && editor.purchase.stolen && editor.sheet.purchase.stolenAllowance
-					? { stolen: true }
-					: {})
+				...(into.parentId ? { parentId: into.parentId } : {})
 			}
 		]);
 	}
@@ -99,6 +94,14 @@
 			kind === 'spell' ? pools.spells : kind === 'complexForm' ? pools.complexForms : undefined;
 		return `${free?.available ? `${rest(free)} free left · ` : ''}${rest(pools.karma)} karma left`;
 	});
+	async function setQuantity(r: Row, input: HTMLInputElement) {
+		const qty = Number(input.value);
+		const ok =
+			Number.isInteger(qty) &&
+			qty > 0 &&
+			(await editor.send([{ type: 'updateItem', kind, id: r.id, qty }]));
+		if (!ok) input.value = String(r.qty);
+	}
 	function picked(r: PickedRecord, into: Target = { kind }) {
 		const p = r.prompt;
 		if (!p || (p.kind === 'choice' && p.options.length === 1)) return add(r, into);
@@ -116,20 +119,40 @@
 	</div>
 	<ul class="lg:grid lg:grid-cols-2 lg:gap-x-8" data-testid={testid}>
 		{#each rows as r (r.id)}
+			{@const numbers = (r.rating !== undefined && !!r.maxRating) || r.qty !== undefined}
 			<li class="flex flex-wrap content-center items-center justify-between gap-2 border-b py-2">
-				<span class="min-w-0 flex-1">
+				<!-- On a phone the name has its own line above a rating or a quantity. -->
+				<span class={['min-w-0 flex-1', numbers && 'basis-full sm:basis-0']}>
 					<span class="block font-medium">{r.name}</span>
 					{#if r.detail}<span class="block text-xs text-muted-foreground">{r.detail}</span>{/if}
 				</span>
 				{#if r.rating !== undefined && r.maxRating}
-					<Stepper
-						label="{r.name} rating"
-						value={r.rating}
-						min={1}
-						max={r.maxRating}
-						onchange={(v: number) =>
-							void editor.send([{ type: 'updateItem', kind, id: r.id, rating: v }])}
-					/>
+					<span class="flex items-center gap-1 text-sm">
+						<span class="text-muted-foreground">Rating</span>
+						<Stepper
+							label="{r.name} rating"
+							value={r.rating}
+							min={1}
+							max={r.maxRating}
+							onchange={(v: number) =>
+								void editor.send([{ type: 'updateItem', kind, id: r.id, rating: v }])}
+						/>
+					</span>
+				{/if}
+				{#if r.qty !== undefined}
+					<label class="flex items-center gap-2 text-sm">
+						<span class="text-muted-foreground">Quantity</span>
+						<Input
+							type="number"
+							inputmode="numeric"
+							class="h-9 w-20 text-right"
+							min={1}
+							max={10_000}
+							aria-label="{r.name} quantity"
+							value={r.qty}
+							onchange={(e: Event) => void setQuantity(r, e.currentTarget as HTMLInputElement)}
+						/>
+					</label>
 				{/if}
 				{#if r.toggle}
 					{@const toggle = r.toggle}
@@ -208,6 +231,30 @@
 	</ul>
 </section>
 
+{#snippet buy(record: PickedRecord, into: Target, back: () => void, done: () => void)}
+	<BuyPanel
+		{editor}
+		{record}
+		kind={into.kind}
+		parentId={into.parentId}
+		startGrade={grade}
+		onback={back}
+		onbuy={async (command: AnyCommand) => {
+			const ok = await editor.send([command]);
+			if (ok) done();
+			return ok;
+		}}
+	/>
+{/snippet}
+{#snippet buyItem(record: PickedRecord, { back, done }: { back: () => void; done: () => void })}
+	{@render buy(record, { kind }, back, done)}
+{/snippet}
+{#snippet buyChild(record: PickedRecord, { back, done }: { back: () => void; done: () => void })}
+	{#if child && parent}
+		{@render buy(record, { kind: child.kind, parentId: parent.id }, back, done)}
+	{/if}
+{/snippet}
+
 <RecordPicker
 	bind:open
 	{title}
@@ -216,6 +263,7 @@
 	description={left}
 	several
 	error={editor.error}
+	panel={PRICED.has(kind) ? buyItem : undefined}
 	onpick={(r: PickedRecord) => picked(r)}
 />
 
@@ -229,6 +277,7 @@
 		description={left}
 		several
 		error={editor.error}
+		panel={PRICED.has(child.kind) ? buyChild : undefined}
 		onpick={(r: PickedRecord) => {
 			const p = parent;
 			if (p) return picked(r, { kind: child.kind, parentId: p.id });

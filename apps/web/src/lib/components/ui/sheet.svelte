@@ -4,8 +4,9 @@
 -->
 <script lang="ts">
 	import { Dialog } from 'bits-ui';
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import XIcon from '@lucide/svelte/icons/x';
+	import { panels } from './open-panels.ts';
 
 	let {
 		open = $bindable(false),
@@ -20,6 +21,17 @@
 		onOpenChange?: (open: boolean) => void;
 		children?: Snippet;
 	} = $props();
+
+	// The phone's Back button closes the sheet rather than leaving the page under it.
+	$effect(() => {
+		if (!open) return;
+		return untrack(() =>
+			panels.opened(() => {
+				open = false;
+				onOpenChange?.(false);
+			})
+		);
+	});
 </script>
 
 <Dialog.Root bind:open {onOpenChange}>

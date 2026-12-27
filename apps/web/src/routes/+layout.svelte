@@ -1,10 +1,19 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
+	import { page } from '$app/state';
 	import './layout.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import AppShell from '#lib/components/layout/app-shell.svelte';
+	import { panels } from '#lib/components/ui/open-panels.ts';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
+
+	// Back leaves the entry an open sheet added, which closes the sheet.
+	$effect(() => {
+		void page.state.panel;
+		untrack(() => panels.moved());
+	});
 </script>
 
 <svelte:head>

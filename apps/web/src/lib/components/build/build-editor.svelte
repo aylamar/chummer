@@ -28,7 +28,18 @@
 	import RecordPicker from './record-picker.svelte';
 	import SkillsSection from './skills-section.svelte';
 
-	let { initial, startTab = null }: { initial: EditorState; startTab?: string | null } = $props();
+	let {
+		initial,
+		startTab = null,
+		openedFrom = null
+	}: {
+		initial: EditorState;
+		startTab?: string | null;
+		/** The sheet tab whose Edit link was followed. */
+		openedFrom?: string | null;
+	} = $props();
+	// svelte-ignore state_referenced_locally
+	let from = $state(openedFrom);
 	// svelte-ignore state_referenced_locally
 	const editor = new Editor(initial);
 	const doc = $derived(editor.doc);
@@ -68,6 +79,7 @@
 	$effect(() => {
 		if (tab === shownTab) return;
 		shownTab = tab;
+		from = null;
 		untrack(() => {
 			editor.notice = null;
 			onTabChange(tab, panel);
@@ -123,7 +135,7 @@
 </script>
 
 <div class="flex flex-col gap-4" aria-busy={editor.busy}>
-	<EditorHeader {editor} fallback="New runner" />
+	<EditorHeader {editor} fallback="New runner" {tab} {from} />
 	<!-- The points and, from tablets up, the tabs and errors stay in view on long pages. A phone
 		has no room for all of them, so there `contents` leaves only the points bar sticky. -->
 	<div
@@ -359,7 +371,7 @@
 						title="Cyberware"
 						kind="cyberware"
 						addLabel="Add cyberware"
-						extra={() => ({ grade: GRADES.includes(grade) ? grade : GRADES[0] })}
+						grade={GRADES.includes(grade) ? grade : GRADES[0]}
 						child={{ kind: 'cyberware', label: 'Part' }}
 						rows={doc.cyberware
 							.filter((w) => w.kind === 'Cyberware')
@@ -386,7 +398,7 @@
 						title="Bioware"
 						kind="bioware"
 						addLabel="Add bioware"
-						extra={() => ({ grade: bioGrade })}
+						grade={bioGrade}
 						rows={doc.cyberware
 							.filter((w) => w.kind === 'Bioware')
 							.map((w) => ({
@@ -409,12 +421,16 @@
 							name: g.extra ? `${g.name} (${g.extra})` : g.name,
 							rating: g.rating || undefined,
 							maxRating: g.rating ? 12 : undefined,
+							qty: g.qty,
 							children: g.children
 								.filter((c) => !c.includedInParent)
 								.map((c) => ({
 									id: c.id,
 									name: c.name,
-									detail: c.rating ? `Rating ${c.rating}` : undefined
+									detail:
+										[c.rating && `Rating ${c.rating}`, c.qty > 1 && `Quantity ${c.qty}`]
+											.filter(Boolean)
+											.join(' · ') || undefined
 								}))
 						}))}
 					/>

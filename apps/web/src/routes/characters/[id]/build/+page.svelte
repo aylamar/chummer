@@ -9,5 +9,9 @@
 <svelte:head><title>Build {data.state.doc.identity.name} · Chummer Web</title></svelte:head>
 
 {#key data.state.id}
-	<BuildEditor initial={data.state} startTab={page.url.searchParams.get('tab')} />
+	<BuildEditor
+		initial={data.state}
+		startTab={page.url.searchParams.get('tab')}
+		openedFrom={page.url.searchParams.get('from')}
+	/>
 {/key}

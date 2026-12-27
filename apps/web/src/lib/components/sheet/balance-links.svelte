@@ -8,25 +8,36 @@
 		{ log: 'karma', label: 'Karma', value: sheet.karma.toLocaleString('en-US') },
 		{ log: 'nuyen', label: 'Nuyen', value: `${sheet.nuyen.toLocaleString('en-US')}¥` }
 	]);
+	/** The open tab is only in the address, so Done can return to it from there. */
+	function rememberTab(link: HTMLAnchorElement) {
+		const url = new URL(link.href);
+		url.searchParams.set('from', new URL(location.href).searchParams.get('tab') ?? 'overview');
+		link.href = url.href;
+	}
 </script>
+
+{#snippet balance(label: string, value: string, link: boolean)}
+	<span class="text-sm text-muted-foreground">{label}</span>
+	<span
+		class={['font-semibold tabular-nums', link && 'underline decoration-dotted underline-offset-4']}
+	>
+		{value}
+	</span>
+{/snippet}
 
 <p class="flex flex-wrap gap-x-4" data-testid="sheet-balances">
 	{#each items as i (i.log)}
-		<svelte:element
-			this={editBase ? 'a' : 'span'}
-			href={editBase ? `${editBase}/career?tab=${i.log}` : undefined}
-			title={editBase ? `Open the ${i.log} log` : undefined}
-			class="py-1"
-		>
-			<span class="text-sm text-muted-foreground">{i.label}</span>
-			<span
-				class={[
-					'font-semibold tabular-nums',
-					editBase && 'underline decoration-dotted underline-offset-4'
-				]}
+		{#if editBase}
+			<a
+				href="{editBase}/career?tab={i.log}"
+				title="Open the {i.log} log"
+				class="py-1"
+				onclick={(e) => rememberTab(e.currentTarget)}
 			>
-				{i.value}
-			</span>
-		</svelte:element>
+				{@render balance(i.label, i.value, true)}
+			</a>
+		{:else}
+			<span class="py-1">{@render balance(i.label, i.value, false)}</span>
+		{/if}
 	{/each}
 </p>
