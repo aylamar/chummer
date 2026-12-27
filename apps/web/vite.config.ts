@@ -31,6 +31,14 @@ export default defineConfig({
 	],
 	test: {
 		expect: { requireAssertions: true },
+		coverage: {
+			provider: 'v8',
+			// Components (.svelte) are covered by the end-to-end tests, which this does not count.
+			include: ['src/**/*.ts'],
+			exclude: ['src/**/*.{test,e2e}.ts', 'src/**/*.d.ts', 'src/lib/server/**/test-*.ts'],
+			reporter: ['text-summary', 'lcov'],
+			thresholds: { lines: 90, branches: 80 }
+		},
 		projects: [
 			{
 				extends: './vite.config.ts',

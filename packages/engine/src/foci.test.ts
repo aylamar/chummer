@@ -2,6 +2,7 @@
 import { RulesIndex } from '@chummer/data';
 import { describe, expect, it } from 'vitest';
 import { checkBuild } from './build.ts';
+import { applyCareerCommands, balances } from './career.ts';
 import { newCharacter, type Character, type Gear } from './character.ts';
 import { collectImprovements } from './collect.ts';
 import { applyCommands, CommandError, spiritOptions, type Command } from './commands.ts';
@@ -196,5 +197,40 @@ describe.skipIf(!haveCharacters)('spirits and foci in the builder', () => {
 			ctx
 		);
 		expect(doc.stackedFoci).toEqual([]);
+	});
+
+	it('charges karma for bonding a stack in career mode, and undoes it once', () => {
+		let doc = mage([
+			{ type: 'addItem', kind: 'gear', name: 'Power Focus', rating: 2 },
+			{ type: 'addItem', kind: 'gear', name: 'Masking Focus', rating: 3 }
+		]);
+		doc = applyCommands(
+			doc,
+			[{ type: 'createStackedFocus', gearIds: doc.gear.map((g) => g.id) }],
+			ctx
+		);
+		const { id } = doc.stackedFoci[0]!;
+		const bond = { type: 'bondStackedFocus', id } as const;
+		const career = { ...doc, created: true };
+		expect(() => applyCareerCommands(career, [bond], ctx)).toThrow(CommandError);
+
+		const paid = applyCareerCommands(
+			career,
+			[{ type: 'addExpense', kind: 'Karma', amount: 30, reason: 'Run' }, bond],
+			ctx
+		);
+		expect(balances(paid).karma - balances(career).karma).toBe(30 - 21);
+		expect(paid.stackedFoci[0]!.bonded).toBe(true);
+		const index = paid.expenses.findIndex((e) => e.undo?.kind === 'BindStackedFocus');
+		expect(paid.expenses[index]!.reason).toBe('Bond Stacked Focus: Power Focus, Masking Focus');
+
+		const undone = applyCareerCommands(paid, [{ type: 'undoExpense', index }], ctx);
+		expect(balances(undone).karma - balances(career).karma).toBe(30);
+		expect(undone.stackedFoci[0]!.bonded).toBe(false);
+		// Unbonded by hand first: there is nothing left to give the karma back for.
+		const byHand = applyCareerCommands(paid, [{ type: 'unbondStackedFocus', id }], ctx);
+		expect(() => applyCareerCommands(byHand, [{ type: 'undoExpense', index }], ctx)).toThrow(
+			'cannot be undone here'
+		);
 	});
 });

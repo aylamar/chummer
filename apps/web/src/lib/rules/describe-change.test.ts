@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { newCharacter, type AnyCommand, type Character } from '@chummer/engine';
 import { describe, expect, it } from 'vitest';
-import { describeChange } from './describe-change.ts';
+import { describeChange, type Moment } from './describe-change.ts';
 
 const base = newCharacter({
 	buildMethod: 'Karma',
@@ -52,5 +52,98 @@ describe('describeChange', () => {
 		const cmd = { type: 'setSkill', name: 'Pistols', base: 1 } as const;
 		expect(describeChange([cmd], at(3), at(4))).toBe('Raised Pistols.');
 		expect(describeChange([cmd], at(3), at(2))).toBe('Lowered Pistols.');
+	});
+
+	const at = (parts: object): Moment => ({ doc: { ...doc, ...parts } });
+	const play: [AnyCommand, string][] = [
+		[{ type: 'improveSkillGroup', name: 'Stealth' }, 'Raised the Stealth group'],
+		[{ type: 'removeQuality', id: 'q1' }, 'Removed Addiction'],
+		[{ type: 'bondFocus', gearId: 'g1' }, 'Bonded Medkit'],
+		[{ type: 'payLifestyle', id: 'l1' }, 'Paid a month of Low'],
+		[{ type: 'fireWeapon', id: 'w1', rounds: 1 }, 'Fired 1 round from Colt'],
+		[{ type: 'fireWeapon', id: 'w1', rounds: 3 }, 'Fired 3 rounds from Colt'],
+		[{ type: 'setDrugActive', id: 'd1', active: true }, 'Jazz is active'],
+		[{ type: 'setDrugActive', id: 'd1', active: false }, 'Jazz wore off'],
+		[{ type: 'setActiveCommlink', id: 'g1', active: true }, 'Medkit is now the active device'],
+		[{ type: 'setHomeNode', id: 'g1', home: false }, 'Medkit is no longer the home node'],
+		[{ type: 'dropSustained', id: 's1' }, 'Stopped sustaining Armor'],
+		[{ type: 'dropSustained', id: 'gone' }, 'Stopped sustaining it']
+	];
+	it.each(play)('names what was used in play: %o', (cmd, text) => {
+		const now = at({
+			qualities: [{ id: 'q1', name: 'Addiction' }],
+			lifestyles: [{ id: 'l1', name: 'Low' }],
+			weapons: [{ id: 'w1', name: 'Colt' }],
+			drugs: [{ id: 'd1', name: 'Jazz' }],
+			spells: [{ id: 'p1', name: 'Armor' }],
+			sustained: [{ id: 's1', objectId: 'p1' }]
+		});
+		expect(describeChange([cmd], now, now)).toBe(`${text}.`);
+	});
+
+	const item = { type: 'updateItem', kind: 'gear', id: 'g1' } as const;
+	const edits: [AnyCommand, string][] = [
+		[{ ...item, rating: 4 }, 'Set Medkit to rating 4'],
+		[{ ...item, qty: 2 }, 'Set the quantity of Medkit to 2'],
+		[{ ...item, equipped: true }, 'Equipped Medkit'],
+		[{ ...item, wirelessOn: false }, 'Turned wireless off for Medkit'],
+		[{ ...item, location: 'Van' }, 'Moved Medkit to Van'],
+		[{ ...item, location: '' }, 'Took Medkit out of its location'],
+		[{ ...item, notes: 'x' }, 'Changed the notes on Medkit'],
+		[item, 'Changed Medkit'],
+		[{ type: 'setIdentity', field: 'gameNotes', value: 'x' }, 'Changed the game notes'],
+		[{ type: 'setIdentity', field: 'alias', value: 'x' }, 'Changed the alias'],
+		[{ type: 'addContact', name: ' ' }, 'Added a contact'],
+		[{ type: 'setNuyenKarma', karma: 1200 }, 'Set 1,200 karma aside for nuyen'],
+		[{ type: 'addExpense', kind: 'Karma', amount: 5, reason: '' }, 'Added 5 karma'],
+		[{ type: 'addExpense', kind: 'Nuyen', amount: -1500, reason: '' }, 'Spent 1,500¥']
+	];
+	it.each(edits)('names an edit: %o', (cmd, text) => {
+		expect(say(cmd)).toBe(`${text}.`);
+	});
+
+	it('compares points for attributes, groups and knowledge skills', () => {
+		const points = (base: number, karma: number) => ({ id: 'k1', name: 'Bars', base, karma });
+		const low = at({
+			attributes: { AGI: points(1, 0) },
+			skillGroups: [points(2, 0)],
+			knowledgeSkills: [points(3, 0)]
+		});
+		const high = at({
+			attributes: { AGI: points(1, 1) },
+			skillGroups: [points(2, 1)],
+			knowledgeSkills: [points(3, 1)]
+		});
+		const cmds: [AnyCommand, string][] = [
+			[{ type: 'setAttribute', abbrev: 'AGI' }, 'Agility'],
+			[{ type: 'setSkillGroup', name: 'Bars' }, 'the Bars group'],
+			[{ type: 'setKnowledgeSkill', id: 'k1' }, 'Bars']
+		];
+		for (const [cmd, what] of cmds) {
+			expect(describeChange([cmd], low, high)).toBe(`Raised ${what}.`);
+			expect(describeChange([cmd], high, low)).toBe(`Lowered ${what}.`);
+		}
+		// Something the character did not have before counts as raised.
+		expect(describeChange([cmds[1][0]], at({ skillGroups: [] }), low)).toBe(
+			'Raised the Bars group.'
+		);
+	});
+
+	it('names both prices, and submersion for technomancers', () => {
+		expect(say({ type: 'takeQuality', name: 'Lucky' }, { karma: 12, nuyen: 50 })).toBe(
+			'Took Lucky for 12 karma and 50¥.'
+		);
+		const cmd: AnyCommand = { type: 'initiate' };
+		const after = at({ resEnabled: true, magEnabled: false });
+		expect(describeChange([cmd], at({}), after)).toBe('Submerged.');
+		expect(describeChange([cmd], at({}), at({ magEnabled: true }))).toBe('Initiated.');
+	});
+
+	it('names several commands by the last one', () => {
+		const add: AnyCommand = { type: 'addLocation', list: 'gear', name: 'Van' };
+		expect(describeChange([add, { ...item, location: 'Van' }], at({}), at({}))).toBe(
+			'Moved Medkit to Van.'
+		);
+		expect(describeChange([], at({}), at({}))).toBe('Saved.');
 	});
 });

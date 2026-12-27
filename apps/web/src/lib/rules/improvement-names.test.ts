@@ -39,5 +39,8 @@ describe('improvement names', () => {
 		expect(targetHint('Attribute')).toContain('BOD');
 		expect(targetHint('SkillGroupLevel')).toBe('Skill group');
 		expect(targetHint('Skill')).toContain('Pistols');
+		expect(targetHint('SkillCategory')).toBe('Skill category');
+		expect(targetHint('WeaponCategoryDV')).toBe('Weapon category');
+		expect(targetHint('Nuyen')).toBe('Applies to (if needed)');
 	});
 });
