@@ -31,6 +31,9 @@ export default defineConfig({
 	],
 	test: {
 		expect: { requireAssertions: true },
+		// Password hashing is slow on purpose, so tests that sign in many times take several seconds on
+		// a busy CI runner.
+		testTimeout: 60_000,
 		coverage: {
 			provider: 'v8',
 			// Components (.svelte) are covered by the end-to-end tests, which this does not count.
