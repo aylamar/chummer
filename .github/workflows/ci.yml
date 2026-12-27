@@ -125,6 +125,16 @@ jobs:
             -e 's|^BETTER_AUTH_SECRET=.*|BETTER_AUTH_SECRET=ci-secret-ci-secret-ci-secret-ci-secret|' \
             -e 's|^ADMIN_PASSWORD=.*|ADMIN_PASSWORD=ci-admin-password|' .env.example > .env
           printf 'COMPOSE_PROFILES=https\nDOMAIN=localhost\n' >> .env
+          # Some runners have a proxy of GitHub's on 127.0.0.2:443, so Caddy can't have the port on
+          # every address there.
+          cat > docker-compose.override.yml <<'EOF'
+          services:
+            caddy:
+              ports: !override
+                - '127.0.0.1:80:80'
+                - '127.0.0.1:443:443'
+                - '127.0.0.1:443:443/udp'
+          EOF
           docker compose up -d --no-build --wait --wait-timeout 120
           curl -fsS http://127.0.0.1:3000/healthz
           # Caddy signs the certificate for localhost itself, so the check has to skip trust.
