@@ -38,10 +38,9 @@ const INPUT = process.env.CHUMMER_ORACLE_INPUT_DIR ?? join(ROOT, 'oracle-input')
 /** Random characters (test-utils/random-character) Chummer loads, by seed. */
 const GENERATED = Number(process.env.ORACLE_GENERATED ?? 6);
 /**
- * The sample characters Chummer loads: a few complete ones rather than all of them, since each
- * takes Chummer up to a minute or more. Between them they cover creation and career mode, Sum to
- * Ten and Priority, magicians, adepts, mystic adepts, technomancers and mundanes, heavy ware,
- * vehicles, martial arts and long expense logs.
+ * The sample characters Chummer loads: a few complete ones rather than all of them. Between them
+ * they cover creation and career mode, Sum to Ten and Priority, magicians, adepts, mystic adepts,
+ * technomancers and mundanes, heavy ware, vehicles, martial arts and long expense logs.
  */
 export const ORACLE_SAMPLES = [
 	'BLUE.chum5',

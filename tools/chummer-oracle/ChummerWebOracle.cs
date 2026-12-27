@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Chummer Web oracle: copied into Chummer.Tests by .github/workflows/chummer-oracle.yml and run
-// with the pinned Chummer5a build. For every .chum5 in the input folders it loads the character
-// the way Chummer does, then writes what Chummer computes for it: attribute totals, skill pools
-// and costs, derived values, weapon numbers, item costs and the creation totals. The Chummer Web
-// golden test (packages/chum5/src/oracle.test.ts) compares the engine with these files.
+// with the pinned Chummer5a build. It loads a .chum5 the way Chummer does, then writes
+// what Chummer computes for it: attribute totals, skill pools and costs, derived values, weapon
+// numbers, item costs and the creation totals. The Chummer Web golden test
+// (packages/chum5/src/oracle.test.ts) compares the engine with these files.
 //
-// Input folders come from CHUMMER_ORACLE_INPUT (separated by ';'), the output folder from
-// CHUMMER_ORACLE_OUTPUT. Each output file is <folder name>/<file name>.xml.
+// CHUMMER_ORACLE_INPUT names the character to load, CHUMMER_ORACLE_OUTPUT the output folder. The
+// output file is <the character's folder name>/<file name>.xml. One character per process: Chummer
+// slows down with every character a process has loaded.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -29,60 +30,49 @@ namespace Chummer.Tests
 
         private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
-        [TestMethod, Timeout(40 * 60 * 1000, CooperativeCancellation = true)]
+        [TestMethod, Timeout(5 * 60 * 1000, CooperativeCancellation = true)]
         public void DumpComputedValues()
         {
-            string strInputs = Environment.GetEnvironmentVariable("CHUMMER_ORACLE_INPUT");
+            string strInput = Environment.GetEnvironmentVariable("CHUMMER_ORACLE_INPUT");
             string strOutput = Environment.GetEnvironmentVariable("CHUMMER_ORACLE_OUTPUT");
-            if (string.IsNullOrEmpty(strInputs) || string.IsNullOrEmpty(strOutput))
+            if (string.IsNullOrEmpty(strInput) || string.IsNullOrEmpty(strOutput))
                 Assert.Inconclusive("CHUMMER_ORACLE_INPUT and CHUMMER_ORACLE_OUTPUT are not set.");
-            int intFailed = 0;
-            Directory.CreateDirectory(strOutput);
-            string strLog = Path.Combine(strOutput, "progress.log");
-            foreach (string strInput in strInputs.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            FileInfo objFile = new FileInfo(strInput);
+            string strOut = Path.Combine(strOutput, objFile.Directory.Name);
+            Directory.CreateDirectory(strOut);
+            string strTarget = Path.Combine(strOut, Path.GetFileNameWithoutExtension(objFile.Name) + ".xml");
+            DateTime datStart = DateTime.UtcNow;
+            string strResult = "ok";
+            try
             {
-                DirectoryInfo objInput = new DirectoryInfo(strInput);
-                string strOut = Path.Combine(strOutput, objInput.Name);
-                Directory.CreateDirectory(strOut);
-                foreach (FileInfo objFile in objInput.GetFiles("*.chum5").OrderBy(x => x.Name, StringComparer.Ordinal))
+                // The synchronous load on the test thread, as Chummer's own load tests use it:
+                // Chummer's locks rely on the synchronization context the test assembly sets up
+                // there, so loading on a pool thread hangs. A load that takes more than 90 seconds
+                // is cancelled.
+                Character objCharacter;
+                using (CancellationTokenSource objTimeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken))
                 {
-                    string strTarget = Path.Combine(strOut, Path.GetFileNameWithoutExtension(objFile.Name) + ".xml");
-                    DateTime datStart = DateTime.UtcNow;
-                    string strResult = "ok";
-                    try
-                    {
-                        // The synchronous load on the test thread, as Chummer's own load tests use
-                        // it: Chummer's locks rely on the synchronization context the test assembly
-                        // sets up there, so loading on a pool thread hangs. A load that takes more
-                        // than 90 seconds is cancelled.
-                        Character objCharacter;
-                        using (CancellationTokenSource objTimeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken))
-                        {
-                            objTimeout.CancelAfter(TimeSpan.FromSeconds(90));
-                            objCharacter = UnitTestUtils.LoadCharacter(objFile, token: objTimeout.Token);
-                        }
-                        try
-                        {
-                            using (XmlWriter objWriter = XmlWriter.Create(strTarget, new XmlWriterSettings { Indent = true, Encoding = new UTF8Encoding(false) }))
-                                Dump(objCharacter, objFile.Name, objWriter);
-                        }
-                        finally
-                        {
-                            objCharacter.Dispose();
-                        }
-                    }
-                    catch (Exception e)
-                    {
-                        intFailed++;
-                        Console.WriteLine("Could not dump " + objFile.FullName + ": " + e);
-                        File.WriteAllText(strTarget + ".error.txt", e.ToString());
-                        strResult = e.GetBaseException().GetType().Name;
-                    }
-                    File.AppendAllText(strLog, string.Format(Invariant, "{0:F1}s {1} {2}{3}",
-                        (DateTime.UtcNow - datStart).TotalSeconds, strResult, objFile.FullName, Environment.NewLine));
+                    objTimeout.CancelAfter(TimeSpan.FromSeconds(90));
+                    objCharacter = UnitTestUtils.LoadCharacter(objFile, token: objTimeout.Token);
+                }
+                try
+                {
+                    using (XmlWriter objWriter = XmlWriter.Create(strTarget, new XmlWriterSettings { Indent = true, Encoding = new UTF8Encoding(false) }))
+                        Dump(objCharacter, objFile.Name, objWriter);
+                }
+                finally
+                {
+                    objCharacter.Dispose();
                 }
             }
-            Console.WriteLine("Oracle written to " + strOutput + (intFailed > 0 ? ", " + intFailed + " failed" : string.Empty));
+            catch (Exception e)
+            {
+                Console.WriteLine("Could not dump " + objFile.FullName + ": " + e);
+                File.WriteAllText(strTarget + ".error.txt", e.ToString());
+                strResult = e.GetBaseException().GetType().Name;
+            }
+            File.WriteAllText(strTarget + ".log", string.Format(Invariant, "{0:F1}s {1} {2}{3}",
+                (DateTime.UtcNow - datStart).TotalSeconds, strResult, objFile.FullName, Environment.NewLine));
         }
 
         private static string Num(decimal d) => d.ToString(Invariant);
