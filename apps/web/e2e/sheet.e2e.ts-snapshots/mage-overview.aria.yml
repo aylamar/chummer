@@ -1,50 +1,4 @@
 - tabpanel "Overview":
-  - heading "Attributes" [level=3]
-  - heading "Physical" [level=4]
-  - term: BOD · Body
-  - definition:
-    - 'button "Roll Body: 2"'
-  - definition: of 6
-  - term: AGI · Agility
-  - definition:
-    - 'button "Roll Agility: 4"'
-  - definition: of 7
-  - term: REA · Reaction
-  - definition:
-    - 'button "Roll Reaction: 3"'
-  - definition: of 6
-  - term: STR · Strength
-  - definition:
-    - 'button "Roll Strength: 2"'
-  - definition: of 4
-  - heading "Mental" [level=4]
-  - term: CHA · Charisma
-  - definition:
-    - 'button "Roll Charisma: 7"'
-  - definition: of 8
-  - term: INT · Intuition
-  - definition:
-    - 'button "Roll Intuition: 4"'
-  - definition: of 6
-  - term: LOG · Logic
-  - definition:
-    - 'button "Roll Logic: 3"'
-  - definition: of 6
-  - term: WIL · Willpower
-  - definition:
-    - 'button "Roll Willpower: 6"'
-  - definition: max
-  - heading "Special" [level=4]
-  - term: EDG · Edge
-  - definition:
-    - 'button "Roll Edge: 1"'
-  - definition: of 6
-  - term: MAG · Magic
-  - definition:
-    - 'button "Roll Magic: 6"'
-  - definition: max
-  - term: ESS · Essence
-  - definition: "6"
   - heading "Condition" [level=3]
   - text: Physical 0 / 9
   - button "Physical box 1"
@@ -99,6 +53,52 @@
   - term: Matrix (hot sim)
   - definition:
     - 'button "Roll Matrix initiative (hot sim): 9 + 4d6"'
+  - heading "Attributes" [level=3]
+  - heading "Physical" [level=4]
+  - term: BOD · Body
+  - definition:
+    - 'button "Roll Body: 2"'
+  - definition: of 6
+  - term: AGI · Agility
+  - definition:
+    - 'button "Roll Agility: 4"'
+  - definition: of 7
+  - term: REA · Reaction
+  - definition:
+    - 'button "Roll Reaction: 3"'
+  - definition: of 6
+  - term: STR · Strength
+  - definition:
+    - 'button "Roll Strength: 2"'
+  - definition: of 4
+  - heading "Mental" [level=4]
+  - term: CHA · Charisma
+  - definition:
+    - 'button "Roll Charisma: 7"'
+  - definition: of 8
+  - term: INT · Intuition
+  - definition:
+    - 'button "Roll Intuition: 4"'
+  - definition: of 6
+  - term: LOG · Logic
+  - definition:
+    - 'button "Roll Logic: 3"'
+  - definition: of 6
+  - term: WIL · Willpower
+  - definition:
+    - 'button "Roll Willpower: 6"'
+  - definition: max
+  - heading "Special" [level=4]
+  - term: EDG · Edge
+  - definition:
+    - 'button "Roll Edge: 1"'
+  - definition: of 6
+  - term: MAG · Magic
+  - definition:
+    - 'button "Roll Magic: 6"'
+  - definition: max
+  - term: ESS · Essence
+  - definition: "6"
   - heading "Other values" [level=3]
   - term: Armor
   - definition: "8"

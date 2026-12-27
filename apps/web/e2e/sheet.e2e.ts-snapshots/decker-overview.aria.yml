@@ -1,46 +1,4 @@
 - tabpanel "Overview":
-  - heading "Attributes" [level=3]
-  - heading "Physical" [level=4]
-  - term: BOD · Body
-  - definition:
-    - 'button "Roll Body: 4"'
-  - definition: of 9
-  - term: AGI · Agility
-  - definition:
-    - 'button "Roll Agility: 5"'
-  - definition: 1 +4 aug
-  - term: REA · Reaction
-  - definition:
-    - 'button "Roll Reaction: 3"'
-  - definition: 1 +2 aug
-  - term: STR · Strength
-  - definition:
-    - 'button "Roll Strength: 7"'
-  - definition: 3 +4 aug
-  - heading "Mental" [level=4]
-  - term: CHA · Charisma
-  - definition:
-    - 'button "Roll Charisma: 5"'
-  - definition: max
-  - term: INT · Intuition
-  - definition:
-    - 'button "Roll Intuition: 5"'
-  - definition: of 6
-  - term: LOG · Logic
-  - definition:
-    - 'button "Roll Logic: 4"'
-  - definition: of 5
-  - term: WIL · Willpower
-  - definition:
-    - 'button "Roll Willpower: 4"'
-  - definition: 2 +2 aug
-  - heading "Special" [level=4]
-  - term: EDG · Edge
-  - definition:
-    - 'button "Roll Edge: 2"'
-  - definition: of 6
-  - term: ESS · Essence
-  - definition: /\d+\.\d+/
   - heading "Condition" [level=3]
   - text: /Physical 0 \/ \d+/
   - button "Physical box 1"
@@ -97,6 +55,48 @@
   - term: Matrix (hot sim)
   - definition:
     - 'button "Roll Matrix initiative (hot sim): 5 + 4d6"'
+  - heading "Attributes" [level=3]
+  - heading "Physical" [level=4]
+  - term: BOD · Body
+  - definition:
+    - 'button "Roll Body: 4"'
+  - definition: of 9
+  - term: AGI · Agility
+  - definition:
+    - 'button "Roll Agility: 5"'
+  - definition: 1 +4 aug
+  - term: REA · Reaction
+  - definition:
+    - 'button "Roll Reaction: 3"'
+  - definition: 1 +2 aug
+  - term: STR · Strength
+  - definition:
+    - 'button "Roll Strength: 7"'
+  - definition: 3 +4 aug
+  - heading "Mental" [level=4]
+  - term: CHA · Charisma
+  - definition:
+    - 'button "Roll Charisma: 5"'
+  - definition: max
+  - term: INT · Intuition
+  - definition:
+    - 'button "Roll Intuition: 5"'
+  - definition: of 6
+  - term: LOG · Logic
+  - definition:
+    - 'button "Roll Logic: 4"'
+  - definition: of 5
+  - term: WIL · Willpower
+  - definition:
+    - 'button "Roll Willpower: 4"'
+  - definition: 2 +2 aug
+  - heading "Special" [level=4]
+  - term: EDG · Edge
+  - definition:
+    - 'button "Roll Edge: 2"'
+  - definition: of 6
+  - term: ESS · Essence
+  - definition: /\d+\.\d+/
   - heading "Other values" [level=3]
   - term: Armor
   - definition: /\d+/
