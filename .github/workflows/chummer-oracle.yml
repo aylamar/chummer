@@ -4,28 +4,13 @@
 # publishes packages/chum5/reports/oracle-accuracy.md. See tools/chummer-oracle/README.md.
 name: Chummer oracle
 
+# ci.yml calls this when something it depends on changed; it can also be started by hand.
 on:
+  workflow_call:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - 'packages/**'
-      - 'tools/chummer-oracle/**'
-      - 'tools/fetch-fixtures/**'
-      - '.github/workflows/chummer-oracle.yml'
-  push:
-    branches: [master]
-    paths:
-      - 'packages/**'
-      - 'tools/chummer-oracle/**'
-      - 'tools/fetch-fixtures/**'
-      - '.github/workflows/chummer-oracle.yml'
 
 permissions:
   contents: read
-
-concurrency:
-  group: oracle-${{ github.ref }}
-  cancel-in-progress: true
 
 env:
   TURBO_TELEMETRY_DISABLED: '1'

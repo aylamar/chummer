@@ -125,6 +125,16 @@ jobs:
             -e 's|^BETTER_AUTH_SECRET=.*|BETTER_AUTH_SECRET=ci-secret-ci-secret-ci-secret-ci-secret|' \
             -e 's|^ADMIN_PASSWORD=.*|ADMIN_PASSWORD=ci-admin-password|' .env.example > .env
           printf 'COMPOSE_PROFILES=https\nDOMAIN=localhost\n' >> .env
+          # Some runners have a proxy of GitHub's on 127.0.0.2:443, so Caddy can't have the port on
+          # every address there.
+          cat > docker-compose.override.yml <<'EOF'
+          services:
+            caddy:
+              ports: !override
+                - '127.0.0.1:80:80'
+                - '127.0.0.1:443:443'
+                - '127.0.0.1:443:443/udp'
+          EOF
           docker compose up -d --no-build --wait --wait-timeout 120
           curl -fsS http://127.0.0.1:3000/healthz
           # Caddy signs the certificate for localhost itself, so the check has to skip trust.
@@ -141,3 +151,59 @@ jobs:
           docker compose logs --no-color
           # What listens on this runner, for when a port the stack needs is taken.
           sudo ss -lntup
+
+  changes:
+    name: Check for changes to compare
+    runs-on: ubuntu-latest
+    outputs:
+      compare: ${{ steps.diff.outputs.compare }}
+    steps:
+      # On a pull request github.sha is its merge commit, whose first parent is the base branch.
+      # If the diff cannot be made, the comparison runs.
+      - name: Look for changes the comparison with Chummer depends on
+        id: diff
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          git fetch -q --depth 2 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+          base='HEAD^1'
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            base="$BEFORE"
+            git fetch -q --depth 1 origin "$base" || true
+          fi
+          compare=true
+          if git diff --quiet "$base" HEAD -- packages tools/chummer-oracle tools/fetch-fixtures \
+            .github/workflows/chummer-oracle.yml; then
+            compare=false
+          fi
+          echo "compare=$compare" | tee -a "$GITHUB_OUTPUT"
+
+  oracle:
+    name: Chummer comparison
+    needs: changes
+    if: needs.changes.outputs.compare == 'true'
+    uses: ./.github/workflows/chummer-oracle.yml
+    secrets: inherit
+
+  # The one check that master requires. Every other job must be in needs. It always runs, because
+  # GitHub counts a skipped job as passed. Only the comparison may be skipped, and only when the
+  # changes job said it is not needed.
+  success:
+    name: Build success
+    needs: [test, e2e, docker, changes, oracle]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the result of every job
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e '
+            (.changes.outputs.compare == "false") as $skip
+            | to_entries
+            | all(.value.result == "success" or (.key == "oracle" and $skip and .value.result == "skipped"))
+          ' <<< "$NEEDS"

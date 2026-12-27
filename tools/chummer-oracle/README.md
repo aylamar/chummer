@@ -5,8 +5,9 @@ that a rule is right is to ask Chummer what it computes for the same character.
 
 ## How it works
 
-`.github/workflows/chummer-oracle.yml` runs on pull requests and pushes that touch `packages/`,
-and by hand from the Actions tab:
+`.github/workflows/chummer-oracle.yml` can be started by hand from the Actions tab. `ci.yml` also calls
+it on pull requests and pushes to `master` that touch `packages/`, `tools/chummer-oracle/`,
+`tools/fetch-fixtures/` or the workflow itself. The jobs:
 
 1. **inputs** (Linux) writes the characters for Chummer to load into an `oracle-input` artifact:
    - `samples/`: twelve complete sample characters (`ORACLE_SAMPLES` in
