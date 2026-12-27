@@ -5,7 +5,8 @@ you, start with the [self-hosting guide](self-hosting.md).
 
 Chummer Web is heavily based on [Chummer5a](https://github.com/chummer5a/chummer5a), the desktop
 character manager. Its team made the rules data and logic behind this app; see the
-[credits](../README.md#credits).
+[credits](../README.md#credits). **About, licence and source code**, at the bottom of every page, has
+the same credit, the licence and a link to the source.
 
 ## Build a character
 

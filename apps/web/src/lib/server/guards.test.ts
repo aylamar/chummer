@@ -7,7 +7,15 @@ const admin = { id: 'a', role: 'admin' } as AppUser;
 
 describe('guards', () => {
 	it('knows public paths', () => {
-		for (const p of ['/', '/login', '/signup', '/setup', '/healthz', '/share/abc'])
+		for (const p of [
+			'/',
+			'/login',
+			'/signup',
+			'/setup',
+			'/healthz',
+			'/share/abc',
+			'/about/licence'
+		])
 			expect(isPublicPath(p)).toBe(true);
 		for (const p of ['/characters', '/admin', '/loginx', '/rules', '/api/auth/sign-up/email'])
 			expect(isPublicPath(p)).toBe(false);
