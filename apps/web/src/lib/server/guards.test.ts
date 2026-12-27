@@ -45,5 +45,11 @@ describe('guards', () => {
 		expect(crossSite('DELETE', 'null', site)).toBe(true);
 		expect(crossSite('POST', null, site)).toBe(false);
 		expect(crossSite('GET', 'https://evil.example', site)).toBe(false);
+		// Sec-Fetch-Site is honoured when the browser sends it, even without an Origin header.
+		expect(crossSite('POST', null, site, 'cross-site')).toBe(true);
+		expect(crossSite('POST', null, site, 'same-site')).toBe(true);
+		expect(crossSite('POST', null, site, 'same-origin')).toBe(false);
+		expect(crossSite('POST', null, site, 'none')).toBe(false);
+		expect(crossSite('GET', 'https://evil.example', site, 'cross-site')).toBe(false);
 	});
 });
