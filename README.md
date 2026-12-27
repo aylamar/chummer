@@ -4,6 +4,10 @@ A self-hosted, mobile-friendly Shadowrun 5e character manager for you and your g
 [Chummer5a](https://github.com/chummer5a/chummer5a)'s XML rules data, including custom data
 folders and `amend_` files, and imports existing `.chum5` characters.
 
+> **Built on Chummer5a.** This project is heavily based on the work of the
+> [Chummer5a](https://github.com/chummer5a/chummer5a) team, who have mapped Shadowrun 5e's rules in
+> code and data over many years. See [Credits](#credits) for what comes from them.
+
 - **Build** characters with Priority, Sum to Ten, Point buy (karma) or Life modules, checked against
   the rules as you go.
 - **Play** from your phone: track damage and Edge, roll any pool from the sheet, and see what each
@@ -57,6 +61,27 @@ Open `/setup` to create the first admin account.
 `pnpm fixtures` once before testing: it downloads Chummer5a's data files and sample characters into
 `.fixtures/`. [CLAUDE.md](CLAUDE.md) has the code layout, all commands and the conventions.
 
+## Credits
+
+Chummer Web would not exist without [Chummer5a](https://github.com/chummer5a/chummer5a) and
+[everyone who has contributed to it](https://github.com/chummer5a/chummer5a/graphs/contributors).
+Chummer5a itself continues the original Chummer by Keith Rudolph and Adam Schmidt. This project
+takes from it:
+
+- **The rules logic.** Much of the rules engine is a modified port, begun in December 2026, of
+  Chummer5a's C# code to TypeScript: bonuses, build costs, dice pools, gear and career advancement.
+  Comments in the code name the Chummer5a file or method that each port comes from.
+- **The rules data.** Chummer Web reads the XML files that the Chummer5a team maintains, and their
+  custom data format. They are not included here; you supply your own copy.
+- **The character format.** `.chum5` and `.chum5lz` files are Chummer5a's, and imports and exports
+  follow how it reads and writes them.
+- **The tests.** The engine is checked against Chummer5a's sample characters, and against what
+  Chummer5a itself computes.
+
+If you find Chummer Web useful, please [support the Chummer5a team](https://ko-fi.com/Z8Z7IP4E) too.
+Chummer Web is a separate project that they do not maintain, so report problems with it
+[here](https://github.com/aylamar/chummer/issues), not to them.
+
 ## Licence
 
-GPL-3.0-or-later, the same as Chummer5a. See [LICENSE](LICENSE).
+GPL-3.0-or-later, the same as Chummer5a, whose code this project ports. See [LICENSE](LICENSE).

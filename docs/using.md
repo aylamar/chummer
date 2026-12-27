@@ -3,6 +3,10 @@
 This guide is for players. It assumes someone has already set up the server and a ruleset; if that is
 you, start with the [self-hosting guide](self-hosting.md).
 
+Chummer Web is heavily based on [Chummer5a](https://github.com/chummer5a/chummer5a), the desktop
+character manager. Its team made the rules data and logic behind this app; see the
+[credits](../README.md#credits).
+
 ## Build a character
 
 1. Open **Characters** and choose **New character**.
