@@ -11,19 +11,20 @@ and by hand from the Actions tab:
 1. **inputs** (Linux) writes the characters for Chummer to load into an `oracle-input` artifact:
    - `samples/`: twelve complete sample characters (`ORACLE_SAMPLES` in
      `packages/chum5/src/oracle.test.ts`), chosen to cover each build method, career mode, every
-     kind of magic and resonance user, heavy ware and vehicles. Chummer takes up to a minute or
-     more to load a character, so the set is kept small and complete rather than large;
+     kind of magic and resonance user, heavy ware and vehicles;
    - `roundtrip/`: this repository's export of each of those;
    - `generated/`: 6 random characters built through the engine's commands
      (`packages/engine/src/test-utils/random-character.ts`) and exported;
    - `extra/`: characters from `ORACLE_EXTRA_CHARACTERS_URL`, if that secret is set (see below).
-2. **chummer** (Windows) builds the pinned Chummer5a (the commit in `tools/fetch-fixtures/fetch.mjs`)
-   with `ChummerWebOracle.cs` added to its test project, loads every input folder (each character
-   gets 90 seconds), and writes what Chummer computes for each character to a `chummer-oracle`
-   artifact: attribute totals and maximums, essence, initiative, condition monitors, limits,
-   armor, composure and the other derived values, every skill's pool and karma and point cost,
-   skill groups, quality karma, each weapon's pool, damage, AP and accuracy, the total cost of
-   every item, and the nuyen left of characters in creation.
+2. **chummer** (Windows) builds the pinned Chummer5a (the commit in
+   `tools/fetch-fixtures/fetch.mjs`) with `ChummerWebOracle.cs` added to its test project, or
+   takes that build from the cache. It loads every input character in a Chummer process of its
+   own, one per core (a process slows down with every character it has loaded), gives each 90
+   seconds, and writes what Chummer computes for each character to a `chummer-oracle` artifact:
+   attribute totals and maximums, essence, initiative, condition monitors, limits, armor,
+   composure and the other derived values, every skill's pool and karma and point cost, skill
+   groups, quality karma, each weapon's pool, damage, AP and accuracy, the total cost of every
+   item, and the nuyen left of characters in creation.
 3. **compare** (Linux) runs `packages/chum5/src/oracle.test.ts` against those files and publishes
    `oracle-accuracy.md` in the job summary and as an artifact. The round trip compares what
    Chummer computes for our export of a file with what it computes for the file itself, so
