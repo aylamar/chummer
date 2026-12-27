@@ -8,6 +8,7 @@ import type { ImprovementType } from './improvement-types.ts';
 import {
 	buildSheet,
 	fillAttributes,
+	drainAt,
 	spellDv,
 	spellImprovements,
 	weaponAccuracy,
@@ -418,6 +419,10 @@ describe.skipIf(!haveCharacters)('buildSheet with the Chummer data', () => {
 		expect(spellDv('3', 0, false, false, true)).toBe('5');
 		expect(spellDv('(F/2)-1', 1, true, false, false)).toBe('(F/2)-1+1');
 		expect(spellDv('(F/2)-1', 0, false, false, false)).toBe('(F/2)-1');
+		expect(['F-3', 'F', 'F+2', 'L+1', 'F-6', '0'].map((dv) => drainAt(dv, 6))).toEqual([
+			3, 6, 8, 7, 2, 0
+		]);
+		expect(drainAt('Special', 6)).toBeUndefined();
 		const imp = (type: ImprovementType, improvedName: string) =>
 			improvement({ type, improvedName, source: 'Quality', sourceName: 'q', value: 1 });
 		const list = [

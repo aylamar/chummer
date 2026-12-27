@@ -137,4 +137,7 @@ jobs:
           test "$(docker compose ps -a app --format '{{.ExitCode}}')" = 0
       - name: Show the logs
         if: failure()
-        run: docker compose logs --no-color
+        run: |
+          docker compose logs --no-color
+          # What listens on this runner, for when a port the stack needs is taken.
+          sudo ss -lntup

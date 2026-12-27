@@ -3,7 +3,7 @@
 	import { refreshAll } from '$app/navigation';
 	import DicesIcon from '@lucide/svelte/icons/dices';
 	import MoreIcon from '@lucide/svelte/icons/ellipsis';
-	import { gremlinsRating } from '@chummer/engine';
+	import { gremlinsRating, sheetLimits } from '@chummer/engine';
 	import DiceRoller from '#lib/components/sheet/dice-roller.svelte';
 	import { setDiceRoller, type RollRequest } from '#lib/components/sheet/dice-context.ts';
 	import ChangeNotice from '#lib/components/build/change-notice.svelte';
@@ -119,6 +119,7 @@
 	<DiceRoller
 		bind:open={rolling}
 		{request}
+		limits={sheetLimits(s.derived, !!s.magic && s.magic.kind !== 'Technomancer')}
 		gremlins={gremlinsRating(s)}
 		{edge}
 		{edgeLeft}

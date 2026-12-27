@@ -11,7 +11,8 @@
 		rollDice,
 		rollInitiative,
 		type DiceMethod,
-		type DiceRoll
+		type DiceRoll,
+		type LimitName
 	} from '@chummer/engine';
 	import { Button, Sheet } from '#lib/components/ui/index.ts';
 	import { cn } from '#lib/utils.ts';
@@ -20,6 +21,7 @@
 	let {
 		open = $bindable(false),
 		request,
+		limits = [],
 		gremlins = 0,
 		edge = 0,
 		edgeLeft = 0,
@@ -28,6 +30,8 @@
 		open?: boolean;
 		/** What to roll. A new request clears the last result. */
 		request: RollRequest;
+		/** The character's own limits. */
+		limits?: { name: LimitName; value: number }[];
 		gremlins?: number;
 		/** The Edge attribute: the dice that pushing the limit adds. */
 		edge?: number;
@@ -46,6 +50,26 @@
 	let bubbleDie = $state(false);
 	let gremlinRating = $derived(gremlins);
 	let push = $state(false);
+	const limitChoices = $derived([
+		...(typeof request.limit === 'object' ? [request.limit] : []),
+		...limits.map((l) => ({ name: `${l.name} limit`, value: l.value }))
+	]);
+	/** A limit's name, '' for none, or 'other' for a number the player types. */
+	let limitName = $derived.by(() => {
+		const { limit } = request;
+		if (typeof limit === 'object') return limit.name;
+		return limits.some((l) => l.name === limit) ? `${limit} limit` : '';
+	});
+	let otherLimit = $state(0);
+	const limit = $derived(
+		limitName === 'other'
+			? otherLimit > 0
+				? { name: '', value: Number(otherLimit) }
+				: undefined
+			: limitChoices.find((l) => l.name === limitName)
+	);
+	/** The limit the shown result was rolled under, and whether Edge ignored it. */
+	let rolledLimit = $state.raw<{ name: string; value: number; ignored: boolean } | null>(null);
 	/** One point of Edge can be spent on a test, before or after the roll. */
 	let edgeUsed = $state(false);
 	let busy = $state(false);
@@ -55,9 +79,9 @@
 	$effect.pre(() => {
 		void request;
 		untrack(() => {
-			result = initiative = null;
+			result = initiative = rolledLimit = null;
 			push = edgeUsed = false;
-			threshold = 0;
+			threshold = otherLimit = 0;
 			error = '';
 		});
 	});
@@ -85,6 +109,7 @@
 		dice: Number(dice) + (pushed ? edge : 0),
 		method,
 		threshold: Number(threshold) || 0,
+		limit: pushed ? undefined : limit?.value,
 		ruleOf6: (ruleOf6 || pushed) && method === 'Standard',
 		rushJob,
 		cinematic,
@@ -116,6 +141,7 @@
 				return;
 			}
 			result = rollDice(options(pushed), d6);
+			rolledLimit = limit ? { ...limit, ignored: pushed } : null;
 			edgeUsed = pushed;
 			push = false;
 		});
@@ -123,14 +149,22 @@
 	const secondChance = () =>
 		attempt(true, () => {
 			result = rerollMisses(result!, options(false), d6);
+			rolledLimit = limit ? { ...limit, ignored: false } : null;
 			edgeUsed = true;
 		});
 	const verdict = (r: DiceRoll) => {
 		const hits = `${r.hits} ${r.hits === 1 ? 'hit' : 'hits'}`;
 		const head = r.success === undefined ? '' : r.success ? 'Success: ' : 'Failure: ';
 		if (r.criticalGlitch) return `${head}critical glitch`;
-		return `${head}${hits}${r.glitch ? ', glitch' : ''}`;
+		const capped = rolledLimit?.ignored
+			? ', limit ignored'
+			: rolledLimit && r.counted < r.hits
+				? `, limited to ${r.counted}${rolledLimit.name && ` by ${rolledLimit.name}`}`
+				: '';
+		return `${head}${hits}${capped}${r.glitch ? ', glitch' : ''}`;
 	};
+	/** What is left of the damage, drain or fading after the hits. */
+	const left = (r: DiceRoll) => request.resist && Math.max(0, request.resist.value - r.counted);
 	const box = 'h-10 rounded-md border bg-background px-2 text-sm';
 </script>
 
@@ -163,6 +197,30 @@
 			{/if}
 		</div>
 		{#if request.initiative === undefined}
+			<div class="grid grid-cols-2 gap-3 text-sm">
+				<label class={cn('space-y-1', limitName !== 'other' && 'col-span-2')}>
+					<span class="block text-xs text-muted-foreground">Limit</span>
+					<select class="{box} w-full" bind:value={limitName}>
+						<option value="">No limit</option>
+						{#each limitChoices as l (l.name)}
+							<option value={l.name}>{l.name} ({l.value})</option>
+						{/each}
+						<option value="other">Other…</option>
+					</select>
+				</label>
+				{#if limitName === 'other'}
+					<label class="space-y-1">
+						<span class="block text-xs text-muted-foreground">Limit value</span>
+						<input
+							class="{box} w-full"
+							type="number"
+							min="1"
+							placeholder="None"
+							bind:value={() => otherLimit || null, (v) => (otherLimit = v ?? 0)}
+						/>
+					</label>
+				{/if}
+			</div>
 			{#if edge > 0}
 				<label
 					class={cn(
@@ -181,7 +239,7 @@
 						<span class="block text-xs text-muted-foreground">
 							{edgeLeft < 1
 								? 'No Edge left to spend.'
-								: `Spends 1 of ${edgeLeft} Edge: +${edge} dice, and sixes roll again.`}
+								: `Spends 1 of ${edgeLeft} Edge: +${edge} dice, sixes roll again, and the limit is ignored.`}
 						</span>
 					</span>
 				</label>
@@ -258,6 +316,13 @@
 				>
 					{verdict(result)}
 				</p>
+				{#if request.resist}
+					<p class="text-sm" data-testid="resist-left">
+						{left(result)
+							? `${left(result)} ${request.resist.what} left to take.`
+							: `No ${request.resist.what} to take.`}
+					</p>
+				{/if}
 				<ul class="flex flex-wrap gap-1.5" aria-label="Dice">
 					{#each result.dice as d, i (i)}
 						<li

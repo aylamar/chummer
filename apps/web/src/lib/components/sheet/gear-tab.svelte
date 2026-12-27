@@ -24,6 +24,11 @@
 	const getActions = getSheetActions();
 
 	const actions = $derived(getActions?.());
+	/** Attacks are limited by the weapon's Accuracy. */
+	const accuracy = (w: SheetWeapon) => {
+		const value = Number.parseInt(w.accuracy, 10);
+		return value > 0 ? { limit: { name: 'Accuracy', value } } : {};
+	};
 	const flat = (list: SheetGear[]): SheetGear[] => list.flatMap((g) => [g, ...flat(g.children)]);
 	const ammoStock = $derived(
 		flat(sheet.gear).filter((g) => g.category === 'Ammunition' && g.qty > 0)
@@ -200,7 +205,13 @@
 
 {#snippet weaponList(list: SheetWeapon[])}
 	{#each list as w (w.id)}
-		<PoolRow name={w.name} pool={w.pool} breakdown={w.breakdown} detail={weaponDetail(w)}>
+		<PoolRow
+			name={w.name}
+			pool={w.pool}
+			breakdown={w.breakdown}
+			detail={weaponDetail(w)}
+			roll={accuracy(w)}
+		>
 			{#if w.ranges}
 				<p class="mt-1 text-muted-foreground">
 					Range ({w.ranges.category}) {rangeText(w.ranges)}

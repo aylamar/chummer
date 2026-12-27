@@ -124,6 +124,12 @@ test('Back closes an open panel, and Done returns to the tab Edit was tapped on'
 	const selected = (name: string) =>
 		expect(page.getByRole('tab', { name, exact: true })).toHaveAttribute('aria-selected', 'true');
 
+	/** The editor has tabs of the same names, so wait until the sheet is back. */
+	const done = async () => {
+		await page.getByRole('link', { name: 'Done' }).click();
+		await expect(page).toHaveURL(sheetUrl);
+	};
+
 	await page.getByRole('tab', { name: 'Skills' }).click();
 	await page.getByRole('button', { name: 'Roll dice' }).click();
 	await expect(dialog).toBeVisible();
@@ -141,7 +147,7 @@ test('Back closes an open panel, and Done returns to the tab Edit was tapped on'
 
 	await page.getByRole('link', { name: 'Edit skills' }).click();
 	await selected('Advance');
-	await page.getByRole('link', { name: 'Done' }).click();
+	await done();
 	await selected('Skills');
 
 	// After changing tab in the editor, Done shows what was edited there.
@@ -153,13 +159,13 @@ test('Back closes an open panel, and Done returns to the tab Edit was tapped on'
 	await page.goBack();
 	await expect(dialog).toHaveCount(0);
 	await selected('Gear');
-	await page.getByRole('link', { name: 'Done' }).click();
+	await done();
 	await selected('Gear');
 
 	await page.getByRole('tab', { name: 'Contacts' }).click();
 	await page.getByRole('link', { name: /^Karma \d/ }).click();
 	await expect(page.getByTestId('karma-log')).toBeVisible();
-	await page.getByRole('link', { name: 'Done' }).click();
+	await done();
 	await selected('Contacts');
 	await page.goBack();
 	await page.goBack();

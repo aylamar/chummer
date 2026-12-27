@@ -23,6 +23,8 @@ export interface DiceOptions {
 	gremlins?: number;
 	/** Hits needed to succeed; 0 for an open test. */
 	threshold?: number;
+	/** The most hits that count. Left out when the test has no limit or the limit was pushed. */
+	limit?: number;
 }
 
 export interface Die {
@@ -36,6 +38,8 @@ export interface Die {
 export interface DiceRoll {
 	dice: Die[];
 	hits: number;
+	/** The hits that count: `hits`, or the limit when that is lower. */
+	counted: number;
 	glitch: boolean;
 	criticalGlitch: boolean;
 	/** Whether the hits met the threshold, when there is one. */
@@ -121,12 +125,16 @@ function bubble(
 }
 
 function finish(dice: Die[], o: DiceOptions, hits: number, glitch: boolean): DiceRoll {
+	// Chummer's roller has no limits, so the player has to apply them; the app does it here. A
+	// critical glitch still looks at the hits rolled.
+	const counted = o.limit === undefined ? hits : Math.min(hits, Math.max(0, o.limit));
 	return {
 		dice,
 		hits,
+		counted,
 		glitch,
 		criticalGlitch: glitch && hits === 0,
-		success: o.threshold ? hits >= o.threshold : undefined,
+		success: o.threshold ? counted >= o.threshold : undefined,
 		sum: dice.reduce((s, d) => s + d.result, 0)
 	};
 }

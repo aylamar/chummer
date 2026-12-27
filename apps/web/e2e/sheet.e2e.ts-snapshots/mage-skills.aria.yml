@@ -13,25 +13,43 @@
   - heading /Active skills\(\d+\)/ [level=3]
   - checkbox "Show unrated skills"
   - text: Show unrated skills
-  - group: /Animal Handling CHA, rating 5 \d+/
-  - group: Artisan INT, rating 2 8
-  - group: Binding MAG, rating 2 · Conjuring group 8
-  - group: /Counterspelling MAG, rating 6 · Sorcery group \d+/
-  - group: Disguise INT, rating 2 · Stealth group 6
-  - group: /Etiquette CHA, rating 5 · Influence group · Tea Ceremonies \(\d+\) \d+/
-  - group: Gymnastics AGI, rating 3 · Athletics group 9
-  - group: Palming AGI, rating 2 · Stealth group 6
-  - group: Perception INT, rating 2 6
-  - group: Sneaking AGI, rating 2 · Stealth group 6
-  - group: /Spellcasting MAG, rating 6 · Sorcery group · Manipulation \(\d+\) \d+/
-  - group: /Summoning MAG, rating 5 · Conjuring group · Plant Spirit \(\d+\) \d+/
+  - group: Animal Handling CHA, rating 5
+  - 'button /Roll Animal Handling: \d+/'
+  - group: Artisan INT, rating 2
+  - 'button "Roll Artisan: 8"'
+  - group: Binding MAG, rating 2 · Conjuring group
+  - 'button "Roll Binding: 8"'
+  - group: Counterspelling MAG, rating 6 · Sorcery group
+  - 'button /Roll Counterspelling: \d+/'
+  - group: Disguise INT, rating 2 · Stealth group
+  - 'button "Roll Disguise: 6"'
+  - group: /Etiquette CHA, rating 5 · Influence group · Tea Ceremonies \(\d+\)/
+  - 'button /Roll Etiquette: \d+/'
+  - group: Gymnastics AGI, rating 3 · Athletics group
+  - 'button "Roll Gymnastics: 9"'
+  - group: Palming AGI, rating 2 · Stealth group
+  - 'button "Roll Palming: 6"'
+  - group: Perception INT, rating 2
+  - 'button "Roll Perception: 6"'
+  - group: Sneaking AGI, rating 2 · Stealth group
+  - 'button "Roll Sneaking: 6"'
+  - group: /Spellcasting MAG, rating 6 · Sorcery group · Manipulation \(\d+\)/
+  - 'button /Roll Spellcasting: \d+/'
+  - group: /Summoning MAG, rating 5 · Conjuring group · Plant Spirit \(\d+\)/
+  - 'button /Roll Summoning: \d+/'
   - heading "Knowledge and languages(6)" [level=3]
-  - group: Fashion Interest · INT, rating 3 7
-  - group: "Area Knowledge: Neo-Tokyo Street · INT, rating 2 6"
-  - group: Japanese Language · INT, rating 1 5
-  - group: Classical Music Interest · INT, rating 2 6
-  - group: Magical Theory (Academic) Academic · LOG, rating 2 · Mentor Spirits (7) 5
-  - group: English Language · INT, rating 3 · Speak (9) 7
+  - group: Fashion Interest · INT, rating 3
+  - 'button "Roll Fashion: 7"'
+  - group: "Area Knowledge: Neo-Tokyo Street · INT, rating 2"
+  - 'button "Roll Area Knowledge: Neo-Tokyo: 6"'
+  - group: Japanese Language · INT, rating 1
+  - 'button "Roll Japanese: 5"'
+  - group: Classical Music Interest · INT, rating 2
+  - 'button "Roll Classical Music: 6"'
+  - group: Magical Theory (Academic) Academic · LOG, rating 2 · Mentor Spirits (7)
+  - 'button "Roll Magical Theory (Academic): 5"'
+  - group: English Language · INT, rating 3 · Speak (9)
+  - 'button "Roll English: 7"'
   - heading /Qualities\(\d+\)/ [level=3]
   - paragraph: Positive
   - list:
