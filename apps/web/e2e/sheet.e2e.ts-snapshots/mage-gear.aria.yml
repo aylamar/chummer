@@ -8,8 +8,10 @@
     - option "Location"
     - option "Equipped"
   - heading "Weapons(2)" [level=3]
-  - group: Unarmed Attack DV 2S · AP - · Reach 0 · Acc 3 3
-  - group: Staff DV 5P · AP - · Reach 2 · Acc 6 3
+  - group: Unarmed Attack DV 2S · AP - · Reach 0 · Acc 3
+  - 'button "Roll Unarmed Attack: 3"'
+  - group: Staff DV 5P · AP - · Reach 2 · Acc 6
+  - 'button "Roll Staff: 3"'
   - heading "Armor(4)" [level=3]
   - list:
     - listitem:

@@ -1,12 +1,12 @@
 <script lang="ts">
 	import type { Sheet } from '@chummer/engine';
 	import { Button } from '#lib/components/ui/index.ts';
+	import CastControls from './cast-controls.svelte';
 	import ItemName from './item-name.svelte';
 	import PoolValue from './pool-value.svelte';
 	import PoolRow from './pool-row.svelte';
 	import Section from './section.svelte';
 	import { getSheetActions } from './sheet-actions.svelte.ts';
-	import SustainControls from './sustain-controls.svelte';
 
 	let { sheet }: { sheet: Sheet } = $props();
 	const getActions = getSheetActions();
@@ -15,6 +15,16 @@
 	const m = $derived(sheet.magic!);
 	const isTechno = $derived(m.kind === 'Technomancer');
 	const drainLabel = $derived(isTechno ? 'Fading' : 'Drain');
+	/** Magic or Resonance: the highest Force or Level without Physical drain. */
+	const magic = $derived(
+		sheet.specialAttributes.find((a) => a.abbrev === (isTechno ? 'RES' : 'MAG'))?.totalValue ?? 1
+	);
+	let chosen = $state<Record<string, number>>({});
+	/** The Force picked for a spell: until then the one it is sustained at, or Magic. */
+	const forceOf = (id: string) =>
+		chosen[id] ??
+		sheet.sustained.find((s) => s.objectId === id)?.force ??
+		Math.max(1, Math.trunc(magic));
 	const attrs = (s?: string) => s?.replace(/[{}]/g, '') ?? '';
 </script>
 
@@ -93,12 +103,21 @@
 					)
 						? ' · Sustaining'
 						: ''}"
+					roll={{ limit: { name: 'Force', value: forceOf(s.id) } }}
 				>
 					{#if s.descriptors}<p class="text-muted-foreground">{s.descriptors}</p>{/if}
 					{#if s.damage && s.damage !== '0'}<p>Damage: {s.damage}</p>{/if}
-					{#if actions && s.duration === 'S'}
-						<SustainControls {actions} kind="Spell" id={s.id} name={s.name} />
-					{/if}
+					<CastControls
+						{actions}
+						kind="Spell"
+						id={s.id}
+						name={s.name}
+						dv={s.dv}
+						bind:force={() => forceOf(s.id), (v) => (chosen[s.id] = v)}
+						{magic}
+						drainPool={m.drainPool ?? 0}
+						sustainable={s.duration === 'S'}
+					/>
 					<p class="mt-1"><ItemName id={s.id}>What {s.name} does</ItemName></p>
 				</PoolRow>
 			{/each}
@@ -131,10 +150,19 @@
 					detail="Target {c.target} · {c.duration} · FV {c.fv}{sustaining.has(c.id)
 						? ' · Sustaining'
 						: ''}"
+					roll={{ limit: { name: 'Level', value: forceOf(c.id) } }}
 				>
-					{#if actions && c.duration === 'S'}
-						<SustainControls {actions} kind="ComplexForm" id={c.id} name={c.name} />
-					{/if}
+					<CastControls
+						{actions}
+						kind="ComplexForm"
+						id={c.id}
+						name={c.name}
+						dv={c.fv}
+						bind:force={() => forceOf(c.id), (v) => (chosen[c.id] = v)}
+						{magic}
+						drainPool={m.drainPool ?? 0}
+						sustainable={c.duration === 'S'}
+					/>
 					<p class="mt-1"><ItemName id={c.id}>What {c.name} does</ItemName></p>
 				</PoolRow>
 			{/each}

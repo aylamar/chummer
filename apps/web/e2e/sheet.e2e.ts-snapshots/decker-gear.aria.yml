@@ -11,20 +11,29 @@
   - list:
     - listitem:
       - button "Pistols and tasers (3)" [expanded]
-      - group: /Remington Roomsweeper DV 7P · AP -1 · SA · RC 4 · Acc 7 · Ammo 8\(m\) \d+/
-      - group: /Streetline Special DV 6P · AP - · SA · RC 4 · Acc 5 · Ammo 6\(c\) \d+/
-      - group: /Ares Predator V DV 8P · AP -1 · SA · RC 4 · Acc 8 · Ammo \d+\(c\) \d+/
+      - group: Remington Roomsweeper DV 7P · AP -1 · SA · RC 4 · Acc 7 · Ammo 8(m)
+      - 'button /Roll Remington Roomsweeper: \d+/'
+      - group: Streetline Special DV 6P · AP - · SA · RC 4 · Acc 5 · Ammo 6(c)
+      - 'button /Roll Streetline Special: \d+/'
+      - group: /Ares Predator V DV 8P · AP -1 · SA · RC 4 · Acc 8 · Ammo \d+\(c\)/
+      - 'button /Roll Ares Predator V: \d+/'
     - listitem:
       - button "Melee weapons (6)" [expanded]
-      - group: Retractable Climbing Claws DV 9P · AP -3 · Reach 0 · Acc 6 5
-      - group: Retractable Climbing Claws DV 9P · AP -3 · Reach 0 · Acc 6 5
-      - group: Retractable Climbing Claws DV 9P · AP -3 · Reach 0 · Acc 6 5
-      - group: Retractable Climbing Claws DV 9P · AP -3 · Reach 0 · Acc 6 5
+      - group: Retractable Climbing Claws DV 9P · AP -3 · Reach 0 · Acc 6
+      - 'button "Roll Retractable Climbing Claws: 5"'
+      - group: Retractable Climbing Claws DV 9P · AP -3 · Reach 0 · Acc 6
+      - 'button "Roll Retractable Climbing Claws: 5"'
+      - group: Retractable Climbing Claws DV 9P · AP -3 · Reach 0 · Acc 6
+      - 'button "Roll Retractable Climbing Claws: 5"'
+      - group: Retractable Climbing Claws DV 9P · AP -3 · Reach 0 · Acc 6
+      - 'button "Roll Retractable Climbing Claws: 5"'
       - group: Monofilament Chainsaw DV 8P · AP -6 · Reach 1 · Acc 3 0
-      - group: Knife (Survival Kit) DV 8P · AP -1 · Reach 0 · Acc 5 4
+      - group: Knife (Survival Kit) DV 8P · AP -1 · Reach 0 · Acc 5
+      - 'button "Roll Knife (Survival Kit): 4"'
     - listitem:
       - button "Unarmed, implanted and natural (1)" [expanded]
-      - group: Unarmed Attack DV 7S · AP - · Reach 0 · Acc 7 4
+      - group: Unarmed Attack DV 7S · AP - · Reach 0 · Acc 7
+      - 'button "Roll Unarmed Attack: 4"'
   - heading "Armor(5)" [level=3]
   - list:
     - listitem:

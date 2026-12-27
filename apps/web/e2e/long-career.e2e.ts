@@ -21,7 +21,7 @@ test('find, filter and buy on a character with 46 pieces of gear', async ({ page
 	await page.getByLabel('Sort skills').selectOption('pool');
 	const pools = await page
 		.getByTestId('active-skills')
-		.getByLabel(/^Dice pool/)
+		.getByLabel(/^(Dice pool|Roll [^(]+:) /)
 		.allInnerTexts();
 	expect(pools.map(Number)).toEqual(pools.map(Number).toSorted((a, b) => b - a));
 	await page.reload();

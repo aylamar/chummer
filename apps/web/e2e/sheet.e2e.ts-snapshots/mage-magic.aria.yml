@@ -15,13 +15,23 @@
   - definition:
     - button "Dolphin"
   - heading /Spells\(\d+\)/ [level=3]
-  - group: /Manabolt Combat · M · LOS · I · DV F-4 \d+/
-  - group: /Stunbolt Combat · M · LOS · I · DV F-4 \d+/
-  - group: /Clout Combat · P · LOS · I · DV F-4 \d+/
-  - group: /Improved Invisibility Illusion · P · LOS · S · DV F-2 \d+/
-  - group: /Calm Animal Manipulation · M · LOS · S · DV F-4 \d+/
-  - group: /Animal Sense Detection · M · T · S · DV F-6 \d+/
-  - group: /Mindnet Extended Detection · M · T \(A\) · S · DV F \d+/
-  - group: /Cure Disease Health · M · T · P · DV F-5 \d+/
-  - group: /Heal Health · M · T · P · DV F-5 \d+/
-  - group: /Fashion Manipulation · P · T \(A\) · P · DV F-2 \d+/
+  - group: Manabolt Combat · M · LOS · I · DV F-4
+  - 'button /Roll Manabolt: \d+/'
+  - group: Stunbolt Combat · M · LOS · I · DV F-4
+  - 'button /Roll Stunbolt: \d+/'
+  - group: Clout Combat · P · LOS · I · DV F-4
+  - 'button /Roll Clout: \d+/'
+  - group: Improved Invisibility Illusion · P · LOS · S · DV F-2
+  - 'button /Roll Improved Invisibility: \d+/'
+  - group: Calm Animal Manipulation · M · LOS · S · DV F-4
+  - 'button /Roll Calm Animal: \d+/'
+  - group: Animal Sense Detection · M · T · S · DV F-6
+  - 'button /Roll Animal Sense: \d+/'
+  - group: Mindnet Extended Detection · M · T (A) · S · DV F
+  - 'button /Roll Mindnet Extended: \d+/'
+  - group: Cure Disease Health · M · T · P · DV F-5
+  - 'button /Roll Cure Disease: \d+/'
+  - group: Heal Health · M · T · P · DV F-5
+  - 'button /Roll Heal: \d+/'
+  - group: Fashion Manipulation · P · T (A) · P · DV F-2
+  - 'button /Roll Fashion: \d+/'

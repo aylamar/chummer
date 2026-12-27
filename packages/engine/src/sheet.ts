@@ -1630,6 +1630,19 @@ export function spellDv(
 }
 
 /**
+ * The drain or fading of a cast at a Force or Level: "F-3" at Force 6 is 3, and never under 2.
+ * Undefined for values the rules leave to the cast ("Special").
+ * Port of the minimum in Spell.cs: CalculatedDv.
+ */
+export function drainAt(dv: string, force: number): number | undefined {
+	const text = dv.trim();
+	if (/^\d+$/.test(text)) return Number(text);
+	const m = /^[FL](?:([+-])(\d+))?$/.exec(text);
+	if (!m) return undefined;
+	return Math.max(2, force + (m[2] ? Number(`${m[1]}${m[2]}`) : 0));
+}
+
+/**
  * A weapon's accuracy with WeaponSkillAccuracy (by weapon name or skill) and WeaponAccuracy
  * ("[contains]text" in the weapon's name) improvements.
  * Port of Chummer/Backend/Equipment/Weapon.cs: TotalAccuracy (the improvement part).

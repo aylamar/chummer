@@ -1,8 +1,9 @@
 <script lang="ts">
-	import type { Sheet, SheetSkill } from '@chummer/engine';
+	import { skillLimit, type Sheet, type SheetSkill } from '@chummer/engine';
 	import { FilterBar } from '#lib/components/ui/index.ts';
 	import { matches } from '../search.ts';
 	import ItemName from './item-name.svelte';
+	import PoolValue from './pool-value.svelte';
 	import PoolRow from './pool-row.svelte';
 	import Section from './section.svelte';
 
@@ -80,12 +81,21 @@
 			</label>
 			<div data-testid="active-skills">
 				{#each active as s (s.id)}
-					<PoolRow name={s.name} pool={s.pool} breakdown={s.breakdown} detail={detail(s)}>
-						{#if s.specializations.length}
-							<p class="mt-1">
-								With {s.specializations.map((x) => `${x.name}: ${x.pool}`).join(', ')}
+					<PoolRow
+						name={s.name}
+						pool={s.pool}
+						breakdown={s.breakdown}
+						detail={detail(s)}
+						roll={skillLimit(s)}
+					>
+						{#each s.specializations as x (x.name)}
+							<p class="mt-1 flex justify-between gap-2">
+								With {x.name}
+								<PoolValue
+									roll={{ dice: x.pool, label: `${s.name} (${x.name})`, ...skillLimit(s) }}
+								/>
 							</p>
-						{/if}
+						{/each}
 					</PoolRow>
 				{:else}
 					<p class="text-sm text-muted-foreground">
@@ -103,6 +113,7 @@
 					pool={s.native ? 'N' : s.pool}
 					breakdown={s.native ? [] : s.breakdown}
 					detail={s.native ? `${s.category}, native` : `${s.category} · ${detail(s)}`}
+					roll={skillLimit(s)}
 				/>
 			{:else}
 				<p class="text-sm text-muted-foreground">None.</p>

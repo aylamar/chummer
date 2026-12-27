@@ -69,6 +69,8 @@ export interface HomeNode {
 	pilot?: number;
 	/** Vehicles only: Handling, the A.I.'s physical limit. */
 	handling?: number;
+	/** Vehicles only: TotalBody, what an A.I. resists damage with. */
+	body?: number;
 	/** Vehicles only: Sensor, used for the mental limit when higher. */
 	sensor?: number;
 	/** Vehicles only: the vehicle's physical condition monitor. */
@@ -149,6 +151,7 @@ export interface DerivedValues {
 	liftLimit: number;
 	carryLimit: number;
 	dodge: number;
+	damageResistance: number;
 	armor: number;
 	movement: { ground: Movement; swim: Movement; fly: Movement };
 }
@@ -476,6 +479,7 @@ export function computeDerived(input: DerivedInput): DerivedValues {
 		attr('WIL') +
 		standardRound(val('JudgeIntentions') + val('JudgeIntentionsDefense'));
 	const memory = attr('LOG') + attr('WIL') + int('Memory') + woundModifier + sustaining;
+	const armor = computeArmor(input).value;
 	const liftAndCarry = attr('STR') + attr('BOD') + int('LiftAndCarry') + woundModifier + sustaining;
 
 	return {
@@ -511,7 +515,10 @@ export function computeDerived(input: DerivedInput): DerivedValues {
 		carryLimit,
 		// Port of Character.Dodge.
 		dodge: attr('REA') + attr('INT') + int('Dodge') + woundModifier + sustaining,
-		armor: computeArmor(input).value,
+		armor,
+		// Port of Character.DamageResistancePool. Wounds and sustaining do not lower it.
+		// CHUMMER: an A.I. uses the Body of its home vehicle and nothing elsewhere.
+		damageResistance: (ai ? (home?.body ?? 0) : attr('BOD')) + armor + int('DamageResistance'),
 		movement: {
 			ground: computeMovement(input, 'Ground'),
 			swim: computeMovement(input, 'Swim'),

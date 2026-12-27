@@ -95,12 +95,16 @@ test('roll a skill pool with the dice roller', async ({ page }) => {
 	await login(page, ADMIN.username, ADMIN.password);
 	await importOne(page, 'Gentle Earthquake.chum5');
 	await page.getByRole('tab', { name: 'Skills' }).click();
-	const row = page.getByRole('tabpanel').locator('details').first();
-	await row.locator('summary').click();
-	const roll = row.getByRole('button', { name: /^Roll \d+ dice$/ });
+	const skill = (name: string) =>
+		page.getByTestId('active-skills').getByRole('button', { name: new RegExp(`^Roll ${name}: `) });
+	const roll = skill('Perception');
 	const pool = Number((await roll.textContent())!.match(/\d+/)![0]);
 	await roll.click();
 	const roller = page.getByTestId('dice-roller');
+	// The likely limit is filled in.
+	await expect(
+		roller.getByRole('combobox', { name: 'Limit' }).locator('option:checked')
+	).toHaveText(/^Mental limit \(\d+\)$/);
 	await expect(roller.getByLabel('Dice', { exact: true })).toHaveValue(String(pool));
 	await roller.getByLabel('Threshold').fill('1');
 	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
@@ -109,9 +113,10 @@ test('roll a skill pool with the dice roller', async ({ page }) => {
 
 	// Another skill starts clean, without the last roll or its threshold.
 	await page.keyboard.press('Escape');
-	const next = page.getByRole('tabpanel').locator('details').nth(1);
-	await next.locator('summary').click();
-	await next.getByRole('button', { name: /^Roll \d+ dice$/ }).click();
+	await skill('Sneaking').click();
+	await expect(
+		roller.getByRole('combobox', { name: 'Limit' }).locator('option:checked')
+	).toHaveText(/^Physical limit/);
 	await expect(roller.getByLabel('Dice', { exact: true })).not.toHaveValue('');
 	await expect(roller.getByTestId('dice-result')).toHaveCount(0);
 	await expect(roller.getByLabel('Threshold')).toHaveValue('');
@@ -120,7 +125,7 @@ test('roll a skill pool with the dice roller', async ({ page }) => {
 	await roller.getByLabel(/Push the limit/).check();
 	await expect(roller.getByTestId('dice-result')).toHaveCount(0);
 	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
-	await expect(roller.getByTestId('dice-result')).toBeVisible();
+	await expect(roller.getByTestId('dice-result')).toHaveText(/\d+ hits?, limit ignored/);
 	await expect(roller.getByRole('button', { name: /Reroll misses/ })).toHaveCount(0);
 	await page.keyboard.press('Escape');
 	await page.getByRole('tab', { name: 'Overview' }).click();
@@ -135,6 +140,14 @@ test('roll a skill pool with the dice roller', async ({ page }) => {
 	await page.keyboard.press('Escape');
 	await page.getByRole('button', { name: /^Roll Composure:/ }).click();
 	await expect(roller).toBeVisible();
+	await page.keyboard.press('Escape');
+	await page.getByRole('button', { name: /^Roll Damage resistance:/ }).click();
+	// Any roll can be given a limit: 60 dice always beat a limit of 1.
+	await roller.getByLabel('Dice', { exact: true }).fill('60');
+	await roller.getByRole('combobox', { name: 'Limit' }).selectOption({ label: 'Other…' });
+	await roller.getByLabel('Limit value').fill('1');
+	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	await expect(roller.getByTestId('dice-result')).toHaveText(/^\d+ hits, limited to 1/);
 	await page.keyboard.press('Escape');
 	await page.getByRole('button', { name: /^Roll Initiative:/ }).click();
 	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
@@ -222,7 +235,24 @@ test('fire, reload and sustain from the sheet, and take it back', async ({ page 
 	await page.getByRole('tab', { name: 'Magic' }).click();
 	const spell = page.locator('details', { hasText: 'Improved Invisibility' });
 	await spell.locator('summary').click();
-	await spell.getByRole('button', { name: 'Raise Force of Improved Invisibility' }).click();
+	// Force starts at Magic and drives the drain, the cast's limit and what is sustained.
+	const lower = spell.getByRole('button', { name: 'Lower Force of Improved Invisibility' });
+	const force = spell
+		.getByRole('group', { name: 'Force of Improved Invisibility' })
+		.locator('[aria-live]');
+	while ((await force.innerText()) !== '2') await lower.click();
+	await expect(spell.getByTestId('drain-value')).toHaveText(/drain\s+2/);
+	const roller = page.getByTestId('dice-roller');
+	await page.getByRole('button', { name: /^Roll Improved Invisibility:/ }).click();
+	await expect(
+		roller.getByRole('combobox', { name: 'Limit' }).locator('option:checked')
+	).toHaveText('Force (2)');
+	await page.keyboard.press('Escape');
+	await spell.getByRole('button', { name: 'Resist drain' }).click();
+	await expect(roller).toContainText('Each hit takes 1 off the drain of 2.');
+	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	await expect(roller.getByTestId('resist-left')).toHaveText(/^(No|1|2) drain (left )?to take\.$/);
+	await page.keyboard.press('Escape');
 	await spell.getByRole('button', { name: 'Sustain Improved Invisibility' }).click();
 	const list = page.getByTestId('sheet-sustained');
 	await expect(list).toContainText(/Improved Invisibility\s+Force\s+2/);

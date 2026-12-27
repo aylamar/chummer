@@ -90,7 +90,8 @@ describe('computeDerived', () => {
 			carryLimit: 30,
 			encumbrance: 0,
 			armor: 0,
-			dodge: 8
+			dodge: 8,
+			damageResistance: 4
 		});
 		expect(d.movement.ground).toEqual({ walk: 10, run: 20, sprint: 2 });
 		expect(d.movement.swim).toEqual({ walk: 4, run: 0, sprint: 1 });
@@ -120,7 +121,8 @@ describe('computeDerived', () => {
 					imp('JudgeIntentionsDefense', 2),
 					imp('Memory', 2),
 					imp('LiftAndCarry', 1),
-					imp('Dodge', 1)
+					imp('Dodge', 1),
+					imp('DamageResistance', 2)
 				],
 				activeCommlinkDataProcessing: 3
 			})
@@ -145,7 +147,8 @@ describe('computeDerived', () => {
 			judgeIntentionsResist: 10,
 			memory: 9,
 			liftAndCarry: 8,
-			dodge: 9
+			dodge: 9,
+			damageResistance: 6
 		});
 	});
 
@@ -224,6 +227,7 @@ describe('computeDerived', () => {
 				dataProcessing: 6,
 				pilot: 7,
 				handling: 4,
+				body: 8,
 				sensor: 3,
 				physicalCM: 12,
 				matrixCM: 10
@@ -234,6 +238,7 @@ describe('computeDerived', () => {
 			limitMental: 6,
 			// (CHA 3 + pilot 7 + WIL 4 + ESS 6)/3 = 6.67 -> 7
 			limitSocial: 7,
+			damageResistance: 8,
 			physicalCM: 12,
 			stunCM: 10,
 			cmOverflow: 0,
@@ -247,6 +252,7 @@ describe('computeDerived', () => {
 		// No vehicle: core condition monitor from DEP.
 		expect(device.physicalCM).toBe(11);
 		expect(device.limitPhysical).toBe(0);
+		expect(device.damageResistance).toBe(0);
 		expect(computeDerived(base({ ai: true })).stunCM).toBe(0);
 	});
 });

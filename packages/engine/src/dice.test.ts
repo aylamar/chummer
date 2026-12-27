@@ -23,6 +23,22 @@ describe('dice roller (DiceRoller.cs)', () => {
 		expect(crit).toMatchObject({ hits: 0, glitch: true, criticalGlitch: true, success: false });
 	});
 
+	it('counts hits up to the limit', () => {
+		const roll = (o: object) => rollDice({ dice: 6, ...o }, fixed(5, 5, 5, 5, 5, 1));
+		expect(roll({ limit: 3, threshold: 4 })).toMatchObject({ hits: 5, counted: 3, success: false });
+		expect(roll({ limit: 8, threshold: 4 })).toMatchObject({ hits: 5, counted: 5, success: true });
+		expect(roll({})).toMatchObject({ hits: 5, counted: 5 });
+		// A limit does not turn a glitch into a critical one.
+		const glitch = rollDice({ dice: 2, limit: 0 }, fixed(1, 5));
+		expect(glitch).toMatchObject({ counted: 0, glitch: true, criticalGlitch: false });
+		// Rerolling misses keeps the limit.
+		const first = rollDice({ dice: 3, limit: 2 }, fixed(5, 5, 2));
+		expect(rerollMisses(first, { dice: 3, limit: 2 }, fixed(6))).toMatchObject({
+			hits: 3,
+			counted: 2
+		});
+	});
+
 	it('explodes sixes on the rule of six, but not in large pools', () => {
 		const r = rollDice({ dice: 2, ruleOf6: true }, fixed(6, 6, 2, 3));
 		expect(r.dice.map((d) => d.result)).toEqual([6, 6, 2, 3]);

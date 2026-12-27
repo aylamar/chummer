@@ -51,6 +51,16 @@
 			<dd class="text-right tabular-nums">
 				<PoolValue roll={{ dice: d.dodge, label: 'Dodge' }} />
 			</dd>
+			<dt class="text-muted-foreground">Damage resistance</dt>
+			<dd class="text-right tabular-nums">
+				<PoolValue
+					roll={{
+						dice: d.damageResistance,
+						label: 'Damage resistance',
+						note: "Body and armor. Take the attack's AP off the dice first."
+					}}
+				/>
+			</dd>
 			<dt class="text-muted-foreground">Movement</dt>
 			<dd class="text-right tabular-nums">
 				{d.movement.ground.walk}/{d.movement.ground.run} m

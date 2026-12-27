@@ -37,6 +37,7 @@ export * from './calendar.ts';
 export * from './house-rules.ts';
 export * from './ignored-settings.ts';
 export * from './dice.ts';
+export * from './roll-limits.ts';
 export * from './story.ts';
 export * from './item-costs.ts';
 export * from './describe.ts';
