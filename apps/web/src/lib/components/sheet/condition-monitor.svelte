@@ -7,6 +7,8 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { cn } from '#lib/utils.ts';
+	import { keepPage } from '../keep-page.ts';
+	import NotSaved from './not-saved.svelte';
 
 	let {
 		label,
@@ -31,6 +33,17 @@
 	} = $props();
 
 	let pending = $state<number | null>(null);
+	/** What was tapped when it could not be saved. */
+	let failed = $state<number | null>(null);
+	const submit = keepPage({
+		start: (data) => {
+			failed = null;
+			pending = Number(data.get('value'));
+		},
+		onerror: () => (failed = pending),
+		end: () => (pending = null),
+		reset: false
+	});
 	const shown = $derived(pending ?? filled);
 	const step = $derived(Math.max(1, threshold));
 
@@ -84,18 +97,7 @@
 			{shown} / {boxes}
 		</span>
 	</div>
-	<form
-		method="POST"
-		action="?/damage"
-		class="space-y-1"
-		use:enhance={({ formData }) => {
-			pending = Number(formData.get('value'));
-			return async ({ update }) => {
-				await update({ reset: false, invalidateAll: true });
-				pending = null;
-			};
-		}}
-	>
+	<form method="POST" action="?/damage" class="space-y-1" use:enhance={submit}>
 		<input type="hidden" name="track" value={track} />
 		{#each rows as row, r (r)}
 			{#if row.overflow && !rows[r - 1]?.overflow}
@@ -174,6 +176,7 @@
 				Heal all {label.toLowerCase()}
 			</button>
 		{/if}
+		<NotSaved value={failed} />
 	</form>
 	{#if wound}
 		<p class="sr-only">{label} wound modifier {wound}</p>

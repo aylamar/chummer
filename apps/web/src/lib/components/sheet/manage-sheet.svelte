@@ -3,7 +3,8 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
-	import { Button, Card, Sheet } from '#lib/components/ui/index.ts';
+	import { Alert, Button, Card, Sheet } from '#lib/components/ui/index.ts';
+	import { keepPage, NOT_SAVED } from '../keep-page.ts';
 	import type { PageProps } from '../../../routes/characters/[id]/$types';
 
 	let {
@@ -13,6 +14,10 @@
 	}: { open: boolean; data: PageProps['data']; form: PageProps['form'] } = $props();
 	const c = $derived(data.character);
 	const shareUrl = (token: string) => `${page.url.origin}/share/${token}`;
+	let problem = $state('');
+	const handlers = { start: () => (problem = ''), onerror: () => (problem = NOT_SAVED) };
+	const save = keepPage(handlers);
+	const keepFields = keepPage({ ...handlers, reset: false });
 	let copied = $state('');
 	async function copy(token: string) {
 		await navigator.clipboard?.writeText(shareUrl(token));
@@ -22,6 +27,7 @@
 
 <Sheet bind:open title="Share and manage">
 	<div class="space-y-6">
+		{#if problem}<Alert>{problem}</Alert>{/if}
 		<div class="space-y-2">
 			<p class="text-sm text-muted-foreground">
 				Anyone with a share link can view this sheet without logging in. They cannot change it.
@@ -36,7 +42,7 @@
 							<Button size="sm" variant="outline" type="button" onclick={() => copy(sh.token)}>
 								{copied === sh.token ? 'Copied' : 'Copy'}
 							</Button>
-							<form method="POST" action="?/unshare" use:enhance>
+							<form method="POST" action="?/unshare" use:enhance={save}>
 								<input type="hidden" name="share" value={sh.id} />
 								<Button size="sm" variant="ghost" type="submit">Revoke</Button>
 							</form>
@@ -44,18 +50,11 @@
 					</li>
 				{/each}
 			</ul>
-			<form method="POST" action="?/share" use:enhance>
+			<form method="POST" action="?/share" use:enhance={save}>
 				<Button type="submit" variant="outline">Create share link</Button>
 			</form>
 		</div>
-		<form
-			method="POST"
-			action="?/tags"
-			use:enhance={() =>
-				async ({ update }) =>
-					update({ reset: false })}
-			class="space-y-1"
-		>
+		<form method="POST" action="?/tags" use:enhance={keepFields} class="space-y-1">
 			<label for="tags" class="text-sm font-medium">Tags</label>
 			<div class="flex gap-2">
 				<input
@@ -86,15 +85,7 @@
 				</Button>
 			{/if}
 		</div>
-		<form
-			method="POST"
-			action="?/duplicate"
-			use:enhance={() =>
-				async ({ result, update }) => {
-					if (result.type === 'redirect') open = false;
-					await update();
-				}}
-		>
+		<form method="POST" action="?/duplicate" use:enhance={save}>
 			<Button type="submit" variant="outline">Duplicate character</Button>
 		</form>
 		{#if form && 'duplicateError' in form}
@@ -113,12 +104,12 @@
 							/>
 							<div class="flex gap-1">
 								{#if !p.main}
-									<form method="POST" action="?/mainPortrait" use:enhance>
+									<form method="POST" action="?/mainPortrait" use:enhance={save}>
 										<input type="hidden" name="portraitId" value={p.id} />
 										<Button size="sm" variant="outline" type="submit">Main</Button>
 									</form>
 								{/if}
-								<form method="POST" action="?/removePortrait" use:enhance>
+								<form method="POST" action="?/removePortrait" use:enhance={save}>
 									<input type="hidden" name="portraitId" value={p.id} />
 									<Button
 										size="sm"
@@ -138,7 +129,7 @@
 				method="POST"
 				action="?/portrait"
 				enctype="multipart/form-data"
-				use:enhance
+				use:enhance={save}
 				class="flex flex-wrap items-center gap-2"
 			>
 				<input

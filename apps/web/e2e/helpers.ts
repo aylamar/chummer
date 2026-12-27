@@ -16,7 +16,8 @@ export async function login(page: Page, username: string, password: string) {
 }
 
 export async function logout(page: Page) {
-	await page.goto('/account');
+	// A panel closed just before goes back over its history entry, which can cancel this.
+	await expect(async () => void (await page.goto('/account'))).toPass();
 	await page.getByRole('button', { name: 'Log out' }).click();
 	await expect(page).toHaveURL(/\/login/);
 }

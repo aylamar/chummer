@@ -43,6 +43,9 @@ async function pick(page: Page, button: string, search: string, name = search) {
 		.getByRole('button', { name: new RegExp(`^${escape(name)}`) })
 		.first()
 		.click();
+	// Things bought with nuyen ask for a rating, a quantity and so on first.
+	if (/^Add (weapon|armor|gear|vehicle|cyberware|bioware|accessory|mod|part|item)/.test(button))
+		await dialog.getByRole('button', { name: `Add ${name}` }).click();
 	await expect(dialog).toBeHidden();
 	await settled(page);
 }
@@ -348,9 +351,9 @@ test('limbs go on a side and items the character may not take are marked', async
 		.getByRole('button', { name: /^Obvious Full Arm/ })
 		.first()
 		.click();
-	const ask = page.getByRole('dialog', { name: 'Choose for Obvious Full Arm' });
-	await ask.getByLabel('Side').selectOption('Left');
-	await ask.getByRole('button', { name: 'Add Obvious Full Arm' }).click();
+	await picker.getByLabel('Side').selectOption('Left');
+	await picker.getByRole('button', { name: 'Add Obvious Full Arm' }).click();
+	await expect(picker).toBeHidden();
 	await settled(page);
 	await expect(page.getByTestId('items-cyberware')).toContainText(/Obvious Full Arm\s*Left/);
 	// Prototype transhuman: the quality asks for its negative quality, then ware can use it.
@@ -479,4 +482,41 @@ test('put a program on a commlink and an enhancement in cybereyes', async ({ pag
 	await expect(page.getByRole('list', { name: 'Parts on Cybereyes Basic System' })).toContainText(
 		'Flare Compensation'
 	);
+});
+
+test('choose the rating and quantity of gear while building', async ({ page }) => {
+	await start(page, 'Shopper', 'Point buy (karma)');
+	await raise(page, 'Karma for nuyen', 1);
+	await tab(page, 'Gear');
+	const dialog = page.getByRole('dialog');
+	await page.getByRole('button', { name: 'Add gear' }).click();
+	await dialog.getByRole('textbox').fill('Medkit');
+	await dialog.getByRole('button', { name: /^Medkit Biotech/ }).click();
+	await dialog.getByText('3', { exact: true }).click();
+	await expect(dialog.getByTestId('buy-total')).toHaveText('750¥');
+	await dialog.getByRole('button', { name: 'Add Medkit' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(left(page, 'nuyen')).toHaveText(/1,250/);
+
+	// Ammo comes in boxes of ten, and going over the nuyen is allowed until the build is finished.
+	await page.getByRole('button', { name: 'Add gear' }).click();
+	await dialog.getByRole('textbox').fill('Ammo: APDS');
+	await dialog
+		.getByRole('button', { name: /^Ammo: APDS/ })
+		.first()
+		.click();
+	await dialog.getByLabel('Quantity').fill('200');
+	await expect(dialog).toContainText('This is 1,150¥ over your nuyen.');
+	await dialog.getByLabel('Quantity').fill('30');
+	await expect(dialog.getByTestId('buy-total')).toHaveText('360¥');
+	await dialog.getByRole('button', { name: 'Add Ammo: APDS' }).click();
+	await expect(dialog).toBeHidden();
+	const quantity = page.getByLabel('Ammo: APDS quantity');
+	await expect(quantity).toHaveValue('30');
+	await quantity.fill('50');
+	await quantity.blur();
+	await expect(left(page, 'nuyen')).toHaveText(/650/);
+	const gear = page.getByTestId('items-gear');
+	await expect(gear.getByRole('group', { name: 'Medkit rating' })).toContainText('3');
+	await expect(gear).toContainText('Rating');
 });

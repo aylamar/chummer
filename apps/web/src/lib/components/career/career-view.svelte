@@ -24,7 +24,18 @@
 	import GearTab from './gear-tab.svelte';
 	import ReputationSection from './reputation-section.svelte';
 
-	let { initial, startTab = null }: { initial: EditorState; startTab?: string | null } = $props();
+	let {
+		initial,
+		startTab = null,
+		openedFrom = null
+	}: {
+		initial: EditorState;
+		startTab?: string | null;
+		/** The sheet tab whose Edit link was followed. */
+		openedFrom?: string | null;
+	} = $props();
+	// svelte-ignore state_referenced_locally
+	let from = $state(openedFrom);
 	// svelte-ignore state_referenced_locally
 	const editor = new Editor(initial);
 	const doc = $derived(editor.doc);
@@ -54,6 +65,7 @@
 	$effect(() => {
 		if (tab === shownTab) return;
 		shownTab = tab;
+		from = null;
 		if (MORE.includes(tab)) lastMore = tab;
 		untrack(() => {
 			editor.notice = null;
@@ -85,7 +97,7 @@
 </script>
 
 <div class="space-y-4" aria-busy={editor.busy}>
-	<EditorHeader {editor} fallback="Runner" />
+	<EditorHeader {editor} fallback="Runner" {tab} {from} />
 	<!-- The balances, the tabs and any error stay in view on long pages. -->
 	<div
 		class="sticky top-[3.625rem] z-20 -mx-4 space-y-2 border-b bg-background/95 px-4 py-2 backdrop-blur"

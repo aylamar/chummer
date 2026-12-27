@@ -1,11 +1,11 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
-	The last step of a purchase: rating, quantity, grade and what the item's bonus asks for, with the
-	price for exactly that. The server prices it with the rules that charge for it. Port of the
+	The last step of a purchase, in play and while building: rating, quantity, grade and what the
+	item's bonus asks for, with the price for exactly that. The server prices it with the rules that charge for it. Port of the
 	purchase forms' Free, Black Market Discount and Markup options.
 -->
 <script lang="ts">
-	import type { CareerCommand, ListKind } from '@chummer/engine';
+	import type { AnyCommand, CareerCommand, ListKind } from '@chummer/engine';
 	import { Button, Input } from '#lib/components/ui/index.ts';
 	import type { Editor, PickedRecord } from '../build/editor.svelte.ts';
 	import Stepper from '../build/stepper.svelte';
@@ -22,6 +22,7 @@
 		record,
 		kind,
 		parentId = undefined,
+		startGrade = 'Standard',
 		onback,
 		onbuy
 	}: {
@@ -30,9 +31,14 @@
 		kind: ListKind;
 		/** The item it is fitted to. */
 		parentId?: string;
+		/** The grade ware starts at. */
+		startGrade?: string;
 		onback: () => void;
-		onbuy: (command: Buy) => Promise<boolean>;
+		onbuy: (command: AnyCommand) => Promise<boolean>;
 	} = $props();
+	// Creation has no log to pay from: items count against the build's nuyen, which may go below zero
+	// until the build is finished.
+	const creating = $derived(!editor.career);
 
 	const prompt = $derived(
 		record.prompt?.kind === 'choice' && record.prompt.options.length < 2 ? undefined : record.prompt
@@ -43,9 +49,11 @@
 	let answer = $derived(prompt?.kind === 'choice' ? (prompt.options[0] ?? '') : '');
 	let rating = $state<number>();
 	let qty = $state<number | null>();
-	let grade = $derived(grades.includes('Standard') ? 'Standard' : (grades[0] ?? 'Standard'));
+	let grade = $derived(grades.includes(startGrade) ? startGrade : (grades[0] ?? 'Standard'));
 	let free = $state(false);
-	let discounted = $state(false);
+	let bought = $state({ discounted: false, stolen: false });
+	// The builder remembers these from one item to the next.
+	const options = $derived(creating ? editor.purchase : bought);
 	let markup = $state<number | null>(0);
 
 	const command = (extra: string): Buy => ({
@@ -60,7 +68,12 @@
 			...(qty ? { qty } : {}),
 			...(grades.length ? { grade } : {}),
 			...(parentId ? { parentId } : {}),
-			...(discounted ? { discounted: true } : {})
+			...(options.discounted && editor.sheet.purchase.blackMarketDiscount
+				? { discounted: true }
+				: {}),
+			...(creating && options.stolen && editor.sheet.purchase.stolenAllowance
+				? { stolen: true }
+				: {})
 		},
 		...(free ? { free: true } : {}),
 		...(markup ? { markup } : {})
@@ -96,15 +109,24 @@
 	});
 
 	const nuyen = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}¥`;
-	const have = $derived(editor.career?.balances.nuyen ?? 0);
+	const pool = $derived(editor.build?.pools.nuyen);
+	const have = $derived(
+		editor.career?.balances.nuyen ?? (pool ? Number((pool.available - pool.used).toFixed(2)) : 0)
+	);
 	const short = $derived(quote ? quote.cost - have : 0);
 	const ready = $derived(
-		!!quote && !pricing && !problem && short <= 0 && (!prompt || !!answer.trim()) && !editor.busy
+		!!quote &&
+			!pricing &&
+			!problem &&
+			(creating || short <= 0) &&
+			(!prompt || !!answer.trim()) &&
+			!editor.busy
 	);
 	let failed = $state(false);
 	async function submit() {
 		if (!ready) return;
-		failed = !(await onbuy(command(answer.trim())));
+		const buy = command(answer.trim());
+		failed = !(await onbuy(creating ? buy.item : buy));
 	}
 	const ratings = $derived(
 		quote?.rating
@@ -224,21 +246,28 @@
 
 	{#if editor.sheet.purchase.blackMarketDiscount}
 		<label class="flex items-center gap-2 text-sm">
-			<input type="checkbox" bind:checked={discounted} /> Black market discount (10%)
+			<input type="checkbox" bind:checked={options.discounted} /> Black market discount (10%)
 		</label>
 	{/if}
-	<details class="text-sm" open={free || !!markup}>
-		<summary class="cursor-pointer text-muted-foreground">Change the price</summary>
-		<div class="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2" data-testid="purchase-options">
-			<label class="flex items-center gap-2">
-				<input type="checkbox" bind:checked={free} /> Free
-			</label>
-			<label class="flex items-center gap-2">
-				Markup %
-				<Input type="number" min={-99} max={9999} step={1} class="h-9 w-24" bind:value={markup} />
-			</label>
-		</div>
-	</details>
+	{#if creating && editor.sheet.purchase.stolenAllowance}
+		<label class="flex items-center gap-2 text-sm">
+			<input type="checkbox" bind:checked={options.stolen} /> Pay from stolen gear
+		</label>
+	{/if}
+	{#if !creating}
+		<details class="text-sm" open={free || !!markup}>
+			<summary class="cursor-pointer text-muted-foreground">Change the price</summary>
+			<div class="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2" data-testid="purchase-options">
+				<label class="flex items-center gap-2">
+					<input type="checkbox" bind:checked={free} /> Free
+				</label>
+				<label class="flex items-center gap-2">
+					Markup %
+					<Input type="number" min={-99} max={9999} step={1} class="h-9 w-24" bind:value={markup} />
+				</label>
+			</div>
+		</details>
+	{/if}
 
 	<div class="space-y-3 border-t pt-4">
 		<dl class="grid grid-cols-2 gap-y-1 text-sm" aria-live="polite">
@@ -259,8 +288,13 @@
 		{#if problem || failed}
 			<p class="text-sm text-destructive" role="alert">{problem || editor.error}</p>
 		{:else if short > 0}
-			<p class="text-sm text-destructive">You need {nuyen(short)} more.</p>
+			<p class="text-sm text-destructive">
+				{creating ? `This is ${nuyen(short)} over your nuyen.` : `You need ${nuyen(short)} more.`}
+			</p>
 		{/if}
-		<Button type="submit" class="w-full" disabled={!ready}>Buy {record.name}</Button>
+		<Button type="submit" class="w-full" disabled={!ready}>
+			{creating ? 'Add' : 'Buy'}
+			{record.name}
+		</Button>
 	</div>
 </form>

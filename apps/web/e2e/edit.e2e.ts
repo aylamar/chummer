@@ -86,3 +86,82 @@ test('an imported character in creation moves to career mode', async ({ page }) 
 	await page.getByRole('link', { name: /^Karma \d/ }).click();
 	await expect(page.getByTestId('nuyen-log')).toContainText('Starting Nuyen');
 });
+
+test('a lost connection keeps the sheet and offers to save the tap again', async ({ page }) => {
+	await importOne(page, 'Munin_Career.chum5');
+	const filled = page.getByTestId('physical-filled');
+	await expect(filled).toHaveText(/^0 /);
+	await page.context().setOffline(true);
+	await page.getByRole('button', { name: 'Physical box 2' }).click();
+	const alert = page.getByRole('alert').filter({ hasText: 'Not saved.' });
+	await expect(alert).toBeVisible();
+	await expect(filled).toHaveText(/^0 /);
+	await expect(page.getByTestId('character-name')).toBeVisible();
+	await page.context().setOffline(false);
+	const saved = page.waitForResponse((r) => r.url().includes('damage'));
+	await alert.getByRole('button', { name: 'Try again' }).click();
+	expect((await saved).ok()).toBe(true);
+	await expect(filled).toHaveText(/^2 /);
+	await expect(alert).toHaveCount(0);
+	await page.reload();
+	await expect(filled).toHaveText(/^2 /);
+
+	// Behind "More" as well.
+	await page.context().setOffline(true);
+	await page.getByRole('button', { name: 'More' }).click();
+	const more = page.getByRole('dialog');
+	await more.getByRole('button', { name: 'Create share link' }).click();
+	await expect(more.getByRole('alert')).toContainText('Not saved.');
+	await page.context().setOffline(false);
+});
+
+test('Back closes an open panel, and Done returns to the tab Edit was tapped on', async ({
+	page
+}) => {
+	await importOne(page, 'Munin_Career.chum5');
+	const sheetUrl = new RegExp(`${new URL(page.url()).pathname}(\\?|$)`);
+	const dialog = page.getByRole('dialog');
+	const selected = (name: string) =>
+		expect(page.getByRole('tab', { name, exact: true })).toHaveAttribute('aria-selected', 'true');
+
+	await page.getByRole('tab', { name: 'Skills' }).click();
+	await page.getByRole('button', { name: 'Roll dice' }).click();
+	await expect(dialog).toBeVisible();
+	await page.goBack();
+	await expect(dialog).toHaveCount(0);
+	await expect(page).toHaveURL(sheetUrl);
+	await selected('Skills');
+	// Closed with its button, the panel leaves nothing behind for Back to undo.
+	await page.getByRole('button', { name: 'Roll dice' }).click();
+	await dialog.getByRole('button', { name: 'Close' }).click();
+	await expect(dialog).toHaveCount(0);
+	await expect
+		.poll(() => page.evaluate(() => JSON.stringify(history.state)))
+		.not.toContain('panel');
+
+	await page.getByRole('link', { name: 'Edit skills' }).click();
+	await selected('Advance');
+	await page.getByRole('link', { name: 'Done' }).click();
+	await selected('Skills');
+
+	// After changing tab in the editor, Done shows what was edited there.
+	await page.getByRole('link', { name: 'Edit skills' }).click();
+	await selected('Advance');
+	await page.getByRole('tab', { name: 'Gear' }).click();
+	await page.getByRole('button', { name: 'Buy gear' }).click();
+	await expect(dialog).toBeVisible();
+	await page.goBack();
+	await expect(dialog).toHaveCount(0);
+	await selected('Gear');
+	await page.getByRole('link', { name: 'Done' }).click();
+	await selected('Gear');
+
+	await page.getByRole('tab', { name: 'Contacts' }).click();
+	await page.getByRole('link', { name: /^Karma \d/ }).click();
+	await expect(page.getByTestId('karma-log')).toBeVisible();
+	await page.getByRole('link', { name: 'Done' }).click();
+	await selected('Contacts');
+	await page.goBack();
+	await page.goBack();
+	await selected('Contacts');
+});

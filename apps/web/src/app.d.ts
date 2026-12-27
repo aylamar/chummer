@@ -8,6 +8,10 @@ declare global {
 			user?: AppUser;
 			session?: Session;
 		}
+		interface PageState {
+			/** The history entry of an open sheet, which Back closes. */
+			panel?: boolean;
+		}
 	}
 }
 

@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { Alert, Button, Card, Input } from '#lib/components/ui/index.ts';
+	import { keepPage } from '#lib/components/keep-page.ts';
 	import { buildMethodLabel } from '#lib/build-methods.ts';
 	import type { PageProps } from './$types';
 
@@ -12,6 +13,7 @@
 	let picker = $state<HTMLInputElement>();
 	let dragging = $state(false);
 	let dropError = $state('');
+	let importError = $state('');
 	// Importing is for once in a while, so its form is open only for an empty list or on request.
 	let showImport = $state(
 		untrack(
@@ -117,13 +119,15 @@
 					action="?/import"
 					enctype="multipart/form-data"
 					class="space-y-3"
-					use:enhance={() => {
-						importing = true;
-						return async ({ update }) => {
-							await update();
-							importing = false;
-						};
-					}}
+					use:enhance={keepPage({
+						start: () => {
+							importing = true;
+							importError = '';
+						},
+						onerror: () =>
+							(importError = 'The import did not finish. Check your connection and try again.'),
+						end: () => (importing = false)
+					})}
 				>
 					<label class="block space-y-1.5 text-sm font-medium">
 						<span>.chum5 or .chum5lz files</span>
@@ -161,8 +165,8 @@
 					</div>
 				</form>
 			{/if}
-			{#if dropError}
-				<div class="mt-3"><Alert>{dropError}</Alert></div>
+			{#if dropError || importError}
+				<div class="mt-3"><Alert>{dropError || importError}</Alert></div>
 			{/if}
 			{#if form?.message}
 				<div class="mt-3"><Alert>{form.message}</Alert></div>

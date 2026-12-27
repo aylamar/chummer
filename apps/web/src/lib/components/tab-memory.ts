@@ -9,6 +9,8 @@ import { page } from '$app/state';
 export function onTabChange(tab: string, panel: HTMLElement | undefined) {
 	const url = new URL(location.href);
 	url.searchParams.set('tab', tab.toLowerCase());
+	// The tab the editor was opened from no longer says where Done should go.
+	url.searchParams.delete('from');
 	url.hash = '';
 	void replaceState(url, page.state);
 	if (!panel) return;

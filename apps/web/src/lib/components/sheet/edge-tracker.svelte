@@ -5,6 +5,8 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { cn } from '#lib/utils.ts';
+	import { keepPage } from '../keep-page.ts';
+	import NotSaved from './not-saved.svelte';
 
 	let {
 		edge,
@@ -13,6 +15,17 @@
 	}: { edge: number; spent: number; editable?: boolean } = $props();
 
 	let pending = $state<number | null>(null);
+	/** What was tapped when it could not be saved. */
+	let failed = $state<number | null>(null);
+	const submit = keepPage({
+		start: (data) => {
+			failed = null;
+			pending = Number(data.get('value'));
+		},
+		onerror: () => (failed = pending),
+		end: () => (pending = null),
+		reset: false
+	});
 	const shown = $derived(Math.min(pending ?? spent, edge));
 	const boxes = $derived(Array.from({ length: Math.max(0, edge) }, (_, i) => i + 1));
 </script>
@@ -24,18 +37,7 @@
 			{edge - shown} of {edge} left
 		</span>
 	</div>
-	<form
-		method="POST"
-		action="?/damage"
-		class="flex flex-wrap gap-1"
-		use:enhance={({ formData }) => {
-			pending = Number(formData.get('value'));
-			return async ({ update }) => {
-				await update({ reset: false, invalidateAll: true });
-				pending = null;
-			};
-		}}
-	>
+	<form method="POST" action="?/damage" class="flex flex-wrap gap-1" use:enhance={submit}>
 		<input type="hidden" name="track" value="edge" />
 		{#each boxes as n (n)}
 			{@const used = n <= shown}
@@ -80,5 +82,6 @@
 				Refresh
 			</button>
 		{/if}
+		<NotSaved value={failed} />
 	</form>
 </div>
