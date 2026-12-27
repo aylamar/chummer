@@ -2,6 +2,7 @@
 // The character sheet: every value the sheet shows, computed from the character's choices, the
 // rules records and the improvements. Ties together computeAttribute, computeSkill,
 // computeDerived and wareEssence the way Chummer's Character class does.
+import { legalityOf, type Legality } from './legality.ts';
 import { earned } from './expenses.ts';
 import { armorCapacityRemaining } from './capacity.ts';
 import { createImprovements, valueToDec } from './bonus.ts';
@@ -116,6 +117,8 @@ export interface SheetItem {
 	page?: string;
 	notes?: string;
 	extra?: string;
+	/** Restricted or forbidden, for belongings; left out when legal. */
+	legality?: 'R' | 'F';
 }
 
 export interface SheetQuality extends SheetItem {
@@ -528,6 +531,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	};
 
 	// Cyberware, needed by both STR/AGI (cyberlimbs) and essence.
+	const legality = legalityOf(rules);
+	const restricted = (l: Legality) => (l ? { legality: l } : {});
 	const ware = (w: Cyberware): { node?: XmlNodeJson; w: Cyberware } => ({
 		node: record(w.kind === 'Bioware' ? 'bioware' : 'cyberware', w),
 		w
@@ -741,6 +746,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		const node = ware(w).node;
 		return {
 			...base({ ...w, category: w.category ?? textOf(node, 'category') }),
+			...restricted(legality.ware(w)),
 			kind: w.kind,
 			grade: w.grade,
 			rating: w.rating,
@@ -1158,6 +1164,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		});
 		return {
 			...base({ ...w, category }),
+			...restricted(legality.weapon(w)),
 			type,
 			location: w.location,
 			equipped: w.equipped,
@@ -1193,6 +1200,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	// Armor for the sheet.
 	const armor: SheetArmor[] = doc.armor.map((a, i) => ({
 		...base({ ...a, category: a.category ?? textOf(record('armor', a), 'category') }),
+		...restricted(legality.armor(a)),
 		rating: armorInputs[i]!.totalArmor,
 		equipped: a.equipped,
 		location: a.location,
@@ -1203,6 +1211,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	// Gear.
 	const toGear = (g: Gear): SheetGear => ({
 		...base({ ...g, category: g.category ?? textOf(record('gear', g), 'category') }),
+		...restricted(legality.gear(g)),
 		rating: g.rating,
 		qty: g.qty,
 		equipped: g.equipped,
@@ -1236,6 +1245,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		});
 		return {
 			...base({ ...v, category }),
+			...restricted(legality.vehicle(v)),
 			handling: st.handling,
 			accel: st.accel,
 			speed: st.speed,

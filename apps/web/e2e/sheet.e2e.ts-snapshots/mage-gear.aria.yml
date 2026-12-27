@@ -1,6 +1,12 @@
 - tabpanel "Gear":
   - search:
     - searchbox "Search gear"
+  - text: Group by
+  - combobox "Group by":
+    - option "Type" [selected]
+    - option "Legality"
+    - option "Location"
+    - option "Equipped"
   - heading "Weapons(2)" [level=3]
   - group: Unarmed Attack DV 2S · AP - · Reach 0 · Acc 3 3
   - group: Staff DV 5P · AP - · Reach 2 · Acc 6 3
@@ -37,31 +43,17 @@
   - heading /Gear\(\d+\)/ [level=3]
   - list:
     - listitem:
-      - group: Fake SIN (Japanese Imperial State) R3 Fake License (Mage License) R3 (1)
+      - button "Medical (2) Slap Patch, Trauma Patch · Slap Patch, Stim Patch"
     - listitem:
-      - group: /Hermes Ikon Commlink Functionality \(\d+\)/
+      - button "IDs, licenses and money (1) Fake SIN"
     - listitem:
-      - group: /Meta Link ×2 Commlink Functionality \(\d+\)/
+      - button "Commlinks and electronics (3) Hermes Ikon · Meta Link · Micro-Transceiver"
     - listitem:
-      - button "Micro-Transceiver"
+      - button "Vision, audio and sensors (4) Glasses · Contacts · Camera, Micro · Earbuds"
     - listitem:
-      - group: Glasses R4 Flare Compensation, Low Light, Thermographic Vision (3)
+      - button "Magic (1) Reagents, per dram"
     - listitem:
-      - group: Contacts R1 Image Link (1)
-    - listitem:
-      - button "Camera, Micro R1"
-    - listitem:
-      - group: Earbuds R2 Select Sound Filter R1, Sound Link (2)
-    - listitem:
-      - button "Slap Patch, Trauma Patch"
-    - listitem:
-      - button "Slap Patch, Stim Patch R6"
-    - listitem:
-      - button /Reagents, per dram \(Shinto\) ×\d+/
-    - listitem:
-      - button "Traditional Tattoo Kit"
-    - listitem:
-      - button "Golden Lotus Flower"
+      - button "Other (2) Traditional Tattoo Kit · Golden Lotus Flower"
   - heading "Lifestyles(1)" [level=3]
   - list:
     - listitem: /Apartment, Downtown \(Medium\) 1 mo · \d+,\d+¥\/mo/

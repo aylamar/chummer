@@ -1,17 +1,30 @@
 - tabpanel "Gear":
   - search:
     - searchbox "Search gear"
+  - text: Group by
+  - combobox "Group by":
+    - option "Type" [selected]
+    - option "Legality"
+    - option "Location"
+    - option "Equipped"
   - heading /Weapons\(\d+\)/ [level=3]
-  - group: Unarmed Attack DV 7S · AP - · Reach 0 · Acc 7 4
-  - group: /Remington Roomsweeper DV 7P · AP -1 · SA · RC 4 · Acc 7 · Ammo 8\(m\) \d+/
-  - group: /Streetline Special DV 6P · AP - · SA · RC 4 · Acc 5 · Ammo 6\(c\) \d+/
-  - group: Retractable Climbing Claws DV 9P · AP -3 · Reach 0 · Acc 6 5
-  - group: Retractable Climbing Claws DV 9P · AP -3 · Reach 0 · Acc 6 5
-  - group: Retractable Climbing Claws DV 9P · AP -3 · Reach 0 · Acc 6 5
-  - group: Retractable Climbing Claws DV 9P · AP -3 · Reach 0 · Acc 6 5
-  - group: Monofilament Chainsaw DV 8P · AP -6 · Reach 1 · Acc 3 0
-  - group: Knife (Survival Kit) DV 8P · AP -1 · Reach 0 · Acc 5 4
-  - group: /Ares Predator V DV 8P · AP -1 · SA · RC 4 · Acc 8 · Ammo \d+\(c\) \d+/
+  - list:
+    - listitem:
+      - button "Pistols and tasers (3)" [expanded]
+      - group: /Remington Roomsweeper DV 7P · AP -1 · SA · RC 4 · Acc 7 · Ammo 8\(m\) \d+/
+      - group: /Streetline Special DV 6P · AP - · SA · RC 4 · Acc 5 · Ammo 6\(c\) \d+/
+      - group: /Ares Predator V DV 8P · AP -1 · SA · RC 4 · Acc 8 · Ammo \d+\(c\) \d+/
+    - listitem:
+      - button "Melee weapons (6)" [expanded]
+      - group: Retractable Climbing Claws DV 9P · AP -3 · Reach 0 · Acc 6 5
+      - group: Retractable Climbing Claws DV 9P · AP -3 · Reach 0 · Acc 6 5
+      - group: Retractable Climbing Claws DV 9P · AP -3 · Reach 0 · Acc 6 5
+      - group: Retractable Climbing Claws DV 9P · AP -3 · Reach 0 · Acc 6 5
+      - group: Monofilament Chainsaw DV 8P · AP -6 · Reach 1 · Acc 3 0
+      - group: Knife (Survival Kit) DV 8P · AP -1 · Reach 0 · Acc 5 4
+    - listitem:
+      - button "Unarmed, implanted and natural (1)" [expanded]
+      - group: Unarmed Attack DV 7S · AP - · Reach 0 · Acc 7 4
   - heading "Armor(5)" [level=3]
   - list:
     - listitem:
@@ -32,26 +45,11 @@
   - heading "Cyberware and bioware(9)" [level=3]
   - list:
     - listitem:
-      - group: Obvious Full Leg (Left) Standard 0.9 ESS Customized Agility R7, Customized Strength R8, Armor R2, Retractable Climbing Claws (Feet) (4)
+      - button "Head, eyes and ears (4) Cybereyes Basic System · Datajack · Cyberears · Visualizer"
     - listitem:
-      - group: Synthetic Full Arm (Left) Standard 0.9 ESS Customized Agility R7, Customized Strength R8, Armor R2, Retractable Climbing Claws (Hands) (4)
+      - button "Bodyware (1) Reaction Enhancers"
     - listitem:
-      - group: Obvious Full Arm (Right) Standard 0.9 ESS Customized Agility R6, Customized Strength R8, Armor R2, Retractable Climbing Claws (Hands) (4)
-    - listitem:
-      - group: Synthetic Full Leg (Right) Standard 0.9 ESS Customized Agility R6, Customized Strength R8, Armor R2, Retractable Climbing Claws (Feet) (4)
-    - listitem:
-      - group: /Cybereyes Basic System R3 Standard \d+\.\d+ ESS Image Link, Vision Enhancement R3, Vision Magnification, Microscopic Lenses, Smartlink, Flare Compensation \(6\)/
-    - listitem:
-      - button "Datajack"
-      - text: /Alphaware \d+\.\d+ ESS/
-    - listitem:
-      - group: /Cyberears R2 Standard \d+\.\d+ ESS Sound Link, Select Sound Filter R4, Increased Hearing Spectrum, Audio Analyzer \(4\)/
-    - listitem:
-      - button "Reaction Enhancers R2"
-      - text: /Used \d+\.\d+ ESS/
-    - listitem:
-      - button "Visualizer"
-      - text: /Alphaware \d+\.\d+ ESS/
+      - button "Cyberlimbs (4) Obvious Full Leg · Synthetic Full Arm · Obvious Full Arm · Synthetic Full Leg"
   - heading "Matrix devices(1)" [level=3]
   - list:
     - listitem:
@@ -81,75 +79,19 @@
   - heading /Gear\(\d+\)/ [level=3]
   - list:
     - listitem:
-      - group: Fake SIN (Saeder-Krupp "Johnny Blast") R3 Fake License (Private Investigator License) R3, Fake License (Restricted Cyberware License) R3, Fake License (Pistol License) R3 (3)
+      - button "Medical (2) Medkit · Slap Patch, Stim Patch"
     - listitem:
-      - button "Long Haul ×5"
+      - button "Drugs and toxins (8) Long Haul · Kamikaze · Cram · Jazz · Betameth · Bodyguard BTL · Pacifier · Novacoke"
     - listitem:
-      - group: Medkit R6 Medkit Supplies (1)
+      - 'button "Ammo and explosives (6) Ammo: APDS · Ammo: Flechette Rounds · Ammo: Stick-n-Shock · Ammo: Subsonic"'
     - listitem:
-      - button "Autopicker R4"
+      - button "IDs, licenses and money (1) Fake SIN"
     - listitem:
-      - button "Lockpick Set"
+      - button "Commlinks and electronics (3) Stealth Tags · Standard Tags · Essy Motors DroneMaster"
     - listitem:
-      - button "Crowbar"
+      - button /Break-in and disguise \(\d+\) Autopicker · Lockpick Set · Crowbar · Chisel · Miniwelder · Miniwelder Fuel Canister · Telescoping Mirror on a Stick · Theatrical Cosmetics Kit · Monofilament Chainsaw · Body Bag/
     - listitem:
-      - button "Chisel"
-    - listitem:
-      - button "Miniwelder"
-    - listitem:
-      - button "Miniwelder Fuel Canister"
-    - listitem:
-      - button /Stealth Tags ×\d+/
-    - listitem:
-      - button /Standard Tags ×\d+/
-    - listitem:
-      - button "Slap Patch, Stim Patch R4 ×6"
-    - listitem:
-      - button "Duffel Bag (Good)"
-    - listitem:
-      - button "Telescoping Mirror on a Stick ×2"
-    - listitem:
-      - button "Theatrical Cosmetics Kit"
-    - listitem:
-      - 'button /Ammo: APDS \(Heavy Pistols\) ×\d+/'
-    - listitem:
-      - 'button /Ammo: Flechette Rounds \(Heavy Pistols\) ×\d+/'
-    - listitem:
-      - 'button /Ammo: Stick-n-Shock \(Heavy Pistols\) ×\d+/'
-    - listitem:
-      - 'button /Ammo: Subsonic \(Heavy Pistols\) ×\d+/'
-    - listitem:
-      - 'button /Ammo: Flechette Rounds \(Holdouts\) ×\d+/'
-    - listitem:
-      - button "Kamikaze ×5"
-    - listitem:
-      - 'button /Ammo: Subsonic \(Holdouts\) ×\d+/'
-    - listitem:
-      - button "Monofilament Chainsaw"
-    - listitem:
-      - button /Cram ×\d+/
-    - listitem:
-      - button /Jazz ×\d+/
-    - listitem:
-      - button /Betameth ×\d+/
-    - listitem:
-      - button "Flashlight, Low-light"
-    - listitem:
-      - button "Respirator R6"
-    - listitem:
-      - group: Survival Kit Lighter, Compass, Matches, Lightweight Thermal Blanket, Several Days' Worth of Ration Bars, Water Purification Unit (6)
-    - listitem:
-      - button "Reloading Rail"
-    - listitem:
-      - button "Body Bag"
-    - listitem:
-      - button "Bodyguard BTL"
-    - listitem:
-      - button "Pacifier"
-    - listitem:
-      - button /Novacoke ×\d+/
-    - listitem:
-      - group: /Essy Motors DroneMaster Commlink Functionality, Add Module, Swarm, Clearsight Autosoft R6, \[Model\] Stealth Autosoft \(All\) R6 \(\d+\)/
+      - button "Tools and survival (5) Duffel Bag (Good) · Flashlight, Low-light · Respirator · Survival Kit · Reloading Rail"
   - heading "Lifestyles(2)" [level=3]
   - list:
     - listitem: /Redmond \(Medium\) 1 mo · \d+,\d+\.\d+¥\/mo/

@@ -1,6 +1,12 @@
 - tabpanel "Gear":
   - search:
     - searchbox "Search gear"
+  - text: Group by
+  - combobox "Group by":
+    - option "Type" [selected]
+    - option "Legality"
+    - option "Location"
+    - option "Equipped"
   - heading "Weapons(7)" [level=3]
   - group: Goring Horns DV 9P · AP -1 · Reach 0 · Acc 9 0
   - group: Unarmed Attack DV 10P · AP - · Reach 0 · Acc 9 6
@@ -59,25 +65,15 @@
   - heading /Gear\(\d+\)/ [level=3]
   - list:
     - listitem:
-      - group: Fake SIN (Altair Drivas) R4 Fake License (Bounty Hunter's License) R4, Fake License (Restricted Augmentations License) R4, Fake License (Weapon License) R4 (3)
+      - button "Medical (3) Portable Chemical Injector, Thigh · Slap Patch, Stim Patch · Slap Patch, Antidote Patch"
     - listitem:
-      - group: /Renraku Sensei Commlink Functionality, Meta Link \(\d+\)/
+      - button "Drugs and toxins (3) Long Haul · Kamikaze · Betameth"
     - listitem:
-      - group: Portable Chemical Injector, Thigh Biomonitor, Kamikaze, Betameth, Neostigmine, Ondanstron, Guts (6)
+      - button "Ammo and explosives (1) Hard-Shell Briefcase"
     - listitem:
-      - button "Long Haul ×2"
+      - button "IDs, licenses and money (1) Fake SIN"
     - listitem:
-      - button "Kamikaze ×3"
-    - listitem:
-      - button "Betameth ×3"
-    - listitem:
-      - button "Slap Patch, Stim Patch R6 ×2"
-    - listitem:
-      - button "Slap Patch, Antidote Patch R6"
-    - listitem:
-      - group: "Hard-Shell Briefcase R12 Minigrenade: Flash-Bang ×8, Minigrenade: Fragmentation ×8 (2)"
-    - listitem:
-      - button "Trodes"
+      - button "Commlinks and electronics (2) Renraku Sensei · Trodes"
   - heading "Lifestyles(1)" [level=3]
   - list:
     - listitem: /Apartment,Lowell,Everett \(Low\) 1 mo · \d+,\d+¥\/mo/

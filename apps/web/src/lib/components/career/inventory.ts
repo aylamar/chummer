@@ -8,6 +8,8 @@ export interface Item {
 	id: string;
 	kind: Extract<ListKind, 'weapon' | 'armor' | 'gear' | 'cyberware' | 'bioware' | 'vehicle'>;
 	name: string;
+	category?: string;
+	legality?: 'R' | 'F';
 	extra?: string;
 	rating?: number;
 	qty?: number;
@@ -81,6 +83,7 @@ export function inventoryGroups(doc: Character): Group[] {
 				id: c.id,
 				kind: c.kind === 'Bioware' ? 'bioware' : 'cyberware',
 				name: c.name,
+				category: c.category,
 				extra: c.extra,
 				rating: c.rating,
 				wirelessOn: c.wirelessOn,
