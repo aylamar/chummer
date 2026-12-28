@@ -2,7 +2,7 @@
 // Rulesets: which packs, books and options characters are built with, and their compiled bundles.
 import { createHash, randomUUID } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import {
 	BUNDLE_FORMAT,
 	compileRuleset,
@@ -130,6 +130,25 @@ export async function updateRuleset(db: AppDb, id: string, input: RulesetInput):
 
 export async function deleteRuleset(db: AppDb, id: string): Promise<void> {
 	await db.delete(schema.rulesets).where(eq(schema.rulesets.id, id));
+}
+
+/** How many characters and campaigns use each ruleset, by its id. */
+export async function rulesetUsers(db: AppDb) {
+	const { characters, campaigns } = schema;
+	const count = async (table: typeof characters | typeof campaigns) =>
+		new Map(
+			(
+				await db
+					.select({ id: table.rulesetId, n: sql<number>`count(*)::int` })
+					.from(table)
+					.groupBy(table.rulesetId)
+			).map((r) => [r.id, r.n])
+		);
+	const [ofCharacters, ofCampaigns] = [await count(characters), await count(campaigns)];
+	return (id: string) => ({
+		characters: ofCharacters.get(id) ?? 0,
+		campaigns: ofCampaigns.get(id) ?? 0
+	});
 }
 
 export const listRulesets = (db: AppDb) =>

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Changing the ruleset of a character: what would change, and the change itself. The document
 // keeps every choice and edit; relinkCharacter ties it to the new rules.
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import {
 	itemsFromOffBooks,
 	relinkCharacter,
@@ -24,7 +24,7 @@ import * as schema from './db/schema.ts';
 import { EditError, requireAllowedRuleset } from './edit.ts';
 import { recordVersion } from './history.ts';
 import { QuotaError, requireRoom, trimHistory } from './quota.ts';
-import { compileRulesetById, getRuleset, loadBundle } from './rules/rulesets.ts';
+import { compileRulesetById, deleteRuleset, getRuleset, loadBundle } from './rules/rulesets.ts';
 import type { PackStorage } from './rules/storage.ts';
 import { improvementsFor, rulesFor } from './sheets.ts';
 import type { AppDb } from './users.ts';
@@ -99,7 +99,8 @@ async function moveTo(
 	storage: PackStorage,
 	viewer: Viewer,
 	id: string,
-	rulesetId: string
+	rulesetId: string,
+	ignoreLock = false
 ) {
 	const row = await getCharacter(db, viewer, id);
 	if (!row) throw new EditError('Character not found.', 404);
@@ -107,7 +108,7 @@ async function moveTo(
 	if (!ruleset) throw new EditError('Pick a ruleset.', 400);
 	if (row.rulesetId === ruleset.id)
 		throw new EditError(`The character already uses ${ruleset.name}.`, 400);
-	await requireAllowedRuleset(db, id, ruleset.id);
+	if (!ignoreLock) await requireAllowedRuleset(db, id, ruleset.id);
 	// rulesFor falls back to empty rules, which must not replace a character's own.
 	const bundle = await compileRulesetById(db, storage, ruleset.id)
 		.then((c) => loadBundle(db, c.hash))
@@ -171,21 +172,31 @@ export async function previewRuleset(
 	};
 }
 
-/** Move a character to another ruleset, if nobody saved it since `version`. */
+/**
+ * Move a character to another ruleset, if nobody saved it since `version`. With `byAdmin`, neither
+ * its campaign's ruleset nor a full account stops the move.
+ */
 export async function changeRuleset(
 	db: AppDb,
 	storage: PackStorage,
 	viewer: Viewer,
 	id: string,
-	opts: { rulesetId: string; version: number; quota?: number }
+	opts: { rulesetId: string; version: number; quota?: number; byAdmin?: boolean }
 ): Promise<{ version: number }> {
-	const { row, ruleset, character } = await moveTo(db, storage, viewer, id, opts.rulesetId);
+	const { row, ruleset, character } = await moveTo(
+		db,
+		storage,
+		viewer,
+		id,
+		opts.rulesetId,
+		opts.byAdmin
+	);
 	const conflict = () =>
 		new EditError('Someone else changed this character. Reload to see their changes.', 409);
 	if (row.version !== opts.version) throw conflict();
 	// Copies of records the new ruleset lacks make the document larger.
 	const growth = JSON.stringify(character).length - JSON.stringify(row.doc).length;
-	if (growth > 0)
+	if (growth > 0 && !opts.byAdmin)
 		await requireRoom(db, row.ownerId, growth, opts.quota).catch((e: unknown) => {
 			throw e instanceof QuotaError ? new EditError(e.message, 400) : e;
 		});
@@ -220,4 +231,59 @@ export async function changeRuleset(
 	});
 	await trimHistory(db, row.ownerId, opts.quota);
 	return { version };
+}
+
+/**
+ * Move everything that uses a ruleset to another one, then delete it. Characters go one at a time,
+ * each with a line in its history. If one cannot be moved, the ruleset stays, and those already
+ * moved stay moved, so trying again goes on from there. Returns how many characters were moved.
+ */
+export async function moveAndDeleteRuleset(
+	db: AppDb,
+	storage: PackStorage,
+	admin: Viewer,
+	id: string,
+	opts: { moveTo: string; quota?: number }
+): Promise<number> {
+	const target = await getRuleset(db, opts.moveTo);
+	if (!target || target.id === id) throw new EditError('Pick a ruleset to move to.', 400);
+	const users = () =>
+		db
+			.select({
+				id: schema.characters.id,
+				name: schema.characters.name,
+				version: schema.characters.version
+			})
+			.from(schema.characters)
+			.where(eq(schema.characters.rulesetId, id))
+			.orderBy(asc(schema.characters.name));
+	const stays = (name: string, why: string) =>
+		new EditError(`${name} could not be moved, so the ruleset was not deleted. ${why}`, 409);
+	let moved = 0;
+	// A character can be made or saved meanwhile, so look again until none is left.
+	for (let round = 0; round < 3; round++)
+		for (const c of await users())
+			try {
+				await changeRuleset(db, storage, admin, c.id, {
+					rulesetId: target.id,
+					version: c.version,
+					quota: opts.quota,
+					byAdmin: true
+				});
+				moved++;
+			} catch (e) {
+				if (e instanceof EditError && e.status !== 400) continue;
+				if (!(e instanceof EditError)) console.error(e);
+				throw stays(c.name, e instanceof EditError ? e.message : 'The server log says why.');
+			}
+	const [left] = await users();
+	if (left) throw stays(left.name, 'It is being edited. Try again.');
+	await db.transaction(async (tx) => {
+		await tx
+			.update(schema.campaigns)
+			.set({ rulesetId: target.id })
+			.where(eq(schema.campaigns.rulesetId, id));
+		await deleteRuleset(tx, id);
+	});
+	return moved;
 }

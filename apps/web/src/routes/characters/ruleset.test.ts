@@ -1,15 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Changing a character's ruleset, through its page.
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { parseCharacter } from '@chummer/engine';
-import type { RulesetPreview } from '#lib/server/change-ruleset.ts';
+import { moveAndDeleteRuleset, type RulesetPreview } from '#lib/server/change-ruleset.ts';
 import { getCharacter } from '#lib/server/characters.ts';
 import * as schema from '#lib/server/db/schema.ts';
-import { createCharacter, editCharacter, loadForEdit } from '#lib/server/edit.ts';
+import { createCharacter, EditError, editCharacter, loadForEdit } from '#lib/server/edit.ts';
 import { historyDetail, listHistory } from '#lib/server/history.ts';
 import { importPackUpload } from '#lib/server/rules/packs.ts';
-import { createRuleset, deleteRuleset } from '#lib/server/rules/rulesets.ts';
+import {
+	compileRulesetById,
+	createRuleset,
+	deleteRuleset,
+	listRulesets
+} from '#lib/server/rules/rulesets.ts';
 import { PackStorage } from '#lib/server/rules/storage.ts';
 import {
 	auditActions,
@@ -23,6 +29,7 @@ import {
 	signedIn,
 	zip
 } from '#lib/server/test-app.ts';
+import * as admin from '../admin/data/+page.server.ts';
 import * as sheet from './[id]/+page.server.ts';
 import * as report from './[id]/import/+page.server.ts';
 import * as page from './[id]/ruleset/+page.server.ts';
@@ -298,5 +305,131 @@ describe('changing the ruleset', () => {
 		const back = await row();
 		expect(back).toMatchObject({ rulesetId: core, version: 3 });
 		expect(parseCharacter(back.doc).gear[0].snapshot).toBeUndefined();
+	});
+});
+
+describe('deleting a ruleset that is in use', () => {
+	let boss: Session;
+	let old: string;
+	beforeAll(async () => {
+		boss = await signedIn('boss', 'admin');
+	});
+	beforeEach(async () => {
+		const [{ basePackId }] = await listRulesets(db);
+		old = (await createRuleset(db, { name: 'Old', basePackId })).id;
+		await compileRulesetById(db, storage, old);
+		id = await seedCharacter(alice.user, old, 'Grit');
+	});
+	afterEach(() => deleteRuleset(db, old));
+	const remove = (moveTo: string, as = boss) =>
+		call(admin.actions.deleteRuleset, { ...as, form: { id: old, moveTo } });
+	const campaign = async () =>
+		(
+			await db
+				.insert(schema.campaigns)
+				.values({
+					id: randomUUID(),
+					name: 'Runs',
+					gmId: bob.user.id,
+					rulesetId: old,
+					inviteToken: randomUUID()
+				})
+				.returning()
+		)[0];
+	const rulesets = async () => (await listRulesets(db)).map((r) => r.name);
+
+	it('says how many characters and campaigns use each one', async () => {
+		await campaign();
+		const { rulesets } = (await call(admin.load, boss)) as {
+			rulesets: { id: string; users: object }[];
+		};
+		expect(rulesets.find((r) => r.id === old)?.users).toEqual({ characters: 1, campaigns: 1 });
+	});
+
+	it('moves them first, whatever their campaign or a full account says', async () => {
+		const c = await campaign();
+		await db
+			.insert(schema.campaignCharacters)
+			.values({ campaignId: c.id, characterId: id, status: 'member' });
+		const second = await seedCharacter(bob.user, old, 'Vex');
+		const quota = env.STORAGE_QUOTA_MB;
+		env.STORAGE_QUOTA_MB = 0.0001;
+		try {
+			expect(await remove(table)).toMatchObject({
+				ok: true,
+				message: 'Ruleset deleted. Moved 2 characters to Table.'
+			});
+		} finally {
+			env.STORAGE_QUOTA_MB = quota;
+		}
+		expect(await rulesets()).not.toContain('Old');
+		expect(await row()).toMatchObject({ rulesetId: table, version: 2 });
+		expect(await getCharacter(db, bob.user, second)).toMatchObject({ rulesetId: table });
+		expect(
+			await db.select().from(schema.campaigns).where(eq(schema.campaigns.id, c.id))
+		).toMatchObject([{ rulesetId: table }]);
+		expect((await listHistory(db, alice.user, id))!.entries[0]).toMatchObject({
+			summary: 'Changed the ruleset from Old to Table.',
+			by: 'boss'
+		});
+		// The version from before the move can still be restored, with the rules it has now.
+		await editCharacter(db, storage, alice.user, id, { version: 2, commands: [], restore: 1 });
+		expect(await row()).toMatchObject({ rulesetId: table, version: 3 });
+	});
+
+	it('leaves them without rules when asked to', async () => {
+		expect(await remove('')).toMatchObject({ ok: true, message: 'Ruleset deleted.' });
+		expect(await row()).toMatchObject({ rulesetId: null, version: 1 });
+	});
+
+	it('keeps the ruleset when a character cannot be moved', async () => {
+		expect(await remove(old)).toMatchObject({ status: 400 });
+		expect(await remove('nope')).toMatchObject({ status: 400 });
+		await db.update(schema.characters).set({ doc: {} }).where(eq(schema.characters.id, id));
+		const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+		expect(await remove(table)).toMatchObject({
+			status: 409,
+			data: { message: expect.stringContaining('Grit could not be moved') as unknown }
+		});
+		expect(log).toHaveBeenCalledOnce();
+		log.mockRestore();
+		expect(await rulesets()).toContain('Old');
+		expect(await row()).toMatchObject({ rulesetId: old });
+	});
+
+	it('tries again when a character was saved meanwhile, but not for ever', async () => {
+		let conflicts = 3;
+		const busy = new Proxy(db, {
+			get: (t, key) =>
+				key === 'transaction' && conflicts-- > 0
+					? () => Promise.reject(new EditError('Someone else changed this character.', 409))
+					: (Reflect.get(t, key) as unknown)
+		});
+		const move = () => moveAndDeleteRuleset(busy, storage, boss.user, old, { moveTo: table });
+		await expect(move()).rejects.toMatchObject({
+			status: 409,
+			message: expect.stringContaining('It is being edited.') as unknown
+		});
+		expect(await row()).toMatchObject({ rulesetId: old, version: 1 });
+		conflicts = 1;
+		expect(await move()).toBe(1);
+		expect(await row()).toMatchObject({ rulesetId: table, version: 2 });
+	});
+
+	it('says when the new ruleset does not load', async () => {
+		const [{ basePackId }] = await listRulesets(db);
+		const bad = { id: 'bad', name: 'Bad', basePackId, customPackIds: ['gone'] };
+		await db.insert(schema.rulesets).values(bad);
+		expect(await remove('bad')).toMatchObject({
+			status: 409,
+			data: { message: expect.stringContaining('Bad could not be loaded') as unknown }
+		});
+		await deleteRuleset(db, 'bad');
+		expect(await row()).toMatchObject({ rulesetId: old });
+	});
+
+	it('is for admins', async () => {
+		expect(await remove(table, alice)).toMatchObject({ error: 403 });
+		expect(await rulesets()).toContain('Old');
 	});
 });

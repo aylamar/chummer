@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { fail } from '@sveltejs/kit';
+import { moveAndDeleteRuleset } from '#lib/server/change-ruleset.ts';
 import { db } from '#lib/server/db/index.ts';
+import { EditError } from '#lib/server/edit.ts';
 import { requireAdmin } from '#lib/server/guards.ts';
 import { packStorage } from '#lib/server/rules/index.ts';
 import { deletePack, importPackUpload, listPacks } from '#lib/server/rules/packs.ts';
@@ -10,12 +12,15 @@ import {
 	createRuleset,
 	deleteRuleset,
 	getCompileReport,
+	getRuleset,
 	listRulesets,
+	rulesetUsers,
 	settingsFileOf,
 	updateRuleset,
 	type BuildMethod
 } from '#lib/server/rules/rulesets.ts';
 import { booksIn, draftFromSettings } from '#lib/server/rules/settings-import.ts';
+import { storageQuota } from '#lib/server/storage-quota.ts';
 import { logAudit } from '#lib/server/users.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -34,6 +39,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	requireAdmin(locals.user);
 	const packs = await listPacks(db);
 	const rulesets = await listRulesets(db);
+	const users = await rulesetUsers(db);
 	const reports = await Promise.all(
 		rulesets.map(async (r) => {
 			if (!r.compiledHash) return null;
@@ -67,6 +73,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		rulesets: rulesets.map(({ options, ...r }, i) => ({
 			...r,
 			settingsFileName: settingsFileOf({ options })?.fileName ?? null,
+			users: users(r.id),
 			report: reports[i]
 		})),
 		books: base ? await booksOf(base.id) : [],
@@ -195,14 +202,34 @@ export const actions: Actions = {
 	},
 	deleteRuleset: async ({ request, locals }) => {
 		const me = requireAdmin(locals.user);
-		const id = field((await request.formData()).get('id'));
-		await deleteRuleset(db, id);
+		const form = await request.formData();
+		const id = field(form.get('id'));
+		const moveTo = field(form.get('moveTo'));
+		const [old, target] = [await getRuleset(db, id), await getRuleset(db, moveTo)];
+		let moved = 0;
+		try {
+			if (moveTo)
+				moved = await moveAndDeleteRuleset(db, packStorage, me, id, {
+					moveTo,
+					quota: storageQuota()
+				});
+			else await deleteRuleset(db, id);
+		} catch (e) {
+			if (!(e instanceof EditError)) throw e;
+			return fail(e.status, { action: 'deleteRuleset', message: e.message });
+		}
 		await logAudit(db, {
 			actorId: me.id,
 			action: 'admin.ruleset.delete',
 			targetType: 'ruleset',
-			targetId: id
+			targetId: id,
+			details: { name: old?.name ?? null, ...(target ? { movedTo: target.name, moved } : {}) }
 		});
-		return { action: 'deleteRuleset', ok: true, message: 'Ruleset deleted.' };
+		const what = moved === 1 ? '1 character' : `${moved} characters`;
+		return {
+			action: 'deleteRuleset',
+			ok: true,
+			message: target ? `Ruleset deleted. Moved ${what} to ${target.name}.` : 'Ruleset deleted.'
+		};
 	}
 };

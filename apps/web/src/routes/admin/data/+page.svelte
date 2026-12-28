@@ -9,6 +9,7 @@
 		Select,
 		confirmFirst
 	} from '#lib/components/ui/index.ts';
+	import { FormState } from '#lib/components/form-state.svelte.ts';
 	import type { SettingsDraft } from '#lib/server/rules/settings-import.ts';
 	import type { PageProps } from './$types';
 
@@ -32,6 +33,27 @@
 	let reading = $state(false);
 	let selectedCustom = $state<string[]>([]);
 	let reportFor = $state<RS | null>(null);
+
+	/** The ruleset to delete that characters or campaigns use. */
+	let deleting = $state<RS | null>(null);
+	const others = $derived(data.rulesets.filter((r) => r.id !== deleting?.id));
+	const count = (n: number, one: string) => (n === 1 ? `1 ${one}` : `${n} ${one}s`);
+	/** Who uses a ruleset, such as "3 characters and 1 campaign", or ''. */
+	const inUse = ({ users }: RS) =>
+		[
+			users.characters && count(users.characters, 'character'),
+			users.campaigns && count(users.campaigns, 'campaign')
+		]
+			.filter(Boolean)
+			.join(' and ');
+	/** Where its characters go; '' leaves them without a ruleset. */
+	let moveTo = $state('');
+	function openDelete(r: RS) {
+		deleting = r;
+		remove.problem = '';
+		moveTo = (others.find((o) => o.isDefault) ?? others[0])?.id ?? '';
+	}
+	const remove = new FormState({ done: () => (deleting = null) });
 
 	const basePacks = $derived(data.packs.filter((p) => p.kind === 'base'));
 	const customPacks = $derived(data.packs.filter((p) => p.kind === 'custom'));
@@ -205,22 +227,33 @@
 							<input type="hidden" name="id" value={r.id} />
 							<Button size="sm" variant="outline" type="submit">Compile</Button>
 						</form>
-						<form method="POST" action="?/deleteRuleset" use:enhance>
-							<input type="hidden" name="id" value={r.id} />
+						{#if inUse(r)}
 							<Button
 								size="sm"
 								variant="ghost"
-								type="submit"
 								aria-label="Delete the ruleset {r.name}"
-								{...confirmFirst({
-									title: `Delete the ruleset ${r.name}?`,
-									text: 'Characters that use it lose most of their numbers until they are moved to another ruleset. This cannot be undone.',
-									action: 'Delete ruleset'
-								})}
+								onclick={() => openDelete(r)}
 							>
 								Delete
 							</Button>
-						</form>
+						{:else}
+							<form method="POST" action="?/deleteRuleset" use:enhance>
+								<input type="hidden" name="id" value={r.id} />
+								<Button
+									size="sm"
+									variant="ghost"
+									type="submit"
+									aria-label="Delete the ruleset {r.name}"
+									{...confirmFirst({
+										title: `Delete the ruleset ${r.name}?`,
+										text: 'No character or campaign uses it. This cannot be undone.',
+										action: 'Delete ruleset'
+									})}
+								>
+									Delete
+								</Button>
+							</form>
+						{/if}
 					</div>
 					<p class="text-xs text-muted-foreground">
 						{packName(r.basePackId)}{#each r.customPackIds as c (c)}
@@ -228,6 +261,7 @@
 						· {r.enabledBooks.length ? `${r.enabledBooks.length} books` : 'all books'}
 						· {r.defaultBuildMethod}
 						{#if r.settingsFileName}· settings from {r.settingsFileName}{/if}
+						{#if inUse(r)}· used by {inUse(r)}{/if}
 						· {r.report ? `${r.report.records.toLocaleString()} records` : 'not compiled'}
 					</p>
 				</li>
@@ -362,6 +396,46 @@
 			</fieldset>
 
 			<Button type="submit" class="w-full">Save and compile</Button>
+		</form>
+	{/if}
+</Sheet>
+
+<Sheet
+	open={deleting !== null}
+	title={`Delete ${deleting?.name ?? ''}`}
+	onOpenChange={(o: boolean) => {
+		if (!o) deleting = null;
+	}}
+>
+	{#if deleting}
+		<form
+			method="POST"
+			action="?/deleteRuleset"
+			class="space-y-4 text-sm"
+			use:enhance={remove.submit}
+		>
+			{#if remove.problem}<Alert>{remove.problem}</Alert>{/if}
+			<input type="hidden" name="id" value={deleting.id} />
+			<p>Used by {inUse(deleting)}. Pick the ruleset that takes its place.</p>
+			<label class="block space-y-1.5 font-medium">
+				<span>Move to</span>
+				<Select name="moveTo" class="w-full" bind:value={moveTo}>
+					{#each others as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
+					<option value="">Do not move them</option>
+				</Select>
+			</label>
+			<p class="text-muted-foreground">
+				{#if moveTo}
+					Characters keep their items, edits and logs. Their totals can change with the new rules.
+				{:else}
+					Characters lose most of their numbers until they are moved to another ruleset, and
+					campaigns are open to every ruleset.
+				{/if}
+				Deleting a ruleset cannot be undone.
+			</p>
+			<Button type="submit" variant="destructive" class="w-full" disabled={remove.busy}>
+				{remove.busy ? 'Working…' : moveTo ? 'Move and delete' : 'Delete without moving'}
+			</Button>
 		</form>
 	{/if}
 </Sheet>
