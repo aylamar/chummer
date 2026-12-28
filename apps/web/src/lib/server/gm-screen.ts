@@ -3,11 +3,18 @@
 import { and, asc, eq } from 'drizzle-orm';
 import { parseCharacter, type Sheet } from '@chummer/engine';
 import { campaignFor } from './campaign-access.ts';
+import {
+	combatStamp,
+	combatView,
+	fightNumbers,
+	type CombatView,
+	type FightNumbers
+} from './campaign-combat.ts';
 import { gmTasks } from './campaign-time.ts';
 import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import type { PackStorage } from './rules/storage.ts';
-import { edgeOf, rulesFor, sheetFor } from './sheets.ts';
+import { canProject, edgeOf, rulesFor, sheetFor } from './sheets.ts';
 import type { AppDb } from './users.ts';
 
 const { campaignCharacters: members, characters } = schema;
@@ -38,6 +45,8 @@ export interface GmCharacter {
 	astral: string | null;
 	/** The same ones in the same order for everyone; null for what the ruleset lacks. */
 	pools: { name: string; dice: number | null }[];
+	/** What the initiative tracker needs. */
+	fight: FightNumbers;
 }
 
 export interface GmScreen {
@@ -51,6 +60,8 @@ export interface GmScreen {
 	dues: number;
 	stamp: string;
 	characters: GmCharacter[];
+	/** The fight that is on. */
+	combat: CombatView | null;
 }
 
 /** The campaign, if the viewer is its GM or an admin. */
@@ -61,8 +72,12 @@ async function run(db: AppDb, viewer: Viewer, id: string) {
 
 const stampOf = (
 	today: string,
+	combat: string,
 	rows: { id: string; version: number; status: string; revision: number }[]
-) => [today, ...rows.map((r) => `${r.id}:${r.version}:${r.status}:${r.revision}`).sort()].join(' ');
+) =>
+	[today, combat, ...rows.map((r) => `${r.id}:${r.version}:${r.status}:${r.revision}`).sort()].join(
+		' '
+	);
 
 /** Changes whenever the screen would, or what waits to be paid. Undefined for those who may not see it. */
 export async function gmStamp(db: AppDb, viewer: Viewer, id: string): Promise<string | undefined> {
@@ -78,7 +93,7 @@ export async function gmStamp(db: AppDb, viewer: Viewer, id: string): Promise<st
 		.from(members)
 		.innerJoin(characters, eq(characters.id, members.characterId))
 		.where(eq(members.campaignId, id));
-	return stampOf(campaign.today, rows);
+	return stampOf(campaign.today, await combatStamp(db, id), rows);
 }
 
 /** Everything on the screen, or undefined for those who may not see it. */
@@ -117,6 +132,8 @@ export async function gmScreen(
 		)
 		.where(eq(members.campaignId, id))
 		.orderBy(asc(characters.name), asc(characters.id));
+	// Before the fight and the sheets are read, for the same reason as below.
+	const fightStamp = await combatStamp(db, id);
 	const list: GmCharacter[] = [];
 	let dues = 0;
 	for (const m of joined) {
@@ -151,16 +168,15 @@ export async function gmScreen(
 		today: campaign.today,
 		waiting: joined.filter((m) => m.status === 'pending').length,
 		dues,
-		stamp: stampOf(campaign.today, joined),
-		characters: list
+		stamp: stampOf(campaign.today, fightStamp, joined),
+		characters: list,
+		combat: await combatView(db, id, list)
 	};
 }
 
 /** What of a sheet the GM screen shows. */
 function inPlay(sheet: Sheet) {
 	const d = sheet.derived;
-	const kind = sheet.magic?.kind;
-	const projects = !!kind && kind !== 'Technomancer' && kind !== 'Adept';
 	const perception = sheet.skills.find((s) => s.name === 'Perception');
 	return {
 		physical: {
@@ -174,7 +190,7 @@ function inPlay(sheet: Sheet) {
 		sustaining: sheet.sustainingPenalty,
 		armor: d.armor,
 		initiative: `${d.initiativeValue} + ${d.initiativeDice}d6`,
-		astral: projects ? `${d.astralInitiativeValue} + ${d.astralInitiativeDice}d6` : null,
+		astral: canProject(sheet) ? `${d.astralInitiativeValue} + ${d.astralInitiativeDice}d6` : null,
 		pools: [
 			{ name: 'Dodge', dice: d.dodge },
 			{ name: 'Damage resistance', dice: d.damageResistance },
@@ -182,6 +198,7 @@ function inPlay(sheet: Sheet) {
 			{ name: 'Composure', dice: d.composure },
 			{ name: 'Judge intentions', dice: d.judgeIntentions },
 			{ name: 'Memory', dice: d.memory }
-		]
+		],
+		fight: fightNumbers(sheet)
 	};
 }

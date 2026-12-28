@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import { refreshAll } from '$app/navigation';
 	import AwardForm from '#lib/components/campaigns/award-form.svelte';
+	import CombatTracker from '#lib/components/campaigns/combat-tracker.svelte';
 	import TapCounter from '#lib/components/campaigns/tap-counter.svelte';
 	import { longDate } from '#lib/campaign-dates.ts';
 	import { watchChanges } from '#lib/components/live.ts';
@@ -67,6 +68,8 @@
 			</a>
 		</p>
 	{/if}
+
+	<CombatTracker combat={s.combat} characters={s.characters} />
 
 	{#if s.characters.length}
 		<!-- Laid out for a computer. On a phone the table scrolls sideways. -->

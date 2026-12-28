@@ -234,6 +234,10 @@ export async function saveDamage(
 export const edgeOf = (sheet: Sheet) =>
 	sheet.attributes.find((a) => a.abbrev === 'EDG')?.totalValue ?? 0;
 
+/** Whether the character is one who can act on the astral plane. */
+export const canProject = ({ magic }: Sheet) =>
+	!!magic?.kind && magic.kind !== 'Technomancer' && magic.kind !== 'Adept';
+
 export interface ShareLink {
 	id: string;
 	token: string;
