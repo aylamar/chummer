@@ -85,18 +85,19 @@ release. Nothing is released until a maintainer publishes that draft. Then `rele
 the image under its version and as `latest`.
 
 The draft suggests a version. To release under another one, edit the draft's tag; saving it as a draft
-keeps that version while more is merged. Notes of your own go above the comment in the draft that says
-so; CI rewrites the list below it after each merge.
+keeps that version while more is merged. Everything above the **What's Changed** part is yours to write
+and stays; CI rewrites that part after each merge.
 
 The commit titles since the last release decide the version, and are the lines people read in the
 notes. A squashed pull request gets its title from the pull request, so write that for them.
 
-| Title                                       | Version       | Before 1.0.0  |
-| ------------------------------------------- | ------------- | ------------- |
-| `feat: ...`                                 | 1.4.2 → 1.5.0 | 0.4.2 → 0.5.0 |
-| `fix: ...`, `perf: ...` and any other type  | 1.4.2 → 1.4.3 | 0.4.2 → 0.4.3 |
-| `feat!: ...`, or `BREAKING CHANGE:` in body | 1.4.2 → 2.0.0 | 0.4.2 → 0.5.0 |
-| `ci:`, `docs:`, `test:`, `style:`, `chore:` | not listed    | not listed    |
+| Title                                       | Listed under     | Version       | Before 1.0.0  |
+| ------------------------------------------- | ---------------- | ------------- | ------------- |
+| `feat!: ...`, or `BREAKING CHANGE:` in body | Breaking changes | 1.4.2 → 2.0.0 | 0.4.2 → 0.5.0 |
+| `feat: ...`                                 | Features         | 1.4.2 → 1.5.0 | 0.4.2 → 0.5.0 |
+| `fix: ...`                                  | Bug fixes        | 1.4.2 → 1.4.3 | 0.4.2 → 0.4.3 |
+| `perf: ...` and any other type              | Improvements     | 1.4.2 → 1.4.3 | 0.4.2 → 0.4.3 |
+| `ci:`, `docs:`, `test:`, `style:`, `chore:` | not listed       |               |               |
 
 A change is breaking when a self-hoster has to do something by hand to upgrade, such as setting a new
 required variable. Self-hosters pull `docker-compose.yml` and `docker/` from `master` but run the last
