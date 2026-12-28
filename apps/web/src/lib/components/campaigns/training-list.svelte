@@ -107,6 +107,7 @@
 						>
 							<input type="hidden" name="trainingId" value={t.id} />
 							<input type="hidden" name="op" value="days" />
+							<span aria-hidden="true">Training time:</span>
 							<Input
 								type="number"
 								name="days"
@@ -115,10 +116,16 @@
 								required
 								class="h-8 w-24"
 								value={t.days ?? ''}
-								aria-label="Days to train {t.name}"
+								aria-label="Training time in days: {t.name}"
 							/>
-							<Button size="sm" variant="outline" type="submit" aria-label="Set days: {t.name}">
-								Set days
+							<span aria-hidden="true">days</span>
+							<Button
+								size="sm"
+								variant="outline"
+								type="submit"
+								aria-label="Save training time: {t.name}"
+							>
+								Save
 							</Button>
 						</form>
 					{/if}

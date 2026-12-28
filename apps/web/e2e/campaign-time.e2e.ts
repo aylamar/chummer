@@ -160,8 +160,8 @@ test('a month passes, and the player confirms pay and rent', async ({ browser },
 
 	await test.step('the GM sets the time and a busy day, and the training ends short of karma', async () => {
 		await gm.goto(`${home}/time`);
-		await gm.getByRole('spinbutton', { name: /^Days to train Body/ }).fill('3');
-		await gm.getByRole('button', { name: /^Set days: Body/ }).click();
+		await gm.getByRole('spinbutton', { name: /^Training time in days: Body/ }).fill('3');
+		await gm.getByRole('button', { name: /^Save training time: Body/ }).click();
 		await expect(gm.getByTestId('training')).toContainText('0 of 3 days');
 		await gm.getByText('Days without training').click();
 		await gm.getByRole('button', { name: 'No training then' }).click();

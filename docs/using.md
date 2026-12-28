@@ -234,8 +234,8 @@ of these under **Day job pay** on the same page.
 **Training** in the campaign settings says whether training takes time, for one thing at a time or for
 several at once. The **Downtime** page shows what each character trains.
 
-- **Set days** changes how long a training takes. Spells, martial arts, initiation and so on have no
-  usual time, so they do not start until you set one.
+- **Training time** is how many days a training takes in all. Change it and choose **Save**. Spells,
+  martial arts, initiation and so on have no usual time, so they do not start until you set one.
 - **Days without training** stops everyone or one character on certain days, for example while they are
   on a job.
 - You can also pause, reorder and cancel training. To start one for a player, open the character's
