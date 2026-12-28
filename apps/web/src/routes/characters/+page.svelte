@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy, untrack } from 'svelte';
 	import { enhance } from '$app/forms';
-	import { goto } from '$app/navigation';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { Alert, Button, Card, Input } from '#lib/components/ui/index.ts';
 	import { keepPage } from '#lib/components/keep-page.ts';
@@ -53,6 +53,8 @@
 			void goto(url, { replace: true, reset: false });
 		}, 250);
 	}
+	// A search still waiting must not replace the page that someone has just opened.
+	beforeNavigate(() => clearTimeout(timer));
 	onDestroy(() => clearTimeout(timer));
 	const defaultRuleset = () => (data.rulesets.find((r) => r.isDefault) ?? data.rulesets[0])?.id;
 	const when = (d: Date) => d.toLocaleDateString(undefined, { dateStyle: 'medium' });
