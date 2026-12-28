@@ -85,6 +85,27 @@ describe('Editor', () => {
 		expect(editor).toMatchObject({ version: 2, error: '' });
 	});
 
+	it('takes over what was changed elsewhere, after its own edits', async () => {
+		answer([200, state(2)], [409, { message: 'Someone else changed it.' }]);
+		await Promise.all([editor.send([rename]), editor.adopt(state(2))]);
+		// Its own change, loaded once more, is nothing new.
+		expect(editor.notice).toEqual({ text: 'Changed the name.', undo: true });
+		await editor.send([rename]);
+		expect(editor.conflict).toBe(true);
+		await editor.adopt(state(3, { settings: { name: 'House' } }));
+		expect(editor).toMatchObject({
+			version: 3,
+			doc: { v: 3 },
+			settings: { name: 'House' },
+			conflict: false,
+			error: expect.stringContaining('was not saved') as string,
+			// Undo would take back what the other one did.
+			notice: { undo: false }
+		});
+		await editor.adopt(state(1));
+		expect(editor.version).toBe(3);
+	});
+
 	it('says when the server cannot be reached', async () => {
 		fetcher.mockRejectedValueOnce(new TypeError('offline'));
 		expect(await editor.send([rename])).toBe(false);

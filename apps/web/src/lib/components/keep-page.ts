@@ -5,6 +5,9 @@ import type { SubmitFunction } from '$app/forms';
 
 export const NOT_SAVED = 'Not saved. Check your connection and try again.';
 
+/** Forms being sent. Checks for changes made elsewhere wait for them (see live.ts). */
+export const saving = { count: 0 };
+
 export function keepPage(options: {
 	/** Before it is sent, with the form's data. */
 	start?: (data: FormData) => void;
@@ -17,12 +20,14 @@ export function keepPage(options: {
 }): SubmitFunction {
 	return ({ formData }) => {
 		options.start?.(formData);
+		saving.count++;
 		return async ({ result, update }) => {
 			try {
 				if (result.type === 'error') options.onerror();
 				// Without `navigate: false` an answer moves to the action's address, which has no `?tab=`.
 				else await update({ reset: options.reset ?? true, navigate: false });
 			} finally {
+				saving.count--;
 				options.end?.();
 			}
 		};

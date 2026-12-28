@@ -103,6 +103,39 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 		await expect(gm.getByText(`only allows the ruleset ${ruleset}`)).toBeVisible();
 	});
 
+	await test.step('both see what the other does without reloading', async () => {
+		await player.goto('/campaigns');
+		await player.getByTestId('playing').getByRole('link', { name: campaign }).click();
+		await player
+			.getByTestId('members')
+			.getByRole('link', { name: /Earthquake/ })
+			.click();
+		const onSheet = player.getByTestId('physical-filled');
+		await expect(onSheet).toHaveText(/^3 \//);
+		const sheet = player.url();
+		await gm.goto(sheet);
+		await gm.getByTestId('back-to-campaign').click();
+		await expect(gm.getByRole('heading', { name: 'GM screen' })).toBeVisible();
+		await accessible(gm);
+		const count = gm.getByTestId('physical-counter');
+		await expect(count).toContainText('3 /');
+		const more = gm.getByRole('button', { name: /^Add physical damage/ });
+		await more.click();
+		await more.click();
+		await expect(count).toContainText('5 /');
+		await expect(onSheet).toHaveText(/^5 \//, { timeout: 15_000 });
+		await player.getByRole('button', { name: 'Edge point 1', exact: true }).click();
+		const edge = gm.getByTestId('edge-counter');
+		const total = Number((await edge.textContent())!.split('/')[1]?.match(/\d+/)?.[0]);
+		await expect(edge).toContainText(`${total - 1} / ${total}`, { timeout: 15_000 });
+		// An open editor keeps up too, so the next purchase is not refused.
+		await player.goto(`${sheet}/build`);
+		const notice = player.getByText('Changed elsewhere. You now see the latest version.');
+		await expect(player.getByTestId('save-state')).toBeVisible();
+		await gm.getByRole('button', { name: /^Add stun damage/ }).click();
+		await expect(notice).toBeVisible({ timeout: 15_000 });
+	});
+
 	await test.step('the player sees who changed it, then leaves', async () => {
 		await player.goto('/campaigns');
 		await player.getByTestId('playing').getByRole('link', { name: campaign }).click();
@@ -110,7 +143,7 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 			.getByTestId('members')
 			.getByRole('link', { name: /Earthquake/ })
 			.click();
-		await expect(player.getByTestId('physical-filled')).toHaveText(/^3 \//);
+		await expect(player.getByTestId('physical-filled')).toHaveText(/^5 \//);
 		await player.getByRole('tab', { name: 'History' }).click();
 		await expect(player.getByTestId('history')).toContainText(`gm-${suffix}`);
 		const sheet = player.url();

@@ -144,7 +144,9 @@ export type DamageTrack = 'physical' | 'stun' | 'edge';
 
 /**
  * Set the boxes filled on a condition monitor. Whoever may edit the character may; the value is
- * clamped to 0..max. Returns the new condition, or undefined when the character is not found.
+ * clamped to 0..max. With `from`, the boxes that whoever tapped was looking at, only the difference
+ * is applied, so that changes by two people at once add up. Returns the new condition, or undefined
+ * when the character is not found.
  */
 export async function setDamage(
 	db: AppDb,
@@ -153,7 +155,8 @@ export async function setDamage(
 	track: DamageTrack,
 	value: number,
 	max: number,
-	quota?: number
+	quota?: number,
+	from?: number
 ): Promise<{ physical: number; stun: number; edge: number } | undefined> {
 	const saved = await db.transaction(async (tx) => {
 		// Taps can overlap: each waits here for the one before it.
@@ -165,7 +168,9 @@ export async function setDamage(
 		const row = await getCharacter(tx, viewer, id);
 		if (!row) return undefined;
 		const doc = parseCharacter(row.doc);
-		const filled = Math.max(0, Math.min(Math.trunc(value) || 0, Math.max(0, max)));
+		const clamp = (n: number) => Math.max(0, Math.min(Math.trunc(n) || 0, Math.max(0, max)));
+		const now = clamp(doc.condition[track]);
+		const filled = clamp(from === undefined ? value : now + clamp(value) - clamp(from));
 		if (doc.condition[track] === filled) return { row, doc };
 		doc.condition = { ...doc.condition, [track]: filled };
 		const version = row.version + 1;
@@ -188,6 +193,46 @@ export async function setDamage(
 	await trimHistory(db, saved.row.ownerId, quota);
 	return saved.doc.condition;
 }
+
+/**
+ * Save a tap on a damage or Edge tracker, posted as `track`, `value` and `from` (see setDamage).
+ * Returns undefined when the character is not found, and false for a form that makes no sense.
+ */
+export async function saveDamage(
+	db: AppDb,
+	storage: PackStorage,
+	viewer: Viewer,
+	id: string,
+	form: FormData,
+	quota?: number
+): Promise<boolean | undefined> {
+	const track = form.get('track');
+	if (track !== 'physical' && track !== 'stun' && track !== 'edge') return false;
+	const row = await getCharacter(db, viewer, id);
+	if (!row) return undefined;
+	const sheet = await sheetFor(db, storage, row);
+	const max =
+		track === 'physical'
+			? sheet.derived.physicalCM + sheet.derived.cmOverflow
+			: track === 'stun'
+				? sheet.derived.stunCM
+				: edgeOf(sheet);
+	const from = form.get('from');
+	const saved = await setDamage(
+		db,
+		viewer,
+		id,
+		track,
+		Number(form.get('value')),
+		max,
+		quota,
+		from === null ? undefined : Number(from)
+	);
+	return saved && true;
+}
+
+export const edgeOf = (sheet: Sheet) =>
+	sheet.attributes.find((a) => a.abbrev === 'EDG')?.totalValue ?? 0;
 
 export interface ShareLink {
 	id: string;

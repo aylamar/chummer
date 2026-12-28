@@ -4,7 +4,7 @@
 	import DrugsSection from './drugs-section.svelte';
 	import LifestylePoints from './lifestyle-points.svelte';
 	import EffectsSection from './effects-section.svelte';
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { onTabChange } from '../tab-memory.ts';
 	import { tabFrom } from '../edit-links.ts';
@@ -15,6 +15,7 @@
 	import HouseRulesSection from './house-rules-section.svelte';
 	import ContactsSection from './contacts-section.svelte';
 	import { Editor, type EditorState, type PickedRecord } from './editor.svelte.ts';
+	import { watchEditor } from './watch-editor.ts';
 	import EditorHeader from './editor-header.svelte';
 	import ChangeNotice from './change-notice.svelte';
 	import ItemListSection from './item-list-section.svelte';
@@ -45,6 +46,8 @@
 	let from = $state(openedFrom);
 	// svelte-ignore state_referenced_locally
 	const editor = new Editor(initial);
+	onMount(() => watchEditor(editor));
+	$effect(() => void editor.adopt(initial));
 	const doc = $derived(editor.doc);
 	const sheet = $derived(editor.sheet);
 	// The item or life module that added a quality.

@@ -1,0 +1,154 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The GM screen: what a GM needs of every character in a campaign during play, on one page.
+import { and, asc, eq } from 'drizzle-orm';
+import type { Sheet } from '@chummer/engine';
+import type { Viewer } from './characters.ts';
+import * as schema from './db/schema.ts';
+import type { PackStorage } from './rules/storage.ts';
+import { edgeOf, sheetFor } from './sheets.ts';
+import type { AppDb } from './users.ts';
+
+const { campaigns, campaignCharacters: members, characters } = schema;
+
+export interface GmCharacter {
+	id: string;
+	name: string;
+	metatype: string;
+	player: string | null;
+	portrait: boolean;
+	career: boolean;
+	/** Whether its ruleset still exists; without one most numbers are missing. */
+	hasRuleset: boolean;
+	/** Boxes filled, how many there are, and for physical damage the overflow after them. */
+	physical: { filled: number; boxes: number; overflow: number };
+	stun: { filled: number; boxes: number };
+	edge: { spent: number; total: number };
+	/** Dice lost to wounds and to sustaining, already taken off the pools. */
+	wounds: number;
+	sustaining: number;
+	armor: number;
+	/** Such as "9 + 1d6". */
+	initiative: string;
+	/** For those who can project. */
+	astral: string | null;
+	/** The same ones in the same order for everyone; null for what the ruleset lacks. */
+	pools: { name: string; dice: number | null }[];
+}
+
+export interface GmScreen {
+	id: string;
+	name: string;
+	/** Requests to join waiting for an answer. */
+	waiting: number;
+	stamp: string;
+	characters: GmCharacter[];
+}
+
+/** The campaign, if the viewer is its GM or an admin. */
+async function run(db: AppDb, viewer: Viewer, id: string) {
+	const [row] = await db
+		.select({ id: campaigns.id, name: campaigns.name, gmId: campaigns.gmId })
+		.from(campaigns)
+		.where(eq(campaigns.id, id));
+	return row && (viewer.role === 'admin' || row.gmId === viewer.id) ? row : undefined;
+}
+
+const stampOf = (rows: { id: string; version: number; status: string }[]) =>
+	[...rows.map((r) => `${r.id}:${r.version}:${r.status}`).sort(), rows.length].join(' ');
+
+/** Changes whenever the screen would. Undefined for those who may not see it. */
+export async function gmStamp(db: AppDb, viewer: Viewer, id: string): Promise<string | undefined> {
+	if (!(await run(db, viewer, id))) return undefined;
+	const rows = await db
+		.select({ id: characters.id, version: characters.version, status: members.status })
+		.from(members)
+		.innerJoin(characters, eq(characters.id, members.characterId))
+		.where(eq(members.campaignId, id));
+	return stampOf(rows);
+}
+
+/** Everything on the screen, or undefined for those who may not see it. */
+export async function gmScreen(
+	db: AppDb,
+	storage: PackStorage,
+	viewer: Viewer,
+	id: string
+): Promise<GmScreen | undefined> {
+	const campaign = await run(db, viewer, id);
+	if (!campaign) return undefined;
+	const joined = await db
+		.select({
+			id: characters.id,
+			version: characters.version,
+			status: members.status,
+			player: schema.user.username,
+			portraitId: schema.characterPortraits.id
+		})
+		.from(members)
+		.innerJoin(characters, eq(characters.id, members.characterId))
+		.leftJoin(schema.user, eq(schema.user.id, characters.ownerId))
+		.leftJoin(
+			schema.characterPortraits,
+			and(
+				eq(schema.characterPortraits.characterId, characters.id),
+				eq(schema.characterPortraits.main, true)
+			)
+		)
+		.where(eq(members.campaignId, id))
+		.orderBy(asc(characters.name), asc(characters.id));
+	const list: GmCharacter[] = [];
+	for (const m of joined) {
+		if (m.status !== 'member') continue;
+		const [row] = await db.select().from(characters).where(eq(characters.id, m.id));
+		if (!row) continue;
+		// If it was saved since, the older stamp makes the page look again.
+		const sheet = await sheetFor(db, storage, row);
+		list.push({
+			id: row.id,
+			name: row.name,
+			metatype: row.metatype,
+			player: m.player,
+			portrait: !!m.portraitId,
+			career: row.career,
+			hasRuleset: !!row.rulesetId,
+			...inPlay(sheet)
+		});
+	}
+	return {
+		id: campaign.id,
+		name: campaign.name,
+		waiting: joined.filter((m) => m.status === 'pending').length,
+		stamp: stampOf(joined),
+		characters: list
+	};
+}
+
+/** What of a sheet the GM screen shows. */
+function inPlay(sheet: Sheet) {
+	const d = sheet.derived;
+	const kind = sheet.magic?.kind;
+	const projects = !!kind && kind !== 'Technomancer' && kind !== 'Adept';
+	const perception = sheet.skills.find((s) => s.name === 'Perception');
+	return {
+		physical: {
+			filled: sheet.condition.physical,
+			boxes: d.physicalCM,
+			overflow: d.cmOverflow
+		},
+		stun: { filled: sheet.condition.stun, boxes: d.stunCM },
+		edge: { spent: sheet.condition.edge, total: edgeOf(sheet) },
+		wounds: d.woundModifier,
+		sustaining: sheet.sustainingPenalty,
+		armor: d.armor,
+		initiative: `${d.initiativeValue} + ${d.initiativeDice}d6`,
+		astral: projects ? `${d.astralInitiativeValue} + ${d.astralInitiativeDice}d6` : null,
+		pools: [
+			{ name: 'Dodge', dice: d.dodge },
+			{ name: 'Damage resistance', dice: d.damageResistance },
+			{ name: 'Perception', dice: perception ? Math.max(0, perception.pool) : null },
+			{ name: 'Composure', dice: d.composure },
+			{ name: 'Judge intentions', dice: d.judgeIntentions },
+			{ name: 'Memory', dice: d.memory }
+		]
+	};
+}

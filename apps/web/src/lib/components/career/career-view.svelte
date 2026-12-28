@@ -7,6 +7,7 @@
 	import { onTabChange } from '../tab-memory.ts';
 	import { Alert, Button, TabList } from '#lib/components/ui/index.ts';
 	import { Editor, type EditorState, type PickedRecord } from '../build/editor.svelte.ts';
+	import { watchEditor } from '../build/watch-editor.ts';
 	import BuyPanel from './buy-panel.svelte';
 	import RecordPicker from '../build/record-picker.svelte';
 	import FociSection from '../build/foci-section.svelte';
@@ -38,6 +39,8 @@
 	let from = $state(openedFrom);
 	// svelte-ignore state_referenced_locally
 	const editor = new Editor(initial);
+	onMount(() => watchEditor(editor));
+	$effect(() => void editor.adopt(initial));
 	const doc = $derived(editor.doc);
 	const sheet = $derived(editor.sheet);
 	const career = $derived(editor.career);

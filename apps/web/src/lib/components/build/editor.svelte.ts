@@ -114,20 +114,43 @@ export class Editor {
 
 	constructor(initial: EditorState) {
 		this.id = initial.id;
-		this.version = initial.version;
-		this.doc = initial.doc;
-		this.sheet = initial.sheet;
-		this.build = initial.build;
-		this.career = initial.career;
-		this.startingNuyen = initial.startingNuyen;
-		this.spiritOptions = initial.spiritOptions;
-		this.wareGrades = initial.wareGrades ?? { cyberware: [], bioware: [] };
-		this.skillGroupOptions = initial.skillGroupOptions ?? [];
-		if (initial.drugOptions) this.drugOptions = initial.drugOptions;
-		this.settings = initial.settings ?? null;
-		this.gameplayOptions = initial.gameplayOptions ?? [];
-		this.priorityOptions = initial.priorityOptions ?? null;
-		this.linkableCharacters = initial.linkableCharacters ?? [];
+		this.take(initial);
+	}
+
+	/** Show everything as the server has it. */
+	private take(state: EditorState) {
+		this.version = state.version;
+		this.doc = state.doc;
+		this.sheet = state.sheet;
+		this.build = state.build;
+		this.career = state.career;
+		this.startingNuyen = state.startingNuyen;
+		this.spiritOptions = state.spiritOptions;
+		this.wareGrades = state.wareGrades ?? { cyberware: [], bioware: [] };
+		this.skillGroupOptions = state.skillGroupOptions ?? [];
+		if (state.drugOptions) this.drugOptions = state.drugOptions;
+		this.settings = state.settings ?? null;
+		this.gameplayOptions = state.gameplayOptions ?? [];
+		this.priorityOptions = state.priorityOptions ?? null;
+		this.linkableCharacters = state.linkableCharacters ?? [];
+	}
+
+	/** Take over what was saved elsewhere, such as by the GM, once the edits under way are done. */
+	adopt(state: EditorState): Promise<void> {
+		const run = () => {
+			if (state.version <= this.version) return;
+			this.take(state);
+			if (this.conflict) {
+				this.conflict = false;
+				this.error =
+					'Someone else changed this character first, so your change was not saved. You now see the latest version.';
+			}
+			// Undo takes back the latest change, which is now someone else's.
+			this.notice = { text: 'Changed elsewhere. You now see the latest version.', undo: false };
+		};
+		const next = this.queue.then(run);
+		this.queue = next;
+		return next;
 	}
 
 	/** Send commands; resolves true when saved. Calls are queued so versions stay in order. */
