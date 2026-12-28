@@ -1,6 +1,6 @@
 <!-- The character builder: sections as tabs, the points bar, and the finish step. -->
 <script lang="ts">
-	import { spellName } from '@chummer/engine';
+	import { spellName, sumDice } from '@chummer/engine';
 	import DrugsSection from './drugs-section.svelte';
 	import LifestylePoints from './lifestyle-points.svelte';
 	import EffectsSection from './effects-section.svelte';
@@ -8,6 +8,7 @@
 	import { goto } from '$app/navigation';
 	import { onTabChange } from '../tab-memory.ts';
 	import { tabFrom } from '../edit-links.ts';
+	import { d6 } from '#lib/rules/d6.ts';
 	import { Alert, Button, Input, TabList } from '#lib/components/ui/index.ts';
 	import AttributesSection from './attributes-section.svelte';
 	import BasicsSection from './basics-section.svelte';
@@ -143,10 +144,7 @@
 				roll <= nuyenRoll.dice * 6)
 	);
 	function rollDice() {
-		if (!nuyenRoll) return;
-		let total = 0;
-		for (let i = 0; i < nuyenRoll.dice; i++) total += 1 + Math.floor(Math.random() * 6);
-		roll = total;
+		if (nuyenRoll) roll = sumDice(nuyenRoll.dice, d6).total;
 	}
 	async function finish() {
 		const options = {
