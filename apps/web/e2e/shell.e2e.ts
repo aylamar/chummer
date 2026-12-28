@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { expect, test } from '@playwright/test';
-import { ADMIN, login } from './helpers.ts';
+import { expect, test, type Page } from '@playwright/test';
+import { ADMIN, confirm, login } from './helpers.ts';
 
 test('home page renders with navigation for the viewport', async ({ page, isMobile }) => {
 	await page.goto('/');
@@ -62,19 +62,46 @@ test('the theme follows the system and the toggle overrides it', async ({ page }
 	await expect(html).not.toHaveClass(/dark/);
 });
 
-test('a button tapped while the page is still loading works once it has loaded', async ({
-	page
-}) => {
-	await login(page, ADMIN.username, ADMIN.password);
+/** Opens a page whose scripts wait until the returned function is called. */
+async function openSlowly(page: Page, url: string) {
 	let load = () => {};
 	const loaded = new Promise<void>((resolve) => (load = resolve));
 	await page.route(/\.js$/, async (route) => {
 		await loaded;
 		await route.continue();
 	});
-	await page.goto('/admin/users', { waitUntil: 'commit' });
+	await page.goto(url, { waitUntil: 'commit' });
+	return load;
+}
+
+test('a button tapped while the page is still loading works once it has loaded', async ({
+	page
+}) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	const load = await openSlowly(page, '/admin/users');
 	await page.getByRole('button', { name: 'New user' }).click();
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 	load();
 	await expect(page.getByRole('dialog', { name: 'New user' })).toBeVisible();
+});
+
+test('a delete button tapped while the page is still loading asks before it deletes', async ({
+	page
+}, info) => {
+	const username = `slow-${info.project.name}${info.retry}${info.repeatEachIndex}`;
+	await login(page, ADMIN.username, ADMIN.password);
+	await page.request.post('/admin/users?/create', {
+		headers: { origin: new URL(page.url()).origin },
+		form: { username, password: 'slow-password', role: 'user' }
+	});
+	const load = await openSlowly(page, '/admin/users');
+	const row = page.getByRole('listitem').filter({ hasText: username });
+	let sent = false;
+	page.on('request', (r) => (sent ||= r.method() === 'POST'));
+	await row.getByRole('button', { name: 'Delete' }).click();
+	load();
+	await expect(page.getByRole('alertdialog')).toContainText(`Delete ${username}?`);
+	expect(sent).toBe(false);
+	await confirm(page, 'Delete user');
+	await expect(row).toHaveCount(0);
 });

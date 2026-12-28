@@ -18,14 +18,14 @@ describe('confirmFirst', () => {
 	});
 
 	it('sends the form only on yes', async () => {
-		confirmFirst(question)(click());
+		confirmFirst(question).onclick(click());
 		expect(preventDefault).toHaveBeenCalled();
 		expect(asked.question).toEqual(question);
 		await answer(false);
 		expect(asked.question).toBeUndefined();
 		expect(requestSubmit).not.toHaveBeenCalled();
 
-		confirmFirst(question)(click());
+		confirmFirst(question).onclick(click());
 		await answer(true);
 		expect(asked.question).toBeUndefined();
 		expect(requestSubmit).toHaveBeenCalledExactlyOnceWith(button);
@@ -37,7 +37,7 @@ describe('confirmFirst', () => {
 	it('waits until the history has settled', async () => {
 		let go = () => {};
 		settled.mockReturnValueOnce(new Promise<void>((done) => (go = done)));
-		confirmFirst(question)(click());
+		confirmFirst(question).onclick(click());
 		const done = answer(true);
 		await vi.waitFor(() => expect(settled).toHaveBeenCalled());
 		expect(requestSubmit).not.toHaveBeenCalled();
@@ -47,15 +47,20 @@ describe('confirmFirst', () => {
 	});
 
 	it('does nothing when the button has left the page', async () => {
-		confirmFirst(question)(click());
+		confirmFirst(question).onclick(click());
 		button.form = null;
 		await answer(true);
 		expect(requestSubmit).not.toHaveBeenCalled();
 	});
 
 	it('lets the click through without a question', () => {
-		confirmFirst(undefined)(click());
+		confirmFirst(undefined).onclick(click());
 		expect(preventDefault).not.toHaveBeenCalled();
 		expect(asked.question).toBeUndefined();
+	});
+
+	it('marks the button only when it asks', () => {
+		expect(confirmFirst(question)['data-asks']).toBe('');
+		expect(confirmFirst(undefined)['data-asks']).toBeUndefined();
 	});
 });

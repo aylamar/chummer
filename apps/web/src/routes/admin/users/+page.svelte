@@ -101,7 +101,7 @@
 									size="sm"
 									variant="outline"
 									type="submit"
-									onclick={confirmFirst({
+									{...confirmFirst({
 										title: `Turn off two-factor login for ${u.username}?`,
 										text: 'Their password alone is enough to sign in, until they set it up again.',
 										action: 'Turn off'
@@ -123,7 +123,7 @@
 								size="sm"
 								variant="destructive"
 								type="submit"
-								onclick={confirmFirst({
+								{...confirmFirst({
 									title: `Delete ${u.username}?`,
 									text: 'Everything they own is deleted too. This cannot be undone.',
 									action: 'Delete user'

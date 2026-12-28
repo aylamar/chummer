@@ -89,7 +89,7 @@
 						<button
 							class={link}
 							aria-label="{c.shown ? 'Hide' : 'Show'} {c.name} {c.shown ? 'from' : 'to'} players"
-							onclick={confirmFirst(
+							{...confirmFirst(
 								c.shown
 									? undefined
 									: {

@@ -226,7 +226,7 @@
 														variant="outline"
 														type="submit"
 														aria-label="Clear for {x.name}"
-														onclick={confirmFirst({
+														{...confirmFirst({
 															title: `Clear what waits for ${x.name}?`,
 															text: 'Nothing is paid or charged, and the lifestyles count as paid.',
 															action: 'Clear'

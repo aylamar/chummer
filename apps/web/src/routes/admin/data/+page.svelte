@@ -126,7 +126,7 @@
 							variant="ghost"
 							type="submit"
 							aria-label="Delete the data pack {p.name}"
-							onclick={confirmFirst({
+							{...confirmFirst({
 								title: `Delete the data pack ${p.name}?`,
 								text: 'You can upload it again. A pack that a ruleset uses is not deleted.',
 								action: 'Delete data pack'
@@ -212,7 +212,7 @@
 								variant="ghost"
 								type="submit"
 								aria-label="Delete the ruleset {r.name}"
-								onclick={confirmFirst({
+								{...confirmFirst({
 									title: `Delete the ruleset ${r.name}?`,
 									text: 'Characters that use it lose most of their numbers until they are moved to another ruleset. This cannot be undone.',
 									action: 'Delete ruleset'
