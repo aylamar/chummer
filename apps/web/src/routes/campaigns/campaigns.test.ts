@@ -427,6 +427,28 @@ describe('a locked ruleset', () => {
 		expect(await change(core, 2)).toMatchObject({ redirect: `/characters/${grit}` });
 	});
 
+	it('explains a ruleset that cannot be loaded, before joining', async () => {
+		const [{ basePackId }] = await listRulesets(db);
+		const broken = await createRuleset(db, { name: 'Broken', basePackId });
+		await db
+			.update(schema.rulesets)
+			.set({ customPackIds: ['gone'] })
+			.where(eq(schema.rulesets.id, broken.id));
+		const id = await start({ rulesetId: broken.id });
+		const invite = await tokenOf(id);
+		expect(
+			await call(join.load, {
+				...alice,
+				params: { id },
+				url: `/?invite=${invite}&character=${grit}`
+			})
+		).toMatchObject({ preview: null, problem: expect.stringContaining('Broken') as unknown });
+		expect(
+			await enter(id, alice, { characterId: grit, invite, rulesetId: broken.id })
+		).toMatchObject({ status: 400 });
+		expect((await view(id, gm)).campaign.characters).toEqual([]);
+	});
+
 	it('opens up again when the ruleset is deleted', async () => {
 		const [{ basePackId }] = await listRulesets(db);
 		const temp = await createRuleset(db, { name: 'Temp', basePackId });
