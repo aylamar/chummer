@@ -1,8 +1,9 @@
 # Self-hosting: cp .env.example .env, edit it, then docker compose up -d
 services:
   app:
+    # Downloaded if it is there, built from this folder if not. See docs/self-hosting.md.
+    image: ${CHUMMER_IMAGE:-ghcr.io/aylamar/chummer:latest}
     build: .
-    image: chummer-web:latest
     restart: unless-stopped
     env_file: .env
     environment:
