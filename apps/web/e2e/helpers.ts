@@ -36,3 +36,17 @@ export async function importFiles(page: Page, files: string | string[]) {
 	await page.getByLabel('.chum5 or .chum5lz files').setInputFiles(files);
 	await submit.click();
 }
+
+/** iOS zooms the page into a field whose text is smaller than 16px. */
+export async function expectNoZoom(page: Page) {
+	const small = await page
+		.locator(
+			'select, textarea, input:not([type=checkbox], [type=radio], [type=range], [type=file])'
+		)
+		.evaluateAll((fields) =>
+			fields
+				.filter((f) => f.checkVisibility() && parseFloat(getComputedStyle(f).fontSize) < 16)
+				.map((f) => f.outerHTML.slice(0, 200))
+		);
+	expect(small).toEqual([]);
+}

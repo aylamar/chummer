@@ -3,7 +3,7 @@
 	import { enhance } from '$app/forms';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Alert, Button, Card, Input } from '#lib/components/ui/index.ts';
+	import { Alert, Button, Card, Input, Select } from '#lib/components/ui/index.ts';
 	import { keepPage } from '#lib/components/keep-page.ts';
 	import { buildMethodLabel } from '#lib/build-methods.ts';
 	import type { PageProps } from './$types';
@@ -151,15 +151,11 @@
 					<div class="flex flex-col gap-3 sm:flex-row sm:items-end">
 						<label class="flex-1 space-y-1.5 text-sm font-medium">
 							<span>Ruleset</span>
-							<select
-								name="rulesetId"
-								class="block h-10 w-full rounded-md border bg-background px-3 text-sm"
-								value={defaultRuleset()}
-							>
+							<Select name="rulesetId" class="w-full" value={defaultRuleset()}>
 								{#each data.rulesets as r (r.id)}
 									<option value={r.id}>{r.name}</option>
 								{/each}
-							</select>
+							</Select>
 						</label>
 						<Button type="submit" disabled={importing}>
 							{importing ? 'Importing…' : 'Import files'}

@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
 	import { HOUSE_RULES, houseRuleValue, type Command, type HouseRule } from '@chummer/engine';
-	import { Button } from '#lib/components/ui/index.ts';
+	import { Button, Input, Select, type FieldEvent } from '#lib/components/ui/index.ts';
 	import type { Editor } from './editor.svelte.ts';
 
 	let { editor }: { editor: Editor } = $props();
@@ -40,15 +40,16 @@
 	{#if !editor.doc.created && options.length}
 		<div class="flex items-center justify-between gap-2">
 			<label for="gameplay-option" class="text-sm">Gameplay option</label>
-			<select
+			<Select
 				id="gameplay-option"
-				class="h-10 max-w-56 rounded-md border bg-background px-2 text-sm"
+				class="max-w-56"
 				value={options.find((o) => o.id === editor.doc.settings || o.name === editor.settings.name)
 					?.id ?? ''}
-				onchange={(e) => save({ type: 'setGameplayOption', settings: e.currentTarget.value })}
+				onchange={(e: FieldEvent<HTMLSelectElement>) =>
+					save({ type: 'setGameplayOption', settings: e.currentTarget.value })}
 			>
 				{#each options as o (o.id)}<option value={o.id}>{o.name}</option>{/each}
-			</select>
+			</Select>
 		</div>
 	{:else}
 		<p class="text-sm text-muted-foreground">Gameplay option: {editor.settings.name}</p>
@@ -92,19 +93,20 @@
 											save({ type: 'setHouseRule', key: rule.key, value: e.currentTarget.checked })}
 									/>
 								{:else if rule.kind === 'number'}
-									<input
+									<Input
 										id={id(rule.key)}
 										type="number"
-										class="h-9 w-24 rounded-md border bg-background px-2 text-right"
-										value={v ?? ''}
-										onchange={(e) => setNumber(rule, e.currentTarget.value)}
+										class="h-9 w-24 text-right"
+										value={v as number}
+										onchange={(e: FieldEvent<HTMLInputElement>) =>
+											setNumber(rule, e.currentTarget.value)}
 									/>
 								{:else}
-									<input
+									<Input
 										id={id(rule.key)}
-										class="h-9 w-48 rounded-md border bg-background px-2"
-										value={v ?? ''}
-										onchange={(e) =>
+										class="h-9 w-48"
+										value={v as string}
+										onchange={(e: FieldEvent<HTMLInputElement>) =>
 											save({ type: 'setHouseRule', key: rule.key, value: e.currentTarget.value })}
 									/>
 								{/if}

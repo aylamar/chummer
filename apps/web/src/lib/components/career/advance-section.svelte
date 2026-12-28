@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Spending karma: attributes, skill groups, skills, martial arts and qualities, with search. -->
 <script lang="ts">
-	import { Button, DisclosureRow, FilterBar, Input } from '#lib/components/ui/index.ts';
+	import { Button, DisclosureRow, FilterBar, Input, Select } from '#lib/components/ui/index.ts';
 	import type { Editor, PickedRecord } from '../build/editor.svelte.ts';
 	import PowersProgramsSection from '../build/powers-programs-section.svelte';
 	import PromptSheet from '../build/prompt-sheet.svelte';
@@ -289,10 +289,10 @@
 						newGroup = '';
 					}}
 				>
-					<select
+					<Select
 						bind:value={newGroup}
 						aria-label="New skill group"
-						class="h-9 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm md:max-w-sm"
+						class="h-9 min-w-0 flex-1 md:max-w-sm"
 					>
 						<option value="">Choose a group to learn</option>
 						{#each newGroups as g (g.name)}
@@ -300,7 +300,7 @@
 								{g.name} ({costs.skillGroups[g.name]} karma)
 							</option>
 						{/each}
-					</select>
+					</Select>
 					<Button
 						size="sm"
 						class="h-9"

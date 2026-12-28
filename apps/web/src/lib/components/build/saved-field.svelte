@@ -5,7 +5,7 @@
 	the field shows, so that answer does not wipe the typing.
 -->
 <script lang="ts">
-	import { Input } from '#lib/components/ui/index.ts';
+	import { Input, Textarea } from '#lib/components/ui/index.ts';
 
 	let {
 		value,
@@ -29,12 +29,7 @@
 </script>
 
 {#if multiline}
-	<textarea
-		{id}
-		class="field-sizing-content min-h-20 w-full rounded-md border bg-background px-3 py-2 text-base md:text-sm"
-		value={saved}
-		{maxlength}
-		onchange={save}></textarea>
+	<Textarea {id} class="field-sizing-content min-h-20" value={saved} {maxlength} onchange={save} />
 {:else}
 	<Input {id} value={saved} {maxlength} onchange={save} />
 {/if}

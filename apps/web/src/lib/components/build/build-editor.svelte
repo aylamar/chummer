@@ -9,7 +9,7 @@
 	import { onTabChange } from '../tab-memory.ts';
 	import { tabFrom } from '../edit-links.ts';
 	import { d6 } from '#lib/rules/d6.ts';
-	import { Alert, Button, Input, TabList } from '#lib/components/ui/index.ts';
+	import { Alert, Button, Input, TabList, Select } from '#lib/components/ui/index.ts';
 	import AttributesSection from './attributes-section.svelte';
 	import BasicsSection from './basics-section.svelte';
 	import IdentitySection from './identity-section.svelte';
@@ -406,9 +406,9 @@
 					/>
 					<div class="flex items-center justify-end gap-2 text-sm">
 						<label for="grade">Grade for new ware</label>
-						<select id="grade" bind:value={grade} class="h-9 rounded-md border bg-background px-2">
+						<Select id="grade" bind:value={grade} class="h-9">
 							{#each GRADES as g (g)}<option value={g}>{g}</option>{/each}
-						</select>
+						</Select>
 					</div>
 					<ItemListSection
 						{editor}
@@ -547,14 +547,11 @@
 							{#if nuyenOptions.length > 1}
 								<label class="flex items-center justify-between gap-2 text-sm">
 									<span>Lifestyle</span>
-									<select
-										bind:value={lifestyleId}
-										class="h-10 rounded-md border bg-background px-2"
-									>
+									<Select bind:value={lifestyleId}>
 										{#each nuyenOptions as o (o.lifestyleId)}
 											<option value={o.lifestyleId}>{o.name}</option>
 										{/each}
-									</select>
+									</Select>
 								</label>
 							{:else if !nuyenRoll.lifestyleId}
 								<p class="text-sm text-muted-foreground">

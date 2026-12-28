@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
 	import XIcon from '@lucide/svelte/icons/x';
-	import { Button } from '#lib/components/ui/index.ts';
+	import { Button, Input, Select } from '#lib/components/ui/index.ts';
 	import {
 		conditionsFor,
 		newModifier,
@@ -26,7 +26,6 @@
 		conditions: Conditions;
 	} = $props();
 
-	const box = 'h-10 w-full rounded-md border bg-background px-2 text-sm';
 	const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
 	const columns = $derived(
 		attack
@@ -41,9 +40,9 @@
 			{#each conditionsFor(attack.type) as c (c.key)}
 				<label class="space-y-1">
 					<span class="block text-xs text-muted-foreground">{c.label}</span>
-					<select class={box} bind:value={conditions[c.key]}>
+					<Select class="w-full" bind:value={conditions[c.key]}>
 						{#each c.levels as level, i (level)}<option value={i}>{level}</option>{/each}
-					</select>
+					</Select>
 				</label>
 			{/each}
 		</div>
@@ -79,35 +78,21 @@
 			{#each modifiers as m (m.id)}
 				{@const name = m.name || 'the new one'}
 				<div class="grid gap-1.5 {columns}" data-testid="modifier">
-					<input
-						class={box}
+					<Input
 						aria-label="Bonus or deduction"
-						maxlength="60"
+						maxlength={60}
 						placeholder="What for"
 						bind:value={m.name}
 					/>
-					<input
-						class={box}
-						type="number"
-						placeholder="0"
-						aria-label="Dice for {name}"
-						bind:value={m.dice}
-					/>
+					<Input type="number" placeholder="0" aria-label="Dice for {name}" bind:value={m.dice} />
 					{#if attack}
-						<input
-							class={box}
+						<Input
 							type="number"
 							placeholder="0"
 							aria-label="Damage for {name}"
 							bind:value={m.damage}
 						/>
-						<input
-							class={box}
-							type="number"
-							placeholder="0"
-							aria-label="AP for {name}"
-							bind:value={m.ap}
-						/>
+						<Input type="number" placeholder="0" aria-label="AP for {name}" bind:value={m.ap} />
 					{/if}
 					<button
 						type="button"

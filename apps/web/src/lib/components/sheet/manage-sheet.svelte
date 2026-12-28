@@ -3,7 +3,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
-	import { Alert, Button, Card, Sheet } from '#lib/components/ui/index.ts';
+	import { Alert, Button, Card, Sheet, Input } from '#lib/components/ui/index.ts';
 	import { keepPage, NOT_SAVED } from '../keep-page.ts';
 	import type { PageProps } from '../../../routes/characters/[id]/$types';
 
@@ -58,12 +58,12 @@
 			<form method="POST" action="?/tags" use:enhance={keepFields} class="space-y-1">
 				<label for="tags" class="text-sm font-medium">Tags</label>
 				<div class="flex gap-2">
-					<input
+					<Input
 						id="tags"
 						name="tags"
 						value={c.tags.join(', ')}
 						placeholder="Campaign, team, role…"
-						class="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"
+						class="min-w-0 flex-1"
 					/>
 					<Button type="submit" variant="outline">Save tags</Button>
 				</div>

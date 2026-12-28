@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { Command } from '@chummer/engine';
-	import { Button, FilterBar, Input } from '#lib/components/ui/index.ts';
+	import { Button, FilterBar, Input, Select } from '#lib/components/ui/index.ts';
 	import { matches } from '../search.ts';
 	import type { Editor, PickedRecord } from './editor.svelte.ts';
 	import RecordPicker from './record-picker.svelte';
@@ -130,16 +130,12 @@
 					newGroup = '';
 				}}
 			>
-				<select
-					bind:value={newGroup}
-					aria-label="Skill group to add"
-					class="h-10 min-w-40 flex-1 rounded-md border bg-background px-2 text-sm"
-				>
+				<Select bind:value={newGroup} aria-label="Skill group to add" class="min-w-40 flex-1">
 					<option value="">Choose a group</option>
 					{#each groupOptions as g (g.name)}
 						<option value={g.name}>{g.name}: {g.skills.join(', ')}</option>
 					{/each}
-				</select>
+				</Select>
 				<Button type="submit" variant="outline" disabled={!newGroup}>Add group</Button>
 			</form>
 		{/if}
@@ -256,15 +252,11 @@
 				aria-label="Knowledge skill name"
 				class="min-w-40 flex-1"
 			/>
-			<select
-				bind:value={knowKind}
-				aria-label="Knowledge skill type"
-				class="h-10 rounded-md border bg-background px-2"
-			>
+			<Select bind:value={knowKind} aria-label="Knowledge skill type">
 				{#each ['Street', 'Academic', 'Professional', 'Interest', 'Language'] as k (k)}
 					<option value={k}>{k}</option>
 				{/each}
-			</select>
+			</Select>
 			<Button type="submit" variant="outline">Add</Button>
 		</form>
 		<ul class="lg:grid lg:grid-cols-2 lg:gap-x-8">

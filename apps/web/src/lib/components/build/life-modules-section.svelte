@@ -1,6 +1,6 @@
 <!-- Life module build: pick modules stage by stage. Each module is kept as a LifeModule quality. -->
 <script lang="ts">
-	import { Button, Sheet } from '#lib/components/ui/index.ts';
+	import { Button, Sheet, Select } from '#lib/components/ui/index.ts';
 	import type { Editor, PickedRecord } from './editor.svelte.ts';
 	import RecordPicker from './record-picker.svelte';
 
@@ -98,9 +98,9 @@
 			{#each asking.prompts ?? [] as p, i (i)}
 				<label class="flex items-center justify-between gap-2 text-sm">
 					<span>{p.label} {i + 1}</span>
-					<select bind:value={answers[i]} class="h-10 rounded-md border bg-background px-2">
+					<Select bind:value={answers[i]}>
 						{#each p.options as o (o)}<option value={o}>{o}</option>{/each}
-					</select>
+					</Select>
 				</label>
 			{/each}
 			<Button type="submit" class="w-full">Add {asking.name}</Button>

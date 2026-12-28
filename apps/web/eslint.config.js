@@ -39,5 +39,18 @@ export default defineConfig(
 	{
 		// We deploy at the site root, so plain hrefs are fine.
 		rules: { 'svelte/no-navigation-without-resolve': 'off' }
+	},
+	{
+		files: ['**/*.svelte'],
+		ignores: ['src/lib/components/ui/**'],
+		rules: {
+			'svelte/no-restricted-html-elements': [
+				'error',
+				{
+					elements: ['select', 'textarea'],
+					message: 'Use Select or Textarea from #lib/components/ui/index.ts.'
+				}
+			]
+		}
 	}
 );

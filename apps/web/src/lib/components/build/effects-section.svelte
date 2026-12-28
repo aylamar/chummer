@@ -7,7 +7,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { CUSTOM_IMPROVEMENT_TYPES, LIMITS, spellName } from '@chummer/engine';
-	import { Button, Input } from '#lib/components/ui/index.ts';
+	import { Button, Input, Select } from '#lib/components/ui/index.ts';
 	import { findImprovements, improvementName, targetHint } from '#lib/rules/improvement-names.ts';
 	import type { Editor } from './editor.svelte.ts';
 	import Stepper from './stepper.svelte';
@@ -60,14 +60,14 @@
 					send({ type: 'sustain', kind: it.kind, objectId: it.id, force: sustainForce });
 				}}
 			>
-				<select
+				<Select
 					aria-label="Spell or form to sustain"
-					class="h-9 min-w-40 flex-1 rounded-md border bg-background px-2"
+					class="h-9 min-w-40 flex-1"
 					bind:value={sustainPick}
 				>
 					<option value="">Choose…</option>
 					{#each sustainable as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
-				</select>
+				</Select>
 				<Stepper
 					label="Force to sustain"
 					value={sustainForce}
@@ -152,13 +152,9 @@
 				aria-label="Limit modifier name"
 				class="min-w-32 flex-1"
 			/>
-			<select
-				aria-label="Limit"
-				class="h-9 rounded-md border bg-background px-2"
-				bind:value={limitKind}
-			>
+			<Select aria-label="Limit" class="h-9" bind:value={limitKind}>
 				{#each LIMITS as l (l)}<option value={l}>{l}</option>{/each}
-			</select>
+			</Select>
 			<Stepper
 				label="Limit bonus"
 				value={limitBonus}

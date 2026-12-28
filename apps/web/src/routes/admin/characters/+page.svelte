@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Card, Input } from '#lib/components/ui/index.ts';
+	import { Button, Card, Input, Select } from '#lib/components/ui/index.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -28,15 +28,10 @@
 			aria-label="Search characters"
 			class="min-w-40 flex-1"
 		/>
-		<select
-			name="owner"
-			aria-label="Owner"
-			class="h-10 rounded-md border bg-background px-2 text-sm"
-			value={data.ownerId}
-		>
+		<Select name="owner" aria-label="Owner" value={data.ownerId}>
 			<option value="">Every owner</option>
 			{#each data.owners as o (o.id)}<option value={o.id}>{o.username}</option>{/each}
-		</select>
+		</Select>
 		<Button type="submit" variant="secondary">Filter</Button>
 	</form>
 

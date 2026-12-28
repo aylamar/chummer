@@ -10,7 +10,7 @@
 		type MatrixAttribute,
 		type MatrixDevice
 	} from '@chummer/engine';
-	import { Button, DisclosureRow } from '#lib/components/ui/index.ts';
+	import { Button, DisclosureRow, Select, type FieldEvent } from '#lib/components/ui/index.ts';
 	import Stepper from '../build/stepper.svelte';
 	import type { Editor } from '../build/editor.svelte.ts';
 
@@ -90,25 +90,25 @@
 					{#if d.canSwap}
 						<div class="flex flex-wrap items-center gap-2 text-sm">
 							<span class="text-muted-foreground">Swap</span>
-							<select
+							<Select
 								aria-label="First attribute to swap on {d.name}"
-								class="h-9 rounded-md border bg-background px-2"
+								class="h-9"
 								bind:value={() => swapA[d.id] ?? 'attack', (v) => (swapA[d.id] = v)}
 							>
 								{#each MATRIX_ATTRIBUTES as a (a)}<option value={a}>
 										{MATRIX_ATTRIBUTE_NAMES[a]}
 									</option>{/each}
-							</select>
+							</Select>
 							<span class="text-muted-foreground">with</span>
-							<select
+							<Select
 								aria-label="Second attribute to swap on {d.name}"
-								class="h-9 rounded-md border bg-background px-2"
+								class="h-9"
 								bind:value={() => swapB[d.id] ?? 'sleaze', (v) => (swapB[d.id] = v)}
 							>
 								{#each MATRIX_ATTRIBUTES as a (a)}<option value={a}>
 										{MATRIX_ATTRIBUTE_NAMES[a]}
 									</option>{/each}
-							</select>
+							</Select>
 							<Button
 								size="sm"
 								variant="outline"
@@ -130,10 +130,10 @@
 					{#if sheet.overclocker}
 						<label class="flex items-center gap-2 text-sm">
 							<span class="text-muted-foreground">Overclocked</span>
-							<select
-								class="h-9 rounded-md border bg-background px-2"
+							<Select
+								class="h-9"
 								value={d.overclocked ?? ''}
-								onchange={(e) =>
+								onchange={(e: FieldEvent<HTMLSelectElement>) =>
 									send({
 										type: 'setOverclocked',
 										id: d.id,
@@ -146,7 +146,7 @@
 								{#each MATRIX_ATTRIBUTES as a (a)}<option value={a}>
 										{MATRIX_ATTRIBUTE_NAMES[a]}
 									</option>{/each}
-							</select>
+							</Select>
 						</label>
 					{/if}
 					<div class="flex flex-wrap items-center gap-3 text-sm">

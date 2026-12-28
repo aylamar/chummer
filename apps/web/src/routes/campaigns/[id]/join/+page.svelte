@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import RulesetChanges from '#lib/components/sheet/ruleset-changes.svelte';
-	import { Alert, Button, Card } from '#lib/components/ui/index.ts';
+	import { Alert, Button, Card, Select } from '#lib/components/ui/index.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -38,15 +38,11 @@
 				{#if data.invite}<input type="hidden" name="invite" value={data.invite} />{/if}
 				<label class="block min-w-0 flex-1 basis-56 space-y-1.5 text-sm font-medium">
 					<span>Character</span>
-					<select
-						name="character"
-						class="block h-10 w-full rounded-md border bg-background px-3 text-sm"
-						value={x?.id ?? data.characters[0].id}
-					>
+					<Select name="character" class="w-full" value={x?.id ?? data.characters[0].id}>
 						{#each data.characters as o (o.id)}
 							<option value={o.id}>{o.name} ({o.metatype})</option>
 						{/each}
-					</select>
+					</Select>
 				</label>
 				<Button type="submit" variant={x ? 'outline' : 'default'}>Continue</Button>
 			</form>

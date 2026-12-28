@@ -9,7 +9,7 @@
 
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { Alert, Input, Sheet } from '#lib/components/ui/index.ts';
+	import { Alert, Input, Sheet, Select } from '#lib/components/ui/index.ts';
 	import type { PickedRecord } from './editor.svelte.ts';
 
 	let {
@@ -143,16 +143,12 @@
 		<div class="sticky -top-4 z-10 -mx-4 -mt-4 space-y-3 border-b bg-background p-4">
 			<Input bind:value={q} placeholder="Search" aria-label="Search {title}" autofocus />
 			{#if category === undefined && (categories.length > 1 || only)}
-				<select
-					bind:value={only}
-					aria-label="Category"
-					class="h-10 w-full rounded-md border bg-background px-2 text-sm"
-				>
+				<Select bind:value={only} aria-label="Category" class="w-full">
 					<option value="">All categories</option>
 					{#each only && !categories.includes(only) ? [only, ...categories] : categories as c (c)}
 						<option value={c}>{c}</option>
 					{/each}
-				</select>
+				</Select>
 			{/if}
 			{#if several}
 				<label class="flex items-center gap-2 text-sm">

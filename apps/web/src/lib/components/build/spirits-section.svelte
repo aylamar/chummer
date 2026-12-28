@@ -1,7 +1,7 @@
 <!-- Bound spirits (magicians) or registered sprites (technomancers): type, Force, services owed. -->
 <script lang="ts">
 	import LinkedCharacter from './linked-character.svelte';
-	import { Button } from '#lib/components/ui/index.ts';
+	import { Button, Select } from '#lib/components/ui/index.ts';
 	import type { Editor } from './editor.svelte.ts';
 	import Stepper from './stepper.svelte';
 
@@ -84,10 +84,10 @@
 		<div class="flex items-end gap-2">
 			<label class="flex-1 space-y-1 text-sm">
 				<span>{sprite ? 'Sprite' : 'Spirit'} type</span>
-				<select bind:value={pick} class="h-10 w-full rounded-md border bg-background px-2">
+				<Select bind:value={pick} class="w-full">
 					<option value="">Choose a {sprite ? 'sprite' : 'spirit'}</option>
 					{#each options.names as name (name)}<option value={name}>{name}</option>{/each}
-				</select>
+				</Select>
 			</label>
 			<Button
 				type="button"

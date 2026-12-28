@@ -4,7 +4,7 @@
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import type { CampaignNote } from '#lib/server/campaign-calendar.ts';
-	import { Alert, Button, Field, Input, Label } from '#lib/components/ui/index.ts';
+	import { Alert, Button, Field, Input, Label, Textarea } from '#lib/components/ui/index.ts';
 	import { NOT_SAVED } from '../keep-page.ts';
 
 	let {
@@ -60,13 +60,7 @@
 	</div>
 	<div class="space-y-1.5">
 		<Label for="note-body">Note</Label>
-		<textarea
-			id="note-body"
-			name="body"
-			rows="10"
-			maxlength="5000"
-			class="w-full rounded-md border bg-background px-3 py-2 text-sm"
-			bind:value={v.body}></textarea>
+		<Textarea id="note-body" name="body" rows={10} maxlength={5000} bind:value={v.body} />
 	</div>
 	<label class="flex items-start gap-3 rounded-md border p-3 text-sm">
 		<input type="checkbox" name="shared" class="mt-0.5" bind:checked={v.shared} />

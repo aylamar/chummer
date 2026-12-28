@@ -15,7 +15,7 @@
 	import TrainingList from '#lib/components/campaigns/training-list.svelte';
 	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
 	import { watchChanges } from '#lib/components/live.ts';
-	import { Alert, Button, Card, Field, Input, Label } from '#lib/components/ui/index.ts';
+	import { Alert, Button, Card, Field, Input, Label, Select } from '#lib/components/ui/index.ts';
 	import { anyDue, canSettle, FAME, JOBS, type LifestyleDue } from '#lib/rules/dues.ts';
 	import type { TimeRow } from '#lib/server/campaign-time.ts';
 	import type { PageProps } from './$types';
@@ -267,16 +267,12 @@
 				>
 					<div class="space-y-1.5">
 						<Label for="busy-who">Who</Label>
-						<select
-							id="busy-who"
-							name="characterId"
-							class="block h-10 rounded-md border bg-background px-3 text-sm"
-						>
+						<Select id="busy-who" name="characterId">
 							<option value="">Everyone</option>
 							{#each t.characters.filter((x) => x.waiting) as x (x.id)}
 								<option value={x.id}>{x.name}</option>
 							{/each}
-						</select>
+						</Select>
 					</div>
 					<Field
 						label="First day"
