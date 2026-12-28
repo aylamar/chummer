@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// In-game dates of a campaign, as YYYY-MM-DD. They are plain calendar days without a time zone, so
+// everything here works in UTC.
+
+/** Where a campaign starts unless its GM picks another day. */
+export const DEFAULT_START = '2077-05-01';
+
+const DAY_MS = 86_400_000;
+const at = (date: string) => new Date(`${date}T00:00:00Z`);
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+
+/** Whether this is a real day, in the years 1000 to 9000. */
+export function isDate(text: string): boolean {
+	if (!/^[1-8]\d{3}-\d\d-\d\d$/.test(text)) return false;
+	const d = at(text);
+	return !Number.isNaN(d.getTime()) && iso(d) === text;
+}
+
+/** Whether this is a month as YYYY-MM. */
+export const isMonth = (text: string) => isDate(`${text}-01`);
+
+export const addDays = (date: string, days: number) =>
+	iso(new Date(at(date).getTime() + days * DAY_MS));
+
+/** The same day some months later, or the last day of a shorter month. */
+export function addMonths(date: string, months: number): string {
+	const d = at(date);
+	const day = d.getUTCDate();
+	d.setUTCDate(1);
+	d.setUTCMonth(d.getUTCMonth() + months);
+	const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+	d.setUTCDate(Math.min(day, last));
+	return iso(d);
+}
+
+export const UNITS = ['day', 'week', 'month'] as const;
+export type Unit = (typeof UNITS)[number];
+
+/** One day, week or month later. */
+export const later = (date: string, unit: Unit) =>
+	unit === 'month' ? addMonths(date, 1) : addDays(date, unit === 'week' ? 7 : 1);
+
+export const monthOf = (date: string) => date.slice(0, 7);
+
+/** The weeks of a month from Sunday to Saturday, with the days around it that fill them. */
+export function monthWeeks(month: string): string[][] {
+	const first = `${month}-01`;
+	let day = addDays(first, -at(first).getUTCDay());
+	const weeks: string[][] = [];
+	do {
+		const start = day;
+		weeks.push(Array.from({ length: 7 }, (_, i) => addDays(start, i)));
+		day = addDays(day, 7);
+	} while (monthOf(day) === month);
+	return weeks;
+}
+
+const format = (date: string, options: Intl.DateTimeFormatOptions) =>
+	at(date).toLocaleDateString('en-US', { timeZone: 'UTC', ...options });
+
+/** Such as "Saturday, May 1, 2077". */
+export const longDate = (date: string) => format(date, { dateStyle: 'full' });
+/** Such as "May 1, 2077". */
+export const mediumDate = (date: string) => format(date, { dateStyle: 'long' });
+/** Such as "May 2077". */
+export const monthName = (month: string) =>
+	format(`${month}-01`, { month: 'long', year: 'numeric' });
+export const dayOfMonth = (date: string) => Number(date.slice(8));
+
+/** The ISO 8601 year and week, which the calendar on a sheet counts in. */
+export function sheetWeek(date: string): { year: number; week: number } {
+	// A week belongs to the year of its Thursday.
+	const thursday = addDays(date, 3 - ((at(date).getUTCDay() + 6) % 7));
+	const year = Number(thursday.slice(0, 4));
+	const days = (at(thursday).getTime() - Date.UTC(year, 0, 1)) / DAY_MS;
+	return { year, week: Math.floor(days / 7) + 1 };
+}

@@ -4,15 +4,25 @@
 	Calendar tab of Chummer's career screen (CalendarWeek and SelectCalendarStart).
 -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { calendarWeeks } from '@chummer/engine';
+	import { longDate, sheetWeek } from '#lib/campaign-dates.ts';
 	import { Button, DisclosureRow, Input } from '#lib/components/ui/index.ts';
 	import type { Editor } from '../build/editor.svelte.ts';
 
-	let { editor }: { editor: Editor } = $props();
+	let {
+		editor,
+		campaignDate = null
+	}: {
+		editor: Editor;
+		/** The day it is in the character's campaign, as YYYY-MM-DD. */
+		campaignDate?: string | null;
+	} = $props();
 	const weeks = $derived(calendarWeeks(editor.doc));
 	const send = (cmd: Parameters<Editor['send']>[0][number]) => editor.send([cmd]);
-	let year = $state(2080);
-	let week = $state(1);
+	const now = untrack(() => campaignDate && sheetWeek(campaignDate));
+	let year = $state(now ? now.year : 2080);
+	let week = $state(now ? now.week : 1);
 	let moving = $state(false);
 	// The current week starts open; earlier ones show the first line of their notes.
 	let opened = $state<Record<string, boolean>>({});
@@ -32,6 +42,15 @@
 			</div>
 		{/if}
 	</div>
+	{#if campaignDate}
+		<p class="text-sm" data-testid="campaign-date">
+			<span class="text-muted-foreground">In your campaign it is</span>
+			{longDate(campaignDate)}
+			<span class="text-muted-foreground">
+				({sheetWeek(campaignDate).year}, week {sheetWeek(campaignDate).week}).
+			</span>
+		</p>
+	{/if}
 	{#if !weeks.length || moving}
 		<form
 			class="flex flex-wrap items-end gap-2 text-sm"

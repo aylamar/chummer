@@ -11,6 +11,7 @@
 {#key data.state.id}
 	<CareerView
 		initial={data.state}
+		campaignDate={data.campaignDate}
 		startTab={page.url.searchParams.get('tab')}
 		openedFrom={page.url.searchParams.get('from')}
 	/>

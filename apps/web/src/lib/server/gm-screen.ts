@@ -2,13 +2,14 @@
 // The GM screen: what a GM needs of every character in a campaign during play, on one page.
 import { and, asc, eq } from 'drizzle-orm';
 import type { Sheet } from '@chummer/engine';
+import { campaignFor } from './campaign-access.ts';
 import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import type { PackStorage } from './rules/storage.ts';
 import { edgeOf, sheetFor } from './sheets.ts';
 import type { AppDb } from './users.ts';
 
-const { campaigns, campaignCharacters: members, characters } = schema;
+const { campaignCharacters: members, characters } = schema;
 
 export interface GmCharacter {
 	id: string;
@@ -38,6 +39,8 @@ export interface GmCharacter {
 export interface GmScreen {
 	id: string;
 	name: string;
+	/** The day it is in the campaign. */
+	today: string;
 	/** Requests to join waiting for an answer. */
 	waiting: number;
 	stamp: string;
@@ -46,25 +49,23 @@ export interface GmScreen {
 
 /** The campaign, if the viewer is its GM or an admin. */
 async function run(db: AppDb, viewer: Viewer, id: string) {
-	const [row] = await db
-		.select({ id: campaigns.id, name: campaigns.name, gmId: campaigns.gmId })
-		.from(campaigns)
-		.where(eq(campaigns.id, id));
-	return row && (viewer.role === 'admin' || row.gmId === viewer.id) ? row : undefined;
+	const c = await campaignFor(db, viewer, id);
+	return c?.manages ? c : undefined;
 }
 
-const stampOf = (rows: { id: string; version: number; status: string }[]) =>
-	[...rows.map((r) => `${r.id}:${r.version}:${r.status}`).sort(), rows.length].join(' ');
+const stampOf = (today: string, rows: { id: string; version: number; status: string }[]) =>
+	[today, ...rows.map((r) => `${r.id}:${r.version}:${r.status}`).sort()].join(' ');
 
 /** Changes whenever the screen would. Undefined for those who may not see it. */
 export async function gmStamp(db: AppDb, viewer: Viewer, id: string): Promise<string | undefined> {
-	if (!(await run(db, viewer, id))) return undefined;
+	const campaign = await run(db, viewer, id);
+	if (!campaign) return undefined;
 	const rows = await db
 		.select({ id: characters.id, version: characters.version, status: members.status })
 		.from(members)
 		.innerJoin(characters, eq(characters.id, members.characterId))
 		.where(eq(members.campaignId, id));
-	return stampOf(rows);
+	return stampOf(campaign.today, rows);
 }
 
 /** Everything on the screen, or undefined for those who may not see it. */
@@ -117,8 +118,9 @@ export async function gmScreen(
 	return {
 		id: campaign.id,
 		name: campaign.name,
+		today: campaign.today,
 		waiting: joined.filter((m) => m.status === 'pending').length,
-		stamp: stampOf(joined),
+		stamp: stampOf(campaign.today, joined),
 		characters: list
 	};
 }

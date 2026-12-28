@@ -13,7 +13,8 @@ export const campaignInput = (form: FormData): CampaignInput => ({
 	name: text(form, 'name'),
 	description: text(form, 'description'),
 	visibility: text(form, 'visibility'),
-	rulesetId: text(form, 'rulesetId')
+	rulesetId: text(form, 'rulesetId'),
+	startDate: text(form, 'startDate')
 });
 
 /** The refusal as a form failure; a 404 becomes the error page. Anything else is thrown on. */

@@ -3,6 +3,7 @@
 import {
 	boolean,
 	customType,
+	date,
 	index,
 	integer,
 	jsonb,
@@ -252,6 +253,9 @@ export const campaigns = pgTable(
 		rulesetId: text('ruleset_id').references(() => rulesets.id, { onDelete: 'set null' }),
 		/** Whoever has the link may join without asking. */
 		inviteToken: text('invite_token').notNull().unique(),
+		/** In-game days: when it starts, and which one it is now. */
+		startDate: date('start_date', { mode: 'string' }).notNull().default('2077-05-01'),
+		today: date('today', { mode: 'string' }).notNull().default('2077-05-01'),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => [index('campaigns_gm_idx').on(t.gmId)]
@@ -274,6 +278,26 @@ export const campaignCharacters = pgTable(
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => [index('campaign_characters_campaign_idx').on(t.campaignId)]
+);
+
+/** The GM's notes, on an in-game day or about the campaign in general. */
+export const campaignNotes = pgTable(
+	'campaign_notes',
+	{
+		id: text('id').primaryKey(),
+		campaignId: text('campaign_id')
+			.notNull()
+			.references(() => campaigns.id, { onDelete: 'cascade' }),
+		/** Null for a note that is not about a day. */
+		date: date('date', { mode: 'string' }),
+		title: text('title').notNull(),
+		body: text('body').notNull().default(''),
+		/** Whether players see it. Otherwise it is between the GM and admins. */
+		shared: boolean('shared').notNull().default(false),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [index('campaign_notes_campaign_idx').on(t.campaignId, t.date)]
 );
 
 export * from './auth.schema';

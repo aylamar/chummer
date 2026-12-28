@@ -142,6 +142,57 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 		await expect(notice).toBeVisible({ timeout: 15_000 });
 	});
 
+	await test.step('the GM keeps a calendar, and the player sees what is shared', async () => {
+		const phone = info.project.name === 'phone';
+		await gm.goto('/campaigns');
+		await gm.getByRole('link', { name: campaign }).click();
+		await gm.getByRole('link', { name: 'Calendar and notes' }).click();
+		await expect(gm.getByRole('heading', { name: 'Calendar and notes' })).toBeVisible();
+		await expect(gm.getByTestId('campaign-date')).toHaveText('Saturday, May 1, 2077');
+		await player.goto(gm.url());
+		await expect(player.getByTestId('campaign-date')).toHaveText('Saturday, May 1, 2077');
+		await expect(player.getByRole('button', { name: /^Next|Add/ })).toHaveCount(0);
+		await gm.getByRole('button', { name: 'Next week' }).click();
+		await expect(gm.getByTestId('campaign-date')).toHaveText('Saturday, May 8, 2077');
+
+		const write = async (title: string, share: boolean) => {
+			const dialog = gm.getByRole('dialog');
+			await dialog.getByLabel('Title').fill(title);
+			await dialog.getByLabel('Note', { exact: true }).fill(`${title}, 10 pm`);
+			if (share) await dialog.getByRole('checkbox').check();
+			await accessible(gm);
+			await dialog.getByRole('button', { name: 'Add note' }).click();
+			await expect(dialog).toHaveCount(0);
+		};
+		if (phone) {
+			await gm.getByRole('button', { name: 'Add a note' }).click();
+			await gm.getByRole('dialog').getByLabel('Date').fill('2077-05-20');
+		} else {
+			await gm.getByRole('button', { name: 'Add a note on May 20, 2077' }).click();
+			await expect(gm.getByRole('dialog').getByLabel('Date')).toHaveValue('2077-05-20');
+		}
+		await write('Meet the fixer', true);
+		await gm.getByRole('button', { name: 'Add one' }).click();
+		await write('Who the traitor is', false);
+		const month = (page: Page) => page.getByTestId(phone ? 'month-list' : 'month');
+		await expect(month(gm)).toContainText('Meet the fixer');
+		await expect(gm.getByTestId('undated')).toContainText('Who the traitor is');
+		await accessible(gm);
+
+		// The player's open calendar follows by itself.
+		await expect(player.getByTestId('campaign-date')).toHaveText('Saturday, May 8, 2077', {
+			timeout: 15_000
+		});
+		await expect(month(player)).toContainText('Meet the fixer', { timeout: 15_000 });
+		await expect(player.getByText('Who the traitor is')).toHaveCount(0);
+		await month(player).getByRole('button', { name: 'Meet the fixer' }).click();
+		await expect(player.getByTestId('note')).toHaveText('Meet the fixer, 10 pm');
+		await accessible(player);
+		await player.keyboard.press('Escape');
+		await player.getByRole('link', { name: 'Next month' }).click();
+		await expect(player.getByRole('heading', { name: 'June 2077' })).toBeVisible();
+	});
+
 	await test.step('the player sees who changed it, then leaves', async () => {
 		await player.goto('/campaigns');
 		await player.getByTestId('playing').getByRole('link', { name: campaign }).click();

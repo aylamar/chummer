@@ -20,7 +20,8 @@ test('change the ruleset of a character and keep its edits', async ({ page }, in
 	await editor.getByRole('button', { name: 'Save and compile' }).click();
 	await expect(page.getByText(`Saved and compiled "${name}"`)).toBeVisible({ timeout: 60_000 });
 
-	await page.goto('/characters');
+	// The panel that just closed goes back over its history entry, which can cancel this.
+	await expect(async () => void (await page.goto('/characters'))).toPass();
 	await importFiles(page, join(CHARACTERS_DIR, 'Gentle Earthquake.chum5'));
 	const results = page.getByTestId('import-results');
 	await expect(results).toContainText('from Gentle Earthquake.chum5', { timeout: 60_000 });

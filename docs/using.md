@@ -117,6 +117,7 @@ While a character is in a campaign:
 - The GM can see and change everything on it, including your private notes. The **History** tab shows
   who made each change, and you can restore an earlier version.
 - An open sheet updates by itself a few seconds after the GM changes something.
+- **Calendar and notes** on the campaign's page shows the in-game date and what the GM shares.
 - The other players see its name, metatype and portrait, and nothing else.
 - Only you and admins can delete, duplicate, export, tag or share it.
 - If the campaign has a locked ruleset, the character cannot change to a different one.
@@ -151,6 +152,22 @@ and most used dice pools. It is laid out for a computer. On a phone the table sc
 - Tap a name to open the full sheet and change anything else.
 - The screen updates by itself as players change their sheets, and says when someone is waiting to
   join.
+
+#### The calendar and notes
+
+**Calendar and notes** on the campaign's page keeps the in-game date and your notes. It is laid out
+for a computer. On a phone the month is a list.
+
+- A campaign starts on May 1, 2077. Pick another **Start date** when you start it or in the settings.
+- **Next day**, **Next week** and **Next month** move the date on, and **Pick a date** sets it to any
+  day from the start date on.
+- **Add a note** writes a note on any day, past or future. On a computer, **+** in a day does the
+  same for that day. Notes without a date are listed under **About the campaign**, for example
+  people, places and house rules.
+- Notes are private, with a lock beside them, until you tick **Share with players**. A shared note
+  shows at once, also when its day is still to come.
+
+The date also shows in the career editor of each character, above the player's own calendar.
 
 ## Look up rules and write descriptions
 

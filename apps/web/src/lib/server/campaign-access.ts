@@ -2,6 +2,7 @@
 // What being in a campaign means for a character: who else may open it, and which ruleset it has to
 // use. Kept apart from campaigns.ts, which builds on the character functions that need these.
 import { and, eq, exists } from 'drizzle-orm';
+import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import type { AppDb } from './users.ts';
 
@@ -23,12 +24,47 @@ export const runBy = (db: AppDb, userId: string) =>
 			)
 	);
 
+/** A campaign and what the viewer is in it. The caller decides whether that is enough. */
+export async function campaignFor(db: AppDb, viewer: Viewer, id: string) {
+	const [row] = await db
+		.select({
+			id: campaigns.id,
+			name: campaigns.name,
+			gmId: campaigns.gmId,
+			startDate: campaigns.startDate,
+			today: campaigns.today
+		})
+		.from(campaigns)
+		.where(eq(campaigns.id, id));
+	if (!row) return undefined;
+	const [own] = await db
+		.select({ id: members.characterId })
+		.from(members)
+		.innerJoin(schema.characters, eq(schema.characters.id, members.characterId))
+		.where(
+			and(
+				eq(members.campaignId, id),
+				eq(members.status, 'member'),
+				eq(schema.characters.ownerId, viewer.id)
+			)
+		)
+		.limit(1);
+	return {
+		...row,
+		/** Whether the viewer is its GM or an admin. */
+		manages: viewer.role === 'admin' || row.gmId === viewer.id,
+		/** Whether one of the viewer's characters is in it. */
+		plays: !!own
+	};
+}
+
 /** The campaign a character is in. */
 export async function campaignOf(db: AppDb, characterId: string) {
 	const [row] = await db
 		.select({
 			id: campaigns.id,
 			name: campaigns.name,
+			today: campaigns.today,
 			rulesetId: campaigns.rulesetId,
 			ruleset: schema.rulesets.name
 		})
