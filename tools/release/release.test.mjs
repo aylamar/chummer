@@ -75,6 +75,21 @@ test('the draft follows what is merged, but keeps a version someone chose', () =
 	assert.equal(nextDraft('0.1.0', fix, { ...first, tag_name: 'v0.0.9' }).tag_name, 'v0.1.1');
 });
 
+test('the draft keeps what someone wrote above the changes', () => {
+	const own = 'Hello!\n\n## Install\n\nRead the guide.';
+	const first = nextDraft(null, [], undefined);
+	assert.match(first.body, /The first numbered release/);
+	const edited = { ...first, body: `${own}\r\n\r\n${first.body}` };
+	const updated = nextDraft(null, [], edited);
+	assert.ok(updated.body.startsWith(`${own}\n\n<!--`));
+	assert.doesNotMatch(updated.body, /The first numbered release/);
+	assert.equal(nextDraft(null, [], updated).body, updated.body);
+
+	const later = nextDraft('0.1.0', commits('fix: a'), { ...updated, tag_name: 'v0.1.1' });
+	assert.ok(later.body.startsWith(own));
+	assert.match(later.body, /- A\n/);
+});
+
 test('the image tags of a release never move back', () => {
 	const tags = ['v0.9.0', 'v1.3.9', 'v1.4.1', 'v1.4.2', 'v2.0.0'];
 	assert.deepEqual(imageTags('v2.0.0', false, tags), ['2.0.0', '2.0', '2', 'latest']);

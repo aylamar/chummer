@@ -85,8 +85,8 @@ release. Nothing is released until a maintainer publishes that draft. Then `rele
 the image under its version and as `latest`.
 
 The draft suggests a version. To release under another one, edit the draft's tag; saving it as a draft
-keeps that version while more is merged. Edits to the notes last only until the next merge, so make
-them just before publishing.
+keeps that version while more is merged. Notes of your own go above the comment in the draft that says
+so; CI rewrites the list below it after each merge.
 
 The commit titles since the last release decide the version, and are the lines people read in the
 notes. A squashed pull request gets its title from the pull request, so write that for them.
