@@ -242,12 +242,39 @@ docker compose up -d
 
 `docker image prune` then frees the space of the old version.
 
-Every change to the app that passes its tests is published as `latest` and under a tag with its date
-and commit, such as `20260101-1a2b3c4`. The
-[package page](https://github.com/aylamar/chummer/pkgs/container/chummer) lists them. To stay on one
-version, set it in `.env`, for example `CHUMMER_IMAGE=ghcr.io/aylamar/chummer:20260101-1a2b3c4`. An
-older version does not undo changes that a newer one made to the database, so to go back, also
-[restore](#restore) the backup you took before the upgrade.
+The [releases page](https://github.com/aylamar/chummer/releases) says what is new in each version, and
+which ones need something from you to upgrade.
+
+### `latest`, `edge` or one version
+
+`CHUMMER_IMAGE` in `.env` decides which image `docker compose pull` gets:
+
+| `CHUMMER_IMAGE`                  | What you get                                 | Who it is for                                        |
+| -------------------------------- | -------------------------------------------- | ---------------------------------------------------- |
+| `ghcr.io/aylamar/chummer:latest` | The newest release. This is the default.     | Most servers, and any that your group relies on      |
+| `ghcr.io/aylamar/chummer:edge`   | Every change once its tests pass, unreleased | Trying changes early, best on a separate test server |
+| `ghcr.io/aylamar/chummer:1.4`    | The newest fixes for 1.4, no new features    | Servers that should change as little as possible     |
+| `ghcr.io/aylamar/chummer:1.4.2`  | Always that release                          | Choosing the moment of every upgrade yourself        |
+
+To switch, back up, set the line in `.env`, and pull:
+
+```sh
+docker compose run --rm backup once
+# in .env: CHUMMER_IMAGE=ghcr.io/aylamar/chummer:edge
+docker compose pull
+docker compose up -d
+```
+
+None of these update a running server by themselves: you get a newer image when you pull.
+
+**Going back to an older image**, such as from `edge` to `latest`, does not undo changes the newer one
+made to the database, and the older app may not work with them. Either wait for a release that
+includes them, or [restore](#restore) the backup from before you
+switched.
+
+In a version such as `1.4.2`, the last number goes up for fixes, the middle one for new features, and
+the first one when an upgrade needs a step from you. Before `1.0.0`, the middle number goes up for
+both.
 
 If you upgrade from a version without `BIND_ADDRESS`, port 3000 now answers on this machine only. See
 [Start the app](#1-start-the-app) to open it to your network or the internet.

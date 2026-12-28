@@ -13,7 +13,7 @@
 		"check": "turbo run check",
 		"lint": "turbo run lint",
 		"format": "prettier --write .",
-		"test": "turbo run test",
+		"test": "node --test tools/release/*.test.mjs && turbo run test",
 		"e2e": "pnpm --filter @chummer/web e2e",
 		"fixtures": "node tools/fetch-fixtures/fetch.mjs",
 		"db:up": "docker compose -f docker-compose.dev.yml up -d"

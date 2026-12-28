@@ -16,6 +16,7 @@ Chummer5a's XML rules data and imports `.chum5` characters. The project plan liv
 | `packages/chum5`       | `.chum5` / `.chum5lz` importer                                            |
 | `tools/fetch-fixtures` | Downloads Chummer data, custom packs, test characters and C# source       |
 | `tools/chummer-oracle` | Differential test against Chummer itself, run by CI (see its README)      |
+| `tools/release`        | Drafts the next release: its version and notes (run by CI)                |
 | `docs/`                | Guides for self-hosters and players                                       |
 | `docker/`              | Container entrypoint, backup script and Caddy config                      |
 | `.fixtures/` (ignored) | Output of `pnpm fixtures`; tests read real data from here                 |
@@ -75,6 +76,32 @@ Set `TURBO_TELEMETRY_DISABLED=1` in sandboxes without internet access to Vercel.
   `// SPDX-License-Identifier: GPL-3.0-or-later`.
 - **Env vars:** any new one goes in `.env.example`, `apps/web/src/env.ts` and the self-hosting doc.
 - **Docs:** when a button, page or step changes, update `docs/` in the same PR.
+
+## Releases
+
+After each app change on `master`, CI publishes the Docker image as `edge` and updates one draft on
+the [releases page](https://github.com/aylamar/chummer/releases) with the changes since the last
+release. Nothing is released until a maintainer publishes that draft. Then `release.yml` publishes
+the image under its version and as `latest`.
+
+The draft suggests a version. To release under another one, edit the draft's tag; saving it as a draft
+keeps that version while more is merged. Edits to the notes last only until the next merge, so make
+them just before publishing.
+
+The commit titles since the last release decide the version, and are the lines people read in the
+notes. A squashed pull request gets its title from the pull request, so write that for them.
+
+| Title                                       | Version       | Before 1.0.0  |
+| ------------------------------------------- | ------------- | ------------- |
+| `feat: ...`                                 | 1.4.2 → 1.5.0 | 0.4.2 → 0.5.0 |
+| `fix: ...`, `perf: ...` and any other type  | 1.4.2 → 1.4.3 | 0.4.2 → 0.4.3 |
+| `feat!: ...`, or `BREAKING CHANGE:` in body | 1.4.2 → 2.0.0 | 0.4.2 → 0.5.0 |
+| `ci:`, `docs:`, `test:`, `style:`, `chore:` | not listed    | not listed    |
+
+A change is breaking when a self-hoster has to do something by hand to upgrade, such as setting a new
+required variable. Self-hosters pull `docker-compose.yml` and `docker/` from `master` but run the last
+release, so changes there must work with that image too. The versions in `package.json` files are not
+used; the tags are the only record.
 
 ## Definition of done for a work package
 
