@@ -2,6 +2,7 @@
 // Karma and nuyen from the GM that a character lost by going back to an earlier version, and that
 // its player can take again.
 import { expenseDate, type CareerCommand, type Character } from '@chummer/engine';
+import { nuyen } from './numbers.ts';
 
 export interface WaitingAward {
 	id: string;
@@ -46,7 +47,4 @@ export const withAwards = (doc: Character, awards: readonly WaitingAward[]): Cha
 
 /** "5 karma and 8,000¥". */
 export const awardText = (a: Pick<WaitingAward, 'karma' | 'nuyen'>) =>
-	[
-		...(a.karma ? [`${a.karma} karma`] : []),
-		...(a.nuyen ? [`${a.nuyen.toLocaleString('en-US')}¥`] : [])
-	].join(' and ');
+	[...(a.karma ? [`${a.karma} karma`] : []), ...(a.nuyen ? [nuyen(a.nuyen)] : [])].join(' and ');

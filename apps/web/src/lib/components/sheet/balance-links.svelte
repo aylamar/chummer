@@ -1,12 +1,13 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Karma and nuyen left, under the character's name. They open their logs for who may edit. -->
 <script lang="ts">
+	import { formatNumber, nuyen } from '#lib/rules/numbers.ts';
 	import type { Sheet } from '@chummer/engine';
 
 	let { sheet, editBase = undefined }: { sheet: Sheet; editBase?: string } = $props();
 	const items = $derived([
-		{ log: 'karma', label: 'Karma', value: sheet.karma.toLocaleString('en-US') },
-		{ log: 'nuyen', label: 'Nuyen', value: `${sheet.nuyen.toLocaleString('en-US')}¥` }
+		{ log: 'karma', label: 'Karma', value: formatNumber(sheet.karma) },
+		{ log: 'nuyen', label: 'Nuyen', value: nuyen(sheet.nuyen) }
 	]);
 	/** The open tab is only in the address, so Done can return to it from there. */
 	function rememberTab(link: HTMLAnchorElement) {

@@ -8,6 +8,7 @@
 </script>
 
 <script lang="ts">
+	import { formatNumber } from '#lib/rules/numbers.ts';
 	import type { Snippet } from 'svelte';
 	import { Alert, Input, Sheet, Select } from '#lib/components/ui/index.ts';
 	import type { PickedRecord } from './editor.svelte.ts';
@@ -194,8 +195,7 @@
 		</ul>
 		{#if total > results.length}
 			<p class="border-t pt-3 text-sm text-muted-foreground">
-				Showing the first {results.length} of {total.toLocaleString('en-US')}. Search{categories.length >
-				1
+				Showing the first {results.length} of {formatNumber(total)}. Search{categories.length > 1
 					? ' or pick a category'
 					: ''} to see the rest.
 			</p>

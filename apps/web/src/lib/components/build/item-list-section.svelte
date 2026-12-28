@@ -1,5 +1,6 @@
 <!-- A list of items of one kind with an add picker, ratings and remove buttons. -->
 <script lang="ts">
+	import { nuyen } from '#lib/rules/numbers.ts';
 	import type { AnyCommand, Command, ListKind } from '@chummer/engine';
 	import { Button, Input } from '#lib/components/ui/index.ts';
 	import BuyPanel from '../career/buy-panel.svelte';
@@ -88,8 +89,7 @@
 		const rest = (p?: { available: number; used: number }) =>
 			p ? Number((p.available - p.used).toFixed(2)) : 0;
 		if (!pools) return undefined;
-		if (PRICED.has(kind) || kind === 'lifestyle')
-			return `${rest(pools.nuyen).toLocaleString('en-US')}¥ left`;
+		if (PRICED.has(kind) || kind === 'lifestyle') return `${nuyen(rest(pools.nuyen))} left`;
 		if (kind === 'power') return `${rest(pools.powerPoints)} power points left`;
 		// Free picks from the priority come first, then karma pays.
 		const free =

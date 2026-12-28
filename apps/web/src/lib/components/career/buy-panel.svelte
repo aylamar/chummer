@@ -5,6 +5,7 @@
 	purchase forms' Free, Black Market Discount and Markup options.
 -->
 <script lang="ts">
+	import { nuyen } from '#lib/rules/numbers.ts';
 	import type { AnyCommand, CareerCommand, ListKind } from '@chummer/engine';
 	import { Button, Input, Select } from '#lib/components/ui/index.ts';
 	import type { Editor, PickedRecord } from '../build/editor.svelte.ts';
@@ -108,7 +109,6 @@
 		return () => clearTimeout(timer);
 	});
 
-	const nuyen = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}¥`;
 	const pool = $derived(editor.build?.pools.nuyen);
 	const have = $derived(
 		editor.career?.balances.nuyen ?? (pool ? Number((pool.available - pool.used).toFixed(2)) : 0)

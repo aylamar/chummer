@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { nuyen } from '#lib/rules/numbers.ts';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import type {
 		AnyCommand,
@@ -97,7 +98,6 @@
 			.filter(Boolean)
 			.join(' · ');
 	const short = { day: 'day', week: 'wk', month: 'mo' } as const;
-	const nuyen = (n: number) => `${n.toLocaleString('en-US')}¥`;
 	// Range bands as Chummer shows them: each band starts one metre past the last.
 	const rangeText = (r: NonNullable<SheetWeapon['ranges']>) =>
 		[

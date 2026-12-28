@@ -7,6 +7,7 @@ import {
 	processFixedValues,
 	tryEvaluate
 } from '@chummer/expr';
+import { formatNumber } from './numbers.ts';
 
 const LABELS: Record<string, string> = {
 	'armor.xml': 'Armor',
@@ -112,7 +113,7 @@ export function costAt(expr: string, rating: number): string {
 	const fixed = processFixedValues(expr, rating);
 	if (/^Variable|^\*$/.test(fixed)) return fixed;
 	const n = tryEvaluate(fixed, { Rating: rating });
-	return n === undefined ? fixed : n.toLocaleString('en-US');
+	return n === undefined ? fixed : formatNumber(n);
 }
 
 export const availAt = (expr: string, rating: number): string =>

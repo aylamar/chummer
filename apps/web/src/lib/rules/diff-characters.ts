@@ -4,6 +4,7 @@
 // totals, so attributes and skills show the points gained or lost.
 import { balances, HOUSE_RULES, type Character } from '@chummer/engine';
 import { ATTRIBUTE_NAMES } from '#lib/components/attribute-names.ts';
+import { formatNumber, nuyen } from './numbers.ts';
 
 export interface ChangeGroup {
 	title: string;
@@ -90,12 +91,11 @@ const LONGEST_VALUE = 60;
 const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null;
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const number = (n: number) => n.toLocaleString('en-US');
-const signed = (n: number) => `${n > 0 ? '+' : '−'}${number(Math.abs(n))}`;
+const signed = (n: number) => `${n > 0 ? '+' : '−'}${formatNumber(Math.abs(n))}`;
 
 function show(v: Scalar | undefined): string {
 	if (typeof v === 'boolean') return v ? 'yes' : 'no';
-	if (typeof v === 'number') return number(v);
+	if (typeof v === 'number') return formatNumber(v);
 	return v?.trim() || 'none';
 }
 
@@ -235,7 +235,7 @@ function money(before: Character, after: Character): string[] {
 	if (!came.length && !went.length) return out;
 	const [a, b] = [balances(before), balances(after)];
 	if (a.karma !== b.karma) out.push(fromTo('Karma left', a.karma, b.karma));
-	if (a.nuyen !== b.nuyen) out.push(`Nuyen left: ${number(a.nuyen)}¥ → ${number(b.nuyen)}¥`);
+	if (a.nuyen !== b.nuyen) out.push(`Nuyen left: ${nuyen(a.nuyen)} → ${nuyen(b.nuyen)}`);
 	const line = (json: string) => {
 		const e = JSON.parse(json) as Character['expenses'][number];
 		const amount = `${signed(e.amount)}${e.type === 'Karma' ? ' karma' : '¥'}`;

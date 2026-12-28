@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { nuyen } from '#lib/rules/numbers.ts';
 	import type { Command } from '@chummer/engine';
 	import { Button, Select, type FieldEvent } from '#lib/components/ui/index.ts';
 	import type { Editor, PickedRecord } from './editor.svelte.ts';
@@ -120,7 +121,7 @@
 
 		<div class="flex items-center justify-between gap-2">
 			<span class="text-sm font-medium">
-				Karma for nuyen ({editor.build?.settings.karma.nuyenPerKarma ?? 2000}¥ each)
+				Karma for nuyen ({nuyen(editor.build?.settings.karma.nuyenPerKarma ?? 2000)} each)
 			</span>
 			<Stepper
 				label="Karma for nuyen"

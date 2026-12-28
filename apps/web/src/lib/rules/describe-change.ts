@@ -3,6 +3,7 @@
 // commands that were sent and the character before and after them.
 import type { AnyCommand, Character } from '@chummer/engine';
 import { ATTRIBUTE_NAMES } from '#lib/components/attribute-names.ts';
+import { formatNumber, nuyen } from './numbers.ts';
 
 export interface Moment {
 	doc: Character;
@@ -21,9 +22,7 @@ function byId(value: unknown, id: string): Record<string, unknown> | undefined {
 	return undefined;
 }
 
-/** "5 karma", "1,200¥". */
-const karma = (n: number) => `${n.toLocaleString('en-US')} karma`;
-const nuyen = (n: number) => `${n.toLocaleString('en-US')}¥`;
+const karma = (n: number) => `${formatNumber(n)} karma`;
 
 const IDENTITY: Partial<Record<string, string>> = {
 	playerName: 'player name',

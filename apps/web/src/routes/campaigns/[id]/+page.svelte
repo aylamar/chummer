@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- A campaign: its characters, and for the GM the requests, invite link and settings. -->
 <script lang="ts">
+	import Portrait from '#lib/components/portrait.svelte';
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
@@ -36,26 +37,8 @@
 
 <svelte:head><title>{c.name} · Chummer Web</title></svelte:head>
 
-{#snippet face(x: { id: string; name: string; portrait: boolean })}
-	{#if x.portrait}
-		<img
-			src="/campaigns/{c.id}/portraits/{x.id}"
-			alt=""
-			class="size-10 shrink-0 rounded-md border object-cover"
-			loading="lazy"
-		/>
-	{:else}
-		<span
-			class="grid size-10 shrink-0 place-items-center rounded-md border bg-muted font-semibold text-muted-foreground"
-			aria-hidden="true"
-		>
-			{[...x.name][0]?.toUpperCase() ?? '?'}
-		</span>
-	{/if}
-{/snippet}
-
 {#snippet who(x: CampaignCharacter)}
-	{@render face(x)}
+	<Portrait name={x.name} src={x.portrait && `/campaigns/${c.id}/portraits/${x.id}`} />
 	<span class="min-w-0 flex-1">
 		{#if (c.manages && !x.pending) || x.mine}
 			<a class="block truncate font-medium hover:underline" href="/characters/{x.id}">{x.name}</a>
@@ -207,7 +190,7 @@
 				<ul class="divide-y rounded-xl border bg-card">
 					{#each c.npcs as x (x.id)}
 						<li class="flex items-center gap-3 p-3">
-							{@render face(x)}
+							<Portrait name={x.name} src={x.portrait && `/campaigns/${c.id}/portraits/${x.id}`} />
 							<span class="min-w-0 flex-1 truncate font-medium">{x.name}</span>
 						</li>
 					{/each}

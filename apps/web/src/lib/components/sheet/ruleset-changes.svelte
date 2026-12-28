@@ -1,12 +1,12 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- What changing a character's ruleset would change. -->
 <script lang="ts">
+	import { formatNumber } from '#lib/rules/numbers.ts';
 	import { Alert, Card } from '#lib/components/ui/index.ts';
 	import { kindLabel } from '#lib/item-kinds.ts';
 	import type { NumberChange, RulesetPreview } from '#lib/server/change-ruleset.ts';
 
 	let { preview: p, current }: { preview: RulesetPreview; current: string | null } = $props();
-	const fmt = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
 	const items = (n: number) => `${n} item${n === 1 ? '' : 's'}`;
 	const same = $derived(
 		!p.settings && !p.unmatched.length && !p.found.length && !p.offBooks.length
@@ -28,8 +28,8 @@
 			{#each rows as r (r.label)}
 				<tr class="border-t">
 					<td class="py-1 pr-3">{r.label}</td>
-					<td class="py-1 pr-3 text-right tabular-nums">{fmt(r.from)}</td>
-					<td class="py-1 text-right font-medium tabular-nums">{fmt(r.to)}</td>
+					<td class="py-1 pr-3 text-right tabular-nums">{formatNumber(r.from)}</td>
+					<td class="py-1 text-right font-medium tabular-nums">{formatNumber(r.to)}</td>
 				</tr>
 			{/each}
 		</tbody>

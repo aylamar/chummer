@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Portrait from '#lib/components/portrait.svelte';
 	import { onMount } from 'svelte';
 	import { refreshAll } from '$app/navigation';
 	import DicesIcon from '@lucide/svelte/icons/dices';
@@ -73,10 +74,11 @@
 		<div class="mt-1 lg:flex lg:items-center lg:justify-between lg:gap-6">
 			<div class="flex min-w-0 items-center gap-3">
 				{#if mainPortrait}
-					<img
+					<Portrait
+						name={c.name}
 						src="/characters/{c.id}/portraits/{mainPortrait.id}"
 						alt="Portrait of {c.name}"
-						class="size-16 shrink-0 rounded-lg border object-cover"
+						class="size-16 rounded-lg"
 						data-testid="main-portrait"
 					/>
 				{/if}

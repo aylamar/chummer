@@ -1,5 +1,6 @@
 <!-- The character builder: sections as tabs, the points bar, and the finish step. -->
 <script lang="ts">
+	import { nuyen } from '#lib/rules/numbers.ts';
 	import { spellName, sumDice } from '@chummer/engine';
 	import DrugsSection from './drugs-section.svelte';
 	import LifestylePoints from './lifestyle-points.svelte';
@@ -115,7 +116,7 @@
 	/** What an item cost, with what is fitted to it. Nothing for what came free with something else. */
 	const price = (id: string) => {
 		const n = editor.build?.prices[id];
-		return !n ? undefined : `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}¥`;
+		return !n ? undefined : nuyen(n);
 	};
 	const karma = (id: string) => {
 		const n = editor.build?.karmaPrices[id];
@@ -352,7 +353,7 @@
 								<label class="flex items-center gap-2">
 									<input type="checkbox" bind:checked={editor.purchase.stolen} />
 									Pay from stolen gear ({editor.build?.pools.stolen?.used ?? 0} of
-									{sheet.purchase.stolenAllowance}¥ used)
+									{nuyen(sheet.purchase.stolenAllowance)} used)
 								</label>
 							{/if}
 						</div>
@@ -507,7 +508,7 @@
 						rows={sheet.lifestyles.map((l) => ({
 							id: l.id,
 							name: l.name,
-							detail: `${l.cost.toLocaleString('en-US', { maximumFractionDigits: 2 })}¥ a ${l.increment}`,
+							detail: `${nuyen(l.cost)} a ${l.increment}`,
 							children: (doc.lifestyles.find((d) => d.id === l.id)?.qualities ?? []).map((q) => ({
 								id: q.id,
 								name: q.extra ? `${q.name} (${q.extra})` : q.name
@@ -561,8 +562,7 @@
 							{#if needsRoll}
 								<p class="text-sm">
 									Roll {nuyenRoll.dice}D6 for {nuyenRoll.name}; each pip is worth
-									{nuyenRoll.multiplier.toLocaleString('en-US')}¥. Leftover nuyen up to 5,000¥ is
-									added.
+									{nuyen(nuyenRoll.multiplier)}. Leftover nuyen up to 5,000¥ is added.
 								</p>
 								<div class="flex items-end gap-2">
 									<label class="flex-1 text-sm">
@@ -579,7 +579,7 @@
 								</div>
 								{#if rollOk && typeof roll === 'number'}
 									<p class="text-sm text-muted-foreground" data-testid="starting-nuyen-total">
-										{(roll * nuyenRoll.multiplier).toLocaleString('en-US')}¥ from the roll
+										{nuyen(roll * nuyenRoll.multiplier)} from the roll
 									</p>
 								{/if}
 							{:else}

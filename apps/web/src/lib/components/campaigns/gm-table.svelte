@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- What the GM needs of each character in play: damage, Edge, initiative, armor and dice pools. -->
 <script lang="ts" generics="T extends GmCharacter">
+	import Portrait from '#lib/components/portrait.svelte';
+	import { nuyen } from '#lib/rules/numbers.ts';
 	import type { Snippet } from 'svelte';
 	import type { Attack } from '#lib/rules/attack.ts';
 	import type { GmCharacter } from '#lib/server/gm-screen.ts';
@@ -81,12 +83,7 @@
 					<th scope="row" class="min-w-44 text-left font-normal">
 						<div class="flex items-center gap-2">
 							{#if c.portrait}
-								<img
-									src="/campaigns/{campaignId}/portraits/{c.id}"
-									alt=""
-									class="size-10 shrink-0 rounded-md border object-cover"
-									loading="lazy"
-								/>
+								<Portrait name={c.name} src="/campaigns/{campaignId}/portraits/{c.id}" />
 							{/if}
 							<div class="min-w-0">
 								<a
@@ -115,9 +112,7 @@
 								{#if c.shortNuyen || c.shortKarma}
 									<p class="text-xs font-medium text-destructive" data-testid="short">
 										{[
-											...(c.shortNuyen
-												? [`${c.shortNuyen.toLocaleString('en-US')}¥ short for lifestyles`]
-												: []),
+											...(c.shortNuyen ? [`${nuyen(c.shortNuyen)} short for lifestyles`] : []),
 											...(c.shortKarma ? [`${c.shortKarma} karma short for training`] : [])
 										].join(', ')}
 									</p>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Portrait from '#lib/components/portrait.svelte';
 	import BookIcon from '@lucide/svelte/icons/book-open';
 	import UploadIcon from '@lucide/svelte/icons/upload';
 	import UserPlusIcon from '@lucide/svelte/icons/user-plus';
@@ -66,20 +67,11 @@
 							href="/characters/{c.id}"
 							class="flex items-center gap-3 rounded-xl border bg-card p-3 transition-colors hover:border-primary/60"
 						>
-							{#if c.portraitId}
-								<img
-									src="/characters/{c.id}/portraits/{c.portraitId}"
-									alt=""
-									class="size-12 shrink-0 rounded-md border object-cover"
-								/>
-							{:else}
-								<span
-									class="grid size-12 shrink-0 place-items-center rounded-md border bg-muted text-lg font-semibold text-muted-foreground"
-									aria-hidden="true"
-								>
-									{[...c.name][0]?.toUpperCase() ?? '?'}
-								</span>
-							{/if}
+							<Portrait
+								name={c.name}
+								src={c.portraitId && `/characters/${c.id}/portraits/${c.portraitId}`}
+								class="size-12 text-lg"
+							/>
 							<span class="min-w-0">
 								<span class="block truncate font-medium">{c.name}</span>
 								<span class="block truncate text-sm text-muted-foreground">

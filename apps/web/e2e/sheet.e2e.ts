@@ -204,7 +204,7 @@ test('attack with a weapon, with bonuses and deductions', async ({ page }) => {
 	await expect(total).toContainText(String(pool));
 });
 
-test('imported mugshots become portraits, and more can be added', async ({ page }) => {
+test('imported mugshots become portraits, and more can be added', async ({ page, browser }) => {
 	await login(page, ADMIN.username, ADMIN.password);
 	await importOne(page, 'Glessner.chum5');
 	const main = page.getByTestId('main-portrait');
@@ -233,6 +233,18 @@ test('imported mugshots become portraits, and more can be added', async ({ page 
 		.setInputFiles({ name: 'x.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') });
 	await portraits.getByRole('button', { name: 'Add portrait' }).click();
 	await expect(portraits.getByRole('alert')).toHaveText('Upload a PNG, JPEG, GIF or WebP image.');
+
+	// Someone with a share link sees it too.
+	await page.getByRole('button', { name: 'Create share link' }).click();
+	const link = page.getByTestId('share-links').getByRole('link').first();
+	await expect(link).toBeVisible();
+	const guest = await browser.newContext();
+	const view = await guest.newPage();
+	await view.goto((await link.getAttribute('href'))!);
+	const shared = view.getByRole('img', { name: /^Portrait of / });
+	await expect(shared).toBeVisible();
+	expect(await shared.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+	await guest.close();
 });
 
 test('tag a character, filter the roster by tag and duplicate it', async ({ page }) => {

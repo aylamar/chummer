@@ -12,6 +12,7 @@
 </script>
 
 <script lang="ts">
+	import { nuyen } from '#lib/rules/numbers.ts';
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { mediumDate } from '#lib/campaign-dates.ts';
@@ -56,7 +57,6 @@
 		onerror: () => (problem = NOT_SAVED),
 		failed: (message) => (problem = message)
 	});
-	const nuyen = (n: number) => `${n.toLocaleString('en-US')}¥`;
 </script>
 
 {#if time && dues && what}
