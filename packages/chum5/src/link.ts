@@ -11,12 +11,10 @@ import {
 export { ITEM_SOURCES, RulesIndex, type ItemKind } from '@chummer/data';
 import {
 	SAVED_WEAPON_FIELDS,
+	visitEquipment,
 	type Character,
 	type CharacterInput,
-	type Cyberware,
-	type Gear,
-	type SavedWeaponField,
-	type Weapon
+	type SavedWeaponField
 } from '@chummer/engine';
 
 export interface UnmatchedItem {
@@ -138,55 +136,7 @@ export function visitItems(doc: CharacterInput, visit: (kind: ItemKind, it: Link
 	each('mentorSpirit', doc.mentorSpirits);
 	if (doc.tradition) visit('tradition', doc.tradition);
 
-	const gearTree = (items: readonly Gear[] | undefined) => {
-		for (const g of items ?? []) {
-			visit('gear', g);
-			gearTree(g.children);
-		}
-	};
-	const weaponTree = (items: readonly Weapon[] | undefined) => {
-		for (const w of items ?? []) {
-			visit('weapon', w);
-			for (const a of w.accessories ?? []) {
-				visit('accessory', a);
-				gearTree(a.gear);
-			}
-			weaponTree(w.underbarrel);
-		}
-	};
-	const wareTree = (items: readonly Cyberware[] | undefined) => {
-		for (const c of items ?? []) {
-			visit(c.kind === 'Bioware' ? 'bioware' : 'cyberware', c);
-			wareTree(c.children);
-			gearTree(c.gear);
-		}
-	};
-	for (const a of doc.armor ?? []) {
-		visit('armor', a);
-		for (const m of a.mods ?? []) {
-			visit('armorMod', m);
-			gearTree(m.gear as Gear[] | undefined);
-		}
-		gearTree(a.gear as Gear[] | undefined);
-	}
-	weaponTree(doc.weapons as Weapon[] | undefined);
-	wareTree(doc.cyberware as Cyberware[] | undefined);
-	gearTree(doc.gear as Gear[] | undefined);
-	for (const v of doc.vehicles ?? []) {
-		visit('vehicle', v);
-		for (const m of v.mods ?? []) {
-			visit('vehicleMod', m);
-			weaponTree(m.weapons as Weapon[] | undefined);
-			wareTree(m.cyberware as Cyberware[] | undefined);
-		}
-		for (const w of v.weaponMounts ?? []) {
-			visit('weaponMount', w);
-			weaponTree(w.weapons as Weapon[] | undefined);
-			each('vehicleMod', w.mods);
-		}
-		weaponTree(v.weapons as Weapon[] | undefined);
-		gearTree(v.gear as Gear[] | undefined);
-	}
+	visitEquipment(doc, visit);
 	for (const l of doc.lifestyles ?? []) {
 		visit('lifestyle', l);
 		each('lifestyleQuality', l.qualities);

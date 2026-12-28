@@ -13,7 +13,8 @@ import {
 	type RulesIndex,
 	type XmlNodeJson
 } from '@chummer/data';
-import type { Character, Cyberware, Gear, Weapon } from './character.ts';
+import type { Character, Weapon } from './character.ts';
+import { visitEquipment, type OwnedItem } from './items.ts';
 import { describeBonus, describeEffects, spellRange, type DescribeOptions } from './describe.ts';
 import { spellName, type Sheet } from './sheet.ts';
 
@@ -256,12 +257,12 @@ export function characterItemInfo(
 	const add = (
 		kind: ItemKind,
 		it: Item,
-		o: { rating?: number; parts?: Item[]; id?: string } = {}
+		o: { rating?: number; parts?: readonly OwnedItem[]; id?: string } = {}
 	): ItemInfo => {
 		const place = rules.place(kind, it.sourceId ?? '', it.name);
 		const node = place?.record.node ?? (it.snapshot as XmlNodeJson | undefined);
 		const source = it.source || textOf(node, 'source');
-		const parts = (o.parts ?? []).map((p) => p.id);
+		const parts = (o.parts ?? []).flatMap((p) => p.id ?? []);
 		const info: ItemInfo = {
 			name: it.name,
 			...infoOf(node, kind, rules, { rating: o.rating ?? 1, extra: it.extra })
@@ -273,52 +274,24 @@ export function characterItemInfo(
 		if (parts.length) info.parts = parts;
 		return (out[o.id ?? it.id] = info);
 	};
-	const gear = (list: readonly Gear[]) => {
-		for (const g of list) {
-			add('gear', g, { rating: g.rating });
-			gear(g.children);
-		}
-	};
-	const ware = (list: readonly Cyberware[]) => {
-		for (const w of list) {
-			add(w.kind === 'Bioware' ? 'bioware' : 'cyberware', w, { rating: w.rating });
-			ware(w.children);
-			gear(w.gear);
-		}
-	};
-	const weapons = (list: readonly Weapon[]) => {
-		for (const w of list) {
-			add('weapon', w, { parts: [...w.accessories, ...w.underbarrel] });
-			for (const a of w.accessories) {
-				add('accessory', a, { rating: a.rating });
-				gear(a.gear);
-			}
-			weapons(w.underbarrel);
-		}
-	};
 	for (const q of doc.qualities) add('quality', q);
 	for (const s of doc.spells) add('spell', s).name = spellName(s);
 	for (const p of doc.powers) add('power', p, { rating: p.rating });
 	for (const c of doc.complexForms) add('complexForm', c);
 	for (const c of doc.critterPowers) add('critterPower', c, { rating: c.rating });
 	for (const m of doc.metamagics) add(m.kind === 'Echo' ? 'echo' : 'metamagic', m);
-	for (const a of doc.armor) {
-		add('armor', a, { rating: a.rating, parts: [...a.mods, ...a.gear] });
-		for (const m of a.mods) {
-			add('armorMod', m, { rating: m.rating });
-			gear(m.gear);
+	const parts = new Map<string, readonly OwnedItem[]>();
+	for (const a of doc.armor) parts.set(a.id, [...a.mods, ...a.gear]);
+	for (const v of doc.vehicles) parts.set(v.id, [...v.mods, ...v.weaponMounts, ...v.gear]);
+	visitEquipment(doc, (kind, it) => {
+		// The options of a weapon mount have no id of their own.
+		if (!it.id) return;
+		if (kind === 'weapon') {
+			const w = it as Weapon;
+			parts.set(w.id, [...w.accessories, ...w.underbarrel]);
 		}
-		gear(a.gear);
-	}
-	weapons(doc.weapons);
-	ware(doc.cyberware);
-	gear(doc.gear);
-	for (const v of doc.vehicles) {
-		add('vehicle', v, { parts: [...v.mods, ...v.weaponMounts, ...v.gear] });
-		for (const m of v.mods) add('vehicleMod', m, { rating: m.rating });
-		for (const m of v.weaponMounts) add('weaponMount', m);
-		gear(v.gear);
-	}
+		add(kind, { ...it, id: it.id }, { rating: it.rating, parts: parts.get(it.id) });
+	});
 	const mentor = doc.mentorSpirits[0];
 	if (mentor) {
 		const info = add('mentorSpirit', mentor, { id: MENTOR_INFO });

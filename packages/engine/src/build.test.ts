@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { RulesIndex } from '@chummer/data';
 import { buildSettings, checkBuild, priorityRow } from './build.ts';
-import { newCharacter, type Character } from './character.ts';
+import { newCharacter, parseCharacter, type Character } from './character.ts';
 import { collectImprovements } from './collect.ts';
 import { improvement, type Improvement } from './improvement.ts';
 import { applyCommands, spellAllowed, wareGrades, type Command } from './commands.ts';
@@ -20,6 +20,59 @@ describe.skipIf(!haveCharacters)('checkBuild', () => {
 		return checkBuild(d, { rules, improvements, sheet: buildSheet(d, { rules, improvements }) });
 	};
 	const text = (doc: Character, cmds: Command[] = []) => check(doc, cmds).problems.join(' | ');
+
+	it('finds items that are too rare wherever they are', () => {
+		const records = (file: string, section: string) => rules.bundle.files[file]![section]!;
+		const avail = (r: { node: { c?: { n: string; t?: string }[] } }) =>
+			r.node.c?.find((c) => c.n === 'avail')?.t ?? '';
+		/** The first record with a plain availability over 12. */
+		const rare = (file: string, section: string) => {
+			const r = records(file, section).find((x) => parseInt(avail(x)) > 12)!;
+			return { id: `r-${++n}`, sourceId: r.id, name: r.name };
+		};
+		const gear = rare('gear.xml', 'gears');
+		const gun = rare('weapons.xml', 'weapons');
+		const ware = rare('cyberware.xml', 'cyberwares');
+		const plain = { id: 'p', name: 'Not in the rules' };
+		const human_ = newCharacter({ buildMethod: 'Karma', metatype: human });
+		const tooRare = (more: object) => {
+			const doc = parseCharacter({ ...human_, ...more });
+			return checkBuild(doc, {
+				rules,
+				improvements: [],
+				sheet: buildSheet(doc, { rules, improvements: [] })
+			}).problems.filter((p) => p.startsWith('Availability above 12'));
+		};
+		const flagged = (it: { name: string }) => [`Availability above 12 at creation: ${it.name}.`];
+		const mount = (more: object) => ({
+			vehicles: [{ ...plain, weaponMounts: [{ ...plain, ...more }] }]
+		});
+
+		expect(tooRare({ gear: [gear] })).toEqual(flagged(gear));
+		expect(tooRare({ armor: [{ ...plain, mods: [{ ...plain, gear: [gear] }] }] })).toEqual(
+			flagged(gear)
+		);
+		expect(tooRare({ weapons: [{ ...plain, accessories: [{ ...plain, gear: [gear] }] }] })).toEqual(
+			flagged(gear)
+		);
+		expect(tooRare({ vehicles: [{ ...plain, mods: [{ ...plain, weapons: [gun] }] }] })).toEqual(
+			flagged(gun)
+		);
+		expect(tooRare({ vehicles: [{ ...plain, mods: [{ ...plain, cyberware: [ware] }] }] })).toEqual(
+			flagged(ware)
+		);
+		expect(tooRare(mount({ weapons: [gun] }))).toEqual(flagged(gun));
+
+		// What came with an item is not checked, but what was added to it is.
+		expect(tooRare({ gear: [{ ...gear, includedInParent: true }] })).toEqual([]);
+		expect(
+			tooRare({ armor: [{ ...plain, mods: [{ ...plain, includedInParent: true, gear: [gear] }] }] })
+		).toEqual(flagged(gear));
+		// WeaponMount.CheckRestrictedGear leaves out the mount's mods.
+		const mod = rare('vehicles.xml', 'mods');
+		expect(tooRare({ vehicles: [{ ...plain, mods: [mod] }] })).toEqual(flagged(mod));
+		expect(tooRare(mount({ mods: [mod] }))).toEqual([]);
+	});
 
 	it('drops karma levels above the maximum, as Chummer does on load (DoBaseFix)', () => {
 		const adept = (karma: number, cyber: boolean) => {

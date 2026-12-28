@@ -22,6 +22,7 @@ import {
 	type XmlNodeJson
 } from '@chummer/data';
 import type { Character, Cyberware, Gear, Weapon } from './character.ts';
+import { visitEquipment } from './items.ts';
 import { valueOf, type Improvement } from './improvement.ts';
 import { lifeModuleNode } from './lifemodules.ts';
 import { overCapacity } from './capacity.ts';
@@ -1040,14 +1041,28 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 		Math.min(doc.nuyenBP, nuyenMaxKarma) * k.nuyenPerKarma +
 		valueOf(ctx.improvements, 'Nuyen').value -
 		valueOf(ctx.improvements, 'Nuyen', { improvedName: 'Stolen' }).value;
+	// Port of CheckRestrictedGear in Gear.cs, Armor.cs, ArmorMod.cs, Weapon.cs, WeaponAccessory.cs,
+	// Cyberware.cs, Vehicle.cs, VehicleMod.cs and WeaponMount.cs. What came with an item is not
+	// checked, nor is a part whose availability is added to its parent's ("+2").
+	// CHUMMER: WeaponMount.cs checks the mount's weapons and options, but not its mods.
 	const tooRare: string[] = [];
-	const checkAvail = (name: string, node: XmlNodeJson | undefined, rating: number) => {
-		const avail = textOf(node, 'avail');
+	visitEquipment(doc, (kind, it, parent) => {
+		if (it.includedInParent || (kind === 'vehicleMod' && parent?.kind === 'weaponMount')) return;
+		const avail = textOf(itemRecord(rules, kind, it), 'avail');
 		if (!avail) return;
 		try {
-			if (parseAvailability(avail, rating).value > settings.availability) tooRare.push(name);
+			const { value, addToParent } = parseAvailability(avail, it.rating ?? 0);
+			if (!addToParent && value > settings.availability) tooRare.push(it.name);
 		} catch {
 			/* unreadable availability: not checked */
+		}
+	});
+	// Port of Cyberware.cs: CheckBannedGrades, for the character's own ware and its parts.
+	const checkGrades = (list: readonly Cyberware[]) => {
+		for (const w of list) {
+			if (!w.includedInParent && settings.bannedGrades.includes(w.grade))
+				problems.push(`${w.grade} is not allowed at creation (${w.name}).`);
+			checkGrades(w.children);
 		}
 	};
 	// Port of Character.cs: CalculateNuyenCreateMode: with a stolen gear allowance, stolen items are
@@ -1065,13 +1080,9 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 		...(stolenAllowance ? { stolen: 'exclude' as const } : {}),
 		improvements: ctx.improvements,
 		attributeTotal,
-		attributeMaximum,
-		onRecord: checkAvail,
-		onGrade: (w) => {
-			if (settings.bannedGrades.includes(w.grade))
-				problems.push(`${w.grade} is not allowed at creation (${w.name}).`);
-		}
+		attributeMaximum
 	});
+	checkGrades(doc.cyberware);
 	if (tooRare.length)
 		problems.push(
 			`Availability above ${settings.availability} at creation: ${[...new Set(tooRare)].join(', ')}.`
@@ -1180,8 +1191,6 @@ export function nuyenOfItems(
 	doc: Character,
 	rules: RulesIndex,
 	hooks: {
-		onRecord?: (name: string, node: XmlNodeJson | undefined, rating: number) => void;
-		onGrade?: (w: Cyberware) => void;
 		/** For LifestyleCost, GenetechCostMultiplier and DealerConnection improvements. */
 		improvements?: readonly Improvement[];
 		/** Port of CalculatedStolenTotalCost: count only stolen items, or only the rest. */
@@ -1199,8 +1208,6 @@ export function nuyenOfItems(
 		attributeMaximum: hooks.attributeMaximum
 	};
 	const stolen = hooks.stolen;
-	// Availability and grade checks walk every item, whether or not it is paid for here.
-	if (hooks.onRecord || hooks.onGrade) visitItems(doc, rules, hooks);
 	let nuyen = 0;
 	for (const g of doc.gear) nuyen += gearTotalCost(g, ctx, undefined, stolen);
 	// The "Stacked Focus" item costs what its foci cost (cmdCreateStackedFocus_Click).
@@ -1230,51 +1237,4 @@ export function nuyenOfItems(
 	// CalculateNuyenCreateMode: initiation schooling costs 10,000 nuyen a grade.
 	nuyen += 10000 * doc.initiationGrades.filter((g) => g.schooling).length;
 	return nuyen;
-}
-
-/** Call the availability and grade hooks for every item, as the old cost walk did. */
-function visitItems(
-	doc: Character,
-	rules: RulesIndex,
-	hooks: {
-		onRecord?: (name: string, node: XmlNodeJson | undefined, rating: number) => void;
-		onGrade?: (w: Cyberware) => void;
-	}
-) {
-	const seen = (
-		kind: ItemKind,
-		it: { name: string; sourceId?: string; snapshot?: unknown },
-		rating: number
-	) => hooks.onRecord?.(it.name, itemRecord(rules, kind, it), rating);
-	const gear = (g: Gear) => {
-		seen('gear', g, g.rating);
-		g.children.forEach(gear);
-	};
-	const ware = (w: Cyberware) => {
-		hooks.onGrade?.(w);
-		seen(w.kind === 'Bioware' ? 'bioware' : 'cyberware', w, w.rating);
-		w.children.forEach(ware);
-		w.gear.forEach(gear);
-	};
-	const weapon = (w: Weapon) => {
-		seen('weapon', w, 0);
-		for (const a of w.accessories) seen('accessory', a, a.rating);
-		w.underbarrel.forEach(weapon);
-		for (const c of w.clips ?? []) if (c.ammo) gear(c.ammo);
-	};
-	doc.gear.forEach(gear);
-	for (const s of doc.stackedFoci) s.gear.forEach(gear);
-	doc.cyberware.forEach(ware);
-	doc.weapons.forEach(weapon);
-	for (const a of doc.armor) {
-		seen('armor', a, a.rating);
-		for (const m of a.mods) seen('armorMod', m, m.rating);
-		a.gear.forEach(gear);
-	}
-	for (const v of doc.vehicles) {
-		seen('vehicle', v, 0);
-		for (const m of v.mods) seen('vehicleMod', m, m.rating);
-		v.weapons.forEach(weapon);
-		v.gear.forEach(gear);
-	}
 }

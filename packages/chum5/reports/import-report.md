@@ -310,7 +310,7 @@ Saved by Chummer 5.202.0. 115 items read; 187 linked by id, 20 by name, 0 kept a
 
 ## Serpent.chum5
 
-Saved by Chummer 5.202.21. 202 items read; 260 linked by id, 44 by name, 3 kept as snapshots. Engine improvements: 40 of 42 match.
+Saved by Chummer 5.202.21. 202 items read; 290 linked by id, 44 by name, 3 kept as snapshots. Engine improvements: 40 of 42 match.
 
 - not in the ruleset: armorMod "Personal Drone Rack"
 - not in the ruleset: armorMod "Personal Drone Rack"
