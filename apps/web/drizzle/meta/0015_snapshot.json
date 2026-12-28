@@ -1,5 +1,5 @@
 {
-  "id": "c256fcf8-5316-4c2a-aec6-d0680902c739",
+  "id": "92ac40ae-13f1-4b43-b321-a22858179a38",
   "prevId": "26eb9d0f-f28a-4212-9429-a981ab09196c",
   "version": "7",
   "dialect": "postgresql",
@@ -1031,6 +1031,12 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
+        },
+        "npc_stats": {
+          "name": "npc_stats",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         },
         "schema_version": {
           "name": "schema_version",

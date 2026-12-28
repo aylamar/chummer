@@ -3,7 +3,7 @@
 // the user who started it. Players are the owners of the characters in it. Admins may do what the
 // GM may.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { and, asc, count, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { changeRuleset } from './change-ruleset.ts';
 import type { Viewer } from './characters.ts';
 import { DEFAULT_START, isDate, mediumDate } from '#lib/campaign-dates.ts';
@@ -133,9 +133,31 @@ export async function updateCampaign(db: AppDb, viewer: Viewer, id: string, inpu
 	await log(db, viewer, 'update', id, values);
 }
 
+/**
+ * NPCs that leave a campaign go by their sheet again. Quick ones have none, so they keep their
+ * numbers and can be copied into a campaign later.
+ */
+async function dropTypedNumbers(db: AppDb, campaignId: string, characterId?: string) {
+	const npcs = db
+		.select({ id: members.characterId })
+		.from(members)
+		.where(
+			and(
+				eq(members.campaignId, campaignId),
+				eq(members.status, 'npc'),
+				characterId ? eq(members.characterId, characterId) : undefined
+			)
+		);
+	await db
+		.update(characters)
+		.set({ npcStats: null })
+		.where(and(inArray(characters.id, npcs), sql`${characters.npcStats}->>'quick' = 'false'`));
+}
+
 /** Delete a campaign. Its characters stay with their players, and its NPCs with the GM. */
 export async function deleteCampaign(db: AppDb, viewer: Viewer, id: string) {
 	const { name } = await managed(db, viewer, id);
+	await dropTypedNumbers(db, id);
 	await db.delete(campaigns).where(eq(campaigns.id, id));
 	await log(db, viewer, 'delete', id, { name });
 }
@@ -417,7 +439,7 @@ export async function isNpcOf(db: AppDb, campaignId: string, characterId: string
 	return !!row;
 }
 
-/** The viewer's own characters that are free to join a campaign. */
+/** The viewer's own characters that are free to join a campaign. Quick NPCs are no such thing. */
 export async function charactersToJoin(db: AppDb, viewer: Viewer) {
 	const rows = await db
 		.select({
@@ -430,7 +452,7 @@ export async function charactersToJoin(db: AppDb, viewer: Viewer) {
 		})
 		.from(characters)
 		.leftJoin(members, eq(members.characterId, characters.id))
-		.where(eq(characters.ownerId, viewer.id))
+		.where(and(eq(characters.ownerId, viewer.id), isNull(characters.npcStats)))
 		.orderBy(asc(characters.name));
 	return rows.filter((c) => !c.campaignId);
 }
@@ -468,10 +490,19 @@ export async function joinCampaign(
 	const view = campaign && (await viewCampaign(db, viewer, campaignId, opts.token));
 	if (!campaign || !view) throw new CampaignError('Campaign not found.', 404);
 	const [character] = await db
-		.select({ name: characters.name, rulesetId: characters.rulesetId })
+		.select({
+			name: characters.name,
+			rulesetId: characters.rulesetId,
+			npcStats: characters.npcStats
+		})
 		.from(characters)
 		.where(and(eq(characters.id, opts.characterId), eq(characters.ownerId, viewer.id)));
 	if (!character) throw new CampaignError('Pick one of your characters.');
+	// Its numbers are whatever was typed, which the GM would take for the sheet's.
+	if (character.npcStats)
+		throw new CampaignError(
+			`${character.name} has typed-in stats and no full sheet, so it can only be an NPC.`
+		);
 	const switchTo =
 		campaign.rulesetId && campaign.rulesetId !== character.rulesetId ? campaign.rulesetId : null;
 	if (switchTo && opts.agreedRulesetId !== switchTo)
@@ -581,6 +612,7 @@ export async function removeFromCampaign(
 		.where(and(eq(members.characterId, characterId), eq(members.campaignId, campaignId)));
 	if (!campaign || !c || !(manages(viewer, campaign) || c.ownerId === viewer.id))
 		throw new CampaignError('That character is not in the campaign.', 404);
+	await dropTypedNumbers(db, campaignId, characterId);
 	await db
 		.delete(members)
 		.where(and(eq(members.characterId, characterId), eq(members.campaignId, campaignId)));

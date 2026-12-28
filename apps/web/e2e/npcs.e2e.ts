@@ -54,7 +54,7 @@ test('the GM adds NPCs, and players see only the one that is shown', async ({ br
 		await gm.goto(`${home}/gm`);
 		await gm.getByRole('button', { name: 'Add NPCs' }).click();
 		await accessible(gm);
-		await panel.getByRole('radio', { name: 'Import from Chummer' }).check();
+		await panel.getByRole('radio', { name: /import from Chummer/ }).check();
 		await panel
 			.getByLabel('.chum5 or .chum5lz files')
 			.setInputFiles(join(CHARACTERS_DIR, `${name}.chum5`));
@@ -64,7 +64,7 @@ test('the GM adds NPCs, and players see only the one that is shown', async ({ br
 		await expect(rows).toHaveCount(1);
 		await gm.getByRole('button', { name: /^Add physical damage, Gentle/ }).click();
 		await expect(rows.first().getByTestId('physical-counter')).toContainText(/1 \//);
-		await gm.getByRole('button', { name: `Add another ${name}` }).click();
+		await gm.getByRole('button', { name: `Copy ${name}` }).click();
 		await expect(rows).toHaveCount(2);
 		await expect(rows.nth(1)).toContainText(`${name} 2`);
 		await expect(rows.nth(1).getByTestId('physical-counter')).toContainText(/0 \//);
@@ -93,13 +93,54 @@ test('the GM adds NPCs, and players see only the one that is shown', async ({ br
 		await expect(gm.getByTestId('played-in')).toHaveText(`NPC in ${campaign}`);
 		await gm.getByTestId('back-to-campaign').click();
 		await gm.getByRole('button', { name: 'Add NPCs' }).click();
-		await panel.getByRole('radio', { name: 'Build a new one' }).check();
+		await panel.getByRole('radio', { name: /build a new one/ }).check();
 		await panel.getByLabel('Name', { exact: true }).fill('Mr. Johnson');
 		await panel.getByRole('button', { name: 'Start building' }).click();
 		await expect(gm).toHaveURL(/\/build/);
 		await expect(gm.getByTestId('save-state')).toBeVisible();
 		await gm.goto('/characters');
 		await expect(gm.getByTestId('npc-campaigns')).toContainText(`${campaign} (3)`);
+	});
+
+	await test.step('the GM types in stats instead of a sheet', async () => {
+		await gm.goto(`${home}/gm`);
+		await gm.getByRole('button', { name: 'Add NPCs' }).click();
+		await expect(panel.getByRole('radio', { name: /^Typed-in stats/ })).toBeChecked();
+		await panel.getByLabel('Name', { exact: true }).fill('Aztech Guard');
+		await panel.getByLabel('How many').fill('2');
+		await panel.getByLabel('REA', { exact: true }).fill('4');
+		await panel.getByLabel('INT', { exact: true }).fill('3');
+		// The empty field shows what counts.
+		await expect(panel.getByLabel('Initiative', { exact: true })).toHaveAttribute(
+			'placeholder',
+			'7'
+		);
+		await panel.getByLabel('Physical boxes').fill('10');
+		await panel.getByLabel('Armor', { exact: true }).fill('12');
+		await panel.getByLabel('Weapon', { exact: true }).fill('Ares Predator V');
+		await panel.getByLabel('Dice', { exact: true }).fill('9');
+		await panel.getByLabel('Accuracy').fill('5');
+		await panel.getByLabel('Damage', { exact: true }).fill('8P');
+		await panel.getByLabel('AP', { exact: true }).fill('-1');
+		await accessible(gm);
+		await panel.getByRole('button', { name: 'Add', exact: true }).click();
+		await expect(gm.getByText('Added Aztech Guard, Aztech Guard 2.')).toBeVisible();
+		await expect(rows).toHaveCount(5);
+		await expect(rows.first()).toContainText('7 + 1d6');
+		await expect(rows.first().getByTestId('npc-weapon')).toHaveText(
+			/Ares Predator V:\s+9 dice, accuracy 5, 8P, AP -1/
+		);
+		await accessible(gm);
+		await rows.first().getByRole('link', { name: 'Aztech Guard' }).click();
+		await panel.getByLabel('Initiative', { exact: true }).fill('11');
+		await panel.getByRole('button', { name: 'Save stats' }).click();
+		await expect(rows.first()).toContainText('11 + 1d6');
+		for (const guard of ['Aztech Guard 2', 'Aztech Guard']) {
+			await gm.getByRole('button', { name: `Remove ${guard}`, exact: true }).click();
+			await panel.getByRole('button', { name: 'Delete' }).click();
+			await expect(panel).toHaveCount(0);
+		}
+		await expect(rows).toHaveCount(3);
 	});
 
 	await test.step('the GM removes them', async () => {

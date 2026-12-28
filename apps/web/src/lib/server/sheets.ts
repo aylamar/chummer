@@ -20,6 +20,7 @@ import {
 	type UnmatchedItem
 } from '@chummer/chum5';
 import { getCharacter, getOwnCharacter, type CharacterRow, type Viewer } from './characters.ts';
+import { withNpcStats } from '#lib/rules/npc-stats.ts';
 import * as schema from './db/schema.ts';
 import { descriptionsOf } from './descriptions.ts';
 import { recordVersion } from './history.ts';
@@ -99,7 +100,8 @@ async function buildFor(db: AppDb, storage: PackStorage, row: CharacterRow) {
 	const rules = await rulesFor(db, storage, row);
 	const doc = parseCharacter(row.doc);
 	const improvements = await improvementsFor(db, row.id, doc, rules);
-	return { doc, rules, sheet: buildSheet(doc, { rules, improvements }) };
+	const sheet = buildSheet(doc, { rules, improvements });
+	return { doc, rules, sheet: row.npcStats ? withNpcStats(sheet, row.npcStats) : sheet };
 }
 
 /** The sheet of a character row, and what each item on it does. The caller checks access. */

@@ -4,7 +4,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { eq } from 'drizzle-orm';
 import { npcNames, MAX_NPCS } from '#lib/server/campaign-npcs.ts';
 import { advance, campaignTime } from '#lib/server/campaign-time.ts';
-import { approveRequest, createCampaign, joinCampaign } from '#lib/server/campaigns.ts';
+import {
+	approveRequest,
+	charactersToJoin,
+	createCampaign,
+	joinCampaign
+} from '#lib/server/campaigns.ts';
+import { weaponLine } from '#lib/rules/npc-stats.ts';
 import { getCharacter, listCharacters, listTags, setTags } from '#lib/server/characters.ts';
 import * as schema from '#lib/server/db/schema.ts';
 import type { GmScreen } from '#lib/server/gm-screen.ts';
@@ -149,6 +155,10 @@ describe('players do not find out about a hidden NPC', () => {
 		expect(open.length).toBeGreaterThan(20);
 		const id = await npc('Secret');
 		await act('npcCopy', { characterId: id });
+		await act('npcNumbers', { characterId: id, 'number:armor': '9' });
+		const typed = { name: 'Secret', 'number:initiative': '9', 'number:physical': '10' };
+		await act('npcQuick', typed);
+		expect(await names()).toHaveLength(3);
 		await act('damage', { characterId: id, track: 'physical', value: '2', from: '0' });
 		await setTags(db, people.gm.user, id, ['villain']);
 		const after = await everything(who, id);
@@ -390,6 +400,151 @@ describe('the GM', () => {
 		const time = await campaignTime(db, storage, people.gm.user, campaign);
 		expect(time.characters.map((c) => c.name)).toEqual(['Ace', 'Grit']);
 		expect((await screen()).dues).toBe(0);
+	});
+});
+
+describe('typed-in stats', () => {
+	const ganger = {
+		name: 'Ganger',
+		'number:initiative': '9',
+		'number:physical': '14',
+		'number:armor': '12',
+		'number:dodge': '8',
+		'weapon:0:name': 'Ares Predator V',
+		'weapon:0:dice': '10',
+		'weapon:0:accuracy': '5',
+		'weapon:0:damage': '8P',
+		'weapon:0:ap': '-1',
+		'weapon:0:notes': 'SA'
+	};
+	const pools = (n: GmScreen['npcs'][number]) =>
+		Object.fromEntries(n.pools.map((p) => [p.name, p.dice]));
+
+	it('are enough for an NPC, and several get damage of their own', async () => {
+		expect(await act('npcQuick', { ...ganger, copies: '2' })).toEqual({
+			done: 'Added Ganger, Ganger 2.'
+		});
+		const [first] = (await screen()).npcs;
+		expect(first).toMatchObject({
+			metatype: 'Typed-in stats',
+			initiative: '9 + 1d6',
+			armor: 12,
+			physical: { filled: 0, boxes: 14, overflow: 0 },
+			stun: { boxes: 0 },
+			edge: { total: 0 }
+		});
+		// What was not typed is not known.
+		expect(pools(first)).toMatchObject({ Dodge: 8, 'Damage resistance': null, Memory: null });
+		// All 14 boxes count, although the empty sheet behind it has fewer.
+		const hit = { characterId: first.id, track: 'physical', value: '13', from: '0' };
+		expect(await act('damage', hit)).toEqual({ ok: true });
+		const [hurt, other] = (await screen()).npcs;
+		expect(hurt).toMatchObject({ physical: { filled: 13 }, wounds: -4, initiative: '5 + 1d6' });
+		expect(pools(hurt)).toMatchObject({ Dodge: 4 });
+		expect(other).toMatchObject({ physical: { filled: 0 }, wounds: 0 });
+		expect(weaponLine(hurt.stats!.weapons[0], hurt.wounds)).toBe(
+			'6 dice, accuracy 5, 8P, AP -1, SA'
+		);
+		expect(await call(sheet.load, { ...people.gm, params: { id: first.id } })).toMatchObject({
+			character: { typedNumbers: 'quick' },
+			sheet: { derived: { armor: 12 } }
+		});
+	});
+
+	it('can follow from the attributes', async () => {
+		const attributes = { BOD: 5, REA: 4, WIL: 3, LOG: 2, INT: 3, CHA: 1 };
+		const fields = Object.fromEntries(
+			Object.entries(attributes).map(([k, v]) => [`attribute:${k}`, String(v)])
+		);
+		await act('npcQuick', { name: 'Ork', ...fields, 'number:armor': '9', 'number:dice': '2' });
+		const [ork] = (await screen()).npcs;
+		expect(ork).toMatchObject({
+			initiative: '7 + 2d6',
+			physical: { boxes: 11, overflow: 5 },
+			stun: { boxes: 10 }
+		});
+		expect(pools(ork)).toEqual({
+			Dodge: 7,
+			'Damage resistance': 14,
+			Perception: null,
+			Composure: 4,
+			'Judge intentions': 4,
+			Memory: 5
+		});
+	});
+
+	it('are checked', async () => {
+		const message = async (form: Record<string, string>) =>
+			((await act('npcQuick', { ...ganger, ...form })) as { data?: { message: string } }).data
+				?.message;
+		expect(await message({ name: ' ' })).toMatch(/a name/);
+		expect(await message({ copies: '11' })).toMatch(/1 to 10/);
+		expect(await message({ 'number:initiative': '' })).toMatch(/Type an initiative/);
+		expect(await message({ 'number:physical': '' })).toMatch(/physical boxes/);
+		expect(await message({ 'number:dice': '6' })).toMatch(/from 1 to 5/);
+		expect(await message({ 'attribute:BOD': '1.5' })).toMatch(/BOD is a whole number/);
+		expect(await message({ 'weapon:0:name': '' })).toMatch(/each weapon a name/);
+		expect(await message({ 'weapon:0:dice': 'x' })).toMatch(/Dice of a weapon/);
+		expect(await names()).toEqual([]);
+	});
+
+	it('replace those of a full sheet until they are emptied again', async () => {
+		const id = await npc();
+		const [before] = (await screen()).npcs;
+		const shown = await stamp(version.GET, 'gm');
+		const type = (form: Record<string, string>, who: Who = 'gm') =>
+			act('npcNumbers', { characterId: id, ...form }, who);
+		await type({ 'number:armor': '15', 'number:edge': '4', 'number:initiative': '20' });
+		const [typed] = (await screen()).npcs;
+		expect(await stamp(version.GET, 'gm')).not.toBe(shown);
+		expect(typed).toMatchObject({
+			metatype: 'Human',
+			armor: 15,
+			initiative: '20 + 1d6',
+			edge: { total: 4 },
+			physical: before.physical
+		});
+		expect(pools(typed)).toEqual({
+			...pools(before),
+			'Damage resistance': pools(before)['Damage resistance']! + 15 - before.armor
+		});
+		// A copy has them too.
+		await act('npcCopy', { characterId: id });
+		expect((await screen()).npcs[1]).toMatchObject({ armor: 15 });
+		await type({});
+		expect((await screen()).npcs[0]).toEqual(before);
+
+		await type({ 'number:armor': '15' });
+		await act('npcRemove', { characterId: id, keep: 'yes' });
+		expect(await getCharacter(db, people.gm.user, id)).toMatchObject({ npcStats: null });
+	});
+
+	it('cannot be played, and stay with an NPC that is kept', async () => {
+		await act('npcQuick', ganger);
+		const [{ id }] = (await screen()).npcs;
+		await call(home.actions.delete, { ...people.gm, params: { id: campaign }, form: {} });
+		expect(await getCharacter(db, people.gm.user, id)).toMatchObject({
+			npcStats: { quick: true }
+		});
+		expect((await charactersToJoin(db, people.gm.user)).map((c) => c.id)).not.toContain(id);
+		await expect(
+			joinCampaign(db, storage, people.gm.user, elsewhere, { characterId: id })
+		).rejects.toThrow(/can only be an NPC/);
+		campaign = await createCampaign(db, people.gm.user, { ...settings, name: 'Next' });
+		await act('npcCopy', { characterId: id });
+		expect((await screen()).npcs).toMatchObject([{ name: 'Ganger', armor: 12 }]);
+	});
+
+	it('are the GM’s to type, for NPCs only', async () => {
+		const id = await npc();
+		const form = { characterId: id, 'number:armor': '50' };
+		for (const who of players) {
+			expect(await act('npcNumbers', form, who)).toMatchObject({ error: 404 });
+			expect(await act('npcQuick', ganger, who)).toMatchObject({ error: 404 });
+		}
+		expect(await act('npcNumbers', { ...form, characterId: pcs.member })).toMatchObject({
+			status: 409
+		});
 	});
 });
 

@@ -2,6 +2,7 @@
 // The GM screen: what a GM needs of every character in a campaign during play, on one page.
 import { and, asc, eq } from 'drizzle-orm';
 import { parseCharacter, type Sheet } from '@chummer/engine';
+import { npcNumbers, type NpcStats } from '#lib/rules/npc-stats.ts';
 import { campaignFor } from './campaign-access.ts';
 import { gmTasks } from './campaign-time.ts';
 import type { Viewer } from './characters.ts';
@@ -44,6 +45,8 @@ export interface GmCharacter {
 export interface GmNpc extends GmCharacter {
 	/** Whether players see its name and portrait. */
 	shown: boolean;
+	/** The numbers the GM typed for it. */
+	stats: NpcStats | null;
 }
 
 export interface GmScreen {
@@ -149,18 +152,20 @@ export async function gmScreen(
 			if (waits) dues++;
 			short = missing;
 		}
+		const stats = row.npcStats;
 		const entry: GmCharacter = {
 			id: row.id,
 			name: row.name,
-			metatype: row.metatype,
+			metatype: stats?.quick ? 'Typed-in stats' : row.metatype,
 			player: npc ? null : m.player,
 			portrait: !!m.portraitId,
-			career: row.career,
+			// A quick one has nothing left to create.
+			career: row.career || !!stats?.quick,
 			hasRuleset: !!row.rulesetId,
 			...short,
-			...inPlay(sheet)
+			...inPlay(sheet, stats)
 		};
-		if (npc) npcs.push({ ...entry, shown: m.shown });
+		if (npc) npcs.push({ ...entry, shown: m.shown, stats });
 		else list.push(entry);
 	}
 	return {
@@ -176,11 +181,15 @@ export async function gmScreen(
 }
 
 /** What of a sheet the GM screen shows. */
-function inPlay(sheet: Sheet) {
+function inPlay(sheet: Sheet, stats: NpcStats | null) {
 	const d = sheet.derived;
 	const kind = sheet.magic?.kind;
 	const projects = !!kind && kind !== 'Technomancer' && kind !== 'Adept';
 	const perception = sheet.skills.find((s) => s.name === 'Perception');
+	const known = stats?.quick ? npcNumbers(stats) : undefined;
+	/** A quick NPC has only the pools that were typed or follow from its attributes. */
+	const pool = (key: keyof NpcStats['numbers'], dice: number | null) =>
+		known && known[key] === undefined ? null : dice;
 	return {
 		physical: {
 			filled: sheet.condition.physical,
@@ -195,12 +204,15 @@ function inPlay(sheet: Sheet) {
 		initiative: `${d.initiativeValue} + ${d.initiativeDice}d6`,
 		astral: projects ? `${d.astralInitiativeValue} + ${d.astralInitiativeDice}d6` : null,
 		pools: [
-			{ name: 'Dodge', dice: d.dodge },
-			{ name: 'Damage resistance', dice: d.damageResistance },
-			{ name: 'Perception', dice: perception ? Math.max(0, perception.pool) : null },
-			{ name: 'Composure', dice: d.composure },
-			{ name: 'Judge intentions', dice: d.judgeIntentions },
-			{ name: 'Memory', dice: d.memory }
+			{ name: 'Dodge', dice: pool('dodge', d.dodge) },
+			{ name: 'Damage resistance', dice: pool('damageResistance', d.damageResistance) },
+			{
+				name: 'Perception',
+				dice: pool('perception', perception ? Math.max(0, perception.pool) : null)
+			},
+			{ name: 'Composure', dice: pool('composure', d.composure) },
+			{ name: 'Judge intentions', dice: pool('judgeIntentions', d.judgeIntentions) },
+			{ name: 'Memory', dice: pool('memory', d.memory) }
 		]
 	};
 }

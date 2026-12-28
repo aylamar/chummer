@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // NPCs: the GM's own characters in a campaign. Players do not find out about one unless the GM shows
 // it, and then only its name and portrait. Whoever adds an NPC, it belongs to the campaign's GM.
-import { and, asc, count, eq, ne, or, isNull } from 'drizzle-orm';
+import { and, asc, count, eq, isNull, ne, or, sql } from 'drizzle-orm';
+import { noStats, readNpcStats, type NpcStats } from '#lib/rules/npc-stats.ts';
 import { campaignFor } from './campaign-access.ts';
 import { CampaignError, isNpcOf, removeFromCampaign } from './campaigns.ts';
 import {
@@ -130,6 +131,95 @@ export function npcNames(name: string, taken: string[], n: number): string[] {
 	return names;
 }
 
+const requireCopies = (n: number) => {
+	if (!Number.isInteger(n) || n < 1 || n > MAX_COPIES)
+		throw new CampaignError(`Add 1 to ${MAX_COPIES} at a time.`);
+};
+
+/** What `n` more NPCs of this name are called. */
+async function freeNames(tx: AppDb, campaignId: string, name: string, n: number) {
+	const taken = await tx
+		.select({ name: characters.name })
+		.from(members)
+		.innerJoin(characters, eq(characters.id, members.characterId))
+		.where(and(eq(members.campaignId, campaignId), eq(members.status, 'npc')));
+	return npcNames(
+		name,
+		taken.map((t) => t.name),
+		n
+	);
+}
+
+function statsFrom(field: (name: string) => string, quick: boolean): NpcStats {
+	const read = readNpcStats(field, quick);
+	if ('problem' in read) throw new CampaignError(read.problem);
+	return read.stats;
+}
+
+/** Add one or more NPCs that have no more than the numbers typed for them. Returns their names. */
+export async function quickNpcs(
+	db: AppDb,
+	viewer: Viewer,
+	campaignId: string,
+	input: {
+		name: string;
+		copies: number;
+		/** The fields of the form, by name. */
+		field: (name: string) => string;
+		/** What the sheet starts from, should the GM want to fill it in later. */
+		rulesetId: string;
+		buildMethod: string;
+		quota?: number;
+	}
+): Promise<string[]> {
+	const { gmId } = await managed(db, viewer, campaignId);
+	const name = input.name.trim().replace(/\s+/g, ' ').slice(0, 200);
+	if (!name) throw new CampaignError('Give the NPC a name.');
+	requireCopies(input.copies);
+	const npcStats = statsFrom(input.field, true);
+	const { rulesetId, buildMethod, quota } = input;
+	return db.transaction(async (tx) => {
+		await requireSpace(tx, campaignId, input.copies);
+		const names = await freeNames(tx, campaignId, name, input.copies);
+		const ids: string[] = [];
+		for (const called of names) {
+			const as = { name: called, rulesetId, buildMethod, quota };
+			const id = await createCharacter(tx, { id: gmId }, as);
+			await tx.update(characters).set({ npcStats }).where(eq(characters.id, id));
+			ids.push(id);
+		}
+		await add(tx, viewer, campaignId, ids);
+		return names;
+	});
+}
+
+/** Change the numbers typed for an NPC. Those left empty come from its sheet, if it has one. */
+export async function setNpcNumbers(
+	db: AppDb,
+	viewer: Viewer,
+	campaignId: string,
+	characterId: string,
+	field: (name: string) => string
+) {
+	await npcOf(db, viewer, campaignId, characterId);
+	const [row] = await db
+		.select({ stats: characters.npcStats })
+		.from(characters)
+		.where(eq(characters.id, characterId));
+	const stats = statsFrom(field, !!row?.stats?.quick);
+	await db.transaction(async (tx) => {
+		await tx
+			.update(characters)
+			.set({ npcStats: noStats(stats) ? null : stats })
+			.where(eq(characters.id, characterId));
+		// Open GM screens have to notice.
+		await tx
+			.update(members)
+			.set({ revision: sql`${members.revision} + 1` })
+			.where(eq(members.characterId, characterId));
+	});
+}
+
 /** Copy one of the viewer's own characters, or an NPC, into the campaign as one or more NPCs. */
 export async function copyNpc(
 	db: AppDb,
@@ -139,23 +229,13 @@ export async function copyNpc(
 ): Promise<string[]> {
 	const { gmId } = await managed(db, viewer, campaignId);
 	const { copies } = input;
-	if (!Number.isInteger(copies) || copies < 1 || copies > MAX_COPIES)
-		throw new CampaignError(`Add 1 to ${MAX_COPIES} at a time.`);
+	requireCopies(copies);
 	const source = await getOwnCharacter(db, viewer, input.characterId);
 	if (!source) throw new CampaignError('Pick one of your characters.');
 	try {
 		return await db.transaction(async (tx) => {
 			await requireSpace(tx, campaignId, copies);
-			const taken = await tx
-				.select({ name: characters.name })
-				.from(members)
-				.innerJoin(characters, eq(characters.id, members.characterId))
-				.where(and(eq(members.campaignId, campaignId), eq(members.status, 'npc')));
-			const names = npcNames(
-				source.name,
-				taken.map((t) => t.name),
-				copies
-			);
+			const names = await freeNames(tx, campaignId, source.name, copies);
 			const ids: string[] = [];
 			for (const name of names) {
 				const as = { ownerId: gmId, name };

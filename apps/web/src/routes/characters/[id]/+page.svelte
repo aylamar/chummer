@@ -146,6 +146,14 @@
 			</p>
 		{/if}
 	</div>
+	{#if c.typedNumbers}
+		<Alert variant="info">
+			{c.typedNumbers === 'quick'
+				? 'This NPC has typed-in stats instead of a full sheet.'
+				: 'Some totals here were typed in for this NPC.'}
+			{#if c.campaign?.npc}Change them with <strong>Stats</strong> on the GM screen.{/if}
+		</Alert>
+	{/if}
 	{#key c.id}<DuesPrompt characterId={c.id} time={data.time} />{/key}
 	{#if !c.ruleset}
 		<Alert>

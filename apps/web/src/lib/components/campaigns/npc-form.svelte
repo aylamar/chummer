@@ -6,15 +6,17 @@
 	import { buildMethodLabel } from '#lib/build-methods.ts';
 	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
 	import { Alert, Button, Field, Label } from '#lib/components/ui/index.ts';
+	import NpcNumbers from './npc-numbers.svelte';
 	import type { NpcOptions } from '#lib/server/campaign-npcs.ts';
 
 	let { options, ondone }: { options: NpcOptions; ondone: () => void } = $props();
 	const ways = [
-		{ value: 'npcCopy', label: 'Copy a character' },
-		{ value: 'npcImport', label: 'Import from Chummer' },
-		{ value: 'npcNew', label: 'Build a new one' }
+		{ value: 'npcQuick', label: 'Typed-in stats, enough for a fight' },
+		{ value: 'npcCopy', label: 'Copy a character or NPC of yours' },
+		{ value: 'npcImport', label: 'Full sheet: import from Chummer' },
+		{ value: 'npcNew', label: 'Full sheet: build a new one' }
 	];
-	let way = $state(untrack(() => (options.sources.length ? 'npcCopy' : 'npcImport')));
+	let way = $state('npcQuick');
 	let rulesetId = $state(untrack(() => options.rulesetId));
 	/** Follows the ruleset until the GM picks another. */
 	let buildMethod = $derived(
@@ -36,6 +38,19 @@
 	const select = 'block h-10 w-full rounded-md border bg-background px-3 text-sm';
 </script>
 
+{#snippet howMany()}
+	<Field
+		label="How many"
+		name="copies"
+		type="number"
+		min="1"
+		max="10"
+		value="1"
+		required
+		hint="Each has its own damage. They are numbered, such as Ganger, Ganger 2 and Ganger 3."
+	/>
+{/snippet}
+
 <form
 	method="POST"
 	action="?/{way}"
@@ -53,7 +68,11 @@
 			</label>
 		{/each}
 	</fieldset>
-	{#if way === 'npcCopy'}
+	{#if way === 'npcQuick'}
+		<Field label="Name" name="name" maxlength={200} required placeholder="Ganger" />
+		{@render howMany()}
+		<NpcNumbers quick />
+	{:else if way === 'npcCopy'}
 		{#if options.sources.length}
 			<div class="space-y-1.5">
 				<Label for="npc-source">Character</Label>
@@ -68,16 +87,7 @@
 					The original stays as it is. Copies start without damage.
 				</p>
 			</div>
-			<Field
-				label="How many"
-				name="copies"
-				type="number"
-				min="1"
-				max="10"
-				value="1"
-				required
-				hint="Each has its own damage. They are numbered, such as Ganger, Ganger 2 and Ganger 3."
-			/>
+			{@render howMany()}
 		{:else}
 			<p class="text-muted-foreground">You have no characters to copy yet.</p>
 		{/if}

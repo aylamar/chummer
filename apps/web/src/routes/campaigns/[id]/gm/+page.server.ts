@@ -10,7 +10,9 @@ import {
 	createNpc,
 	importNpcs,
 	npcSources,
+	quickNpcs,
 	removeNpc,
+	setNpcNumbers,
 	showNpc
 } from '#lib/server/campaign-npcs.ts';
 import { db } from '#lib/server/db/index.ts';
@@ -21,15 +23,22 @@ import { listRulesets } from '#lib/server/rules/rulesets.ts';
 import { saveDamage } from '#lib/server/sheets.ts';
 import type { Actions, PageServerLoad } from './$types';
 
+/** The rulesets, and the likely one for an NPC. It may use any, not only the campaign's own. */
+async function rulesetsFor(campaign: { rulesetId: string | null }) {
+	const rulesets = await listRulesets(db);
+	const usual =
+		rulesets.find((r) => r.id === campaign.rulesetId) ??
+		rulesets.find((r) => r.isDefault) ??
+		rulesets.at(0);
+	return { rulesets, usual };
+}
+
 export const load: PageServerLoad = async ({ locals, params }) => {
 	const me = requireUser(locals.user);
 	const screen = await gmScreen(db, packStorage, me, params.id);
 	const campaign = await campaignFor(db, me, params.id);
 	if (!screen || !campaign) error(404, 'Campaign not found');
-	const rulesets = await listRulesets(db);
-	// NPCs may use any ruleset, but the campaign's own is the likely one.
-	const usual =
-		rulesets.find((r) => r.id === campaign.rulesetId) ?? rulesets.find((r) => r.isDefault);
+	const { rulesets, usual } = await rulesetsFor(campaign);
 	return {
 		screen,
 		/** What an NPC can be made from. */
@@ -40,7 +49,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 				name: r.name,
 				buildMethod: r.defaultBuildMethod
 			})),
-			rulesetId: (usual ?? rulesets.at(0))?.id ?? '',
+			rulesetId: usual?.id ?? '',
 			buildMethods: [...BUILD_METHODS]
 		}
 	};
@@ -88,6 +97,35 @@ export const actions: Actions = {
 		} catch (e) {
 			return refused(e);
 		}
+	},
+	npcQuick: async ({ locals, params, request }) => {
+		const me = requireUser(locals.user);
+		const form = await request.formData();
+		try {
+			const campaign = await campaignFor(db, me, params.id);
+			const { usual } = await rulesetsFor(campaign ?? { rulesetId: null });
+			const names = await quickNpcs(db, me, params.id, {
+				name: text(form, 'name'),
+				copies: Number(text(form, 'copies') || 1),
+				field: (name) => text(form, name),
+				rulesetId: usual?.id ?? '',
+				buildMethod: usual?.defaultBuildMethod ?? '',
+				quota: quota()
+			});
+			return { done: `Added ${names.join(', ')}.` };
+		} catch (e) {
+			return refused(e);
+		}
+	},
+	npcNumbers: async ({ locals, params, request }) => {
+		const me = requireUser(locals.user);
+		const form = await request.formData();
+		try {
+			await setNpcNumbers(db, me, params.id, text(form, 'characterId'), (name) => text(form, name));
+		} catch (e) {
+			return refused(e);
+		}
+		return { done: 'Stats saved.' };
 	},
 	npcNew: async ({ locals, params, request }) => {
 		const me = requireUser(locals.user);

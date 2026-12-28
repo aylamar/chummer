@@ -217,12 +217,25 @@ and most used dice pools. It is laid out for a computer. On a phone the table sc
 The GM screen also lists your NPCs, such as opponents and contacts, with their own damage and dice
 pools. Players cannot see them or that there are any.
 
-- **Add NPCs** copies one of your characters, imports `.chum5` files or starts a new one in the editor.
-  You can add several copies at once, for example four gangers. Each has its own damage.
-- To use an NPC in another campaign of yours, choose **Copy a character** there and pick it.
+**Add NPCs** offers two kinds:
+
+- **Typed-in stats** are enough for a fight. Only a name, initiative and physical boxes are needed. Add
+  total armor, dice pools and weapons as you like, or type attributes to fill in what follows from them.
+- A **full sheet** is a copy of one of your characters, an imported `.chum5` file or a new character
+  that you build in the editor.
+
+Then, for both kinds:
+
+- You can add several at once, for example four gangers. Each has its own damage. **Copy** adds one more.
+- **Stats** changes the typed-in stats. For an NPC with a full sheet, what you type there counts instead
+  of the sheet, and an empty field goes by the sheet again.
+- Type stats without wounds. The screen takes them off initiative, dice pools and weapon dice by itself.
+- To use an NPC in another campaign of yours, choose **Copy a character or NPC of yours** there and
+  pick it.
 - **Show** lets the players see an NPC's name and portrait on the campaign's page, and nothing else.
   **Hide** takes it away again.
-- **Remove** asks whether to delete the NPC or keep its sheet among your characters.
+- **Remove** asks whether to delete the NPC or keep it among your characters. One with typed-in stats
+  can be copied into a campaign again, but not played.
 - NPCs get no pay, lifestyle costs, training or awards. They can use another ruleset than the one the
   campaign is locked to.
 - The **Characters** page does not list NPCs. It links to the GM screens that have some.

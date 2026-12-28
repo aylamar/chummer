@@ -10,7 +10,8 @@
 		characters,
 		label,
 		testid = 'gm-screen',
-		actions
+		actions,
+		onopen
 	}: {
 		campaignId: string;
 		/** At least one. */
@@ -20,6 +21,8 @@
 		testid?: string;
 		/** Shown under each one's name. */
 		actions?: Snippet<[T]>;
+		/** Opens one on this page instead of its sheet, if it returns true. */
+		onopen?: (c: T) => boolean;
 	} = $props();
 </script>
 
@@ -63,7 +66,14 @@
 								/>
 							{/if}
 							<div class="min-w-0">
-								<a class="font-semibold wrap-anywhere hover:underline" href="/characters/{c.id}">
+								<a
+									class="font-semibold wrap-anywhere hover:underline"
+									href="/characters/{c.id}"
+									onclick={(e) => {
+										// Opening it in a new tab still goes to the sheet.
+										if (!e.ctrlKey && !e.metaKey && !e.shiftKey && onopen?.(c)) e.preventDefault();
+									}}
+								>
 									{c.name}
 								</a>
 								<p class="text-xs text-muted-foreground">

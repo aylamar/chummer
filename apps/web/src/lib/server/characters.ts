@@ -291,6 +291,7 @@ export async function duplicateCharacter(
 			career: row.career,
 			tags: row.tags,
 			doc,
+			npcStats: row.npcStats,
 			schemaVersion: row.schemaVersion
 		});
 		await recordVersion(tx, {

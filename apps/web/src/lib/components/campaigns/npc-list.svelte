@@ -4,9 +4,11 @@
 	import { enhance } from '$app/forms';
 	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
 	import { Alert, Button, Card, Sheet } from '#lib/components/ui/index.ts';
+	import { weaponLine } from '#lib/rules/npc-stats.ts';
 	import type { NpcOptions } from '#lib/server/campaign-npcs.ts';
 	import type { GmNpc } from '#lib/server/gm-screen.ts';
 	import GmTable from './gm-table.svelte';
+	import NpcNumbers from './npc-numbers.svelte';
 	import NpcForm from './npc-form.svelte';
 
 	let {
@@ -23,18 +25,31 @@
 	} = $props();
 	let adding = $state(false);
 	let removing = $state(false);
-	/** The one to remove. Kept while the panel closes. */
+	let typing = $state(false);
+	/** The one to remove or change. Kept while the panel closes. */
 	let target = $state<GmNpc>();
 	let problem = $state('');
 	$effect(() => {
-		open = adding || removing;
+		open = adding || removing || typing;
 	});
 	const save = keepPage({
 		start: () => (problem = ''),
 		onerror: () => (problem = NOT_SAVED),
 		failed: (message) => (problem = message),
-		done: () => (removing = false)
+		done: () => (removing = typing = false),
+		reset: false
 	});
+	const pick = (c: GmNpc) => {
+		target = c;
+		problem = '';
+	};
+	/** One with typed-in stats opens them here, since its sheet has nothing more. */
+	const onopen = (c: GmNpc) => {
+		if (!c.stats?.quick) return false;
+		pick(c);
+		typing = true;
+		return true;
+	};
 	const link = 'underline underline-offset-2 hover:text-foreground';
 </script>
 
@@ -48,12 +63,29 @@
 		</div>
 		<Button size="sm" variant="outline" onclick={() => (adding = true)}>Add NPCs</Button>
 	</div>
-	{#if problem && !removing}<Alert>{problem}</Alert>{/if}
+	{#if problem && !removing && !typing}<Alert>{problem}</Alert>{/if}
 	{#if npcs.length}
-		<GmTable {campaignId} characters={npcs} label="NPC" testid="gm-npcs">
+		<GmTable {campaignId} characters={npcs} label="NPC" testid="gm-npcs" {onopen}>
 			{#snippet actions(c: GmNpc)}
 				{#if c.shown}<p class="text-xs font-medium">Players see it</p>{/if}
-				<div class="mt-1 flex gap-x-3 text-xs whitespace-nowrap text-muted-foreground">
+				{#each c.stats?.weapons ?? [] as w, i (i)}
+					<p class="mt-1 max-w-72 text-xs wrap-anywhere" data-testid="npc-weapon">
+						<span class="font-medium">{w.name}:</span>
+						{weaponLine(w, c.wounds + c.sustaining)}
+					</p>
+				{/each}
+				<div class="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+					<button
+						type="button"
+						class={link}
+						aria-label="Stats of {c.name}"
+						onclick={() => {
+							pick(c);
+							typing = true;
+						}}
+					>
+						Stats
+					</button>
 					<form method="POST" action="?/npcShow" use:enhance={save}>
 						<input type="hidden" name="characterId" value={c.id} />
 						<input type="hidden" name="shown" value={c.shown ? 'no' : 'yes'} />
@@ -70,15 +102,14 @@
 					</form>
 					<form method="POST" action="?/npcCopy" use:enhance={save}>
 						<input type="hidden" name="characterId" value={c.id} />
-						<button class={link} aria-label="Add another {c.name}">Add another</button>
+						<button class={link} aria-label="Copy {c.name}">Copy</button>
 					</form>
 					<button
 						type="button"
 						class={link}
 						aria-label="Remove {c.name}"
 						onclick={() => {
-							target = c;
-							problem = '';
+							pick(c);
 							removing = true;
 						}}
 					>
@@ -112,5 +143,26 @@
 				<Button type="submit" name="keep" value="no" variant="destructive">Delete</Button>
 			</div>
 		</form>
+	{/if}
+</Sheet>
+
+<Sheet bind:open={typing} title="Stats of {target?.name ?? ''}">
+	{#if target}
+		{#key target.id}
+			<form method="POST" action="?/npcNumbers" class="space-y-4 text-sm" use:enhance={save}>
+				{#if problem}<Alert>{problem}</Alert>{/if}
+				<input type="hidden" name="characterId" value={target.id} />
+				<NpcNumbers quick={!!target.stats?.quick} stats={target.stats} />
+				<Button type="submit">Save stats</Button>
+				{#if target.stats?.quick}
+					<p>
+						<a class="underline underline-offset-2" href="/characters/{target.id}">
+							Open its sheet
+						</a>
+						to add a portrait or fill in more.
+					</p>
+				{/if}
+			</form>
+		{/key}
 	{/if}
 </Sheet>

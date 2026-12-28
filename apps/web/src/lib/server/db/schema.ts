@@ -15,6 +15,7 @@ import {
 	uniqueIndex
 } from 'drizzle-orm/pg-core';
 import type { WaitingAward } from '../../rules/awards.ts';
+import type { NpcStats } from '../../rules/npc-stats.ts';
 import type { TrainingItem } from '../../rules/training.ts';
 import { user } from './auth.schema';
 
@@ -121,6 +122,8 @@ export const characters = pgTable(
 		/** The owner's labels for sorting the roster, e.g. "Seattle campaign". */
 		tags: jsonb('tags').$type<string[]>().notNull().default([]),
 		doc: jsonb('doc').notNull(),
+		/** For an NPC: numbers the GM typed, which count instead of the sheet's. */
+		npcStats: jsonb('npc_stats').$type<NpcStats>(),
 		schemaVersion: integer('schema_version').notNull(),
 		/** Raised on every save, for optimistic locking. */
 		version: integer('version').notNull().default(1),
