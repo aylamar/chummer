@@ -101,6 +101,7 @@ export async function gmScreen(
 			settled: members.settled,
 			training: members.training,
 			busy: members.busy,
+			awards: members.awards,
 			player: schema.user.username,
 			portraitId: schema.characterPortraits.id
 		})

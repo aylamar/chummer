@@ -53,7 +53,9 @@ import {
 	type TrainingMode,
 	type TrainingPlan
 } from '#lib/rules/training.ts';
+import { awardCommands, awardText, withAwards, type WaitingAward } from '#lib/rules/awards.ts';
 import { campaignFor } from './campaign-access.ts';
+import { recordBooking } from './campaign-catchup.ts';
 import { CampaignError } from './campaigns.ts';
 import { getCharacter, type CharacterRow, type Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
@@ -106,9 +108,11 @@ async function membersOf(db: AppDb, storage: PackStorage, campaignId: string) {
 }
 
 /** What the campaign keeps about a character: the money side, and its training. */
-type State = TimeState & Pick<Member, 'training' | 'busy'>;
+type State = TimeState & Pick<Member, 'training' | 'busy' | 'awards'>;
 
 interface Waiting {
+	/** Karma and nuyen from the GM that going back to an earlier version took away. */
+	awards: WaitingAward[];
 	dues: Dues;
 	/** Trainings that have ended. */
 	finished: Finished[];
@@ -125,13 +129,17 @@ function waitingOn(
 	today: string,
 	rates: PayRates
 ): Waiting {
-	const dues = duesOf(doc, rules, state, today, rates);
-	const { finished } = finishTraining(doc, rules, state.training);
+	// They are booked first, so they can pay for the rest.
+	const rich = withAwards(doc, state.awards);
+	const dues = { ...duesOf(rich, rules, state, today, rates), balance: balances(doc).nuyen };
+	const { finished } = finishTraining(rich, rules, state.training);
 	return {
+		awards: state.awards,
 		dues,
 		finished,
-		asks: anyDue(dues) || finished.some(asksFor),
+		asks: !!state.awards.length || anyDue(dues) || finished.some(asksFor),
 		stamp: [
+			...state.awards.map((a) => a.id),
 			duesStamp(dues),
 			...finished.map((f) => `${f.id}:${f.karma}:${f.short}:${f.problem}`)
 		].join('|')
@@ -169,9 +177,11 @@ function pass(
 	c: { rates: PayRates; mode: TrainingMode },
 	leftOut = false
 ): State {
+	const { awards } = state;
 	// After the date was set back, the days that were counted before do not count again.
 	const start = state.settled && state.settled > from ? state.settled : from;
 	return {
+		awards,
 		...countTime(doc, rules, state, from, to, c.rates, leftOut),
 		...train(state, start, to, c.mode, leftOut)
 	};
@@ -245,6 +255,7 @@ const saveState = (tx: AppDb, characterId: string, s: State) =>
 			lifestyles: s.lifestyles,
 			training: s.training,
 			busy: s.busy,
+			awards: s.awards,
 			revision: sql`${members.revision} + 1`
 		})
 		.where(eq(members.characterId, characterId));
@@ -286,15 +297,6 @@ export async function passTime(
 			const leftOut = !!opts.leaveOut?.includes(row.id);
 			const state = pass(doc, rules, member, opts.from, opts.to, c, leftOut);
 			await saveState(tx, row.id, state);
-			await tx.insert(schema.campaignTimeSteps).values({
-				campaignId: id,
-				characterId: row.id,
-				characterVersion: row.version,
-				from: opts.from,
-				to: opts.to,
-				leftOut,
-				training: state.training
-			});
 		}
 	});
 }
@@ -471,10 +473,15 @@ export async function settleDues(
 	const waiting = time?.waiting;
 	if (!waiting || waiting.stamp !== opts.stamp)
 		throw new CampaignError('That has changed since. Look at it again.', 409);
-	const { dues } = waiting;
+	const { dues, awards } = waiting;
 	const doc = parseCharacter(row.doc);
 	const rules = await rulesFor(db, storage, row);
-	const { applied } = finishTraining(doc, rules, member.training, new Set(opts.take));
+	const { applied } = finishTraining(
+		withAwards(doc, awards),
+		rules,
+		member.training,
+		new Set(opts.take)
+	);
 	const learned = new Set(applied.map((t) => t.id));
 	// The player has seen what there is no karma for, and is asked again once there is.
 	const training = member.training
@@ -483,12 +490,12 @@ export async function settleDues(
 	const save = async (tx: AppDb) => {
 		const saved = await tx
 			.update(members)
-			.set({ owedPay: [], training, revision: member.revision + 1 })
+			.set({ owedPay: [], training, awards: [], revision: member.revision + 1 })
 			.where(and(eq(members.characterId, characterId), eq(members.revision, member.revision)))
 			.returning({ id: members.characterId });
 		if (!saved.length) throw new CampaignError('That has changed since. Look at it again.', 409);
 	};
-	if (!canSettle(dues) && !applied.length) {
+	if (!awards.length && !canSettle(dues) && !applied.length) {
 		if (waiting.finished.some(asksFor)) return save(db);
 		throw new CampaignError(
 			'There is not enough nuyen for any of it. The GM decides what happens.'
@@ -512,7 +519,9 @@ export async function settleDues(
 			reason: `Pay for ${span}: ${from}`
 		});
 	}
+	commands.unshift(...awards.flatMap(awardCommands));
 	const parts = [
+		...awards.map((a) => `${awardText(a)} for ${a.reason}`),
 		...(dues.pay ? [`${yen(dues.pay.total)} of pay`] : []),
 		...(paid.length ? [`${yen(costs)} for ${paid.map((l) => l.name).join(', ')}`] : []),
 		...(applied.length ? [`trained ${applied.map((t) => t.name).join(', ')}`] : [])
@@ -528,7 +537,14 @@ export async function settleDues(
 			kind: 'time',
 			summary: `${campaign.name}, ${mediumDate(time.today)}: ${parts.join(', ')}.`
 		},
-		also: save
+		also: async (tx) => {
+			await save(tx);
+			await recordBooking(tx, characterId, row.version + 1, {
+				pay: dues.pay?.months,
+				training: applied,
+				awards
+			});
+		}
 	});
 }
 
@@ -579,7 +595,8 @@ export const waiveDues = (
 ) =>
 	change(db, storage, viewer, campaignId, characterId, (doc, rules, state, c) => ({
 		...state,
-		...dropDues(doc, state, duesOf(doc, rules, state, c.today, c.rates))
+		...dropDues(doc, state, duesOf(doc, rules, state, c.today, c.rates)),
+		awards: []
 	}));
 
 /** Correct until when a character's lifestyle is paid: `date` is the first day that is not. */

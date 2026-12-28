@@ -38,6 +38,7 @@ import {
 	type Command,
 	type Sheet
 } from '@chummer/engine';
+import { bookAgain } from './campaign-catchup.ts';
 import { karmaForTraining, rulesetLock } from './campaign-access.ts';
 import {
 	getCharacter,
@@ -457,6 +458,8 @@ export async function editCharacter(
 							summary: describeChange(opts.commands, moment(before), moment(doc))
 						}))
 		});
+		if (opts.restore !== undefined)
+			await bookAgain(tx, id, { before: row.version, after: version, restored: opts.restore });
 		await opts.also?.(tx);
 		if (opts.finish || opts.restore !== undefined)
 			await tx.insert(schema.auditLog).values({

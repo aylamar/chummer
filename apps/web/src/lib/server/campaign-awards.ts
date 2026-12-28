@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Karma and nuyen the GM gives several characters at once, for example after a run. Each gets log
 // entries of their own, the same as when they are added on the sheet.
+import { randomUUID } from 'node:crypto';
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { expenseDate, type AnyCommand } from '@chummer/engine';
+import { expenseDate } from '@chummer/engine';
+import { awardCommands, awardText, type WaitingAward } from '#lib/rules/awards.ts';
 import { campaignFor } from './campaign-access.ts';
+import { recordBooking } from './campaign-catchup.ts';
 import { CampaignError } from './campaigns.ts';
 import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
@@ -53,10 +56,10 @@ export async function giveAwards(
 		input.awards
 			.map((a) => ({
 				id: a.characterId,
-				Karma: amount(a.karma, MAX_KARMA, true),
-				Nuyen: amount(a.nuyen, MAX_NUYEN, false)
+				karma: amount(a.karma, MAX_KARMA, true),
+				nuyen: amount(a.nuyen, MAX_NUYEN, false)
 			}))
-			.filter((a) => a.Karma || a.Nuyen)
+			.filter((a) => a.karma || a.nuyen)
 			.map((a) => [a.id, a])
 	);
 	if (!given.size) throw new CampaignError('Enter karma or nuyen for at least one character.');
@@ -79,24 +82,20 @@ export async function giveAwards(
 		if (rows.length < given.size)
 			throw new CampaignError('One of the characters is no longer in the campaign.', 409);
 		for (const { id, name, version } of rows) {
-			const a = given.get(id)!;
-			const kinds = (['Karma', 'Nuyen'] as const).filter((kind) => a[kind]);
-			const commands: AnyCommand[] = kinds.map((kind) => ({
-				type: 'addExpense',
-				kind,
-				amount: a[kind],
-				reason
-			}));
-			const what = kinds.map((kind) =>
-				kind === 'Karma' ? `${a.Karma} karma` : `${a.Nuyen.toLocaleString('en-US')}¥`
-			);
+			const award: WaitingAward = {
+				...given.get(id)!,
+				id: randomUUID(),
+				reason,
+				date: campaign.today
+			};
 			try {
 				await editCharacter(tx, storage, viewer, id, {
 					version,
-					commands,
+					commands: awardCommands(award),
 					quota,
 					now: expenseDate(campaign.today),
-					record: { kind: 'award', summary: `Got ${what.join(' and ')}: ${reason}` }
+					record: { kind: 'award', summary: `Got ${awardText(award)}: ${reason}` },
+					also: (inner) => recordBooking(inner, id, version + 1, { awards: [award] })
 				});
 			} catch (e) {
 				if (e instanceof EditError)

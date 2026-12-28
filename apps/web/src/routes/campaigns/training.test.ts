@@ -150,13 +150,6 @@ it('takes its time, and is paid for and applied once confirmed', async () => {
 		.from(schema.characterVersions)
 		.where(eq(schema.characterVersions.kind, 'time'));
 	expect(last.summary).toBe('Seattle, May 15, 2077: trained Strength 2.');
-
-	// Every step is on record, for catching up later.
-	const steps = await db.select().from(schema.campaignTimeSteps);
-	expect(steps).toMatchObject([
-		{ characterId: grit, from: '2077-05-01', to: '2077-05-08', leftOut: false },
-		{ from: '2077-05-08', to: '2077-05-15', training: [{ name: 'Strength 2', done: 14 }] }
-	]);
 });
 
 it('sets karma aside until the training is cancelled', async () => {
@@ -285,10 +278,6 @@ it('stands still on days the GM marks, and for whom the GM leaves out', async ()
 	expect((await time()).busy).toEqual(['2077-05-08']);
 	await pass('2077-05-07', []);
 	expect(await list()).toMatchObject([{ done: 3 }]);
-	expect(await db.select().from(schema.campaignTimeSteps)).toMatchObject([
-		{ leftOut: false },
-		{ leftOut: true }
-	]);
 	expect(await busy('2077-05-01')).toMatchObject(says(/already passed/));
 	expect(await busy('soon')).toMatchObject(says(/first and the last/));
 	expect(await busy('2077-06-02', '2077-06-01')).toMatchObject(says(/first and the last/));

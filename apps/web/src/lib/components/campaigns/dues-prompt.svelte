@@ -19,6 +19,7 @@
 	import { Alert, Button, Sheet } from '#lib/components/ui/index.ts';
 	import { anyDue, canSettle } from '#lib/rules/dues.ts';
 	import type { CharacterTime } from '#lib/server/campaign-time.ts';
+	import AwardsList from './awards-list.svelte';
 	import DuesList from './dues-list.svelte';
 	import FinishedList from './finished-list.svelte';
 
@@ -26,17 +27,19 @@
 	const waiting = $derived(time?.mine ? time.waiting : null);
 	const dues = $derived(waiting?.dues ?? null);
 	const finished = $derived(waiting?.finished ?? []);
+	const awards = $derived(waiting?.awards ?? []);
 	const money = $derived(!!dues && anyDue(dues));
 	/** Trainings that can be taken, also those put off until there is enough karma. */
 	const learnable = $derived(finished.some((f) => !f.problem));
 	const what = $derived(
 		[
+			...(awards.length ? ['karma or nuyen from your GM'] : []),
 			...(money ? ['pay or lifestyle costs'] : []),
 			...(learnable ? ['finished training'] : [])
 		].join(' and ')
 	);
 	const stamp = $derived(waiting?.asks ? `${time!.today} ${waiting.stamp}` : '');
-	const able = $derived(!!dues && (canSettle(dues) || learnable));
+	const able = $derived(!!dues && (!!awards.length || canSettle(dues) || learnable));
 	let open = $state(false);
 	let ready = $state(false);
 	let problem = $state('');
@@ -76,9 +79,10 @@
 	>
 		<div class="space-y-4 text-sm" data-testid="dues-prompt">
 			{#if problem}<Alert>{problem}</Alert>{/if}
+			{#if awards.length}<AwardsList {awards} />{/if}
 			{#if money}<DuesList {dues} />{/if}
 			{#if finished.length}<FinishedList {finished} form="settle" />{/if}
-			{#if money}
+			{#if money || awards.some((a) => a.nuyen)}
 				<dl class="space-y-1 border-t pt-3">
 					<div class="flex justify-between">
 						<dt>Nuyen now</dt>

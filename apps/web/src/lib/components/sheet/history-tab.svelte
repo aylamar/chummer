@@ -8,11 +8,13 @@
 
 	let {
 		characterId,
-		version
+		version,
+		inCampaign
 	}: {
 		characterId: string;
 		/** The character's version, which changes whenever something is saved. */
 		version: number;
+		inCampaign: boolean;
 	} = $props();
 
 	const NOT_LOADED = 'The history could not be loaded. Check your connection and try again.';
@@ -208,6 +210,12 @@
 					restoring
 				)}” The versions since then stay in the history, so you can come back.
 			</p>
+			{#if inCampaign}
+				<p class="text-sm">
+					Pay, lifestyle costs, finished training and karma or nuyen that the GM gave to everyone
+					since then can be caught up on: the sheet asks to confirm them again.
+				</p>
+			{/if}
 			<h3 class="font-semibold">What will change</h3>
 			{#await detail(restoring)}
 				<p class="text-sm text-muted-foreground">Loading…</p>

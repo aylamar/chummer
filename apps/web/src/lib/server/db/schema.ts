@@ -14,6 +14,7 @@ import {
 	timestamp,
 	uniqueIndex
 } from 'drizzle-orm/pg-core';
+import type { WaitingAward } from '../../rules/awards.ts';
 import type { TrainingItem } from '../../rules/training.ts';
 import { user } from './auth.schema';
 
@@ -293,6 +294,8 @@ export const campaignCharacters = pgTable(
 		training: jsonb('training').$type<TrainingItem[]>().notNull().default([]),
 		/** Days to come, as YYYY-MM-DD, on which the character does not train. */
 		busy: jsonb('busy').$type<string[]>().notNull().default([]),
+		/** Karma and nuyen from the GM that a restore took back, waiting to be confirmed again. */
+		awards: jsonb('awards').$type<WaitingAward[]>().notNull().default([]),
 		/** Counts changes to the columns above, for pages that watch for changes. */
 		revision: integer('revision').notNull().default(0),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
@@ -301,30 +304,25 @@ export const campaignCharacters = pgTable(
 );
 
 /**
- * Every time the GM moved the date on, for each character it did something for. Nothing reads it yet:
- * it is what a character restored to an earlier version would need to catch up.
+ * What a campaign booked on a character in one save, and when an earlier version was restored. With
+ * both it is known what a restore took back (campaign-catchup.ts). Gone when the character leaves.
  */
-export const campaignTimeSteps = pgTable(
-	'campaign_time_steps',
+export const campaignBookings = pgTable(
+	'campaign_bookings',
 	{
-		id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
-		campaignId: text('campaign_id')
-			.notNull()
-			.references(() => campaigns.id, { onDelete: 'cascade' }),
 		characterId: text('character_id')
 			.notNull()
-			.references(() => characters.id, { onDelete: 'cascade' }),
-		/** The character's version at the time. */
-		characterVersion: integer('character_version').notNull(),
-		from: date('from_day', { mode: 'string' }).notNull(),
-		to: date('to_day', { mode: 'string' }).notNull(),
-		/** The GM left the character out: no pay, no costs and no training. */
-		leftOut: boolean('left_out').notNull(),
-		/** What it trained when the time had passed. */
+			.references(() => campaignCharacters.characterId, { onDelete: 'cascade' }),
+		/** The character's version that the save made. */
+		version: integer('version').notNull(),
+		/** The version that was put back, when the save restored one. */
+		restored: integer('restored'),
+		/** Months, as YYYY-MM, whose day-job pay was booked. */
+		pay: jsonb('pay').$type<string[]>().notNull(),
 		training: jsonb('training').$type<TrainingItem[]>().notNull(),
-		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+		awards: jsonb('awards').$type<WaitingAward[]>().notNull()
 	},
-	(t) => [index('campaign_time_steps_character_idx').on(t.characterId, t.id)]
+	(t) => [primaryKey({ columns: [t.characterId, t.version] })]
 );
 
 /** The GM's notes, on an in-game day or about the campaign in general. */
