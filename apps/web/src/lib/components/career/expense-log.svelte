@@ -4,6 +4,7 @@
 	on wide screens and stacked on phones.
 -->
 <script lang="ts">
+	import { formatNumber } from '#lib/rules/numbers.ts';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import UndoIcon from '@lucide/svelte/icons/undo-2';
 	import {
@@ -34,8 +35,7 @@
 	);
 	const showFree = $state({ Karma: false, Nuyen: false });
 
-	const format = (k: Kind, n: number) =>
-		n.toLocaleString('en-US', { maximumFractionDigits: 2 }) + (k === 'Nuyen' ? '¥' : '');
+	const format = (k: Kind, n: number) => formatNumber(n) + (k === 'Nuyen' ? '¥' : '');
 	const signed = (k: Kind, n: number) => (n > 0 ? '+' : '') + format(k, n);
 	const when = (date: string) => {
 		const d = new Date(date);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Karma and nuyen the GM gives several characters at once, for example after a run. Each gets log
 // entries of their own, the same as when they are added on the sheet.
+import { formatNumber } from '#lib/rules/numbers.ts';
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { expenseDate } from '@chummer/engine';
@@ -31,7 +32,7 @@ function amount(text: string, max: number, whole: boolean): number {
 	const n = Number(text.trim());
 	if (!Number.isFinite(n) || n < 0 || n > max || (whole && !Number.isInteger(n)))
 		throw new CampaignError(
-			`Enter ${whole ? 'whole karma' : 'nuyen'} from 0 to ${max.toLocaleString('en-US')}.`
+			`Enter ${whole ? 'whole karma' : 'nuyen'} from 0 to ${formatNumber(max)}.`
 		);
 	return Math.round(n * 100) / 100;
 }

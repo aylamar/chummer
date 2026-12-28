@@ -4,6 +4,7 @@
 	otherwise what still waits for the players to confirm. Laid out for a computer.
 -->
 <script lang="ts">
+	import { nuyen } from '#lib/rules/numbers.ts';
 	import { onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { enhance } from '$app/forms';
@@ -54,7 +55,6 @@
 		onerror: () => (problem = NOT_SAVED),
 		reset: false
 	});
-	const nuyen = (n: number) => `${n.toLocaleString('en-US')}¥`;
 </script>
 
 <svelte:head><title>Downtime · {t.name} · Chummer Web</title></svelte:head>

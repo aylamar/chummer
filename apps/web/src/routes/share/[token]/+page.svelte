@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Portrait from '#lib/components/portrait.svelte';
 	import { page } from '$app/state';
 	import BalanceLinks from '#lib/components/sheet/balance-links.svelte';
 	import SheetView from '#lib/components/sheet/sheet-view.svelte';
@@ -19,10 +20,11 @@
 	<div>
 		<p class="text-sm text-muted-foreground">Shared character, read only</p>
 		{#if data.portrait}
-			<img
+			<Portrait
+				name={c.name}
 				src="{page.url.pathname}/portrait"
 				alt="Portrait of {c.name}"
-				class="mt-2 size-20 rounded-lg border object-cover"
+				class="mt-2 size-20 rounded-lg"
 			/>
 		{/if}
 		<h1 class="mt-1 text-2xl font-semibold" data-testid="character-name">{c.name}</h1>

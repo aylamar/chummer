@@ -4,6 +4,7 @@
 	a character's sheet has only a line with whose go it is.
 -->
 <script lang="ts">
+	import Portrait from '#lib/components/portrait.svelte';
 	import { onMount } from 'svelte';
 	import { refreshAll } from '$app/navigation';
 	import { watchChanges } from '#lib/components/live.ts';
@@ -90,20 +91,10 @@
 					aria-current={f.acting ? 'step' : undefined}
 					data-testid="turn"
 				>
-					{#if f.portrait}
-						<img
-							src="/campaigns/{campaignId}/portraits/{f.characterId}"
-							alt=""
-							class="size-10 shrink-0 rounded-md border object-cover"
-						/>
-					{:else}
-						<span
-							class="grid size-10 shrink-0 place-items-center rounded-md border bg-muted font-semibold text-muted-foreground"
-							aria-hidden="true"
-						>
-							{[...f.name][0]?.toUpperCase() ?? '?'}
-						</span>
-					{/if}
+					<Portrait
+						name={f.name}
+						src={f.portrait && `/campaigns/${campaignId}/portraits/${f.characterId}`}
+					/>
 					<span class="min-w-0 flex-1">
 						<span
 							class={[

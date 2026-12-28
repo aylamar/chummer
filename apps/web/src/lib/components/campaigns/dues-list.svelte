@@ -1,12 +1,12 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- A character's day-job pay and lifestyles: what falls due, and until when the rest is paid. -->
 <script lang="ts">
+	import { nuyen } from '#lib/rules/numbers.ts';
 	import type { Snippet } from 'svelte';
 	import { mediumDate, monthName } from '#lib/campaign-dates.ts';
 	import type { Dues, LifestyleDue } from '#lib/rules/dues.ts';
 
 	let { dues, edit }: { dues: Dues; edit?: Snippet<[LifestyleDue]> } = $props();
-	const nuyen = (n: number) => `${n.toLocaleString('en-US')}¥`;
 	const times = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 </script>
 

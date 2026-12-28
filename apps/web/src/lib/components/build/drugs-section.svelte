@@ -4,6 +4,7 @@
 	dose turns its effects on. Port of Chummer's Drugs tab and custom drug form (frmCreateCustomDrug).
 -->
 <script lang="ts">
+	import { nuyen } from '#lib/rules/numbers.ts';
 	import type { DrugStats } from '@chummer/engine';
 	import { Button, Input, Select } from '#lib/components/ui/index.ts';
 	import type { Editor, PickedRecord } from './editor.svelte.ts';
@@ -59,7 +60,6 @@
 		}
 	}
 
-	const nuyen = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}¥`;
 	const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 	const time = (s: number) =>
 		s <= 0

@@ -1,5 +1,6 @@
 <!-- The sticky bar of build pools: what is used and what is left. -->
 <script lang="ts">
+	import { formatNumber } from '#lib/rules/numbers.ts';
 	import type { BuildCheck } from '@chummer/engine';
 	import { cn } from '#lib/utils.ts';
 
@@ -43,7 +44,7 @@
 	);
 	const left = (used: number, available: number, key: string) => {
 		const n = available - used;
-		return key === 'nuyen' ? n.toLocaleString('en-US') : String(Number(n.toFixed(2)));
+		return key === 'nuyen' ? formatNumber(n) : String(Number(n.toFixed(2)));
 	};
 </script>
 

@@ -3,6 +3,7 @@
 // on, what falls due or is done waits on each character until its player confirms it or the GM books
 // it for them. The sums are in rules/dues.ts and rules/training.ts; nothing of them is stored on the
 // character until then.
+import { formatNumber, nuyen } from '#lib/rules/numbers.ts';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import {
@@ -442,8 +443,6 @@ export async function waitingFor(
 	return waiting;
 }
 
-const yen = (n: number) => `${n.toLocaleString('en-US')}¥`;
-
 /**
  * Book what waits on a character: first its pay, then the lifestyles there is enough nuyen for, then
  * the trainings that have ended and that there is karma for. The rest keeps waiting. For whoever may edit the character: its player, the GM and admins.
@@ -522,8 +521,8 @@ export async function settleDues(
 	commands.unshift(...awards.flatMap(awardCommands));
 	const parts = [
 		...awards.map((a) => `${awardText(a)} for ${a.reason}`),
-		...(dues.pay ? [`${yen(dues.pay.total)} of pay`] : []),
-		...(paid.length ? [`${yen(costs)} for ${paid.map((l) => l.name).join(', ')}`] : []),
+		...(dues.pay ? [`${nuyen(dues.pay.total)} of pay`] : []),
+		...(paid.length ? [`${nuyen(costs)} for ${paid.map((l) => l.name).join(', ')}`] : []),
 		...(applied.length ? [`trained ${applied.map((t) => t.name).join(', ')}`] : [])
 	];
 	commands.push(...applied.map((t) => t.command));
@@ -626,7 +625,7 @@ export async function setPay(
 	const read = (name: string, max: number) => {
 		const n = Number(field(name).trim() || NaN);
 		if (!Number.isFinite(n) || n < 0 || n > max)
-			throw new CampaignError(`Enter numbers from 0 to ${max.toLocaleString('en-US')}.`);
+			throw new CampaignError(`Enter numbers from 0 to ${formatNumber(max)}.`);
 		return Math.round(n * 100) / 100;
 	};
 	const pay = {

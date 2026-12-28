@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- The character's lifestyles in play: buy one, or pay for more time. -->
 <script lang="ts">
+	import { nuyen } from '#lib/rules/numbers.ts';
 	import { mediumDate } from '#lib/campaign-dates.ts';
 	import { Button } from '#lib/components/ui/index.ts';
 	import { paidUntil } from '#lib/rules/dues.ts';
@@ -12,7 +13,6 @@
 		time = null,
 		onbuy
 	}: { editor: Editor; time?: CharacterTime | null; onbuy: () => void } = $props();
-	const nuyen = (n: number) => `${n.toLocaleString('en-US')}¥`;
 </script>
 
 <section class="space-y-1" aria-labelledby="career-lifestyles-heading">

@@ -3,6 +3,7 @@
 // the rating (FixedValues(39000,149000,217000), Rating * 250), which nobody should have to work out.
 import { formatAvailability, parseAvailability } from '@chummer/expr';
 import { costAt } from './browse.ts';
+import { formatNumber } from './numbers.ts';
 
 /** The ratings an item comes in; `max` is undefined when it depends on the character. */
 export interface Ratings {
@@ -40,7 +41,7 @@ export function priceText(expr: string | undefined, r: Ratings): string {
 	if (!expr) return '';
 	const chosen = /^Variable\((\d+(?:\.\d+)?)(?:-(\d+(?:\.\d+)?))?\)$/.exec(expr);
 	if (chosen) {
-		const [low, high] = chosen.slice(1).map((n) => n && Number(n).toLocaleString('en-US'));
+		const [low, high] = chosen.slice(1).map((n) => n && formatNumber(Number(n)));
 		return high ? `${low} to ${high}¥` : `from ${low}¥`;
 	}
 	const text = range(expr, r, (n) => costAt(expr, n));

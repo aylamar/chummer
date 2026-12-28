@@ -365,6 +365,7 @@ test('limbs go on a side and items the character may not take are marked', async
 	await page.keyboard.press('Escape');
 	await tab(page, 'Gear');
 	await page.getByRole('button', { name: 'Add cyberware' }).click();
+	await expect(page.getByRole('dialog')).toContainText(/Showing the first \d+ of [\d,]+\. Search/);
 	await picker.getByRole('textbox').fill('Obvious Full Arm');
 	await picker
 		.getByRole('button', { name: /^Obvious Full Arm/ })

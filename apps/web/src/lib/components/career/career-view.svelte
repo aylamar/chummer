@@ -1,5 +1,6 @@
 <!-- Career mode: spend karma and nuyen, initiate, and keep the expense log with undo. -->
 <script lang="ts">
+	import { nuyen } from '#lib/rules/numbers.ts';
 	import { onMount, tick, untrack } from 'svelte';
 	import LiveTotals from '../live-totals.svelte';
 	import EffectsSection from '../build/effects-section.svelte';
@@ -94,7 +95,6 @@
 	onMount(() => {
 		if (startTab === 'karma' || startTab === 'nuyen') void openLog(startTab);
 	});
-	const nuyen = (n: number) => `${n.toLocaleString('en-US')}¥`;
 
 	let pickSpell = $state(false);
 	let buyKind = $state<ListKind | null>(null);

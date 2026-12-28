@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Portrait from '#lib/components/portrait.svelte';
 	import { onDestroy, untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { beforeNavigate, goto } from '$app/navigation';
@@ -254,22 +255,12 @@
 				{#each data.characters as c (c.id)}
 					<li>
 						<a href="/characters/{c.id}" class="flex items-center gap-3 p-3 hover:bg-muted/50">
-							{#if !c.portraitId}
-								<!-- Keeps the names in line with those that have a portrait. -->
-								<span
-									class="hidden size-10 shrink-0 place-items-center rounded-md border bg-muted font-semibold text-muted-foreground lg:grid"
-									aria-hidden="true"
-								>
-									{[...c.name][0]?.toUpperCase() ?? '?'}
-								</span>
-							{:else}
-								<img
-									src="/characters/{c.id}/portraits/{c.portraitId}"
-									alt=""
-									class="size-10 shrink-0 rounded-md border object-cover"
-									loading="lazy"
-								/>
-							{/if}
+							<!-- On wide screens an initial keeps the names in line with those that have a portrait. -->
+							<Portrait
+								name={c.name}
+								src={c.portraitId && `/characters/${c.id}/portraits/${c.portraitId}`}
+								class={!c.portraitId && 'hidden lg:grid'}
+							/>
 							<div
 								class="min-w-0 flex-1 lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_5rem_9rem] lg:items-center lg:gap-4"
 							>
