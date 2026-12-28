@@ -1,5 +1,5 @@
 {
-  "id": "954e6cd8-45fb-4da5-a5be-2ee7185939a3",
+  "id": "92ac40ae-13f1-4b43-b321-a22858179a38",
   "prevId": "26eb9d0f-f28a-4212-9429-a981ab09196c",
   "version": "7",
   "dialect": "postgresql",
@@ -215,6 +215,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "shown": {
+          "name": "shown",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "agreed_ruleset_id": {
           "name": "agreed_ruleset_id",
           "type": "text",
@@ -324,236 +331,6 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.campaign_combats": {
-      "name": "campaign_combats",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "campaign_id": {
-          "name": "campaign_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "turn": {
-          "name": "turn",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "pass": {
-          "name": "pass",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "acting": {
-          "name": "acting",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "undo": {
-          "name": "undo",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "revision": {
-          "name": "revision",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "campaign_combats_campaign_id_campaigns_id_fk": {
-          "name": "campaign_combats_campaign_id_campaigns_id_fk",
-          "tableFrom": "campaign_combats",
-          "tableTo": "campaigns",
-          "columnsFrom": [
-            "campaign_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "campaign_combats_campaign_id_unique": {
-          "name": "campaign_combats_campaign_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "campaign_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.campaign_fighters": {
-      "name": "campaign_fighters",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "combat_id": {
-          "name": "combat_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "character_id": {
-          "name": "character_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "value": {
-          "name": "value",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "dice": {
-          "name": "dice",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "mode": {
-          "name": "mode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'physical'"
-        },
-        "score": {
-          "name": "score",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "base": {
-          "name": "base",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "acted": {
-          "name": "acted",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "seized": {
-          "name": "seized",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "toss": {
-          "name": "toss",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "campaign_fighters_combat_idx": {
-          "name": "campaign_fighters_combat_idx",
-          "columns": [
-            {
-              "expression": "combat_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "campaign_fighters_combat_id_campaign_combats_id_fk": {
-          "name": "campaign_fighters_combat_id_campaign_combats_id_fk",
-          "tableFrom": "campaign_fighters",
-          "tableTo": "campaign_combats",
-          "columnsFrom": [
-            "combat_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "campaign_fighters_character_id_campaign_characters_character_id_fk": {
-          "name": "campaign_fighters_character_id_campaign_characters_character_id_fk",
-          "tableFrom": "campaign_fighters",
-          "tableTo": "campaign_characters",
-          "columnsFrom": [
-            "character_id"
-          ],
-          "columnsTo": [
-            "character_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "campaign_fighters_character_id_unique": {
-          "name": "campaign_fighters_character_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "character_id"
-          ]
-        }
-      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -1254,6 +1031,12 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
+        },
+        "npc_stats": {
+          "name": "npc_stats",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         },
         "schema_version": {
           "name": "schema_version",

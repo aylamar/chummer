@@ -2,6 +2,7 @@
 // The GM screen: what a GM needs of every character in a campaign during play, on one page.
 import { and, asc, eq } from 'drizzle-orm';
 import { parseCharacter, type Sheet } from '@chummer/engine';
+import { npcNumbers, type NpcStats } from '#lib/rules/npc-stats.ts';
 import { campaignFor } from './campaign-access.ts';
 import {
 	combatStamp,
@@ -49,6 +50,14 @@ export interface GmCharacter {
 	fight: FightNumbers;
 }
 
+/** One of the GM's own, which players do not know of unless it is shown to them. */
+export interface GmNpc extends GmCharacter {
+	/** Whether players see its name and portrait. */
+	shown: boolean;
+	/** The numbers the GM typed for it. */
+	stats: NpcStats | null;
+}
+
 export interface GmScreen {
 	id: string;
 	name: string;
@@ -59,7 +68,9 @@ export interface GmScreen {
 	/** Characters with pay, costs or training that nobody has dealt with yet. */
 	dues: number;
 	stamp: string;
+	/** The players' characters. */
 	characters: GmCharacter[];
+	npcs: GmNpc[];
 	/** The fight that is on. */
 	combat: CombatView | null;
 }
@@ -73,11 +84,13 @@ async function run(db: AppDb, viewer: Viewer, id: string) {
 const stampOf = (
 	today: string,
 	combat: string,
-	rows: { id: string; version: number; status: string; revision: number }[]
+	rows: { id: string; version: number; status: string; shown: boolean; revision: number }[]
 ) =>
-	[today, combat, ...rows.map((r) => `${r.id}:${r.version}:${r.status}:${r.revision}`).sort()].join(
-		' '
-	);
+	[
+		today,
+		combat,
+		...rows.map((r) => [r.id, r.version, r.status, r.shown, r.revision].join(':')).sort()
+	].join(' ');
 
 /** Changes whenever the screen would, or what waits to be paid. Undefined for those who may not see it. */
 export async function gmStamp(db: AppDb, viewer: Viewer, id: string): Promise<string | undefined> {
@@ -88,6 +101,7 @@ export async function gmStamp(db: AppDb, viewer: Viewer, id: string): Promise<st
 			id: characters.id,
 			version: characters.version,
 			status: members.status,
+			shown: members.shown,
 			revision: members.revision
 		})
 		.from(members)
@@ -110,6 +124,7 @@ export async function gmScreen(
 			id: characters.id,
 			version: characters.version,
 			status: members.status,
+			shown: members.shown,
 			revision: members.revision,
 			owedPay: members.owedPay,
 			lifestyles: members.lifestyles,
@@ -135,32 +150,38 @@ export async function gmScreen(
 	// Before the fight and the sheets are read, for the same reason as below.
 	const fightStamp = await combatStamp(db, id);
 	const list: GmCharacter[] = [];
+	const npcs: GmNpc[] = [];
 	let dues = 0;
 	for (const m of joined) {
-		if (m.status !== 'member') continue;
+		if (m.status === 'pending') continue;
+		const npc = m.status === 'npc';
 		const [row] = await db.select().from(characters).where(eq(characters.id, m.id));
 		if (!row) continue;
 		// If it was saved since, the older stamp makes the page look again.
 		const sheet = await sheetFor(db, storage, row);
 		let short = { shortNuyen: 0, shortKarma: 0 };
-		if (row.career && row.rulesetId) {
+		if (!npc && row.career && row.rulesetId) {
 			const rules = await rulesFor(db, storage, row);
 			const doc = parseCharacter(row.doc);
 			const { waits, ...missing } = gmTasks(doc, rules, m, campaign);
 			if (waits) dues++;
 			short = missing;
 		}
-		list.push({
+		const stats = row.npcStats;
+		const entry: GmCharacter = {
 			id: row.id,
 			name: row.name,
-			metatype: row.metatype,
-			player: m.player,
+			metatype: stats?.quick ? 'Typed-in stats' : row.metatype,
+			player: npc ? null : m.player,
 			portrait: !!m.portraitId,
-			career: row.career,
+			// A quick one has nothing left to create.
+			career: row.career || !!stats?.quick,
 			hasRuleset: !!row.rulesetId,
 			...short,
-			...inPlay(sheet)
-		});
+			...inPlay(sheet, stats)
+		};
+		if (npc) npcs.push({ ...entry, shown: m.shown, stats });
+		else list.push(entry);
 	}
 	return {
 		id: campaign.id,
@@ -170,14 +191,19 @@ export async function gmScreen(
 		dues,
 		stamp: stampOf(campaign.today, fightStamp, joined),
 		characters: list,
-		combat: await combatView(db, id, list)
+		npcs,
+		combat: await combatView(db, id, [...list, ...npcs])
 	};
 }
 
 /** What of a sheet the GM screen shows. */
-function inPlay(sheet: Sheet) {
+function inPlay(sheet: Sheet, stats: NpcStats | null) {
 	const d = sheet.derived;
 	const perception = sheet.skills.find((s) => s.name === 'Perception');
+	const known = stats?.quick ? npcNumbers(stats) : undefined;
+	/** A quick NPC has only the pools that were typed or follow from its attributes. */
+	const pool = (key: keyof NpcStats['numbers'], dice: number | null) =>
+		known && known[key] === undefined ? null : dice;
 	return {
 		physical: {
 			filled: sheet.condition.physical,
@@ -192,12 +218,15 @@ function inPlay(sheet: Sheet) {
 		initiative: `${d.initiativeValue} + ${d.initiativeDice}d6`,
 		astral: canProject(sheet) ? `${d.astralInitiativeValue} + ${d.astralInitiativeDice}d6` : null,
 		pools: [
-			{ name: 'Dodge', dice: d.dodge },
-			{ name: 'Damage resistance', dice: d.damageResistance },
-			{ name: 'Perception', dice: perception ? Math.max(0, perception.pool) : null },
-			{ name: 'Composure', dice: d.composure },
-			{ name: 'Judge intentions', dice: d.judgeIntentions },
-			{ name: 'Memory', dice: d.memory }
+			{ name: 'Dodge', dice: pool('dodge', d.dodge) },
+			{ name: 'Damage resistance', dice: pool('damageResistance', d.damageResistance) },
+			{
+				name: 'Perception',
+				dice: pool('perception', perception ? Math.max(0, perception.pool) : null)
+			},
+			{ name: 'Composure', dice: pool('composure', d.composure) },
+			{ name: 'Judge intentions', dice: pool('judgeIntentions', d.judgeIntentions) },
+			{ name: 'Memory', dice: pool('memory', d.memory) }
 		],
 		fight: fightNumbers(sheet)
 	};

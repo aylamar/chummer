@@ -20,12 +20,15 @@ import type { GmScreen } from '#lib/server/gm-screen.ts';
 import { PackStorage } from '#lib/server/rules/storage.ts';
 import {
 	call,
+	chum5,
 	cleanup,
 	db,
 	env,
+	file,
 	seedCharacter,
 	seedRules,
-	signedIn
+	signedIn,
+	type CallOptions
 } from '#lib/server/test-app.ts';
 import * as page from './[id]/gm/+page.server.ts';
 import * as version from '../api/campaigns/[id]/version/+server.ts';
@@ -72,11 +75,8 @@ beforeEach(async () => {
 const screen = async () =>
 	((await call(page.load, { ...gm, params: { id: campaign } })) as { screen: GmScreen }).screen;
 const combat = async () => (await screen()).combat!;
-const act = (
-	action: keyof typeof page.actions,
-	form: Record<string, string | string[]> = {},
-	as = gm
-) => call(page.actions[action], { ...as, params: { id: campaign }, form });
+const act = (action: keyof typeof page.actions, form: CallOptions['form'] = {}, as = gm) =>
+	call(page.actions[action], { ...as, params: { id: campaign }, form });
 const refusal = (status: number, message: string) => ({ status, data: { message } });
 
 const fighter = async (name: string): Promise<CombatFighter> =>
@@ -326,6 +326,48 @@ it('goes on when whoever is acting is removed or leaves the campaign', async () 
 	await act('addFighters', { fighter: ace });
 	await db.delete(schema.characters).where(eq(schema.characters.id, ace));
 	expect((await combat()).fighters).toEqual([]);
+});
+
+it('has NPCs in it, with a full sheet or typed-in stats', async () => {
+	await act('npcQuick', {
+		name: 'Ganger',
+		copies: '2',
+		'number:initiative': '9',
+		'number:dice': '2',
+		'number:physical': '10',
+		'attribute:REA': '4'
+	});
+	await act('npcImport', { rulesetId: core, files: file('Boss.chum5', chum5('Boss')) });
+	const { npcs } = await screen();
+	expect(npcs.map((n) => n.name)).toEqual(['Boss', 'Ganger', 'Ganger 2']);
+	const [boss, ganger, second] = npcs;
+	await act('startCombat', { fighter: [grit, ...npcs.map((n) => n.id)] });
+	expect(await fighter('Ganger')).toMatchObject({ initiative: '9 + 2d6', characterId: ganger.id });
+	expect((await fighter('Boss')).initiative).toBe(boss.initiative);
+	await rollScores(db, storage, gm.user, campaign, (await fighter('Ganger')).id, () => 4);
+	await score('Ganger 2', 14);
+	await score('Boss', 12);
+	await score('Grit', 11);
+	expect((await scores()).Ganger).toBe(17);
+
+	// Each has its own wounds, which count here too.
+	const wound = (id: string, track: string, value: string) =>
+		act('damage', { characterId: id, track, value, from: '0' });
+	await wound(ganger.id, 'physical', '6');
+	expect(await scores()).toEqual({ Ganger: 15, 'Ganger 2': 14, Boss: 12, Grit: 11 });
+	await next();
+	expect(await acting()).toBe('Ganger');
+	await wound(second.id, 'physical', '10');
+	expect((await fighter('Ganger 2')).down).toBe(true);
+	await next();
+	expect(await acting()).toBe('Boss');
+
+	// Removing an NPC, or keeping only its sheet, takes it out of the fight.
+	await act('npcRemove', { characterId: boss.id, keep: 'yes' });
+	await act('npcRemove', { characterId: second.id });
+	expect((await combat()).fighters.map((f) => f.name)).toEqual(['Ganger', 'Grit']);
+	await next();
+	expect(await acting()).toBe('Grit');
 });
 
 it('is changed by the GM and admins only', async () => {

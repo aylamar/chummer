@@ -307,6 +307,17 @@
 					</li>
 				{/each}
 			</ul>
+			{#if data.npcCampaigns.length && !data.allUsers}
+				<p class="text-sm text-muted-foreground" data-testid="npc-campaigns">
+					Your NPCs are on the GM screen of
+					{#each data.npcCampaigns as c, i (c.id)}{i ? ', ' : ''}<a
+							class="underline underline-offset-2"
+							href="/campaigns/{c.id}/gm"
+						>
+							{c.name}
+						</a>&nbsp;({c.npcs}){/each}.
+				</p>
+			{/if}
 		</div>
 	</div>
 </div>

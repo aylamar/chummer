@@ -41,17 +41,20 @@ test('the GM runs a fight', async ({ browser }, info) => {
 	const other = await context.newPage();
 	await other.goto(`${home}/gm`);
 
-	const add = async (guard: string, button: string) => {
-		const dialog = gm.getByRole('dialog');
-		await dialog.getByLabel('Name').fill(guard);
-		await dialog.getByLabel('Initiative', { exact: true }).fill('7');
-		await dialog.getByRole('button', { name: button }).click();
-		await expect(dialog).toHaveCount(0);
-	};
+	const dialog = gm.getByRole('dialog');
+	await gm.getByRole('button', { name: 'Add NPCs' }).click();
+	await dialog.getByLabel('Name', { exact: true }).fill('Guard');
+	await dialog.getByLabel('Initiative', { exact: true }).fill('7');
+	await dialog.getByLabel('Physical boxes').fill('10');
+	await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(dialog).toHaveCount(0);
 	await gm.getByRole('button', { name: 'Start a combat' }).click();
-	await expect(gm.getByRole('dialog').getByRole('checkbox', { name })).toBeChecked();
+	await expect(dialog.getByRole('checkbox', { name })).toBeChecked();
+	await expect(dialog.getByRole('checkbox', { name: 'Guard' })).not.toBeChecked();
+	await dialog.getByRole('checkbox', { name: 'Guard' }).check();
 	await accessible(gm);
-	await add('Guard', 'Start combat');
+	await dialog.getByRole('button', { name: 'Start combat' }).click();
+	await expect(dialog).toHaveCount(0);
 	const status = gm.getByTestId('combat-status');
 	await expect(status).toHaveText('2 still to roll initiative');
 	await expect(gm.getByRole('button', { name: 'Start turn 1' })).toBeDisabled();
@@ -83,8 +86,15 @@ test('the GM runs a fight', async ({ browser }, info) => {
 	await gm.getByRole('button', { name: 'Back', exact: true }).click();
 	await expect(status).toHaveText('Guard is acting');
 	await gm.getByRole('button', { name: 'Add fighters' }).click();
-	await add('Drone', 'Add to the fight');
+	await dialog.getByLabel('Name').fill('Drone');
+	await dialog.getByLabel('Initiative', { exact: true }).fill('7');
+	await dialog.getByRole('button', { name: 'Add to the fight' }).click();
 	await expect(gm.getByTestId('fighter')).toHaveCount(3);
+	await test.step('an NPC that is knocked out is passed over', async () => {
+		const more = gm.getByRole('button', { name: 'Add physical damage, Guard' });
+		for (let i = 0; i < 10; i++) await more.click();
+		await expect(gm.getByTestId('fighter').filter({ hasText: 'Guard' })).toContainText('Down');
+	});
 	gm.once('dialog', (d) => void d.accept());
 	await gm.getByRole('button', { name: 'End combat' }).click();
 	await expect(gm.getByRole('button', { name: 'Start a combat' })).toBeVisible();

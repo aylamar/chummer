@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Picking who is in a fight: characters of the campaign, or someone with only an initiative. -->
+<!-- Picking who is in a fight: characters, NPCs, or someone with only an initiative. -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
@@ -7,12 +7,14 @@
 
 	let {
 		characters,
+		npcs,
 		starting,
 		ondone
 	}: {
 		/** Those who are not in the fight yet. */
 		characters: { id: string; name: string; player: string | null }[];
-		/** Whether this starts the fight, which most characters are in. */
+		npcs: { id: string; name: string; metatype: string }[];
+		/** Whether this starts the fight, which most players' characters are in. */
 		starting: boolean;
 		ondone: () => void;
 	} = $props();
@@ -31,18 +33,16 @@
 	});
 </script>
 
-<form
-	method="POST"
-	action={starting ? '?/startCombat' : '?/addFighters'}
-	class="space-y-4 text-sm"
-	use:enhance={save}
->
-	{#if problem}<Alert>{problem}</Alert>{/if}
-	{#if characters.length}
+{#snippet pick(
+	title: string,
+	list: { id: string; name: string; about: string | null }[],
+	ticked: boolean
+)}
+	{#if list.length}
 		<fieldset>
-			<legend class="mb-1.5 font-medium">Characters</legend>
+			<legend class="mb-1.5 font-medium">{title}</legend>
 			<ul class="divide-y rounded-xl border bg-card">
-				{#each characters as c (c.id)}
+				{#each list as c (c.id)}
 					<li>
 						<label class="flex items-center gap-3 p-3">
 							<input
@@ -50,12 +50,12 @@
 								name="fighter"
 								value={c.id}
 								class="size-4 shrink-0"
-								checked={starting}
+								checked={ticked}
 							/>
 							<span class="min-w-0">
 								<span class="block font-medium wrap-anywhere">{c.name}</span>
-								{#if c.player}
-									<span class="block text-xs text-muted-foreground">{c.player}</span>
+								{#if c.about}
+									<span class="block text-xs text-muted-foreground">{c.about}</span>
 								{/if}
 							</span>
 						</label>
@@ -64,13 +64,32 @@
 			</ul>
 		</fieldset>
 	{/if}
+{/snippet}
+
+<form
+	method="POST"
+	action={starting ? '?/startCombat' : '?/addFighters'}
+	class="space-y-4 text-sm"
+	use:enhance={save}
+>
+	{#if problem}<Alert>{problem}</Alert>{/if}
+	{@render pick(
+		'Characters',
+		characters.map((c) => ({ ...c, about: c.player })),
+		starting
+	)}
+	{@render pick(
+		'NPCs',
+		npcs.map((c) => ({ ...c, about: c.metatype })),
+		false
+	)}
 	<fieldset class="space-y-3">
-		<legend class="font-medium">Someone without a sheet</legend>
+		<legend class="font-medium">Someone with only an initiative</legend>
 		<p class="text-xs text-muted-foreground">
-			For example a guard or a drone. Leave it empty if you don't need it. You can add more during
-			the fight.
+			For someone whose damage you don't track, such as a drone. Otherwise add an NPC first. Leave
+			this empty if you don't need it.
 		</p>
-		<Field label="Name" name="name" maxlength={100} placeholder="Security guard" />
+		<Field label="Name" name="name" maxlength={100} placeholder="Drone" />
 		<div class="grid grid-cols-2 gap-3">
 			<Field label="Initiative" name="value" type="number" min="0" max="200" placeholder="7" />
 			<Field label="Initiative dice" name="dice" type="number" min="1" max="5" value="1" />

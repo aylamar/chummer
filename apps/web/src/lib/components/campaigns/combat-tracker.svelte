@@ -13,17 +13,17 @@
 
 	let {
 		combat,
-		characters
+		characters,
+		npcs
 	}: {
 		combat: CombatView | null;
-		/** Everyone who can be in it. */
+		/** The players' characters, and the GM's own. Any of them can be in it. */
 		characters: { id: string; name: string; player: string | null }[];
+		npcs: { id: string; name: string; metatype: string }[];
 	} = $props();
 	let picking = $state(false);
 	let problem = $state('');
-	const free = $derived(
-		characters.filter((c) => !combat?.fighters.some((f) => f.characterId === c.id))
-	);
+	const isFree = (c: { id: string }) => !combat?.fighters.some((f) => f.characterId === c.id);
 	const acting = $derived(combat?.fighters.find((f) => f.acting));
 	const MODE_NAMES: Record<Mode, string> = {
 		physical: 'Physical',
@@ -103,7 +103,7 @@
 				{[
 					f.acting ? 'Acting now' : f.acted ? 'Has acted' : '',
 					f.seized ? 'Seized the initiative' : '',
-					f.down ? 'Down, passed over' : ''
+					f.down ? (f.acting ? 'Down' : 'Down, passed over') : ''
 				]
 					.filter(Boolean)
 					.join(' · ')}
@@ -258,5 +258,10 @@
 {/if}
 
 <Sheet bind:open={picking} title={combat ? 'Add fighters' : 'Start a combat'}>
-	<CombatForm characters={free} starting={!combat} ondone={() => (picking = false)} />
+	<CombatForm
+		characters={characters.filter(isFree)}
+		npcs={npcs.filter(isFree)}
+		starting={!combat}
+		ondone={() => (picking = false)}
+	/>
 </Sheet>
