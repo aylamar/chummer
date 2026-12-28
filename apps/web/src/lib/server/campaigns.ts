@@ -4,6 +4,7 @@
 // GM may.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { and, asc, count, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { CampaignError, runs } from './campaign-access.ts';
 import { changeRuleset } from './change-ruleset.ts';
 import type { Viewer } from './characters.ts';
 import { DEFAULT_START, isDate, mediumDate } from '#lib/campaign-dates.ts';
@@ -20,14 +21,7 @@ export const MAX_CAMPAIGN_DESCRIPTION = 5000;
 /** Most campaigns one user may run, so an account cannot fill the database with them. */
 export const MAX_CAMPAIGNS = 50;
 
-export class CampaignError extends Error {
-	constructor(
-		message: string,
-		readonly status: 400 | 404 | 409 = 400
-	) {
-		super(message);
-	}
-}
+export { CampaignError };
 
 export type CampaignRow = typeof campaigns.$inferSelect;
 
@@ -44,9 +38,6 @@ export interface CampaignInput {
 }
 
 const newToken = () => randomBytes(16).toString('base64url');
-const isAdmin = (v: Viewer) => v.role === 'admin';
-const manages = (viewer: Viewer, c: Pick<CampaignRow, 'gmId'>) =>
-	isAdmin(viewer) || c.gmId === viewer.id;
 
 async function clean(db: AppDb, input: CampaignInput) {
 	const name = input.name.trim().replace(/\s+/g, ' ');
@@ -105,7 +96,7 @@ const one = async (db: AppDb, id: string): Promise<CampaignRow | undefined> =>
 /** The campaign, if the viewer runs it or is an admin; otherwise as if it did not exist. */
 async function managed(db: AppDb, viewer: Viewer, id: string): Promise<CampaignRow> {
 	const row = await one(db, id);
-	if (!row || !manages(viewer, row)) throw new CampaignError('Campaign not found.', 404);
+	if (!row || !runs(viewer, row)) throw new CampaignError('Campaign not found.', 404);
 	return row;
 }
 
@@ -222,11 +213,11 @@ export async function listCampaigns(db: AppDb, viewer: Viewer): Promise<Campaign
 			return {
 				...c,
 				characters: all.filter((m) => m.status === 'member').length,
-				requests: manages(viewer, c) ? all.filter((m) => m.status === 'pending').length : 0,
+				requests: runs(viewer, c) ? all.filter((m) => m.status === 'pending').length : 0,
 				mine: all
 					.filter((m) => m.ownerId === viewer.id)
 					.map((m) => ({ id: m.id, name: m.name, pending: m.status === 'pending' })),
-				manages: manages(viewer, c)
+				manages: runs(viewer, c)
 			};
 		})
 		.filter((c) => c.manages || c.mine.length || c.visibility === 'public');
@@ -318,7 +309,7 @@ export async function viewCampaign(
 		.orderBy(asc(characters.name));
 	// NPCs leave the list at once, so that nothing below can count or show a hidden one.
 	const list = everyone.filter((c) => c.status !== 'npc');
-	const manager = manages(viewer, row);
+	const manager = runs(viewer, row);
 	const own = list.filter((c) => c.ownerId === viewer.id);
 	const plays = own.some((c) => c.status === 'member');
 	const invited = token !== undefined && token === row.inviteToken;
@@ -346,7 +337,7 @@ export async function viewCampaign(
 					id: c.id,
 					name: c.name,
 					metatype: c.metatype,
-					portrait: !!c.portraitId && (c.status === 'member' || mine || isAdmin(viewer)),
+					portrait: !!c.portraitId && (c.status === 'member' || mine || viewer.role === 'admin'),
 					pending: c.status === 'pending',
 					mine,
 					player: manager ? c.player : null,
@@ -461,7 +452,7 @@ export async function charactersToJoin(db: AppDb, viewer: Viewer) {
 
 /** Whether the viewer gets in at once; otherwise the GM has to say yes. */
 const letIn = (viewer: Viewer, c: CampaignRow, token?: string) =>
-	manages(viewer, c) || (token !== undefined && token === c.inviteToken);
+	runs(viewer, c) || (token !== undefined && token === c.inviteToken);
 
 export interface JoinOptions {
 	characterId: string;
@@ -610,7 +601,7 @@ export async function removeFromCampaign(
 		.from(members)
 		.innerJoin(characters, eq(characters.id, members.characterId))
 		.where(and(eq(members.characterId, characterId), eq(members.campaignId, campaignId)));
-	if (!campaign || !c || !(manages(viewer, campaign) || c.ownerId === viewer.id))
+	if (!campaign || !c || !(runs(viewer, campaign) || c.ownerId === viewer.id))
 		throw new CampaignError('That character is not in the campaign.', 404);
 	await dropTypedNumbers(db, campaignId, characterId);
 	await db

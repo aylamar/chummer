@@ -157,6 +157,17 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 		await expect(player.getByRole('button', { name: /^Next|Add/ })).toHaveCount(0);
 		await gm.getByRole('button', { name: 'Next week' }).click();
 		await expect(gm.getByTestId('campaign-date')).toHaveText('Saturday, May 8, 2077');
+		// Without a connection the page says that it was not saved.
+		await gm.route(/\?\/advance$/, (route) => route.abort());
+		await gm.getByRole('button', { name: 'Next week' }).click();
+		await expect(gm.getByRole('alert')).toHaveText(/^Not saved\. Check your connection/);
+		await gm.unroute(/\?\/advance$/);
+		await expect(gm.getByTestId('campaign-date')).toHaveText('Saturday, May 8, 2077');
+		await gm.getByRole('button', { name: 'Pick a date' }).click();
+		await gm.getByLabel('Today in the campaign').fill('2077-05-09');
+		await gm.getByRole('button', { name: 'Set date' }).click();
+		await expect(gm.getByTestId('campaign-date')).toHaveText('Sunday, May 9, 2077');
+		await expect(gm.getByRole('alert')).toHaveCount(0);
 
 		const write = async (title: string, share: boolean) => {
 			const dialog = gm.getByRole('dialog');
@@ -183,7 +194,7 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 		await accessible(gm);
 
 		// The player's open calendar follows by itself.
-		await expect(player.getByTestId('campaign-date')).toHaveText('Saturday, May 8, 2077', {
+		await expect(player.getByTestId('campaign-date')).toHaveText('Sunday, May 9, 2077', {
 			timeout: 15_000
 		});
 		await expect(month(player)).toContainText('Meet the fixer', { timeout: 15_000 });

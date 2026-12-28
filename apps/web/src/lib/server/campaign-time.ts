@@ -55,7 +55,7 @@ import {
 	type TrainingPlan
 } from '#lib/rules/training.ts';
 import { awardCommands, awardText, withAwards, type WaitingAward } from '#lib/rules/awards.ts';
-import { campaignFor } from './campaign-access.ts';
+import { managedCampaign, runs } from './campaign-access.ts';
 import { recordBooking } from './campaign-catchup.ts';
 import { CampaignError } from './campaigns.ts';
 import { getCharacter, type CharacterRow, type Viewer } from './characters.ts';
@@ -70,10 +70,9 @@ type Member = typeof members.$inferSelect;
 
 export const ratesOf = (pay: unknown): PayRates => (pay as PayRates | null) ?? DEFAULT_PAY;
 
-/** The campaign, if the viewer runs it or is an admin; otherwise as if it did not exist. */
+/** A campaign the viewer runs, with its rates of pay and how training works. */
 async function managed(db: AppDb, viewer: Viewer, id: string) {
-	const c = await campaignFor(db, viewer, id);
-	if (!c?.manages) throw new CampaignError('Campaign not found.', 404);
+	const c = await managedCampaign(db, viewer, id);
 	return { ...c, rates: ratesOf(c.pay), mode: c.training as TrainingMode };
 }
 
@@ -386,9 +385,6 @@ async function memberOf(db: AppDb, characterId: string) {
 		.where(and(eq(members.characterId, characterId), eq(members.status, 'member')));
 	return found;
 }
-
-const runs = (viewer: Viewer, campaign: { gmId: string }) =>
-	viewer.role === 'admin' || campaign.gmId === viewer.id;
 
 /** A character's time in its campaign, or null outside one. The caller checks who may see it. */
 export async function characterTime(

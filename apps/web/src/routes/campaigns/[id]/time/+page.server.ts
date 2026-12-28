@@ -2,8 +2,7 @@
 // Where the GM looks at pay, lifestyle costs and training before time passes, and sees what still
 // waits.
 import { error, redirect } from '@sveltejs/kit';
-import { STORAGE_QUOTA_MB } from '$app/env/private';
-import { refused, text } from '#lib/server/campaign-form.ts';
+import { campaignAction, text } from '#lib/server/campaign-form.ts';
 import {
 	campaignTime,
 	passTime,
@@ -18,7 +17,8 @@ import { db } from '#lib/server/db/index.ts';
 import { gmStamp } from '#lib/server/gm-screen.ts';
 import { requireUser } from '#lib/server/guards.ts';
 import { packStorage } from '#lib/server/rules/index.ts';
-import type { Actions, PageServerLoad, RequestEvent } from './$types';
+import { storageQuota } from '#lib/server/storage-quota.ts';
+import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const me = requireUser(locals.user);
@@ -29,34 +29,29 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	return { time, stamp };
 };
 
-const act =
-	(done: string, run: (me: Viewer, campaignId: string, form: FormData) => Promise<unknown>) =>
-	async ({ locals, params, request }: RequestEvent) => {
-		const me = requireUser(locals.user);
-		try {
-			await run(me, params.id, await request.formData());
-		} catch (e) {
-			return refused(e);
-		}
-		return { done };
-	};
+/** Run one change and say what was done. */
+const act = (
+	done: string,
+	run: (me: Viewer, campaignId: string, form: FormData) => Promise<unknown>
+) =>
+	campaignAction(async (...args) => {
+		await run(...args);
+		return done;
+	});
 
 export const actions: Actions = {
-	pass: async (event) => {
-		const result = await act('', (me, id, form) => {
-			const included = form.getAll('include');
-			return passTime(db, packStorage, me, id, {
-				from: text(form, 'from'),
-				to: text(form, 'to'),
-				leaveOut: form
-					.getAll('shown')
-					.filter((x): x is string => typeof x === 'string' && !included.includes(x))
-			});
-		})(event);
+	pass: campaignAction(async (me, id, form) => {
+		const included = form.getAll('include');
+		await passTime(db, packStorage, me, id, {
+			from: text(form, 'from'),
+			to: text(form, 'to'),
+			leaveOut: form
+				.getAll('shown')
+				.filter((x): x is string => typeof x === 'string' && !included.includes(x))
+		});
 		// Without the day in the address, the page shows what waits now.
-		if ('done' in result) redirect(303, `/campaigns/${event.params.id}/time`);
-		return result;
-	},
+		redirect(303, `/campaigns/${id}/time`);
+	}),
 	settle: act('Booked on the character.', async (me, id, form) => {
 		// Whoever plays in a campaign may book for their own character, but not from here.
 		if ((await gmStamp(db, me, id)) === undefined) error(404, 'Campaign not found.');
@@ -64,7 +59,7 @@ export const actions: Actions = {
 			stamp: text(form, 'stamp'),
 			take: form.getAll('take').map(String),
 			campaignId: id,
-			quota: STORAGE_QUOTA_MB * 1024 * 1024
+			quota: storageQuota()
 		});
 	}),
 	waive: act('Cleared without booking anything.', (me, id, form) =>

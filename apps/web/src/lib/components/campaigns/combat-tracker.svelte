@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
+	import { FormState } from '#lib/components/form-state.svelte.ts';
 	import {
 		Alert,
 		Button,
@@ -30,7 +30,6 @@
 		npcs: { id: string; name: string; metatype: string }[];
 	} = $props();
 	let picking = $state(false);
-	let problem = $state('');
 	const isFree = (c: { id: string }) => !combat?.fighters.some((f) => f.characterId === c.id);
 	const acting = $derived(combat?.fighters.find((f) => f.acting));
 	const MODE_NAMES: Record<Mode, string> = {
@@ -57,12 +56,7 @@
 		if (kind === 'turn') return `New turn: roll again`;
 		return name ? `Next: ${name}` : 'Next';
 	});
-	const send = keepPage({
-		start: () => (problem = ''),
-		onerror: () => (problem = NOT_SAVED),
-		failed: (message) => (problem = message),
-		reset: false
-	});
+	const sending = new FormState();
 	/** Send a field's form once it is changed. */
 	const submit = (e: Event) => (e.currentTarget as HTMLSelectElement).form?.requestSubmit();
 </script>
@@ -73,7 +67,7 @@
 	fields: Record<string, string>,
 	o: { name?: string; title?: string; disabled?: boolean; main?: boolean; ask?: Question } = {}
 )}
-	<form method="POST" action="?/{action}" use:enhance={send}>
+	<form method="POST" action="?/{action}" use:enhance={sending.submit}>
 		{#each Object.entries(fields) as [name, value] (name)}
 			<input type="hidden" {name} {value} />
 		{/each}
@@ -119,7 +113,7 @@
 		<td class="whitespace-nowrap tabular-nums">
 			{f.initiative}
 			{#if f.modes.length > 1}
-				<form method="POST" action="?/mode" class="mt-1" use:enhance={send}>
+				<form method="POST" action="?/mode" class="mt-1" use:enhance={sending.submit}>
 					<input type="hidden" name="id" value={f.id} />
 					<Select
 						name="mode"
@@ -140,7 +134,7 @@
 					action="?/score"
 					class="flex items-center gap-1.5"
 					use:enhance={(e) => {
-						const after = send(e);
+						const after = sending.submit(e);
 						return async (r) => {
 							if (typeof after === 'function') await after(r);
 							if (r.result.type === 'success') e.formElement.reset();
@@ -266,7 +260,7 @@
 				)}
 			</div>
 		</header>
-		{#if problem}<div class="p-3"><Alert>{problem}</Alert></div>{/if}
+		{#if sending.problem}<div class="p-3"><Alert>{sending.problem}</Alert></div>{/if}
 		{#if combat.fighters.length}
 			<!-- Laid out for a computer. On a phone the table scrolls sideways. -->
 			<div class="overflow-x-auto">

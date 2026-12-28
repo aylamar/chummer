@@ -2,7 +2,7 @@
 <!-- The GM's NPCs on the GM screen: adding them, showing them to the players and removing them. -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
+	import { FormState } from '#lib/components/form-state.svelte.ts';
 	import { Alert, Button, Card, Sheet, confirmFirst } from '#lib/components/ui/index.ts';
 	import type { Attack } from '#lib/rules/attack.ts';
 	import type { NpcOptions } from '#lib/server/campaign-npcs.ts';
@@ -31,20 +31,13 @@
 	let typing = $state(false);
 	/** The one to remove or change. Kept while the panel closes. */
 	let target = $state<GmNpc>();
-	let problem = $state('');
 	$effect(() => {
 		open = adding || removing || typing;
 	});
-	const save = keepPage({
-		start: () => (problem = ''),
-		onerror: () => (problem = NOT_SAVED),
-		failed: (message) => (problem = message),
-		done: () => (removing = typing = false),
-		reset: false
-	});
+	const sending = new FormState({ done: () => (removing = typing = false) });
 	const pick = (c: GmNpc) => {
 		target = c;
-		problem = '';
+		sending.problem = '';
 	};
 	/** One with typed-in stats opens them here, since its sheet has nothing more. */
 	const onopen = (c: GmNpc) => {
@@ -66,7 +59,7 @@
 		</div>
 		<Button size="sm" variant="outline" onclick={() => (adding = true)}>Add NPCs</Button>
 	</div>
-	{#if problem && !removing && !typing}<Alert>{problem}</Alert>{/if}
+	{#if sending.problem && !removing && !typing}<Alert>{sending.problem}</Alert>{/if}
 	{#if npcs.length}
 		<GmTable {campaignId} characters={npcs} label="NPC" testid="gm-npcs" {onopen} {onattack}>
 			{#snippet actions(c: GmNpc)}
@@ -83,7 +76,7 @@
 					>
 						Stats
 					</button>
-					<form method="POST" action="?/npcShow" use:enhance={save}>
+					<form method="POST" action="?/npcShow" use:enhance={sending.submit}>
 						<input type="hidden" name="characterId" value={c.id} />
 						<input type="hidden" name="shown" value={c.shown ? 'no' : 'yes'} />
 						<button
@@ -103,7 +96,7 @@
 							{c.shown ? 'Hide' : 'Show'}
 						</button>
 					</form>
-					<form method="POST" action="?/npcCopy" use:enhance={save}>
+					<form method="POST" action="?/npcCopy" use:enhance={sending.submit}>
 						<input type="hidden" name="characterId" value={c.id} />
 						<button class={link} aria-label="Copy {c.name}">Copy</button>
 					</form>
@@ -134,8 +127,8 @@
 
 <Sheet bind:open={removing} title="Remove {target?.name ?? ''}">
 	{#if target}
-		<form method="POST" action="?/npcRemove" class="space-y-4 text-sm" use:enhance={save}>
-			{#if problem}<Alert>{problem}</Alert>{/if}
+		<form method="POST" action="?/npcRemove" class="space-y-4 text-sm" use:enhance={sending.submit}>
+			{#if sending.problem}<Alert>{sending.problem}</Alert>{/if}
 			<input type="hidden" name="characterId" value={target.id} />
 			<p>
 				Keep the sheet to use it again later, or delete it for good. If you keep it, it moves to the
@@ -152,8 +145,13 @@
 <Sheet bind:open={typing} title="Stats of {target?.name ?? ''}">
 	{#if target}
 		{#key target.id}
-			<form method="POST" action="?/npcNumbers" class="space-y-4 text-sm" use:enhance={save}>
-				{#if problem}<Alert>{problem}</Alert>{/if}
+			<form
+				method="POST"
+				action="?/npcNumbers"
+				class="space-y-4 text-sm"
+				use:enhance={sending.submit}
+			>
+				{#if sending.problem}<Alert>{sending.problem}</Alert>{/if}
 				<input type="hidden" name="characterId" value={target.id} />
 				<NpcNumbers quick={!!target.stats?.quick} stats={target.stats} />
 				<Button type="submit">Save stats</Button>

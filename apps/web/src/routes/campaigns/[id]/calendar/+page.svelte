@@ -22,7 +22,7 @@
 		UNITS
 	} from '#lib/campaign-dates.ts';
 	import NoteForm from '#lib/components/campaigns/note-form.svelte';
-	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
+	import { FormState } from '#lib/components/form-state.svelte.ts';
 	import { watchChanges } from '#lib/components/live.ts';
 	import Section from '#lib/components/sheet/section.svelte';
 	import { Alert, Button, Input, Sheet } from '#lib/components/ui/index.ts';
@@ -51,13 +51,7 @@
 	const write = (date: string | null) => (opened = { date, title: '', body: '', shared: false });
 
 	let picking = $state(false);
-	let problem = $state('');
-	const save = keepPage({
-		start: () => (problem = ''),
-		onerror: () => (problem = NOT_SAVED),
-		end: () => (picking = false),
-		reset: false
-	});
+	const sending = new FormState({ pageShowsRefusal: true, end: () => (picking = false) });
 </script>
 
 <svelte:head><title>Calendar · {c.name} · Chummer Web</title></svelte:head>
@@ -103,7 +97,7 @@
 		</a>
 		<h1 class="mt-1 text-2xl font-semibold">Calendar and notes</h1>
 	</div>
-	{#if problem || form?.message}<Alert>{problem || form?.message}</Alert>{/if}
+	{#if sending.problem || form?.message}<Alert>{sending.problem || form?.message}</Alert>{/if}
 	{#if c.spoilerFree}
 		<p class="text-sm text-muted-foreground" data-testid="spoiler-free">
 			You are not the GM, so private notes are left out, also any you add. As an admin you can
@@ -123,7 +117,7 @@
 						method="POST"
 						action="?/today"
 						class="flex flex-wrap items-end gap-2"
-						use:enhance={save}
+						use:enhance={sending.submit}
 					>
 						<Input
 							type="date"
@@ -141,7 +135,7 @@
 						</Button>
 					</form>
 				{:else}
-					<form method="POST" action="?/advance" class="flex gap-2" use:enhance={save}>
+					<form method="POST" action="?/advance" class="flex gap-2" use:enhance={sending.submit}>
 						{#each UNITS as unit (unit)}
 							<Button size="sm" variant="outline" type="submit" name="unit" value={unit}>
 								Next {unit}

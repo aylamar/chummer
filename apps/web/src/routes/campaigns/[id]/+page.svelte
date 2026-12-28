@@ -9,7 +9,7 @@
 	import TurnOrder from '#lib/components/campaigns/turn-order.svelte';
 	import { Alert, Button, Card, Sheet, confirmFirst } from '#lib/components/ui/index.ts';
 	import { longDate } from '#lib/campaign-dates.ts';
-	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
+	import { FormState } from '#lib/components/form-state.svelte.ts';
 	import { watchChanges } from '#lib/components/live.ts';
 	import type { CampaignCharacter } from '#lib/server/campaigns.ts';
 	import type { PageProps } from './$types';
@@ -28,8 +28,7 @@
 	let settings = $state(false);
 	/** The link that was copied. A new link is not. */
 	let copied = $state<string | null>(null);
-	let problem = $state('');
-	const save = keepPage({ start: () => (problem = ''), onerror: () => (problem = NOT_SAVED) });
+	const sending = new FormState({ pageShowsRefusal: true, reset: true });
 	async function copy() {
 		const url = data.inviteUrl ?? '';
 		await navigator.clipboard?.writeText(url);
@@ -71,8 +70,8 @@
 			{#if c.ruleset}· Locked to {c.ruleset.name}{/if}
 		</p>
 	</div>
-	{#if problem || form?.message}<Alert>{problem || form?.message}</Alert>{/if}
-	{#if !problem && form && 'done' in form}<Alert variant="success">{form.done}</Alert>{/if}
+	{#if sending.problem || form?.message}<Alert>{sending.problem || form?.message}</Alert>{/if}
+	{#if !sending.problem && form && 'done' in form}<Alert variant="success">{form.done}</Alert>{/if}
 	{#if c.description}<p class="wrap-anywhere whitespace-pre-line">{c.description}</p>{/if}
 
 	{#if data.turns}
@@ -111,12 +110,12 @@
 						{@render who(x)}
 						<div class="flex gap-2">
 							{#if c.manages}
-								<form method="POST" action="?/approve" use:enhance={save}>
+								<form method="POST" action="?/approve" use:enhance={sending.submit}>
 									<input type="hidden" name="characterId" value={x.id} />
 									<Button size="sm" type="submit" aria-label="Let {x.name} in">Let in</Button>
 								</form>
 							{/if}
-							<form method="POST" action="?/remove" use:enhance={save}>
+							<form method="POST" action="?/remove" use:enhance={sending.submit}>
 								<input type="hidden" name="characterId" value={x.id} />
 								<Button
 									size="sm"
@@ -150,7 +149,7 @@
 						<div class="flex items-center gap-3">
 							{@render who(x)}
 							{#if c.manages || x.mine}
-								<form method="POST" action="?/remove" use:enhance={save}>
+								<form method="POST" action="?/remove" use:enhance={sending.submit}>
 									<input type="hidden" name="characterId" value={x.id} />
 									<Button
 										size="sm"
@@ -224,7 +223,7 @@
 					<Button size="sm" variant="outline" onclick={copy}>
 						{copied === data.inviteUrl ? 'Copied' : 'Copy'}
 					</Button>
-					<form method="POST" action="?/resetLink" use:enhance={save}>
+					<form method="POST" action="?/resetLink" use:enhance={sending.submit}>
 						<Button
 							size="sm"
 							variant="ghost"

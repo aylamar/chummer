@@ -16,7 +16,7 @@
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { mediumDate } from '#lib/campaign-dates.ts';
-	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
+	import { FormState } from '#lib/components/form-state.svelte.ts';
 	import { Alert, Button, Sheet } from '#lib/components/ui/index.ts';
 	import { anyDue, canSettle } from '#lib/rules/dues.ts';
 	import type { CharacterTime } from '#lib/server/campaign-time.ts';
@@ -43,7 +43,6 @@
 	const able = $derived(!!dues && (!!awards.length || canSettle(dues) || learnable));
 	let open = $state(false);
 	let ready = $state(false);
-	let problem = $state('');
 	// Opening adds to the browser's history, which the page can only do once it has started.
 	onMount(() => {
 		const timer = setTimeout(() => (ready = true));
@@ -52,11 +51,7 @@
 	$effect(() => {
 		if (ready) open = !!stamp && later.get(characterId) !== stamp;
 	});
-	const save = keepPage({
-		start: () => (problem = ''),
-		onerror: () => (problem = NOT_SAVED),
-		failed: (message) => (problem = message)
-	});
+	const sending = new FormState({ reset: true });
 </script>
 
 {#if time && dues && what}
@@ -78,7 +73,7 @@
 		}}
 	>
 		<div class="space-y-4 text-sm" data-testid="dues-prompt">
-			{#if problem}<Alert>{problem}</Alert>{/if}
+			{#if sending.problem}<Alert>{sending.problem}</Alert>{/if}
 			{#if awards.length}<AwardsList {awards} />{/if}
 			{#if money}<DuesList {dues} />{/if}
 			{#if finished.length}<FinishedList {finished} form="settle" />{/if}
@@ -107,7 +102,7 @@
 						id="settle"
 						method="POST"
 						action="/characters/{characterId}?/settle"
-						use:enhance={save}
+						use:enhance={sending.submit}
 					>
 						<input type="hidden" name="stamp" value={waiting!.stamp} />
 						<Button type="submit">Confirm</Button>

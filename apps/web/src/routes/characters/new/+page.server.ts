@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { fail, redirect } from '@sveltejs/kit';
-import { STORAGE_QUOTA_MB } from '$app/env/private';
 import { BUILD_METHODS } from '@chummer/engine';
 import { db } from '#lib/server/db/index.ts';
 import { createCharacter, EditError } from '#lib/server/edit.ts';
 import { requireUser } from '#lib/server/guards.ts';
 import { listRulesets } from '#lib/server/rules/rulesets.ts';
+import { storageQuota } from '#lib/server/storage-quota.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -32,7 +32,7 @@ export const actions: Actions = {
 		try {
 			id = await createCharacter(db, me, {
 				name: text(form.get('name')),
-				quota: STORAGE_QUOTA_MB * 1024 * 1024,
+				quota: storageQuota(),
 				rulesetId: text(form.get('rulesetId')),
 				buildMethod: text(form.get('buildMethod'))
 			});

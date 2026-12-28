@@ -6,7 +6,7 @@
 <script lang="ts">
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { enhance } from '$app/forms';
-	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
+	import { FormState } from '#lib/components/form-state.svelte.ts';
 	import { Alert, Button, Field, Input } from '#lib/components/ui/index.ts';
 
 	type Kind = 'karma' | 'nuyen';
@@ -23,27 +23,15 @@
 	/** Amounts changed for one character, by id and kind. */
 	const own = new SvelteMap<string, string>();
 	const leftOut = new SvelteSet<string>();
-	let busy = $state(false);
-	let problem = $state('');
 	const kinds: { kind: Kind; label: string; unit: string; step: string; max: number }[] = [
 		{ kind: 'karma', label: 'Karma', unit: 'karma', step: '1', max: 1000 },
 		{ kind: 'nuyen', label: 'Nuyen', unit: '¥', step: 'any', max: 100_000_000 }
 	];
-	const save = keepPage({
-		start: () => {
-			busy = true;
-			problem = '';
-		},
-		onerror: () => (problem = NOT_SAVED),
-		failed: (message) => (problem = message),
-		done: () => ondone(),
-		end: () => (busy = false),
-		reset: false
-	});
+	const sending = new FormState({ done: () => ondone() });
 </script>
 
-<form method="POST" action="?/award" class="space-y-4 text-sm" use:enhance={save}>
-	{#if problem}<Alert>{problem}</Alert>{/if}
+<form method="POST" action="?/award" class="space-y-4 text-sm" use:enhance={sending.submit}>
+	{#if sending.problem}<Alert>{sending.problem}</Alert>{/if}
 	<Field
 		label="What for"
 		name="reason"
@@ -116,5 +104,5 @@
 			{/each}
 		</ul>
 	</fieldset>
-	<Button type="submit" disabled={busy || leftOut.size >= characters.length}>Give</Button>
+	<Button type="submit" disabled={sending.busy || leftOut.size >= characters.length}>Give</Button>
 </form>

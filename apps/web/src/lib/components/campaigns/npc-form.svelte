@@ -4,7 +4,7 @@
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { buildMethodLabel } from '#lib/build-methods.ts';
-	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
+	import { FormState } from '#lib/components/form-state.svelte.ts';
 	import { Alert, Button, Field, Label, Select } from '#lib/components/ui/index.ts';
 	import NpcNumbers from './npc-numbers.svelte';
 	import type { NpcOptions } from '#lib/server/campaign-npcs.ts';
@@ -22,19 +22,7 @@
 	let buildMethod = $derived(
 		options.rulesets.find((r) => r.id === rulesetId)?.buildMethod ?? options.buildMethods[0]
 	);
-	let busy = $state(false);
-	let problem = $state('');
-	const save = keepPage({
-		start: () => {
-			busy = true;
-			problem = '';
-		},
-		onerror: () => (problem = NOT_SAVED),
-		failed: (message) => (problem = message),
-		done: () => ondone(),
-		end: () => (busy = false),
-		reset: false
-	});
+	const sending = new FormState({ done: () => ondone() });
 </script>
 
 {#snippet howMany()}
@@ -55,14 +43,19 @@
 	action="?/{way}"
 	enctype="multipart/form-data"
 	class="space-y-4 text-sm"
-	use:enhance={save}
+	use:enhance={sending.submit}
 >
-	{#if problem}<Alert>{problem}</Alert>{/if}
+	{#if sending.problem}<Alert>{sending.problem}</Alert>{/if}
 	<fieldset class="space-y-1">
 		<legend class="mb-1 font-medium">How</legend>
 		{#each ways as w (w.value)}
 			<label class="flex items-center gap-2 py-1">
-				<input type="radio" value={w.value} bind:group={way} onchange={() => (problem = '')} />
+				<input
+					type="radio"
+					value={w.value}
+					bind:group={way}
+					onchange={() => (sending.problem = '')}
+				/>
 				{w.label}
 			</label>
 		{/each}
@@ -123,7 +116,7 @@
 			</div>
 		{/if}
 	{/if}
-	<Button type="submit" disabled={busy || (way === 'npcCopy' && !options.sources.length)}>
+	<Button type="submit" disabled={sending.busy || (way === 'npcCopy' && !options.sources.length)}>
 		{way === 'npcNew' ? 'Start building' : way === 'npcImport' ? 'Import' : 'Add'}
 	</Button>
 </form>
