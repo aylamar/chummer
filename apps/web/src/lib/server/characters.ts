@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Characters: import, list and read. Every query is scoped to the owner unless the caller is an
-// admin.
+// admin, or the GM of the campaign the character is in.
 import { randomUUID } from 'node:crypto';
 import { and, count, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { importChum5, ImportError, itemIds, RulesIndex, type ImportReport } from '@chummer/chum5';
 import type { Character } from '@chummer/engine';
+import { runBy } from './campaign-access.ts';
 import * as schema from './db/schema.ts';
 import { recordVersion } from './history.ts';
 import { storePortraits } from './portraits.ts';
@@ -15,7 +16,7 @@ import type { AppDb } from './users.ts';
 
 export type CharacterRow = typeof schema.characters.$inferSelect;
 
-/** Who is asking: characters are private to their owner, admins see all. */
+/** Who is asking: characters are private to their owner and their campaign's GM; admins see all. */
 export interface Viewer {
 	id: string;
 	role?: string | null;
@@ -232,7 +233,7 @@ export async function setTags(
 	id: string,
 	tags: readonly string[]
 ): Promise<string[] | undefined> {
-	if (!(await getCharacter(db, viewer, id))) return undefined;
+	if (!(await getOwnCharacter(db, viewer, id))) return undefined;
 	const clean = cleanTags(tags);
 	await db.update(schema.characters).set({ tags: clean }).where(eq(schema.characters.id, id));
 	return clean;
@@ -257,7 +258,7 @@ export async function duplicateCharacter(
 	id: string,
 	quota?: number
 ): Promise<string | undefined> {
-	const row = await getCharacter(db, viewer, id);
+	const row = await getOwnCharacter(db, viewer, id);
 	if (!row) return undefined;
 	await requireRoom(db, viewer.id, await characterSize(db, id), quota);
 	const doc = structuredClone(row.doc) as Character;
@@ -327,17 +328,43 @@ export async function characterStats(db: AppDb, viewer: Viewer) {
 	return { ...row, users: users.n };
 }
 
-/** One character, if the viewer owns it or is an admin. */
+/** One character, if the viewer may read and edit it: its owner, its campaign's GM or an admin. */
 export async function getCharacter(
 	db: AppDb,
 	viewer: Viewer,
 	id: string
 ): Promise<CharacterRow | undefined> {
 	const scope = isAdmin(viewer)
-		? eq(schema.characters.id, id)
-		: and(eq(schema.characters.id, id), eq(schema.characters.ownerId, viewer.id));
-	const [row] = await db.select().from(schema.characters).where(scope);
+		? undefined
+		: or(eq(schema.characters.ownerId, viewer.id), runBy(db, viewer.id));
+	const [row] = await db
+		.select()
+		.from(schema.characters)
+		.where(and(eq(schema.characters.id, id), scope));
 	return row;
+}
+
+/** Whether the viewer may delete, copy, export, tag or share a character. A GM may not. */
+export const ownsCharacter = (viewer: Viewer, row: Pick<CharacterRow, 'ownerId'>) =>
+	isAdmin(viewer) || row.ownerId === viewer.id;
+
+/** The username of a character's owner. */
+export async function ownerName(db: AppDb, row: Pick<CharacterRow, 'ownerId'>) {
+	const [owner] = await db
+		.select({ name: schema.user.username })
+		.from(schema.user)
+		.where(eq(schema.user.id, row.ownerId));
+	return owner?.name ?? null;
+}
+
+/** One character, if the viewer owns it or is an admin. */
+export async function getOwnCharacter(
+	db: AppDb,
+	viewer: Viewer,
+	id: string
+): Promise<CharacterRow | undefined> {
+	const row = await getCharacter(db, viewer, id);
+	return row && ownsCharacter(viewer, row) ? row : undefined;
 }
 
 /** The latest import of a character the viewer may open: file name, version and report. */
@@ -359,7 +386,7 @@ export async function getCharacterImport(db: AppDb, viewer: Viewer, characterId:
 
 /** Delete a character the viewer owns (or any, for an admin). Returns whether one was deleted. */
 export async function deleteCharacter(db: AppDb, viewer: Viewer, id: string): Promise<boolean> {
-	const row = await getCharacter(db, viewer, id);
+	const row = await getOwnCharacter(db, viewer, id);
 	if (!row) return false;
 	await db.delete(schema.characters).where(eq(schema.characters.id, id));
 	await db.insert(schema.auditLog).values({

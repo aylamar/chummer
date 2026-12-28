@@ -26,7 +26,7 @@
 		sheet: () => s,
 		refresh: refreshAll
 	});
-	setSheetActions(() => (c.mine ? actions : undefined));
+	setSheetActions(() => actions);
 	let rolling = $state(false);
 	let request = $state.raw<RollRequest>({ dice: 1, label: '' });
 	const openRoller = (r: RollRequest) => {
@@ -56,7 +56,17 @@
 
 <div class="space-y-4">
 	<div>
-		<a href="/characters" class="text-sm text-muted-foreground hover:underline">← Characters</a>
+		{#if c.player && c.campaign}
+			<a
+				href="/campaigns/{c.campaign.id}"
+				class="text-sm text-muted-foreground hover:underline"
+				data-testid="back-to-campaign"
+			>
+				← {c.campaign.name}
+			</a>
+		{:else}
+			<a href="/characters" class="text-sm text-muted-foreground hover:underline">← Characters</a>
+		{/if}
 		<div class="mt-1 lg:flex lg:items-center lg:justify-between lg:gap-6">
 			<div class="flex min-w-0 items-center gap-3">
 				{#if mainPortrait}
@@ -76,8 +86,18 @@
 						· {buildMethodLabel(c.buildMethod)}
 						{#if s.alias && s.alias !== c.name}· “{s.alias}”{/if}
 					</p>
+					{#if c.player || c.campaign}
+						<p class="text-sm text-muted-foreground" data-testid="played-in">
+							{#if c.player}Played by {c.player}{/if}
+							{#if c.campaign && !c.player}
+								In <a class="underline underline-offset-2" href="/campaigns/{c.campaign.id}">
+									{c.campaign.name}
+								</a>
+							{/if}
+						</p>
+					{/if}
 					{#if c.career}
-						<BalanceLinks sheet={s} editBase={c.mine ? `/characters/${c.id}` : undefined} />
+						<BalanceLinks sheet={s} editBase="/characters/{c.id}" />
 					{/if}
 				</div>
 				<Button
@@ -92,7 +112,7 @@
 				</Button>
 			</div>
 			<div class="mt-2 flex flex-wrap gap-2 lg:mt-0 lg:shrink-0">
-				{#if !c.career && c.mine}
+				{#if !c.career}
 					<Button variant="outline" href="/characters/{c.id}/build?tab=finish">
 						Move to career mode
 					</Button>
@@ -102,7 +122,7 @@
 				</Button>
 			</div>
 		</div>
-		{#if !c.career && c.mine}
+		{#if !c.career}
 			<p class="mt-2 text-sm text-muted-foreground">
 				This character is still in creation. The karma and nuyen logs start in career mode.
 			</p>
@@ -120,7 +140,7 @@
 		info={data.info}
 		descriptions={data.descriptions}
 		editable
-		editBase={c.mine ? `/characters/${c.id}` : undefined}
+		editBase="/characters/{c.id}"
 		history={{ characterId: c.id, version: c.version }}
 	/>
 	<DiceRoller
@@ -132,7 +152,7 @@
 		{edgeLeft}
 		onspendedge={spendEdge}
 	/>
-	{#if c.mine}<ChangeNotice editor={actions} />{/if}
+	<ChangeNotice editor={actions} />
 
 	<ManageSheet bind:open={managing} {data} {form} />
 </div>

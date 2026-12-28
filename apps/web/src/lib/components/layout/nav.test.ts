@@ -17,7 +17,7 @@ describe('isActive', () => {
 
 describe('navFor', () => {
 	it('adds the admin tab for admins only', () => {
-		expect(navFor(null).map((n) => n.label)).toEqual(['Home', 'Characters', 'Rules']);
+		expect(navFor(null).map((n) => n.label)).toEqual(['Home', 'Characters', 'Campaigns', 'Rules']);
 		expect(navFor({ role: 'user' }).map((n) => n.label)).not.toContain('Admin');
 		expect(navFor({ role: 'admin' }).map((n) => n.label)).toContain('Admin');
 	});

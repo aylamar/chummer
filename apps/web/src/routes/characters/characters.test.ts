@@ -158,14 +158,14 @@ describe('the character list', () => {
 describe('the sheet', () => {
 	it('loads the sheet with everything the page shows', async () => {
 		expect(await asAlice(sheet.load)).toMatchObject({
-			character: { id, name: 'Grit', metatype: 'Human', career: true, mine: true },
+			character: { id, name: 'Grit', metatype: 'Human', career: true, owns: true },
 			sheet: { name: 'Grit', gear: [{ name: 'Medkit' }] },
 			imported: { fileName: 'Grit.chum5', unmatched: 0 },
 			shares: [],
 			portraits: []
 		});
 		expect(await call(sheet.load, { ...boss, params: { id } })).toMatchObject({
-			character: { mine: false }
+			character: { owns: true, player: 'alice' }
 		});
 		expect(await asAlice(imported.load)).toMatchObject({
 			importInfo: { fileName: 'Grit.chum5', appVersion: '5.202.0', report: { unmatched: [] } }
