@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { ADMIN, CHARACTERS_DIR, importFiles, login } from './helpers.ts';
+import { ADMIN, CHARACTERS_DIR, importFiles, login, confirm } from './helpers.ts';
 
 test.skip(!existsSync(CHARACTERS_DIR), 'Run pnpm fixtures to get the sample characters');
 
@@ -242,10 +242,10 @@ test('a month passes, and the player confirms pay and rent', async ({ browser },
 		await expect(page.getByTestId('karma')).toHaveText(String(karma));
 		await expect(page.getByText('Nothing in training.')).toBeVisible();
 	});
-	gm.once('dialog', (d) => void d.accept());
 	await gm.goto(home);
 	await gm.getByRole('button', { name: 'Settings' }).click();
 	await gm.getByRole('button', { name: 'Delete campaign' }).click();
+	await confirm(gm, 'Delete campaign');
 	await expect(gm).toHaveURL(/\/campaigns$/);
 	await Promise.all([gm, page].map((p) => p.context().close()));
 });

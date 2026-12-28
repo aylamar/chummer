@@ -3,7 +3,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
-	import { Alert, Button, Card, Sheet } from '#lib/components/ui/index.ts';
+	import { Alert, Button, Card, Sheet, confirmFirst } from '#lib/components/ui/index.ts';
 	import type { Attack } from '#lib/rules/attack.ts';
 	import type { NpcOptions } from '#lib/server/campaign-npcs.ts';
 	import type { GmNpc } from '#lib/server/gm-screen.ts';
@@ -89,10 +89,16 @@
 						<button
 							class={link}
 							aria-label="{c.shown ? 'Hide' : 'Show'} {c.name} {c.shown ? 'from' : 'to'} players"
-							onclick={(e) => {
-								const question = `Show ${c.name} to the players? They see the name and portrait at once.`;
-								if (!c.shown && !confirm(question)) e.preventDefault();
-							}}
+							onclick={confirmFirst(
+								c.shown
+									? undefined
+									: {
+											title: `Show ${c.name} to the players?`,
+											text: 'They see the name and portrait at once.',
+											action: 'Show',
+											destructive: false
+										}
+							)}
 						>
 							{c.shown ? 'Hide' : 'Show'}
 						</button>

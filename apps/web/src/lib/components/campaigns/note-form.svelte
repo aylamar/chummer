@@ -4,7 +4,15 @@
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import type { CampaignNote } from '#lib/server/campaign-calendar.ts';
-	import { Alert, Button, Field, Input, Label, Textarea } from '#lib/components/ui/index.ts';
+	import {
+		Alert,
+		Button,
+		Field,
+		Input,
+		Label,
+		Textarea,
+		confirmFirst
+	} from '#lib/components/ui/index.ts';
 	import { NOT_SAVED } from '../keep-page.ts';
 
 	let {
@@ -81,9 +89,11 @@
 			type="submit"
 			variant="destructive"
 			disabled={busy}
-			onclick={(e: MouseEvent) => {
-				if (!confirm('Delete this note?')) e.preventDefault();
-			}}
+			onclick={confirmFirst({
+				title: 'Delete this note?',
+				text: 'This cannot be undone.',
+				action: 'Delete note'
+			})}
 		>
 			Delete note
 		</Button>

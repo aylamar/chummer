@@ -50,3 +50,10 @@ export async function expectNoZoom(page: Page) {
 		);
 	expect(small).toEqual([]);
 }
+
+/** Say yes to the question that opens before something is deleted, shown or ended. */
+export async function confirm(page: Page, action: string) {
+	const question = page.getByRole('alertdialog');
+	await question.getByRole('button', { name: action, exact: true }).click();
+	await expect(question).toHaveCount(0);
+}

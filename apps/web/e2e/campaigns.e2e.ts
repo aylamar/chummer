@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { ADMIN, CHARACTERS_DIR, importFiles, login } from './helpers.ts';
+import { ADMIN, CHARACTERS_DIR, importFiles, login, confirm } from './helpers.ts';
 
 test.skip(!existsSync(CHARACTERS_DIR), 'Run pnpm fixtures to get the sample characters');
 
@@ -208,8 +208,8 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 		await expect(player.getByTestId('history')).toContainText(`gm-${suffix}`);
 		const sheet = player.url();
 		await player.getByTestId('played-in').getByRole('link', { name: campaign }).click();
-		player.once('dialog', (d) => void d.accept());
 		await player.getByRole('button', { name: /^Leave with/ }).click();
+		await confirm(player, 'Leave');
 		await expect(player.getByRole('link', { name: 'Ask to join' })).toBeVisible();
 		expect((await gm.goto(sheet))?.status()).toBe(404);
 	});
@@ -225,8 +225,9 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 		await accessible(gm);
 		await player.goto('/campaigns');
 		await expect(player.getByText(campaign)).toHaveCount(0);
-		gm.once('dialog', (d) => void d.accept());
 		await dialog.getByRole('button', { name: 'Delete campaign' }).click();
+		await accessible(gm);
+		await confirm(gm, 'Delete campaign');
 		await expect(gm).toHaveURL(/\/campaigns$/);
 		await expect(gm.getByText(campaign)).toHaveCount(0);
 	});

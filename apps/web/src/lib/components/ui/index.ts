@@ -6,6 +6,7 @@ export { default as Select } from './select.svelte';
 export { default as Textarea } from './textarea.svelte';
 export { default as Label } from './label.svelte';
 export { default as Card } from './card.svelte';
+export { confirmFirst, type Question } from './confirm.svelte.ts';
 export { default as Sheet } from './sheet.svelte';
 export { default as Field } from './field.svelte';
 export { default as Alert } from './alert.svelte';

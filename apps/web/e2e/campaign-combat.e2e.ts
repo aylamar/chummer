@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { ADMIN, CHARACTERS_DIR, importFiles, login } from './helpers.ts';
+import { ADMIN, CHARACTERS_DIR, importFiles, login, confirm } from './helpers.ts';
 
 test.skip(!existsSync(CHARACTERS_DIR), 'Run pnpm fixtures to get the sample characters');
 
@@ -102,12 +102,12 @@ test('the GM runs a fight', async ({ browser }, info) => {
 		await expect(turns.getByTestId('turn')).toHaveCount(1);
 		await expect(turns).toContainText(`Your turn: ${name}`);
 		await expect(turns).not.toContainText('Guard');
-		gm.once('dialog', (d) => void d.accept());
 		await gm
 			.getByTestId('fighter')
 			.filter({ hasText: 'Drone' })
 			.getByRole('button', { name: 'Show Drone to players' })
 			.click();
+		await confirm(gm, 'Show');
 		await expect(turns.getByTestId('turn')).toHaveCount(2, wait);
 		await accessible(other);
 		await other.goto(`/characters/${character}`);
@@ -116,8 +116,8 @@ test('the GM runs a fight', async ({ browser }, info) => {
 		await gm.getByRole('button', { name: 'Act now: Drone' }).click();
 		await expect(other.getByTestId('turn-line')).toContainText('Drone is acting', wait);
 	});
-	gm.once('dialog', (d) => void d.accept());
 	await gm.getByRole('button', { name: 'End combat' }).click();
+	await confirm(gm, 'End combat');
 	await expect(gm.getByRole('button', { name: 'Start a combat' })).toBeVisible();
 	await context.close();
 });

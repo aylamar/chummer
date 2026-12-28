@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const settled = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+vi.mock('./open-panels.ts', () => ({ panels: { settled } }));
+const { answer, asked, confirmFirst } = await import('./confirm.svelte.ts');
+
+const question = { title: 'Delete this note?', action: 'Delete note' };
+
+describe('confirmFirst', () => {
+	const requestSubmit = vi.fn();
+	const preventDefault = vi.fn();
+	const button = { form: { requestSubmit } as object | null };
+	const click = () => ({ currentTarget: button, preventDefault }) as unknown as MouseEvent;
+	beforeEach(() => {
+		vi.clearAllMocks();
+		button.form = { requestSubmit };
+	});
+
+	it('sends the form only on yes', async () => {
+		confirmFirst(question)(click());
+		expect(preventDefault).toHaveBeenCalled();
+		expect(asked.question).toEqual(question);
+		await answer(false);
+		expect(asked.question).toBeUndefined();
+		expect(requestSubmit).not.toHaveBeenCalled();
+
+		confirmFirst(question)(click());
+		await answer(true);
+		expect(asked.question).toBeUndefined();
+		expect(requestSubmit).toHaveBeenCalledExactlyOnceWith(button);
+		// A second answer to the same question does nothing.
+		await answer(true);
+		expect(requestSubmit).toHaveBeenCalledOnce();
+	});
+
+	it('waits until the history has settled', async () => {
+		let go = () => {};
+		settled.mockReturnValueOnce(new Promise<void>((done) => (go = done)));
+		confirmFirst(question)(click());
+		const done = answer(true);
+		await vi.waitFor(() => expect(settled).toHaveBeenCalled());
+		expect(requestSubmit).not.toHaveBeenCalled();
+		go();
+		await done;
+		expect(requestSubmit).toHaveBeenCalledOnce();
+	});
+
+	it('does nothing when the button has left the page', async () => {
+		confirmFirst(question)(click());
+		button.form = null;
+		await answer(true);
+		expect(requestSubmit).not.toHaveBeenCalled();
+	});
+
+	it('lets the click through without a question', () => {
+		confirmFirst(undefined)(click());
+		expect(preventDefault).not.toHaveBeenCalled();
+		expect(asked.question).toBeUndefined();
+	});
+});

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPanelHistory } from './panel-history.ts';
 
 describe('panel history', () => {
@@ -98,5 +98,41 @@ describe('panel history', () => {
 		done();
 		settle();
 		expect(entries).toEqual([false, true, false]);
+	});
+
+	it('tells when a closed sheet has left its entry', async () => {
+		const reached = vi.fn();
+		const later: (() => void)[] = [];
+		const own = createPanelHistory({
+			push: () => entries.push(true),
+			back: () => void entries.pop(),
+			marked: () => entries.at(-1)!,
+			later: (fn) => later.push(fn)
+		});
+		const run = async () => {
+			later.splice(0).forEach((fn) => fn());
+			await Promise.resolve();
+		};
+		// Nothing to leave.
+		void own.settled().then(reached);
+		await run();
+		expect(reached).toHaveBeenCalledTimes(1);
+
+		const first = own.opened(() => {});
+		const second = own.opened(() => {});
+		second();
+		void own.settled().then(reached);
+		await run();
+		// The first sheet still needs the entry.
+		expect(reached).toHaveBeenCalledTimes(2);
+
+		first();
+		void own.settled().then(reached);
+		await run();
+		expect(reached).toHaveBeenCalledTimes(2);
+		// The browser reports it.
+		own.moved();
+		await run();
+		expect(reached).toHaveBeenCalledTimes(3);
 	});
 });

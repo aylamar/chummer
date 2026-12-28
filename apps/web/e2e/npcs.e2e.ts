@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { ADMIN, CHARACTERS_DIR, importFiles, login } from './helpers.ts';
+import { ADMIN, CHARACTERS_DIR, importFiles, login, confirm } from './helpers.ts';
 
 test.skip(!existsSync(CHARACTERS_DIR), 'Run pnpm fixtures to get the sample characters');
 
@@ -74,8 +74,8 @@ test('the GM adds NPCs, and players see only the one that is shown', async ({ br
 	await test.step('a player sees one once it is shown', async () => {
 		await expect(player.getByTestId('members')).toBeVisible();
 		await expect(player.getByTestId('npcs')).toHaveCount(0);
-		gm.once('dialog', (d) => void d.accept());
 		await gm.getByRole('button', { name: `Show ${name} to players`, exact: true }).click();
+		await confirm(gm, 'Show');
 		await expect(rows.first()).toContainText('Players see it');
 		// The open page shows it by itself.
 		const shown = player.getByTestId('npcs');

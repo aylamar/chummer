@@ -3,7 +3,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
-	import { Alert, Button, Card, Sheet, Input } from '#lib/components/ui/index.ts';
+	import { Alert, Button, Card, Sheet, Input, confirmFirst } from '#lib/components/ui/index.ts';
 	import { keepPage, NOT_SAVED } from '../keep-page.ts';
 	import type { PageProps } from '../../../routes/characters/[id]/$types';
 
@@ -163,9 +163,11 @@
 				<Button
 					type="submit"
 					variant="destructive"
-					onclick={(e: MouseEvent) => {
-						if (!confirm(`Delete ${c.name}? This cannot be undone.`)) e.preventDefault();
-					}}
+					onclick={confirmFirst({
+						title: `Delete ${c.name}?`,
+						text: 'This cannot be undone.',
+						action: 'Delete character'
+					})}
 				>
 					Delete character
 				</Button>
