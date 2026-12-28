@@ -22,11 +22,11 @@ import {
 import { getCharacter, type CharacterRow, type Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import { EditError } from './edit.ts';
-import { QuotaError, requireRoom } from './quota.ts';
+import { recordVersion } from './history.ts';
+import { QuotaError, requireRoom, trimHistory } from './quota.ts';
 import { compileRulesetById, getRuleset, loadBundle } from './rules/rulesets.ts';
 import type { PackStorage } from './rules/storage.ts';
 import { improvementsFor, rulesFor } from './sheets.ts';
-import { undoStore } from './undo.ts';
 import type { AppDb } from './users.ts';
 
 export interface NumberChange {
@@ -197,6 +197,18 @@ export async function changeRuleset(
 			.where(and(eq(schema.characters.id, id), eq(schema.characters.version, row.version)))
 			.returning({ id: schema.characters.id });
 		if (!updated.length) throw conflict();
+		await recordVersion(tx, {
+			characterId: id,
+			version,
+			doc: character,
+			rulesetId: ruleset.id,
+			actorId: viewer.id,
+			kind: 'ruleset',
+			summary: old
+				? `Changed the ruleset from ${old.name} to ${ruleset.name}.`
+				: `Changed the ruleset to ${ruleset.name}.`,
+			before: row
+		});
 		await tx.insert(schema.auditLog).values({
 			actorId: viewer.id,
 			action: 'character.ruleset',
@@ -205,7 +217,6 @@ export async function changeRuleset(
 			details: { name: row.name, from: old?.name ?? null, to: ruleset.name }
 		});
 	});
-	// The document from before belongs to the old ruleset.
-	undoStore.forget(id);
+	await trimHistory(db, row.ownerId, opts.quota);
 	return { version };
 }

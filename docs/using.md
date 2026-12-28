@@ -96,7 +96,8 @@ campaign with different books or house rules. Your edits, logs, notes and portra
 Nothing is removed from the character. An item the new ruleset does not have keeps the rules it had,
 and items keep the price they were bought for. If the new ruleset came from a Chummer settings file,
 the character uses that file's rules; one still in creation does so only when its build method is the
-file's. To go back, change the ruleset again.
+file's. To go back, change the ruleset again, or restore the version from before the change in the
+[history](#see-the-history-and-go-back). Restoring also takes back any edits you made since.
 
 ## Look up rules and write descriptions
 

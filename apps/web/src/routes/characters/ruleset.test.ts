@@ -7,6 +7,7 @@ import type { RulesetPreview } from '#lib/server/change-ruleset.ts';
 import { getCharacter } from '#lib/server/characters.ts';
 import * as schema from '#lib/server/db/schema.ts';
 import { createCharacter, editCharacter, loadForEdit } from '#lib/server/edit.ts';
+import { historyDetail, listHistory } from '#lib/server/history.ts';
 import { importPackUpload } from '#lib/server/rules/packs.ts';
 import { createRuleset, deleteRuleset } from '#lib/server/rules/rulesets.ts';
 import { PackStorage } from '#lib/server/rules/storage.ts';
@@ -230,6 +231,9 @@ describe('changing the ruleset', () => {
 		});
 		await change(core, 1, alice, of);
 		expect((await row(of)).rulesetId).toBe(core);
+		expect((await listHistory(db, alice.user, of))!.entries[0].summary).toBe(
+			'Changed the ruleset to Core.'
+		);
 	});
 
 	it('warns about what a stricter ruleset would break', async () => {
@@ -278,5 +282,21 @@ describe('changing the ruleset', () => {
 		expect(out).toContainEqual({ redirect: `/characters/${id}` });
 		expect(await row()).toMatchObject({ rulesetId: table, version: 2 });
 		expect(out.filter((r) => (r as { status?: number }).status)).toHaveLength(1);
+	});
+
+	it('is in the history, and restoring an earlier version puts the old ruleset back', async () => {
+		await change(table, 1);
+		expect((await listHistory(db, alice.user, id))!.entries[0]).toMatchObject({
+			version: 2,
+			summary: 'Changed the ruleset from Core to Table.'
+		});
+		expect((await historyDetail(db, alice.user, id, 2))!.changes).toContainEqual({
+			title: 'Ruleset',
+			changes: ['Core → Table']
+		});
+		await editCharacter(db, storage, alice.user, id, { version: 2, commands: [], restore: 1 });
+		const back = await row();
+		expect(back).toMatchObject({ rulesetId: core, version: 3 });
+		expect(parseCharacter(back.doc).gear[0].snapshot).toBeUndefined();
 	});
 });
