@@ -28,7 +28,8 @@ sheet takes you there.
 - The logs start with your leftover karma (up to 7, unless the ruleset's settings change it) and
   leftover nuyen (up to 5,000¥) plus the roll.
 
-A character cannot go back to creation. To keep the version you built, duplicate it first.
+To go back to creation, restore a version from before the move: see
+[history](#see-the-history-and-go-back).
 
 ## Play from the sheet
 
@@ -52,6 +53,22 @@ returns to the sheet. For a character in creation, that page is the builder. In 
 - **Gear** and **Contacts**: buy and manage items, and keep your contacts.
 - **More**: the profile, effects and calendar.
 
+## See the history and go back
+
+The **History** tab of the sheet lists every change with its date and time, and who made it when that
+was not you. Damage and Edge taps made within a few minutes of each other are one entry. Open an entry
+to see what it changed.
+
+**Restore this version** puts the character back to how it was right after that change. It first shows
+what will change, including damage, notes, karma and nuyen. Restoring adds an entry of its own and
+removes nothing, so you can return to any later version the same way. Tags, portraits and share links
+stay as they are.
+
+The history starts when a character is created, imported or copied. For characters that were already
+on the server when this feature arrived, it starts with their next change. The latest 1,000 versions
+of each character are kept, or fewer if your storage fills up. Deleting a character deletes its
+history.
+
 ## Share and manage
 
 **More** beside the character's name opens **Share and manage**:
@@ -61,8 +78,25 @@ returns to the sheet. For a character in creation, that page is the builder. In 
   are left out; the character's concept, description and background are shown. **Revoke** turns a
   link off.
 - **Tags** sort your characters, for example by campaign. The **Characters** page filters by them.
+- **Change ruleset** moves the character to another ruleset; see [below](#change-the-ruleset).
 - **Export .chum5** saves a file that desktop Chummer can open.
 - **Duplicate character**, **Portraits** and **Delete character** are here too.
+
+## Change the ruleset
+
+A character can move to another ruleset without importing it again, for example when it joins a
+campaign with different books or house rules. Your edits, logs, notes and portraits stay.
+
+1. Open **More** on the sheet and choose **Change ruleset**.
+2. Pick the new ruleset and choose **See what changes**. The page lists totals and dice pools that
+   change, items the new ruleset does not have, items from books it does not allow, and, for a
+   character in creation, anything new in the build check. Nothing is saved yet.
+3. Choose **Change to** followed by the ruleset's name.
+
+Nothing is removed from the character. An item the new ruleset does not have keeps the rules it had,
+and items keep the price they were bought for. If the new ruleset came from a Chummer settings file,
+the character uses that file's rules; one still in creation does so only when its build method is the
+file's. To go back, change the ruleset again.
 
 ## Look up rules and write descriptions
 

@@ -38,13 +38,14 @@ import {
 	type Command,
 	type Sheet
 } from '@chummer/engine';
-import { getCharacter, listCharacters, type Viewer } from './characters.ts';
+import { getCharacter, listCharacters, type CharacterRow, type Viewer } from './characters.ts';
+import { describeChange } from '#lib/rules/describe-change.ts';
 import * as schema from './db/schema.ts';
 import { getRuleset, rulesetSettings } from './rules/rulesets.ts';
 import type { PackStorage } from './rules/storage.ts';
-import { QuotaError, requireRoom } from './quota.ts';
+import { recordVersion, versionToRestore, versionToUndo } from './history.ts';
+import { QuotaError, requireRoom, trimHistory } from './quota.ts';
 import { improvementsFor, rulesFor } from './sheets.ts';
-import { undoStore } from './undo.ts';
 import type { AppDb } from './users.ts';
 
 export class EditError extends Error {
@@ -219,23 +220,34 @@ export async function createCharacter(
 		...(settings ? { settings: settings.record.id } : {})
 	});
 	const id = randomUUID();
-	await db.insert(schema.characters).values({
-		id,
-		ownerId: owner.id,
-		rulesetId: ruleset.id,
-		name,
-		metatype: 'Human',
-		buildMethod: doc.buildMethod,
-		career: false,
-		doc,
-		schemaVersion: doc.schemaVersion
-	});
-	await db.insert(schema.auditLog).values({
-		actorId: owner.id,
-		action: 'character.create',
-		targetType: 'character',
-		targetId: id,
-		details: { name, buildMethod: doc.buildMethod }
+	await db.transaction(async (tx) => {
+		await tx.insert(schema.characters).values({
+			id,
+			ownerId: owner.id,
+			rulesetId: ruleset.id,
+			name,
+			metatype: 'Human',
+			buildMethod: doc.buildMethod,
+			career: false,
+			doc,
+			schemaVersion: doc.schemaVersion
+		});
+		await recordVersion(tx, {
+			characterId: id,
+			version: 1,
+			doc,
+			rulesetId: ruleset.id,
+			actorId: owner.id,
+			kind: 'create',
+			summary: 'Started the character.'
+		});
+		await tx.insert(schema.auditLog).values({
+			actorId: owner.id,
+			action: 'character.create',
+			targetType: 'character',
+			targetId: id,
+			details: { name, buildMethod: doc.buildMethod }
+		});
 	});
 	return id;
 }
@@ -272,10 +284,38 @@ export async function loadForEdit(
 	};
 }
 
+const moment = (doc: Character) => ({ doc, balances: doc.created ? balances(doc) : undefined });
+
+/** The document that undo or restore puts back, and how the history names that. */
+async function earlierVersion(
+	db: AppDb,
+	row: CharacterRow,
+	opts: { undo?: boolean; restore?: number }
+) {
+	if (opts.restore !== undefined) {
+		const found =
+			opts.restore === row.version ? undefined : await versionToRestore(db, row.id, opts.restore);
+		if (!found) throw new EditError('That version can no longer be restored.', 400);
+		const record = {
+			kind: 'restore',
+			summary: 'Restored an earlier version.',
+			restoredFrom: found.savedAt
+		} as const;
+		return { ...found, record };
+	}
+	if (opts.undo) {
+		const found = await versionToUndo(db, row.id, row.version);
+		if (!found) throw new EditError('That change can no longer be undone.', 400);
+		return { ...found, record: { kind: 'undo', summary: `Undid: ${found.undone}` } as const };
+	}
+	return undefined;
+}
+
 /**
  * Apply edit commands to a character and save it. `finish` also ends creation, which needs a
  * build with no problems (or the player's word to ignore them) and the starting nuyen roll.
- * `undo` puts back the document from before the latest edit instead of applying commands.
+ * Instead of applying commands, `undo` puts back the document from before the latest edit, and
+ * `restore` the one saved as that version.
  */
 export async function editCharacter(
 	db: AppDb,
@@ -287,6 +327,7 @@ export async function editCharacter(
 		commands: AnyCommand[];
 		finish?: FinishOptions;
 		undo?: boolean;
+		restore?: number;
 		quota?: number;
 	}
 ): Promise<EditResult> {
@@ -299,15 +340,15 @@ export async function editCharacter(
 	await checkLinks(db, viewer, id, opts.commands);
 	const before = parseCharacter(row.doc);
 	if (before.created && opts.finish) throw new EditError('The character is already finished.', 400);
-	const rules = await rulesFor(db, storage, row);
+	const back = await earlierVersion(db, row, opts);
+	// An earlier document goes with the ruleset it was made with, unless that has been deleted.
+	const rulesetId = back?.rulesetId ?? row.rulesetId;
+	const rules = await rulesFor(db, storage, { ...row, rulesetId });
 	let doc: Character;
 	try {
 		const ctx = { rules, newId: randomUUID };
-		if (opts.undo) {
-			const earlier = undoStore.before(id, row.version);
-			if (!earlier) throw new EditError('That change can no longer be undone.', 400);
-			doc = earlier;
-		} else
+		if (back) doc = back.doc;
+		else
 			doc = before.created
 				? applyCareerCommands(before, opts.commands, ctx)
 				: applyCommands(before, opts.commands as Command[], ctx);
@@ -317,8 +358,8 @@ export async function editCharacter(
 	}
 	const improvements = await improvementsFor(db, row.id, doc, rules);
 	const sheet = buildSheet(doc, { rules, improvements });
-	// The document that undo puts back was saved before, whatever the check says of it now.
-	const hard = opts.undo ? [] : hardProblems(doc, { rules, improvements, sheet });
+	// The document that undo or restore puts back was saved before, whatever the check says of it now.
+	const hard = back ? [] : hardProblems(doc, { rules, improvements, sheet });
 	if (hard.length) throw new EditError('That change breaks the rules.', 422, hard);
 	let build: BuildCheck | null = doc.created
 		? null
@@ -343,36 +384,56 @@ export async function editCharacter(
 	if (growth > 0) await room(db, row.ownerId, growth, opts.quota);
 	// The same name an import gives it: Chummer lists characters by alias.
 	const name = doc.identity.alias.trim() || doc.identity.name.trim() || row.name;
-	const updated = await db
-		.update(schema.characters)
-		.set({
-			doc,
-			name,
-			metatype: doc.metatype.metavariant?.name ?? doc.metatype.name,
-			career: doc.created,
-			version: row.version + 1,
-			updatedAt: new Date()
-		})
-		.where(and(eq(schema.characters.id, id), eq(schema.characters.version, row.version)))
-		.returning({ version: schema.characters.version });
-	if (!updated.length)
-		throw new EditError('Someone else changed this character. Reload to see their changes.', 409);
-	if (opts.finish || opts.undo) undoStore.forget(id);
-	else undoStore.remember(id, updated[0].version, before);
-	if (opts.finish)
-		await db.insert(schema.auditLog).values({
-			actorId: viewer.id,
-			action: 'character.finish',
-			targetType: 'character',
-			targetId: id,
-			details: {
+	const version = row.version + 1;
+	await db.transaction(async (tx) => {
+		const updated = await tx
+			.update(schema.characters)
+			.set({
+				doc,
 				name,
-				...(ignored.length ? { ignoredProblems: ignored } : {})
-			}
+				rulesetId,
+				metatype: doc.metatype.metavariant?.name ?? doc.metatype.name,
+				buildMethod: doc.buildMethod,
+				career: doc.created,
+				version,
+				updatedAt: new Date()
+			})
+			.where(and(eq(schema.characters.id, id), eq(schema.characters.version, row.version)))
+			.returning({ version: schema.characters.version });
+		if (!updated.length)
+			throw new EditError('Someone else changed this character. Reload to see their changes.', 409);
+		await recordVersion(tx, {
+			characterId: id,
+			version,
+			doc,
+			rulesetId,
+			actorId: viewer.id,
+			before: row,
+			...(back?.record ??
+				(opts.finish
+					? { kind: 'finish', summary: 'Moved to career mode.' }
+					: {
+							kind: 'edit',
+							summary: describeChange(opts.commands, moment(before), moment(doc))
+						}))
 		});
+		if (opts.finish || opts.restore !== undefined)
+			await tx.insert(schema.auditLog).values({
+				actorId: viewer.id,
+				action: opts.finish ? 'character.finish' : 'character.restore',
+				targetType: 'character',
+				targetId: id,
+				details: {
+					name,
+					...(opts.finish ? {} : { version: opts.restore }),
+					...(ignored.length ? { ignoredProblems: ignored } : {})
+				}
+			});
+	});
+	await trimHistory(db, row.ownerId, opts.quota);
 	return {
 		id,
-		version: updated[0].version,
+		version,
 		doc,
 		sheet,
 		build,

@@ -34,19 +34,86 @@ async function bytesOf(db: AppDb, where: SQL): Promise<number> {
 	return row.bytes;
 }
 
-/** Bytes a user's characters take: documents, imported files and portraits. */
+/** Bytes a user's characters take: documents, imported files and portraits, without history. */
 export const storageUsed = (db: AppDb, ownerId: string) =>
 	bytesOf(db, eq(schema.characters.ownerId, ownerId));
 
 /** Bytes one character takes. */
 export const characterSize = (db: AppDb, id: string) => bytesOf(db, eq(schema.characters.id, id));
 
-/** Throw QuotaError when `adding` more bytes would pass `quota` (0 or undefined: no limit). */
+/** Bytes the history of a user's characters takes. */
+async function historyUsed(db: AppDb, ownerId: string): Promise<number> {
+	const { characters: c, characterVersions: v } = schema;
+	const [row] = await db
+		.select({ bytes: sql<number>`coalesce(sum(pg_column_size(${v.docGz})), 0)`.mapWith(Number) })
+		.from(v)
+		.innerJoin(c, eq(c.id, v.characterId))
+		.where(eq(c.ownerId, ownerId));
+	return row.bytes;
+}
+
+/** Each character keeps its latest versions whatever the quota: undo needs two. */
+const ALWAYS_KEPT = 2;
+
+/** Drop a user's oldest history, over all their characters, until `bytes` are free. */
+async function dropHistory(db: AppDb, ownerId: string, bytes: number): Promise<void> {
+	const { characters: c, characterVersions: v } = schema;
+	const ranked = db
+		.select({
+			id: v.id,
+			savedAt: v.savedAt,
+			size: sql<number>`pg_column_size(${v.docGz})`.as('size'),
+			rank: sql<number>`row_number() over (partition by ${v.characterId} order by ${v.version} desc)`.as(
+				'rank'
+			)
+		})
+		.from(v)
+		.innerJoin(c, eq(c.id, v.characterId))
+		.where(eq(c.ownerId, ownerId))
+		.as('ranked');
+	const freed = db
+		.select({
+			id: ranked.id,
+			// What dropping everything older frees; this one goes too while that is not enough.
+			older:
+				sql<number>`sum(${ranked.size}) over (order by ${ranked.savedAt}, ${ranked.id}) - ${ranked.size}`.as(
+					'older'
+				)
+		})
+		.from(ranked)
+		.where(sql`${ranked.rank} > ${ALWAYS_KEPT}`)
+		.as('freed');
+	await db.delete(v).where(
+		sql`${v.id} in ${db
+			.select({ id: freed.id })
+			.from(freed)
+			.where(sql`${freed.older} < ${Math.ceil(bytes)}`)}`
+	);
+}
+
+/** Drop old history when it, and `adding` more bytes, take a user past `quota` (0: no limit). */
+export async function trimHistory(
+	db: AppDb,
+	ownerId: string,
+	quota: number | undefined,
+	adding = 0
+): Promise<void> {
+	if (!quota) return;
+	const used = (await storageUsed(db, ownerId)) + (await historyUsed(db, ownerId));
+	if (used + adding > quota) await dropHistory(db, ownerId, used + adding - quota);
+}
+
+/**
+ * Throw QuotaError when `adding` more bytes would pass `quota` (0 or undefined: no limit). History
+ * makes way for them, so it never keeps anyone from saving.
+ */
 export async function requireRoom(
 	db: AppDb,
 	ownerId: string,
 	adding: number,
 	quota: number | undefined
 ): Promise<void> {
-	if (quota && (await storageUsed(db, ownerId)) + adding > quota) throw new QuotaError();
+	if (!quota) return;
+	if ((await storageUsed(db, ownerId)) + adding > quota) throw new QuotaError();
+	await trimHistory(db, ownerId, quota, adding);
 }

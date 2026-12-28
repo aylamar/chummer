@@ -61,8 +61,15 @@
     {
       "idx": 8,
       "version": "7",
-      "when": 1798417440258,
-      "tag": "0008_two_factor",
+      "when": 1798417464570,
+      "tag": "0008_character_versions",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798418602261,
+      "tag": "0009_two_factor",
       "breakpoints": true
     }
   ]

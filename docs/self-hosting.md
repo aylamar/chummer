@@ -90,7 +90,8 @@ Before you open it up, check that:
    order), and tick the books you allow. Leave every book unticked to allow all of them.
 5. **Save and compile**. The compile report lists anything that could not be applied.
 
-The first ruleset becomes the default. Characters remember which ruleset they were made with.
+The first ruleset becomes the default. Characters remember which ruleset they were made with,
+and players can [change it](using.md#change-the-ruleset) later.
 
 ### Import a settings file
 
@@ -181,6 +182,9 @@ Set these in `.env`, then run `docker compose up -d` to apply them.
 | `BACKUP_DIR`         | `./backups`       | Host folder the backup service writes to.                                  |
 | `BACKUP_INTERVAL`    | `86400`           | Seconds between backups.                                                   |
 | `BACKUP_KEEP_DAYS`   | `14`              | Backups older than this many days are deleted.                             |
+
+A character's [history](using.md#see-the-history-and-go-back) uses about 15 KB for each saved change.
+When it takes a user over `STORAGE_QUOTA_MB`, their oldest history is deleted to make room.
 
 ## Backups
 

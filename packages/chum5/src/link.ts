@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Link imported items to the ruleset: by sourceid, then by name. Items with no record are kept
 // with a snapshot of their saved XML and listed in the import report; nothing is dropped.
-import { RulesIndex, textOf, type ItemKind, type XmlNodeJson } from '@chummer/data';
+import {
+	RulesIndex,
+	textOf,
+	type DataRecord,
+	type ItemKind,
+	type XmlNodeJson
+} from '@chummer/data';
 export { ITEM_SOURCES, RulesIndex, type ItemKind } from '@chummer/data';
 import {
 	SAVED_WEAPON_FIELDS,
+	type Character,
 	type CharacterInput,
 	type Cyberware,
 	type Gear,
@@ -27,13 +34,15 @@ export interface LinkResult {
 	unmatched: UnmatchedItem[];
 }
 
-interface Linkable {
+export interface Linkable {
 	id?: string;
 	sourceId?: string;
 	name: string;
 	source?: string;
 	snapshot?: unknown;
 	cost?: string;
+	/** Lifestyles: the record, when the lifestyle has a name of its own. */
+	baseLifestyle?: string;
 }
 
 /** Equipment whose Load reads the saved <cost> over the record's. */
@@ -103,6 +112,100 @@ function keepSavedFields(
 }
 
 /**
+ * Visit everything on a character that comes from a rules record, nested items included. Custom
+ * drugs are built from components, so only the components are visited.
+ */
+export function visitItems(doc: CharacterInput, visit: (kind: ItemKind, it: Linkable) => void) {
+	const each = (kind: ItemKind, items: readonly Linkable[] | undefined) => {
+		for (const it of items ?? []) visit(kind, it);
+	};
+	visit('metatype', doc.metatype);
+	each('skill', doc.skills);
+	each('knowledgeSkill', doc.knowledgeSkills);
+	each('quality', doc.qualities);
+	each('spell', doc.spells);
+	each('power', doc.powers);
+	each('enhancement', doc.enhancements);
+	each('complexForm', doc.complexForms);
+	each('aiProgram', doc.aiPrograms);
+	each('critterPower', doc.critterPowers);
+	for (const m of doc.martialArts ?? []) {
+		visit('martialArt', m);
+		each('technique', m.techniques);
+	}
+	for (const m of doc.metamagics ?? []) visit(m.kind === 'Echo' ? 'echo' : 'metamagic', m);
+	each('art', doc.arts);
+	each('mentorSpirit', doc.mentorSpirits);
+	if (doc.tradition) visit('tradition', doc.tradition);
+
+	const gearTree = (items: readonly Gear[] | undefined) => {
+		for (const g of items ?? []) {
+			visit('gear', g);
+			gearTree(g.children);
+		}
+	};
+	const weaponTree = (items: readonly Weapon[] | undefined) => {
+		for (const w of items ?? []) {
+			visit('weapon', w);
+			for (const a of w.accessories ?? []) {
+				visit('accessory', a);
+				gearTree(a.gear);
+			}
+			weaponTree(w.underbarrel);
+		}
+	};
+	const wareTree = (items: readonly Cyberware[] | undefined) => {
+		for (const c of items ?? []) {
+			visit(c.kind === 'Bioware' ? 'bioware' : 'cyberware', c);
+			wareTree(c.children);
+			gearTree(c.gear);
+		}
+	};
+	for (const a of doc.armor ?? []) {
+		visit('armor', a);
+		for (const m of a.mods ?? []) {
+			visit('armorMod', m);
+			gearTree(m.gear as Gear[] | undefined);
+		}
+		gearTree(a.gear as Gear[] | undefined);
+	}
+	weaponTree(doc.weapons as Weapon[] | undefined);
+	wareTree(doc.cyberware as Cyberware[] | undefined);
+	gearTree(doc.gear as Gear[] | undefined);
+	for (const v of doc.vehicles ?? []) {
+		visit('vehicle', v);
+		for (const m of v.mods ?? []) {
+			visit('vehicleMod', m);
+			weaponTree(m.weapons as Weapon[] | undefined);
+			wareTree(m.cyberware as Cyberware[] | undefined);
+		}
+		for (const w of v.weaponMounts ?? []) {
+			visit('weaponMount', w);
+			weaponTree(w.weapons as Weapon[] | undefined);
+			each('vehicleMod', w.mods);
+		}
+		weaponTree(v.weapons as Weapon[] | undefined);
+		gearTree(v.gear as Gear[] | undefined);
+	}
+	for (const l of doc.lifestyles ?? []) {
+		visit('lifestyle', l);
+		each('lifestyleQuality', l.qualities);
+	}
+	for (const d of doc.drugs ?? []) each('drugComponent', d.components);
+}
+
+/** The record of an item visitItems gives, by sourceid, then by name. */
+export function recordFor(rules: RulesIndex, kind: ItemKind, it: Linkable): DataRecord | undefined {
+	const id = it.sourceId ?? '';
+	// Exotic skills are saved as "Name (Specific)"; the record is "Name".
+	if (kind === 'skill') return rules.find(kind, id, it.name.replace(/ \(.*\)$/, ''));
+	// Advanced lifestyles are named by the user; their base lifestyle is the record.
+	if (kind === 'lifestyle')
+		return rules.find(kind, id, it.baseLifestyle || it.name) ?? rules.find(kind, '', it.name);
+	return rules.find(kind, id, it.name);
+}
+
+/**
  * Match every item of a mapped character to the ruleset, filling in sourceId from the record when
  * the item matched by name. `origin` gives each item's saved XML, kept as a snapshot when unmatched.
  */
@@ -112,139 +215,43 @@ export function linkCharacter(
 	origin: (id: string) => XmlNodeJson | undefined
 ): LinkResult {
 	const result: LinkResult = { matchedById: 0, matchedByName: 0, unmatched: [] };
-	const link = (kind: ItemKind, it: Linkable | undefined) => {
-		if (!it) return;
+	visitItems(doc, (kind, it) => {
 		const sourceId = it.sourceId ?? '';
-		const byId = sourceId ? rules.find(kind, sourceId, '') : undefined;
-		if (byId) {
+		// Knowledge skills are free text; only the ones with an id are checked.
+		if (kind === 'knowledgeSkill' && !sourceId) return;
+		const record = recordFor(rules, kind, it);
+		if (!record) {
+			const node = it.id ? origin(it.id) : undefined;
+			if (node) it.snapshot = node;
+			result.unmatched.push({ kind, name: it.name, id: it.id, sourceId, source: it.source });
+			return;
+		}
+		// An exotic skill or named lifestyle keeps its own id: the record is only what it is based on.
+		const basedOn = kind === 'skill' || kind === 'lifestyle';
+		if (sourceId && (basedOn || record.id?.toLowerCase() === sourceId.toLowerCase()))
 			result.matchedById++;
-			keepSavedCost(kind, it, byId.node as XmlNodeJson, origin);
-			if (kind === 'weapon') keepSavedFields(it, byId.node as XmlNodeJson, origin);
-			return;
-		}
-		const byName = rules.find(kind, '', it.name);
-		if (byName) {
+		else {
 			result.matchedByName++;
-			if (byName.id) it.sourceId = byName.id.toLowerCase();
-			keepSavedCost(kind, it, byName.node as XmlNodeJson, origin);
-			if (kind === 'weapon') keepSavedFields(it, byName.node as XmlNodeJson, origin);
-			return;
+			if (record.id) it.sourceId = record.id.toLowerCase();
 		}
-		const node = it.id ? origin(it.id) : undefined;
-		if (node) it.snapshot = node;
-		result.unmatched.push({
-			kind,
-			name: it.name,
-			id: it.id,
-			sourceId,
-			source: it.source
-		});
-	};
-	const each = <T extends Linkable>(kind: ItemKind, items: readonly T[] | undefined) => {
-		for (const it of items ?? []) link(kind, it);
-	};
-
-	// Metatype: no instance id.
-	link('metatype', doc.metatype);
-	for (const s of doc.skills ?? []) {
-		// Exotic skills are saved as "Name (Specific)"; the record is "Name".
-		const record = rules.find('skill', s.sourceId ?? '', s.name.replace(/ \(.*\)$/, ''));
-		if (record) {
-			if (s.sourceId) result.matchedById++;
-			else {
-				result.matchedByName++;
-				s.sourceId = record.id.toLowerCase();
-			}
-		} else result.unmatched.push({ kind: 'skill', name: s.name, sourceId: s.sourceId ?? '' });
-	}
-	// Knowledge skills are free text; only the ones with an id are checked.
-	for (const k of doc.knowledgeSkills ?? []) if (k.sourceId) link('knowledgeSkill', k);
-	each('quality', doc.qualities);
-	each('spell', doc.spells);
-	each('power', doc.powers);
-	each('enhancement', doc.enhancements);
-	each('complexForm', doc.complexForms);
-	each('aiProgram', doc.aiPrograms);
-	each('critterPower', doc.critterPowers);
-	for (const m of doc.martialArts ?? []) {
-		link('martialArt', m);
-		each('technique', m.techniques);
-	}
-	for (const m of doc.metamagics ?? []) link(m.kind === 'Echo' ? 'echo' : 'metamagic', m);
-	each('art', doc.arts);
-	each('mentorSpirit', doc.mentorSpirits);
+		keepSavedCost(kind, it, record.node, origin);
+		if (kind === 'weapon') keepSavedFields(it, record.node, origin);
+	});
 	for (const m of doc.mentorSpirits ?? []) linkMentorChoices(m, rules, origin);
-	if (doc.tradition) link('tradition', doc.tradition);
-
-	type GearIn = Gear;
-	const gearTree = (items: readonly GearIn[] | undefined) => {
-		for (const g of items ?? []) {
-			link('gear', g);
-			gearTree(g.children);
-		}
-	};
-	type WeaponIn = Weapon;
-	const weaponTree = (items: readonly WeaponIn[] | undefined) => {
-		for (const w of items ?? []) {
-			link('weapon', w);
-			for (const a of w.accessories ?? []) {
-				link('accessory', a);
-				gearTree(a.gear);
-			}
-			weaponTree(w.underbarrel);
-		}
-	};
-	type WareIn = Cyberware;
-	const wareTree = (items: readonly WareIn[] | undefined) => {
-		for (const c of items ?? []) {
-			link(c.kind === 'Bioware' ? 'bioware' : 'cyberware', c);
-			wareTree(c.children);
-			gearTree(c.gear);
-		}
-	};
-	for (const a of doc.armor ?? []) {
-		link('armor', a);
-		for (const m of a.mods ?? []) {
-			link('armorMod', m);
-			gearTree(m.gear as Gear[] | undefined);
-		}
-		gearTree(a.gear as Gear[] | undefined);
-	}
-	weaponTree(doc.weapons as Weapon[] | undefined);
-	wareTree(doc.cyberware as Cyberware[] | undefined);
-	gearTree(doc.gear as Gear[] | undefined);
-	for (const v of doc.vehicles ?? []) {
-		link('vehicle', v);
-		for (const m of v.mods ?? []) {
-			link('vehicleMod', m);
-			weaponTree(m.weapons as Weapon[] | undefined);
-			wareTree(m.cyberware as Cyberware[] | undefined);
-		}
-		for (const w of v.weaponMounts ?? []) {
-			link('weaponMount', w);
-			weaponTree(w.weapons as Weapon[] | undefined);
-			for (const m of w.mods ?? []) link('vehicleMod', m);
-		}
-		weaponTree(v.weapons as Weapon[] | undefined);
-		gearTree(v.gear as Gear[] | undefined);
-	}
-	for (const l of doc.lifestyles ?? []) {
-		// Advanced lifestyles are named by the user; their base lifestyle is the record.
-		const base = rules.find('lifestyle', l.sourceId ?? '', l.baseLifestyle || l.name);
-		if (base) {
-			if (l.sourceId) result.matchedById++;
-			else {
-				result.matchedByName++;
-				if (base.id) l.sourceId = base.id.toLowerCase();
-			}
-		} else link('lifestyle', l);
-		each('lifestyleQuality', l.qualities);
-	}
-	for (const d of doc.drugs ?? []) {
-		// Custom drugs are built from components; only the components are records.
-		each('drugComponent', d.components);
-	}
 	return result;
+}
+
+/** The character's books that the ruleset does not have, or has turned off. */
+export function missingBooks(doc: Pick<Character, 'sources'>, rules: RulesIndex): string[] {
+	return doc.sources.filter((s) => !s.startsWith('custom:') && !bookOn(rules, s));
+}
+
+/** Whether the ruleset has a book and allows it. An empty list allows every book. */
+export function bookOn({ bundle }: RulesIndex, code: string): boolean {
+	return (
+		bundle.books.some((b) => b.code === code) &&
+		(bundle.enabledBooks.length === 0 || bundle.enabledBooks.includes(code))
+	);
 }
 
 /** Leaf elements with their text, in document order: two bonuses are the same if these match. */

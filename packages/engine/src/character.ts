@@ -314,6 +314,8 @@ export const skill = z.object({
 	/** Skill GUID from skills.xml (Chummer's suid). */
 	sourceId: str,
 	name: str,
+	/** The record from the ruleset the character came from, when its ruleset has none. */
+	snapshot: xmlNode.optional(),
 	base: int.default(0),
 	karma: int.default(0),
 	/** Port of Skill.BuyWithKarma: specializations are bought with karma, not skill points. */
@@ -666,6 +668,8 @@ export const character = z.object({
 		sourceId: z.string().default(''),
 		name: str,
 		category: z.string().default('Metahuman'),
+		/** The record from the ruleset the character came from, when its ruleset has none. */
+		snapshot: xmlNode.optional(),
 		metavariant: z.object({ sourceId: z.string().default(''), name: str }).optional()
 	}),
 

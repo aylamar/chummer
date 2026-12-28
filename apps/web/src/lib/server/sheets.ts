@@ -13,10 +13,17 @@ import {
 	type ItemInfo,
 	type Sheet
 } from '@chummer/engine';
-import { mergeImprovements } from '@chummer/chum5';
+import {
+	mergeImprovements,
+	missingBooks,
+	unmatchedItems,
+	type UnmatchedItem
+} from '@chummer/chum5';
 import { getCharacter, type CharacterRow, type Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import { descriptionsOf } from './descriptions.ts';
+import { recordVersion } from './history.ts';
+import { trimHistory } from './quota.ts';
 import type { Description } from '#lib/rules/descriptions.ts';
 import { compileRulesetById, loadBundle } from './rules/rulesets.ts';
 import type { PackStorage } from './rules/storage.ts';
@@ -68,6 +75,21 @@ export async function improvementsFor(
 	return mergeImprovements(row.saved as Improvement[], collected, doc, new Set(imported ?? []));
 }
 
+/**
+ * What of a character its ruleset does not have: items with no record, and books. Undefined when
+ * the character has no ruleset.
+ */
+export async function rulesetGaps(
+	db: AppDb,
+	storage: PackStorage,
+	row: CharacterRow
+): Promise<{ unmatched: UnmatchedItem[]; missingBooks: string[] } | undefined> {
+	if (!row.rulesetId) return undefined;
+	const rules = await rulesFor(db, storage, row);
+	const doc = parseCharacter(row.doc);
+	return { unmatched: unmatchedItems(doc, rules), missingBooks: missingBooks(doc, rules) };
+}
+
 /** Build the sheet of a character row. The caller checks access. */
 export async function sheetFor(db: AppDb, storage: PackStorage, row: CharacterRow): Promise<Sheet> {
 	return (await buildFor(db, storage, row)).sheet;
@@ -89,11 +111,18 @@ export async function sheetWithInfo(
 	sheet: Sheet;
 	info: Record<string, ItemInfo>;
 	descriptions: Record<string, Description>;
+	/** How many items the ruleset has no record of. */
+	unmatched: number;
 }> {
 	const { doc, rules, sheet } = await buildFor(db, storage, row);
 	const info = characterItemInfo(doc, rules, sheet);
 	const refs = Object.values(info).flatMap((i) => (i.record ? [i.record] : []));
-	return { sheet, info, descriptions: await descriptionsOf(db, refs) };
+	return {
+		sheet,
+		info,
+		descriptions: await descriptionsOf(db, refs),
+		unmatched: unmatchedItems(doc, rules).length
+	};
 }
 
 /**
@@ -123,18 +152,41 @@ export async function setDamage(
 	id: string,
 	track: DamageTrack,
 	value: number,
-	max: number
+	max: number,
+	quota?: number
 ): Promise<{ physical: number; stun: number; edge: number } | undefined> {
-	const row = await getCharacter(db, viewer, id);
-	if (!row) return undefined;
-	const doc = parseCharacter(row.doc);
-	const filled = Math.max(0, Math.min(Math.trunc(value) || 0, Math.max(0, max)));
-	doc.condition = { ...doc.condition, [track]: filled };
-	await db
-		.update(schema.characters)
-		.set({ doc, version: row.version + 1, updatedAt: new Date() })
-		.where(eq(schema.characters.id, id));
-	return doc.condition;
+	const saved = await db.transaction(async (tx) => {
+		// Taps can overlap: each waits here for the one before it.
+		await tx
+			.select({ id: schema.characters.id })
+			.from(schema.characters)
+			.where(eq(schema.characters.id, id))
+			.for('update');
+		const row = await getCharacter(tx, viewer, id);
+		if (!row) return undefined;
+		const doc = parseCharacter(row.doc);
+		const filled = Math.max(0, Math.min(Math.trunc(value) || 0, Math.max(0, max)));
+		if (doc.condition[track] === filled) return { row, doc };
+		doc.condition = { ...doc.condition, [track]: filled };
+		const version = row.version + 1;
+		await tx
+			.update(schema.characters)
+			.set({ doc, version, updatedAt: new Date() })
+			.where(eq(schema.characters.id, id));
+		await recordVersion(tx, {
+			characterId: id,
+			version,
+			doc,
+			rulesetId: row.rulesetId,
+			actorId: viewer.id,
+			kind: 'damage',
+			before: row
+		});
+		return { row, doc };
+	});
+	if (!saved) return undefined;
+	await trimHistory(db, saved.row.ownerId, quota);
+	return saved.doc.condition;
 }
 
 export interface ShareLink {

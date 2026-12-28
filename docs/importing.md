@@ -25,7 +25,8 @@ the karma and nuyen logs, and the calendar.
 
 Items are matched to the ruleset by their Chummer id, then by name. An item the ruleset does not
 know is kept exactly as it was saved and still shows on the sheet. The import report lists it, so an
-admin can add the missing book or custom data to the ruleset.
+admin can add the missing book or custom data to the ruleset. If another ruleset has it, you can
+[change the character's ruleset](using.md#change-the-ruleset) instead of importing it again.
 
 Imported characters use the bonuses Chummer saved with them, so their sheets match what Chummer
 showed. Items you add afterwards get their bonuses from Chummer Web's own rules engine.

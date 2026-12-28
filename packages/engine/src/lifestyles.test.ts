@@ -161,4 +161,19 @@ describe.skipIf(!haveCharacters)('lifestyle costs', () => {
 		const p = lifestylePoints(doc.lifestyles[0]!, rules);
 		expect(p.totalLP).toBe(p.lp * 3);
 	});
+
+	it('uses the copied records of a lifestyle its ruleset does not have', () => {
+		const doc = withQualities(low(), ['Cramped', 'Special Work Area']);
+		const lifestyle = doc.lifestyles[0]!;
+		const points = lifestylePoints(lifestyle, rules);
+		const files = { ...rules.bundle.files };
+		files['lifestyles.xml'] = { ...files['lifestyles.xml'], lifestyles: [], qualities: [] };
+		const bare = new RulesIndex({ ...rules.bundle, files });
+		expect(lifestyleMonthlyCost(doc, lifestyle, bare, [])).toBe(0);
+		lifestyle.snapshot = rules.find('lifestyle', '', 'Low')!.node;
+		for (const q of lifestyle.qualities)
+			q.snapshot = rules.find('lifestyleQuality', q.sourceId, q.name)!.node;
+		expect(lifestyleMonthlyCost(doc, lifestyle, bare, [])).toBe(2800);
+		expect(lifestylePoints(lifestyle, bare)).toEqual(points);
+	});
 });

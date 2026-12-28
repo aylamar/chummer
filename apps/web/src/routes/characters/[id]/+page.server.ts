@@ -19,6 +19,7 @@ import {
 } from '#lib/server/portraits.ts';
 import { QuotaError } from '#lib/server/quota.ts';
 import { packStorage } from '#lib/server/rules/index.ts';
+import { getRuleset } from '#lib/server/rules/rulesets.ts';
 import {
 	createShare,
 	listShares,
@@ -34,12 +35,14 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	const me = requireUser(locals.user);
 	const row = await getCharacter(db, me, params.id);
 	if (!row) error(404, 'Character not found');
-	const [{ sheet, info, descriptions }, imp, shares, portraits] = await Promise.all([
-		sheetWithInfo(db, packStorage, row),
-		getCharacterImport(db, me, row.id),
-		listShares(db, me, row.id),
-		listPortraits(db, me, row.id)
-	]);
+	const [{ sheet, info, descriptions, unmatched }, imp, shares, portraits, ruleset] =
+		await Promise.all([
+			sheetWithInfo(db, packStorage, row),
+			getCharacterImport(db, me, row.id),
+			listShares(db, me, row.id),
+			listPortraits(db, me, row.id),
+			row.rulesetId ? getRuleset(db, row.rulesetId) : undefined
+		]);
 	return {
 		character: {
 			id: row.id,
@@ -49,12 +52,19 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 			buildMethod: row.buildMethod,
 			career: row.career,
 			mine: row.ownerId === me.id,
-			tags: row.tags
+			tags: row.tags,
+			/** Null when the ruleset was deleted. */
+			ruleset: ruleset?.name ?? null
 		},
 		sheet,
 		info,
 		descriptions,
-		imported: imp ? { fileName: imp.fileName, unmatched: imp.report.unmatched.length } : null,
+		imported: imp
+			? {
+					fileName: imp.fileName,
+					unmatched: ruleset ? unmatched : imp.report.unmatched.length
+				}
+			: null,
 		shares: shares.map((s) => ({ id: s.id, token: s.token, createdAt: s.createdAt })),
 		portraits: portraits.map((p) => ({ id: p.id, main: p.main }))
 	};
@@ -77,7 +87,15 @@ export const actions: Actions = {
 					? sheet.derived.stunCM
 					: (sheet.attributes.find((a) => a.abbrev === 'EDG')?.totalValue ?? 0);
 		const value = Number(form.get('value'));
-		await setDamage(db, me, row.id, track satisfies DamageTrack, value, max);
+		await setDamage(
+			db,
+			me,
+			row.id,
+			track satisfies DamageTrack,
+			value,
+			max,
+			STORAGE_QUOTA_MB * 1024 * 1024
+		);
 		return { ok: true };
 	},
 	share: async ({ locals, params }) => {
