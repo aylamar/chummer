@@ -19,7 +19,7 @@ async function accessible(page: Page) {
 
 test('a player joins a campaign and the GM edits the character', async ({ browser }, info) => {
 	test.setTimeout(180_000);
-	const suffix = `${info.project.name}${info.retry}`;
+	const suffix = `${info.project.name}${info.retry}${info.repeatEachIndex}`;
 	const campaign = `Seattle ${suffix}`;
 	const ruleset = `Table ${suffix}`;
 	const context = () => browser.newContext(info.project.use);
