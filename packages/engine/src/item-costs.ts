@@ -15,6 +15,7 @@ import {
 } from '@chummer/data';
 import type { Character, Cyberware, Gear, Weapon } from './character.ts';
 import { valueOf, type Improvement } from './improvement.ts';
+import { wareKind } from './items.ts';
 import { vehicleStats } from './vehicles.ts';
 
 export interface ItemCostContext {
@@ -130,9 +131,42 @@ export function gearTotalCost(
 	return own + children * g.qty;
 }
 
-function gradeCostMultiplier(w: Cyberware, rules: RulesIndex): number {
-	const g = rules.find(w.kind === 'Bioware' ? 'biowareGrade' : 'cyberwareGrade', '', w.grade);
-	return g ? numberOf(g.node, 'cost', 1) : 1;
+/** The record of a piece of ware's grade. */
+export const gradeRecord = (w: Cyberware, rules: RulesIndex) =>
+	rules.find(w.kind === 'Bioware' ? 'biowareGrade' : 'cyberwareGrade', '', w.grade)?.node;
+
+const gradeCostMultiplier = (w: Cyberware, rules: RulesIndex): number =>
+	numberOf(gradeRecord(w, rules), 'cost', 1);
+
+/**
+ * The rating a piece of ware counts at and its lowest rating, which its cost and availability may
+ * name. Port of Cyberware.GetRating: the rating is kept between MinRating and MaxRating, so a
+ * customized limb attribute saved above the character's maximum ({AGIMaximum}) counts as the
+ * maximum. `limb` is the cyberlimb it is in, if any.
+ */
+export function wareRating(w: Cyberware, ctx: ItemCostContext, limb?: Cyberware) {
+	const node = itemRecord(ctx.rules, wareKind(w), w);
+	const limbMin = limbMinimum(w, ctx, limb);
+	const bounds: Tokens = {
+		STRMinimum: () => limbMin('minstrength'),
+		AGIMinimum: () => limbMin('minagility'),
+		STRMaximum: () => ctx.attributeMaximum?.('STR') ?? 0,
+		AGIMaximum: () => ctx.attributeMaximum?.('AGI') ?? 0
+	};
+	const bound = (key: string) =>
+		Math.trunc(evaluateCost(textOf(node, key)?.replace(/[{}]/g, ''), w.rating, bounds, ctx));
+	const minRating = () => bound('minrating');
+	let rating = w.rating;
+	if (ctx.attributeMaximum && /\{(STR|AGI)Maximum\}/.test(textOf(node, 'rating') ?? ''))
+		rating = Math.max(Math.min(rating, bound('rating')), minRating());
+	return { rating, minRating };
+}
+
+/** The lowest STR or AGI of the cyberlimb that a piece of ware is or is in; 0 outside a limb. */
+function limbMinimum(w: Cyberware, ctx: ItemCostContext, limb?: Cyberware) {
+	const inLimb = limb ?? (isLimbWare(w, ctx) ? w : undefined);
+	const node = inLimb && itemRecord(ctx.rules, wareKind(inLimb), inLimb);
+	return (key: 'minstrength' | 'minagility') => (inLimb ? numberOf(node, key, 3) : 0);
 }
 
 /** Port of Cyberware.cs: ProcessCostExpression and CalculatedOwnCostPreMultipliers. */
@@ -143,12 +177,9 @@ export function wareOwnCostPreMultipliers(
 	limb?: Cyberware
 ): number {
 	if (w.includedInParent) return 0;
-	const kind = w.kind === 'Bioware' ? 'bioware' : 'cyberware';
-	const text = costText(ctx.rules, kind, w).replace(/^\*/, '');
-	const node = itemRecord(ctx.rules, kind, w);
-	const limbNode =
-		(limb ?? (isLimb(w, ctx) ? w : undefined)) && itemRecord(ctx.rules, kind, limb ?? w);
-	const limbMin = (key: string) => (limbNode || isLimb(w, ctx) ? numberOf(limbNode, key, 3) : 0);
+	const text = costText(ctx.rules, wareKind(w), w).replace(/^\*/, '');
+	const limbMin = limbMinimum(w, ctx, limb);
+	const { rating, minRating } = wareRating(w, ctx, limb);
 	const gearCost = (list: Gear[]) => list.reduce((n, g) => n + gearCalculatedCost(g, ctx), 0);
 	const tokens: Tokens = {
 		'Parent Cost': () => (parent ? wareOwnCostPreMultipliers(parent, ctx) : 0),
@@ -161,28 +192,14 @@ export function wareOwnCostPreMultipliers(
 			),
 		STRMinimum: () => limbMin('minstrength'),
 		AGIMinimum: () => limbMin('minagility'),
-		MinRating: () => bound('minrating')
+		MinRating: minRating
 	};
-	// Port of Cyberware.GetRating: the rating is kept between MinRating and MaxRating, so a
-	// customized limb attribute saved above the character's maximum ({AGIMaximum}) costs as the
-	// maximum.
-	const bounds: Tokens = {
-		STRMinimum: () => limbMin('minstrength'),
-		AGIMinimum: () => limbMin('minagility'),
-		STRMaximum: () => ctx.attributeMaximum?.('STR') ?? 0,
-		AGIMaximum: () => ctx.attributeMaximum?.('AGI') ?? 0
-	};
-	const bound = (key: string) =>
-		Math.trunc(evaluateCost(textOf(node, key)?.replace(/[{}]/g, ''), w.rating, bounds, ctx));
-	let rating = w.rating;
-	if (ctx.attributeMaximum && /\{(STR|AGI)Maximum\}/.test(textOf(node, 'rating') ?? ''))
-		rating = Math.max(Math.min(rating, bound('rating')), bound('minrating'));
 	return evaluateCost(text, rating, tokens, ctx);
 }
 
 /** Port of Cyberware.cs: the Category == "Cyberlimb" || IsLimb test (a <limbslot> item). */
-function isLimb(w: Cyberware, ctx: ItemCostContext): boolean {
-	const node = itemRecord(ctx.rules, w.kind === 'Bioware' ? 'bioware' : 'cyberware', w);
+export function isLimbWare(w: Cyberware, ctx: ItemCostContext): boolean {
+	const node = itemRecord(ctx.rules, wareKind(w), w);
 	return (w.category ?? textOf(node, 'category')) === 'Cyberlimb' || !!textOf(node, 'limbslot');
 }
 
@@ -200,10 +217,10 @@ export function wareTotalCost(
 	stolen?: StolenFilter,
 	limb?: Cyberware
 ): number {
-	const kind = w.kind === 'Bioware' ? 'bioware' : 'cyberware';
+	const kind = wareKind(w);
 	const node = itemRecord(ctx.rules, kind, w);
 	const base = wareOwnCostPreMultipliers(w, ctx, parent, limb);
-	const childLimb = isLimb(w, ctx) ? w : limb;
+	const childLimb = isLimbWare(w, ctx) ? w : limb;
 	let total = 0;
 	if (counts(w, stolen)) {
 		total = base * gradeMultiplier * discount(w);
@@ -213,9 +230,9 @@ export function wareTotalCost(
 		}
 	}
 	for (const c of w.children) {
-		const childNode_ = itemRecord(ctx.rules, c.kind === 'Bioware' ? 'bioware' : 'cyberware', c);
+		const childNode_ = itemRecord(ctx.rules, wareKind(c), c);
 		if (textOf(childNode_, 'capacity') === '[*]') continue;
-		const childCost = costText(ctx.rules, c.kind === 'Bioware' ? 'bioware' : 'cyberware', c);
+		const childCost = costText(ctx.rules, wareKind(c), c);
 		if (childCost.startsWith('*') && !c.includedInParent) {
 			if (!counts(c, stolen)) continue;
 			const factor = evaluateCost(childCost.slice(1), c.rating, {}, ctx);
@@ -330,7 +347,7 @@ function dealerConnection(category: string, improvements: readonly Improvement[]
  * The vehicle values a mod's cost may name: Body is the total without the mod itself (at least
  * 0.5), Speed, Handling and Acceleration the base values. Port of Vehicle.ProcessAttributesInXPath.
  */
-function vehicleTokens(v: Vehicle, ctx: ItemCostContext, exclude?: VehicleMod) {
+export function vehicleTokens(v: Vehicle, ctx: ItemCostContext, exclude?: VehicleMod) {
 	const node = itemRecord(ctx.rules, 'vehicle', v);
 	const category = v.category ?? textOf(node, 'category') ?? '';
 	const st = vehicleStats({
