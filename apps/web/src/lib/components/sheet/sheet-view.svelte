@@ -11,6 +11,7 @@
 	import ContactsTab from './contacts-tab.svelte';
 	import ConditionSection from './condition-section.svelte';
 	import GearTab from './gear-tab.svelte';
+	import HistoryTab from './history-tab.svelte';
 	import ItemInfoSheet from './item-info-sheet.svelte';
 	import { setItemInfo } from './item-info.ts';
 	import LimitsSection from './limits-section.svelte';
@@ -25,7 +26,8 @@
 		info = {},
 		descriptions = {},
 		editable = false,
-		editBase = undefined
+		editBase = undefined,
+		history = undefined
 	}: {
 		sheet: Sheet;
 		/** What each item does, by item id. */
@@ -35,6 +37,8 @@
 		editable?: boolean;
 		/** The character's address, when the viewer may edit it. */
 		editBase?: string;
+		/** The character whose history to show, for its owner and admins. */
+		history?: { characterId: string; version: number };
 	} = $props();
 
 	let openItem = $state<string>();
@@ -57,7 +61,8 @@
 			: []),
 		{ id: 'gear', label: 'Gear' },
 		{ id: 'contacts', label: 'Contacts' },
-		{ id: 'notes', label: 'Notes' }
+		{ id: 'notes', label: 'Notes' },
+		...(history ? [{ id: 'history', label: 'History' }] : [])
 	]);
 	// The address names the open tab, so coming back from the editor returns to it.
 	let tab = $state(
@@ -76,7 +81,9 @@
 		shownTab = tab;
 		untrack(() => onTabChange(tab, panel));
 	});
-	const edit = $derived(editBase ? editLink(editBase, sheet.created, tab) : undefined);
+	const edit = $derived(
+		editBase && tab !== 'history' ? editLink(editBase, sheet.created, tab) : undefined
+	);
 </script>
 
 <div class="space-y-4">
@@ -123,6 +130,8 @@
 				<GearTab {sheet} />
 			{:else if tab === 'contacts'}
 				<ContactsTab {sheet} />
+			{:else if tab === 'history' && history}
+				<HistoryTab {...history} />
 			{:else}
 				<NotesTab {sheet} />
 			{/if}

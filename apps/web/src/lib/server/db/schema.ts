@@ -10,7 +10,8 @@ import {
 	primaryKey,
 	serial,
 	text,
-	timestamp
+	timestamp,
+	uniqueIndex
 } from 'drizzle-orm/pg-core';
 import { user } from './auth.schema';
 
@@ -127,6 +128,35 @@ export const characters = pgTable(
 		index('characters_owner_idx').on(t.ownerId),
 		index('characters_updated_idx').on(t.updatedAt)
 	]
+);
+
+/**
+ * The history of a character: one row for each save, with the whole document as that save left it,
+ * so that any row can be restored without the others.
+ */
+export const characterVersions = pgTable(
+	'character_versions',
+	{
+		id: serial('id').primaryKey(),
+		characterId: text('character_id')
+			.notNull()
+			.references(() => characters.id, { onDelete: 'cascade' }),
+		/** characters.version as of this save. Numbers may be missing, but never go back. */
+		version: integer('version').notNull(),
+		savedAt: timestamp('saved_at', { withTimezone: true }).notNull().defaultNow(),
+		actorId: text('actor_id').references(() => user.id, { onDelete: 'set null' }),
+		/** A VersionKind of history.ts. */
+		kind: text('kind').notNull(),
+		/** What the save did, e.g. "Raised Agility for 20 karma." */
+		summary: text('summary').notNull(),
+		/** For a restore: when the version it went back to was saved. */
+		restoredFrom: timestamp('restored_from', { withTimezone: true }),
+		/** The document's item links belong to a ruleset, so a restore puts back both. */
+		rulesetId: text('ruleset_id').references(() => rulesets.id, { onDelete: 'set null' }),
+		/** Gzipped JSON of the document. */
+		docGz: bytea('doc_gz').notNull()
+	},
+	(t) => [uniqueIndex('character_versions_version_idx').on(t.characterId, t.version)]
 );
 
 /** The original file of an imported character and its import report, kept for a future exporter. */

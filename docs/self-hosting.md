@@ -162,6 +162,9 @@ Set these in `.env`, then run `docker compose up -d` to apply them.
 | `BACKUP_INTERVAL`    | `86400`           | Seconds between backups.                                                   |
 | `BACKUP_KEEP_DAYS`   | `14`              | Backups older than this many days are deleted.                             |
 
+A character's [history](using.md#see-the-history-and-go-back) uses about 15 KB for each saved change.
+When it takes a user over `STORAGE_QUOTA_MB`, their oldest history is deleted to make room.
+
 ## Backups
 
 The `backup` service in `docker-compose.yml` writes two files to `./backups` once a day:

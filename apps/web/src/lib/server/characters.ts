@@ -6,6 +6,7 @@ import { and, count, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle
 import { importChum5, ImportError, itemIds, RulesIndex, type ImportReport } from '@chummer/chum5';
 import type { Character } from '@chummer/engine';
 import * as schema from './db/schema.ts';
+import { recordVersion } from './history.ts';
 import { storePortraits } from './portraits.ts';
 import { characterSize, QuotaError, requireRoom } from './quota.ts';
 import { compileRulesetById, getRuleset, loadBundle } from './rules/rulesets.ts';
@@ -97,6 +98,15 @@ export async function importCharacters(
 				career: c.created,
 				doc: c,
 				schemaVersion: c.schemaVersion
+			});
+			await recordVersion(tx, {
+				characterId: id,
+				version: 1,
+				doc: c,
+				rulesetId: ruleset.id,
+				actorId: opts.owner.id,
+				kind: 'import',
+				summary: `Imported from ${file.name}.`
 			});
 			await tx.insert(schema.characterImports).values({
 				id: randomUUID(),
@@ -266,6 +276,15 @@ export async function duplicateCharacter(
 			tags: row.tags,
 			doc,
 			schemaVersion: row.schemaVersion
+		});
+		await recordVersion(tx, {
+			characterId: newId,
+			version: 1,
+			doc,
+			rulesetId: row.rulesetId,
+			actorId: viewer.id,
+			kind: 'copy',
+			summary: `Copied from ${row.name}.`
 		});
 		const imports = await tx
 			.select()

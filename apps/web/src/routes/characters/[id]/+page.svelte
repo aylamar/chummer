@@ -115,6 +115,7 @@
 		descriptions={data.descriptions}
 		editable
 		editBase={c.mine ? `/characters/${c.id}` : undefined}
+		history={{ characterId: c.id, version: c.version }}
 	/>
 	<DiceRoller
 		bind:open={rolling}
