@@ -8,6 +8,7 @@ import { campaignFor } from './campaign-access.ts';
 import { CampaignError } from './campaigns.ts';
 import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
+import { seesHidden } from './spoilers.ts';
 import type { AppDb } from './users.ts';
 
 const { campaignNotes: notes } = schema;
@@ -43,6 +44,8 @@ export interface CampaignCalendar {
 	undated: CampaignNote[];
 	/** The next notes after today. */
 	upcoming: CampaignNote[];
+	/** Whether private notes are left out, for an admin who has not asked for spoilers. */
+	spoilerFree: boolean;
 	stamp: string;
 }
 
@@ -57,12 +60,13 @@ const shown = {
 /** Who may open the calendar: the GM, admins, and players with a character in the campaign. */
 async function open(db: AppDb, viewer: Viewer, id: string) {
 	const c = await campaignFor(db, viewer, id);
-	return c && (c.manages || c.plays) ? c : undefined;
+	if (!c || !(c.manages || c.plays)) return undefined;
+	return { ...c, all: await seesHidden(db, viewer, c) };
 }
 
 /** The campaign's notes that the viewer may read. */
-const readable = (c: { id: string; manages: boolean }) =>
-	and(eq(notes.campaignId, c.id), c.manages ? undefined : eq(notes.shared, true));
+const readable = (c: { id: string; all: boolean }) =>
+	and(eq(notes.campaignId, c.id), c.all ? undefined : eq(notes.shared, true));
 
 async function stampOf(db: AppDb, c: NonNullable<Awaited<ReturnType<typeof open>>>) {
 	const [n] = await db
@@ -119,6 +123,7 @@ export async function campaignCalendar(
 		dated,
 		undated,
 		upcoming,
+		spoilerFree: c.manages && !c.all,
 		stamp
 	};
 }
