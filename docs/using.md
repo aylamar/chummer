@@ -28,7 +28,8 @@ sheet takes you there.
 - The logs start with your leftover karma (up to 7, unless the ruleset's settings change it) and
   leftover nuyen (up to 5,000¥) plus the roll.
 
-A character cannot go back to creation. To keep the version you built, duplicate it first.
+To go back to creation, restore a version from before the move: see
+[history](#see-the-history-and-go-back).
 
 ## Play from the sheet
 
@@ -51,6 +52,22 @@ returns to the sheet. For a character in creation, that page is the builder. In 
 - **Magic** or **Resonance**: learn spells or complex forms, and initiate or submerge.
 - **Gear** and **Contacts**: buy and manage items, and keep your contacts.
 - **More**: the profile, effects and calendar.
+
+## See the history and go back
+
+The **History** tab of the sheet lists every change with its date and time, and who made it when that
+was not you. Damage and Edge taps made within a few minutes of each other are one entry. Open an entry
+to see what it changed.
+
+**Restore this version** puts the character back to how it was right after that change. It first shows
+what will change, including damage, notes, karma and nuyen. Restoring adds an entry of its own and
+removes nothing, so you can return to any later version the same way. Tags, portraits and share links
+stay as they are.
+
+The history starts when a character is created, imported or copied. For characters that were already
+on the server when this feature arrived, it starts with their next change. The latest 1,000 versions
+of each character are kept, or fewer if your storage fills up. Deleting a character deletes its
+history.
 
 ## Share and manage
 

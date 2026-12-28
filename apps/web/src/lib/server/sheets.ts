@@ -17,6 +17,8 @@ import { mergeImprovements } from '@chummer/chum5';
 import { getCharacter, type CharacterRow, type Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import { descriptionsOf } from './descriptions.ts';
+import { recordVersion } from './history.ts';
+import { trimHistory } from './quota.ts';
 import type { Description } from '#lib/rules/descriptions.ts';
 import { compileRulesetById, loadBundle } from './rules/rulesets.ts';
 import type { PackStorage } from './rules/storage.ts';
@@ -123,18 +125,41 @@ export async function setDamage(
 	id: string,
 	track: DamageTrack,
 	value: number,
-	max: number
+	max: number,
+	quota?: number
 ): Promise<{ physical: number; stun: number; edge: number } | undefined> {
-	const row = await getCharacter(db, viewer, id);
-	if (!row) return undefined;
-	const doc = parseCharacter(row.doc);
-	const filled = Math.max(0, Math.min(Math.trunc(value) || 0, Math.max(0, max)));
-	doc.condition = { ...doc.condition, [track]: filled };
-	await db
-		.update(schema.characters)
-		.set({ doc, version: row.version + 1, updatedAt: new Date() })
-		.where(eq(schema.characters.id, id));
-	return doc.condition;
+	const saved = await db.transaction(async (tx) => {
+		// Taps can overlap: each waits here for the one before it.
+		await tx
+			.select({ id: schema.characters.id })
+			.from(schema.characters)
+			.where(eq(schema.characters.id, id))
+			.for('update');
+		const row = await getCharacter(tx, viewer, id);
+		if (!row) return undefined;
+		const doc = parseCharacter(row.doc);
+		const filled = Math.max(0, Math.min(Math.trunc(value) || 0, Math.max(0, max)));
+		if (doc.condition[track] === filled) return { row, doc };
+		doc.condition = { ...doc.condition, [track]: filled };
+		const version = row.version + 1;
+		await tx
+			.update(schema.characters)
+			.set({ doc, version, updatedAt: new Date() })
+			.where(eq(schema.characters.id, id));
+		await recordVersion(tx, {
+			characterId: id,
+			version,
+			doc,
+			rulesetId: row.rulesetId,
+			actorId: viewer.id,
+			kind: 'damage',
+			before: row
+		});
+		return { row, doc };
+	});
+	if (!saved) return undefined;
+	await trimHistory(db, saved.row.ownerId, quota);
+	return saved.doc.condition;
 }
 
 export interface ShareLink {

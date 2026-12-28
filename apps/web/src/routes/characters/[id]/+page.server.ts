@@ -77,7 +77,15 @@ export const actions: Actions = {
 					? sheet.derived.stunCM
 					: (sheet.attributes.find((a) => a.abbrev === 'EDG')?.totalValue ?? 0);
 		const value = Number(form.get('value'));
-		await setDamage(db, me, row.id, track satisfies DamageTrack, value, max);
+		await setDamage(
+			db,
+			me,
+			row.id,
+			track satisfies DamageTrack,
+			value,
+			max,
+			STORAGE_QUOTA_MB * 1024 * 1024
+		);
 		return { ok: true };
 	},
 	share: async ({ locals, params }) => {
