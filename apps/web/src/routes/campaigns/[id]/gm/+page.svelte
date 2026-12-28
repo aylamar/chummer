@@ -3,14 +3,18 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { refreshAll } from '$app/navigation';
+	import AwardForm from '#lib/components/campaigns/award-form.svelte';
 	import TapCounter from '#lib/components/campaigns/tap-counter.svelte';
 	import { longDate } from '#lib/campaign-dates.ts';
 	import { watchChanges } from '#lib/components/live.ts';
-	import { Alert, Button, Card } from '#lib/components/ui/index.ts';
+	import { Alert, Button, Card, Sheet } from '#lib/components/ui/index.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	const s = $derived(data.screen);
+	/** Those out of creation, who have a log. */
+	const earners = $derived(s.characters.filter((c) => c.career));
+	let awarding = $state(false);
 	onMount(() =>
 		watchChanges({
 			url: () => `/api/campaigns/${s.id}/version`,
@@ -36,11 +40,18 @@
 				<a class="underline underline-offset-2" href="/campaigns/{s.id}/time">Downtime</a>
 			</p>
 		</div>
-		<p class="text-sm text-muted-foreground">
-			Click a name to open the full sheet. This page and your players' sheets update by themselves.
-		</p>
+		<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+			<p class="text-sm text-muted-foreground">
+				Click a name to open the full sheet. This page and your players' sheets update by
+				themselves.
+			</p>
+			{#if earners.length}
+				<Button size="sm" onclick={() => (awarding = true)}>Give karma and nuyen</Button>
+			{/if}
+		</div>
 	</div>
-	{#if form?.message}<Alert>{form.message}</Alert>{/if}
+	{#if form && 'message' in form && !awarding}<Alert>{form.message}</Alert>{/if}
+	{#if form && 'done' in form}<Alert variant="success">{form.done}</Alert>{/if}
 	{#if s.waiting}
 		<p class="text-sm">
 			<a class="underline underline-offset-2" href="/campaigns/{s.id}">
@@ -183,3 +194,7 @@
 		</Card>
 	{/if}
 </div>
+
+<Sheet bind:open={awarding} title="Give karma and nuyen">
+	<AwardForm characters={earners} ondone={() => (awarding = false)} />
+</Sheet>

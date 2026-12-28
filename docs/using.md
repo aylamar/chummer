@@ -182,6 +182,10 @@ and most used dice pools. It is laid out for a computer. On a phone the table sc
   moment, both count.
 - The dice pools are the full number of dice to roll, not limits. What wounds and sustained spells
   take off is already included.
+- **Give karma and nuyen** rewards everyone at once, for example after a run. Say what it is for and
+  type the amounts for everyone. You can then change them for a single character, or untick one. It
+  goes straight into each character's log, dated today in the campaign. Characters still in creation
+  are left out.
 - Tap a name to open the full sheet and change anything else.
 - The screen updates by itself as players change their sheets, and says when someone is waiting to
   join. It also marks who is short on nuyen for a lifestyle, or on karma for training that is done.
