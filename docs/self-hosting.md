@@ -80,6 +80,7 @@ Before you open it up, check that:
 
 - `ADMIN_PASSWORD`, `POSTGRES_PASSWORD` and `BETTER_AUTH_SECRET` are long and random.
 - `REGISTRATION` is `invite` or `closed`.
+- Admins have [two-factor login](#two-factor-login) on.
 - `BIND_ADDRESS` is `127.0.0.1`, and your router does not forward port 3000. Docker's published ports
   can bypass host firewalls such as `ufw`.
 
@@ -139,6 +140,25 @@ and disable or delete users. On **Admin**, **Characters**, they can see and open
 After 10 failed logins for one username from the same address, or 50 from the same address in total,
 further attempts are refused. The limits cover the last 15 minutes.
 
+### Two-factor login
+
+Anyone, admin or player, can turn on two-factor login on their account page. Nobody has to.
+[Using Chummer Web](using.md#two-factor-login) has the steps. After 10 wrong codes in a row, the
+account's code step is locked for 15 minutes.
+
+If a player loses their phone and backup codes, choose **Turn off two-factor** beside their name on
+**Admin**, **Users**. It also logs them out everywhere. Make sure the request really comes from them.
+
+If you are locked out yourself and no other admin can help, turn it off on the server:
+
+```sh
+docker compose exec app node scripts/two-factor-off.js <username>
+```
+
+The codes depend on the time, so keep the server's clock right. They are also encrypted with
+`BETTER_AUTH_SECRET`: if you change it, everyone with two-factor login on is locked out until you
+turn it off for them.
+
 ## Configuration
 
 Set these in `.env`, then run `docker compose up -d` to apply them.
@@ -146,7 +166,7 @@ Set these in `.env`, then run `docker compose up -d` to apply them.
 | Variable             | Default           | What it does                                                               |
 | -------------------- | ----------------- | -------------------------------------------------------------------------- |
 | `ORIGIN`             | (required)        | Public URL of the app. Needed for login cookies and CSRF checks.           |
-| `BETTER_AUTH_SECRET` | (required)        | Secret for signing sessions, 32 or more random characters.                 |
+| `BETTER_AUTH_SECRET` | (required)        | Secret for logins and two-factor codes, 32 or more random characters.      |
 | `DATABASE_URL`       | set by compose    | Postgres connection string. Compose builds it from the `POSTGRES_` values. |
 | `POSTGRES_USER`      | `chummer`         | User of the bundled database.                                              |
 | `POSTGRES_PASSWORD`  | `chummer`         | Password of the bundled database. Set your own before the first start.     |

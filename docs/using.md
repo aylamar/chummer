@@ -110,3 +110,20 @@ character that has the item.
 
 The person icon at the top opens your account, where you can change the theme and your password.
 Changing the password logs out your other devices. If you forget it, ask an admin to reset it.
+
+### Two-factor login
+
+Two-factor login is optional. With it on, logging in takes your password and a 6-digit code from an
+authenticator app on your phone, such as Google Authenticator, Aegis or 1Password.
+
+1. On your account page, choose **Set up** beside **Two-factor login** and enter your password.
+2. Scan the QR code with the app. If Chummer Web is open on the same phone, open the app from the
+   link or type in the key instead.
+3. Enter the code the app shows and choose **Turn on two-factor login**. Your other devices are
+   logged out.
+4. Save the ten backup codes somewhere other than your phone. Each one logs you in once without the
+   app, through **Use a backup code**. They are not shown again.
+
+**Manage** on the account page makes new backup codes or turns two-factor login off. To move to a new
+phone, turn it off and set it up again. If you lose both the phone and the backup codes, ask an admin
+to turn it off for you.

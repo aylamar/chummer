@@ -21,6 +21,17 @@
 		<h2 class="font-semibold">Theme</h2>
 		<ThemeToggle showLabel />
 	</Card>
+	<Card class="flex items-center justify-between gap-3">
+		<div>
+			<h2 class="font-semibold">Two-factor login</h2>
+			<p class="text-sm text-muted-foreground">
+				{data.twoFactor ? 'On. Logging in needs a code.' : 'Off'}
+			</p>
+		</div>
+		<Button variant="outline" href="/account/two-factor">
+			{data.twoFactor ? 'Manage' : 'Set up'}
+		</Button>
+	</Card>
 	<Card>
 		<form method="POST" action="?/password" class="space-y-4" use:enhance>
 			<h2 class="font-semibold">Change password</h2>
