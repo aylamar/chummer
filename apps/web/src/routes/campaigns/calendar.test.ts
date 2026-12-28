@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { MAX_NOTES, type CampaignCalendar } from '#lib/server/campaign-calendar.ts';
 import { approveRequest, createCampaign, joinCampaign } from '#lib/server/campaigns.ts';
 import * as schema from '#lib/server/db/schema.ts';
+import { setSpoilers } from '#lib/server/spoilers.ts';
 import { PackStorage } from '#lib/server/rules/storage.ts';
 import {
 	call,
@@ -141,7 +142,31 @@ it('shows players the notes that the GM shares, and nothing of the others', asyn
 	expect(titles(seen.upcoming)).toEqual(['Meet Mr. Johnson']);
 	expect((await calendar('player', '2077-08')).dated).toEqual([]);
 	expect(JSON.stringify(seen)).not.toMatch(/Ambush|Halloweeners|traitor|Election/);
-	expect(titles((await calendar('admin')).undated)).toEqual(['Safehouse', 'The traitor']);
+});
+
+it('keeps private notes from admins until they ask for spoilers', async () => {
+	const stamp = async (who: Who) => {
+		const res = (await call(version.GET, { ...people[who], params: { id: campaign } })) as Response;
+		return ((await res.json()) as { stamp: string }).stamp;
+	};
+	await note({ title: 'Safehouse', shared: 'on' });
+	const before = [await calendar('admin'), await stamp('admin')];
+	expect(before[0]).toMatchObject({ manages: true, spoilerFree: true });
+	// Neither the page nor its stamp says that there are more.
+	await note({ title: 'The traitor' });
+	await note({ title: 'Ambush', date: '2077-05-03' });
+	expect([await calendar('admin'), await stamp('admin')]).toEqual(before);
+	expect((await calendar('player')).spoilerFree).toBe(false);
+
+	await setSpoilers(db, people.admin.user, true);
+	expect(await calendar('admin')).toEqual(await calendar());
+	expect(await calendar()).toMatchObject({
+		spoilerFree: false,
+		dated: [{ title: 'Ambush' }],
+		undated: [{ title: 'Safehouse' }, { title: 'The traitor' }]
+	});
+	await setSpoilers(db, people.admin.user, false);
+	expect(titles((await calendar('admin')).undated)).toEqual(['Safehouse']);
 });
 
 it('changes and deletes notes, and refuses what makes no sense', async () => {

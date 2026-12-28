@@ -104,6 +104,12 @@
 		<h1 class="mt-1 text-2xl font-semibold">Calendar and notes</h1>
 	</div>
 	{#if problem || form?.message}<Alert>{problem || form?.message}</Alert>{/if}
+	{#if c.spoilerFree}
+		<p class="text-sm text-muted-foreground" data-testid="spoiler-free">
+			You are not the GM, so private notes are left out, also any you add. As an admin you can
+			change that on <a class="underline underline-offset-2" href="/account">your account</a>.
+		</p>
+	{/if}
 
 	<div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
 		<div>
