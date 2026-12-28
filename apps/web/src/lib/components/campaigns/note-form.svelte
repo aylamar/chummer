@@ -13,7 +13,7 @@
 		Textarea,
 		confirmFirst
 	} from '#lib/components/ui/index.ts';
-	import { NOT_SAVED } from '../keep-page.ts';
+	import { FormState } from '#lib/components/form-state.svelte.ts';
 
 	let {
 		note,
@@ -26,29 +26,11 @@
 	} = $props();
 	// What is typed stays when the calendar updates by itself.
 	let v = $state(untrack(() => ({ ...note, date: note.date ?? '' })));
-	let busy = $state(false);
-	let problem = $state('');
-	const send = () => {
-		busy = true;
-		problem = '';
-		return async ({
-			result,
-			update
-		}: {
-			result: { type: string; data?: Record<string, unknown> };
-			update: (o: { reset: boolean; navigate: boolean }) => Promise<void>;
-		}) => {
-			if (result.type === 'success') {
-				await update({ reset: false, navigate: false });
-				ondone();
-			} else problem = (result.data?.message as string | undefined) ?? NOT_SAVED;
-			busy = false;
-		};
-	};
+	const sending = new FormState({ done: () => ondone() });
 </script>
 
-<form method="POST" action="?/note" class="space-y-4" use:enhance={send}>
-	{#if problem}<Alert>{problem}</Alert>{/if}
+<form method="POST" action="?/note" class="space-y-4" use:enhance={sending.submit}>
+	{#if sending.problem}<Alert>{sending.problem}</Alert>{/if}
 	<input type="hidden" name="noteId" value={v.id ?? ''} />
 	<Field label="Title" name="title" bind:value={v.title} maxlength={120} required />
 	<div class="space-y-1.5">
@@ -80,15 +62,15 @@
 			</span>
 		</span>
 	</label>
-	<Button type="submit" disabled={busy}>{v.id ? 'Save note' : 'Add note'}</Button>
+	<Button type="submit" disabled={sending.busy}>{v.id ? 'Save note' : 'Add note'}</Button>
 </form>
 {#if v.id}
-	<form method="POST" action="?/deleteNote" class="mt-6 border-t pt-4" use:enhance={send}>
+	<form method="POST" action="?/deleteNote" class="mt-6 border-t pt-4" use:enhance={sending.submit}>
 		<input type="hidden" name="noteId" value={v.id} />
 		<Button
 			type="submit"
 			variant="destructive"
-			disabled={busy}
+			disabled={sending.busy}
 			{...confirmFirst({
 				title: 'Delete this note?',
 				text: 'This cannot be undone.',

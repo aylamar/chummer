@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, between, count, eq, gt, isNull, max, sql } from 'drizzle-orm';
 import { isDate, isMonth, monthOf, monthWeeks } from '#lib/campaign-dates.ts';
-import { campaignFor } from './campaign-access.ts';
+import { campaignFor, managedCampaign } from './campaign-access.ts';
 import { CampaignError } from './campaigns.ts';
 import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
@@ -128,13 +128,6 @@ export async function campaignCalendar(
 	};
 }
 
-/** The campaign, if the viewer runs it or is an admin; otherwise as if it did not exist. */
-async function managed(db: AppDb, viewer: Viewer, id: string) {
-	const c = await campaignFor(db, viewer, id);
-	if (!c?.manages) throw new CampaignError('Campaign not found.', 404);
-	return c;
-}
-
 export interface NoteInput {
 	/** The note to change; empty for a new one. */
 	id: string;
@@ -146,7 +139,7 @@ export interface NoteInput {
 }
 
 export async function saveNote(db: AppDb, viewer: Viewer, campaignId: string, input: NoteInput) {
-	await managed(db, viewer, campaignId);
+	await managedCampaign(db, viewer, campaignId);
 	const title = input.title.trim().replace(/\s+/g, ' ');
 	const body = input.body.trim();
 	if (!title) throw new CampaignError('Give the note a title.');
@@ -175,6 +168,6 @@ export async function saveNote(db: AppDb, viewer: Viewer, campaignId: string, in
 }
 
 export async function deleteNote(db: AppDb, viewer: Viewer, campaignId: string, id: string) {
-	await managed(db, viewer, campaignId);
+	await managedCampaign(db, viewer, campaignId);
 	await db.delete(notes).where(and(eq(notes.id, id), eq(notes.campaignId, campaignId)));
 }

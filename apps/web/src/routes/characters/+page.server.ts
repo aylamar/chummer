@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { fail } from '@sveltejs/kit';
-import { STORAGE_QUOTA_MB } from '$app/env/private';
 import { wantsSpoilers } from '#lib/server/spoilers.ts';
 import { npcCampaigns } from '#lib/server/campaign-npcs.ts';
 import {
@@ -13,6 +12,7 @@ import { db } from '#lib/server/db/index.ts';
 import { requireUser } from '#lib/server/guards.ts';
 import { packStorage } from '#lib/server/rules/index.ts';
 import { listRulesets } from '#lib/server/rules/rulesets.ts';
+import { storageQuota } from '#lib/server/storage-quota.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
@@ -61,7 +61,7 @@ export const actions: Actions = {
 		try {
 			const results = await importCharacters(db, packStorage, {
 				owner: me,
-				quota: STORAGE_QUOTA_MB * 1024 * 1024,
+				quota: storageQuota(),
 				rulesetId,
 				files: await Promise.all(
 					files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))

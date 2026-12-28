@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { expenseDate } from '@chummer/engine';
 import { awardCommands, awardText, type WaitingAward } from '#lib/rules/awards.ts';
-import { campaignFor } from './campaign-access.ts';
+import { managedCampaign } from './campaign-access.ts';
 import { recordBooking } from './campaign-catchup.ts';
 import { CampaignError } from './campaigns.ts';
 import type { Viewer } from './characters.ts';
@@ -49,8 +49,7 @@ export async function giveAwards(
 	input: { reason: string; awards: Award[] },
 	quota?: number
 ): Promise<number> {
-	const campaign = await campaignFor(db, viewer, campaignId);
-	if (!campaign?.manages) throw new CampaignError('Campaign not found.', 404);
+	const campaign = await managedCampaign(db, viewer, campaignId);
 	const reason = input.reason.trim();
 	if (!reason) throw new CampaignError('Say what it is for. It shows in each character’s log.');
 	const given = new Map(

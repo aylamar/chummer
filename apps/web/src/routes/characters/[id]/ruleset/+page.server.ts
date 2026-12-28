@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { error, fail, redirect } from '@sveltejs/kit';
-import { STORAGE_QUOTA_MB } from '$app/env/private';
 import { changeRuleset, previewRuleset } from '#lib/server/change-ruleset.ts';
 import { rulesetLock } from '#lib/server/campaign-access.ts';
 import { getCharacter } from '#lib/server/characters.ts';
@@ -9,6 +8,7 @@ import { EditError } from '#lib/server/edit.ts';
 import { requireUser } from '#lib/server/guards.ts';
 import { packStorage } from '#lib/server/rules/index.ts';
 import { listRulesets } from '#lib/server/rules/rulesets.ts';
+import { storageQuota } from '#lib/server/storage-quota.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
@@ -46,7 +46,7 @@ export const actions: Actions = {
 			await changeRuleset(db, packStorage, me, params.id, {
 				rulesetId: typeof rulesetId === 'string' ? rulesetId : '',
 				version: Number(form.get('version')),
-				quota: STORAGE_QUOTA_MB * 1024 * 1024
+				quota: storageQuota()
 			});
 		} catch (e) {
 			if (!(e instanceof EditError)) throw e;

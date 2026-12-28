@@ -2,7 +2,7 @@
 <!-- Picking who is in a fight: characters, NPCs, or someone with only an initiative. -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
+	import { FormState } from '#lib/components/form-state.svelte.ts';
 	import { Alert, Button, Field } from '#lib/components/ui/index.ts';
 
 	let {
@@ -18,19 +18,7 @@
 		starting: boolean;
 		ondone: () => void;
 	} = $props();
-	let busy = $state(false);
-	let problem = $state('');
-	const save = keepPage({
-		start: () => {
-			busy = true;
-			problem = '';
-		},
-		onerror: () => (problem = NOT_SAVED),
-		failed: (message) => (problem = message),
-		done: () => ondone(),
-		end: () => (busy = false),
-		reset: false
-	});
+	const sending = new FormState({ done: () => ondone() });
 </script>
 
 {#snippet pick(
@@ -70,9 +58,9 @@
 	method="POST"
 	action={starting ? '?/startCombat' : '?/addFighters'}
 	class="space-y-4 text-sm"
-	use:enhance={save}
+	use:enhance={sending.submit}
 >
-	{#if problem}<Alert>{problem}</Alert>{/if}
+	{#if sending.problem}<Alert>{sending.problem}</Alert>{/if}
 	{@render pick(
 		'Characters',
 		characters.map((c) => ({ ...c, about: c.player })),
@@ -95,5 +83,7 @@
 			<Field label="Initiative dice" name="dice" type="number" min="1" max="5" value="1" />
 		</div>
 	</fieldset>
-	<Button type="submit" disabled={busy}>{starting ? 'Start combat' : 'Add to the fight'}</Button>
+	<Button type="submit" disabled={sending.busy}>
+		{starting ? 'Start combat' : 'Add to the fight'}
+	</Button>
 </form>

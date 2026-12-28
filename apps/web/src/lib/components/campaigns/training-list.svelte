@@ -3,7 +3,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { mediumDate } from '#lib/campaign-dates.ts';
-	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
+	import { FormState } from '#lib/components/form-state.svelte.ts';
 	import { Alert, Button, Input } from '#lib/components/ui/index.ts';
 	import {
 		dayRanges,
@@ -40,13 +40,7 @@
 		training.find((t) => !t.paused && t.days !== null && !isFinished(t))?.id
 	);
 	const missing = $derived(karmaSetAside(training) - karma);
-	let problem = $state('');
-	const save = keepPage({
-		start: () => (problem = ''),
-		onerror: () => (problem = NOT_SAVED),
-		failed: (message) => (problem = message),
-		reset: false
-	});
+	const sending = new FormState();
 	function status(t: TrainingItem): string {
 		const end = finished.find((f) => f.id === t.id);
 		if (end?.problem) return end.problem;
@@ -61,7 +55,7 @@
 </script>
 
 {#snippet op(t: TrainingItem, name: string, label: string)}
-	<form method="POST" action="/characters/{characterId}?/training" use:enhance={save}>
+	<form method="POST" action="/characters/{characterId}?/training" use:enhance={sending.submit}>
 		<input type="hidden" name="trainingId" value={t.id} />
 		<input type="hidden" name="op" value={name} />
 		<Button size="sm" variant="ghost" type="submit" aria-label="{label}: {t.name}">{label}</Button>
@@ -69,7 +63,7 @@
 {/snippet}
 
 <div class="max-w-xl space-y-2 text-sm">
-	{#if problem}<Alert>{problem}</Alert>{/if}
+	{#if sending.problem}<Alert>{sending.problem}</Alert>{/if}
 	{#if training.length}
 		<ul class="divide-y" data-testid="training">
 			{#each training as t (t.id)}
@@ -103,7 +97,7 @@
 							method="POST"
 							action="/characters/{characterId}?/training"
 							class="flex items-center gap-2"
-							use:enhance={save}
+							use:enhance={sending.submit}
 						>
 							<input type="hidden" name="trainingId" value={t.id} />
 							<input type="hidden" name="op" value="days" />

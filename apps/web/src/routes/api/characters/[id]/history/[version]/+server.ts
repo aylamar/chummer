@@ -2,11 +2,11 @@
 // One version of a character. GET says what it changed and what restoring it would change;
 // POST { version }, with the version the character has now, restores it.
 import { error, json } from '@sveltejs/kit';
-import { STORAGE_QUOTA_MB } from '$app/env/private';
 import { db } from '#lib/server/db/index.ts';
 import { editCharacter, EditError } from '#lib/server/edit.ts';
 import { historyDetail } from '#lib/server/history.ts';
 import { packStorage } from '#lib/server/rules/index.ts';
+import { storageQuota } from '#lib/server/storage-quota.ts';
 import type { RequestHandler } from './$types';
 
 /** The version in the address; NaN, which no version has, when it is not a number. */
@@ -32,7 +32,7 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 			version: Number(body?.version),
 			commands: [],
 			restore: versionOf(params.version),
-			quota: STORAGE_QUOTA_MB * 1024 * 1024
+			quota: storageQuota()
 		});
 		return json({ version });
 	} catch (e) {

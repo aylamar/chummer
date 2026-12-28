@@ -21,7 +21,7 @@ import {
 	type Seen,
 	type Step
 } from '#lib/rules/initiative.ts';
-import { campaignFor } from './campaign-access.ts';
+import { managedCampaign } from './campaign-access.ts';
 import { CampaignError } from './campaigns.ts';
 import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
@@ -196,11 +196,6 @@ export async function combatView(
 
 // ---------------------------------------------------------------- changing
 
-async function managed(db: AppDb, viewer: Viewer, campaignId: string) {
-	if (!(await campaignFor(db, viewer, campaignId))?.manages)
-		throw new CampaignError('Campaign not found.', 404);
-}
-
 /** Change the fight, one change at a time, and let open pages know. */
 async function change<T>(
 	db: AppDb,
@@ -208,7 +203,7 @@ async function change<T>(
 	campaignId: string,
 	run: (tx: AppDb, combat: CombatRow) => Promise<T>
 ): Promise<T> {
-	await managed(db, viewer, campaignId);
+	await managedCampaign(db, viewer, campaignId);
 	return db.transaction(async (tx) => {
 		const [combat] = await tx
 			.select()
@@ -307,7 +302,7 @@ export async function startCombat(
 	characterIds: string[],
 	other?: FighterInput
 ) {
-	await managed(db, viewer, campaignId);
+	await managedCampaign(db, viewer, campaignId);
 	await db.transaction(async (tx) => {
 		const [combat] = await tx
 			.insert(combats)
@@ -337,7 +332,7 @@ export const removeFighter = (db: AppDb, viewer: Viewer, campaignId: string, id:
 	});
 
 export async function endCombat(db: AppDb, viewer: Viewer, campaignId: string) {
-	await managed(db, viewer, campaignId);
+	await managedCampaign(db, viewer, campaignId);
 	await db.delete(combats).where(eq(combats.campaignId, campaignId));
 }
 

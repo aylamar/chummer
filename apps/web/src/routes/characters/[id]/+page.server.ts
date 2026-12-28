@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { error, fail, redirect } from '@sveltejs/kit';
-import { STORAGE_QUOTA_MB } from '$app/env/private';
 import { campaignOf } from '#lib/server/campaign-access.ts';
 import { turnOrder } from '#lib/server/campaign-turns.ts';
 import { refused, text } from '#lib/server/campaign-form.ts';
@@ -33,6 +32,7 @@ import {
 	saveDamage,
 	sheetWithInfo
 } from '#lib/server/sheets.ts';
+import { storageQuota } from '#lib/server/storage-quota.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
@@ -105,7 +105,7 @@ export const actions: Actions = {
 			me,
 			params.id,
 			await request.formData(),
-			STORAGE_QUOTA_MB * 1024 * 1024
+			storageQuota()
 		);
 		if (saved === undefined) error(404, 'Character not found');
 		if (!saved) return fail(400, { message: 'Unknown monitor.' });
@@ -118,7 +118,7 @@ export const actions: Actions = {
 			await settleDues(db, packStorage, me, params.id, {
 				stamp: text(form, 'stamp'),
 				take: form.getAll('take').map(String),
-				quota: STORAGE_QUOTA_MB * 1024 * 1024
+				quota: storageQuota()
 			});
 		} catch (e) {
 			return refused(e);
@@ -161,7 +161,7 @@ export const actions: Actions = {
 				me,
 				params.id,
 				new Uint8Array(await file.arrayBuffer()),
-				STORAGE_QUOTA_MB * 1024 * 1024
+				storageQuota()
 			);
 		} catch (e) {
 			if (e instanceof PortraitError || e instanceof QuotaError)
@@ -193,7 +193,7 @@ export const actions: Actions = {
 		const me = requireUser(locals.user);
 		let id: string | undefined;
 		try {
-			id = await duplicateCharacter(db, me, params.id, STORAGE_QUOTA_MB * 1024 * 1024);
+			id = await duplicateCharacter(db, me, params.id, storageQuota());
 		} catch (e) {
 			if (e instanceof QuotaError) return fail(400, { duplicateError: e.message });
 			throw e;

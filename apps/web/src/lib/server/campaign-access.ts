@@ -9,6 +9,19 @@ import type { AppDb } from './users.ts';
 
 const { campaigns, campaignCharacters: members } = schema;
 
+export class CampaignError extends Error {
+	constructor(
+		message: string,
+		readonly status: 400 | 404 | 409 = 400
+	) {
+		super(message);
+	}
+}
+
+/** Whether the viewer may do what the GM may: the GM, or an admin. */
+export const runs = (viewer: Viewer, campaign: { gmId: string }) =>
+	viewer.role === 'admin' || campaign.gmId === viewer.id;
+
 /** What of a campaign's characters its GM may open: not the requests to join. */
 const OPEN_TO_GM = ['member', 'npc'];
 
@@ -68,10 +81,17 @@ export async function campaignFor(db: AppDb, viewer: Viewer, id: string) {
 	return {
 		...row,
 		/** Whether the viewer is its GM or an admin. */
-		manages: viewer.role === 'admin' || row.gmId === viewer.id,
+		manages: runs(viewer, row),
 		/** Whether one of the viewer's characters is in it. */
 		plays: !!own
 	};
+}
+
+/** The campaign, if the viewer runs it or is an admin; otherwise as if it did not exist. */
+export async function managedCampaign(db: AppDb, viewer: Viewer, id: string) {
+	const c = await campaignFor(db, viewer, id);
+	if (!c?.manages) throw new CampaignError('Campaign not found.', 404);
+	return c;
 }
 
 /** The campaign a character is in, as a player's character or an NPC. */

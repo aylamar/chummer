@@ -14,7 +14,7 @@
 	import DuesList from '#lib/components/campaigns/dues-list.svelte';
 	import FinishedList from '#lib/components/campaigns/finished-list.svelte';
 	import TrainingList from '#lib/components/campaigns/training-list.svelte';
-	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
+	import { FormState } from '#lib/components/form-state.svelte.ts';
 	import { watchChanges } from '#lib/components/live.ts';
 	import {
 		Alert,
@@ -49,12 +49,7 @@
 			refresh: refreshAll
 		})
 	);
-	let problem = $state('');
-	const save = keepPage({
-		start: () => (problem = ''),
-		onerror: () => (problem = NOT_SAVED),
-		reset: false
-	});
+	const sending = new FormState({ pageShowsRefusal: true });
 </script>
 
 <svelte:head><title>Downtime · {t.name} · Chummer Web</title></svelte:head>
@@ -77,8 +72,8 @@
 			{/if}
 		</p>
 	</div>
-	{#if problem || form?.message}<Alert>{problem || form?.message}</Alert>{/if}
-	{#if !problem && form && 'done' in form}<Alert variant="success">{form.done}</Alert>{/if}
+	{#if sending.problem || form?.message}<Alert>{sending.problem || form?.message}</Alert>{/if}
+	{#if !sending.problem && form && 'done' in form}<Alert variant="success">{form.done}</Alert>{/if}
 	{#if short.length}
 		<Alert>
 			Not enough nuyen: {short
@@ -152,7 +147,7 @@
 														method="POST"
 														action="?/until"
 														class="mt-1 flex flex-wrap items-center gap-2"
-														use:enhance={save}
+														use:enhance={sending.submit}
 													>
 														<input type="hidden" name="characterId" value={x.id} />
 														<input type="hidden" name="lifestyleId" value={l.id} />
@@ -210,7 +205,12 @@
 									{#if x.waiting && pending(x)}
 										<div class="flex justify-end gap-2">
 											{#if x.waiting.awards.length || canSettle(x.waiting.dues) || learnable(x)}
-												<form id="settle-{x.id}" method="POST" action="?/settle" use:enhance={save}>
+												<form
+													id="settle-{x.id}"
+													method="POST"
+													action="?/settle"
+													use:enhance={sending.submit}
+												>
 													<input type="hidden" name="characterId" value={x.id} />
 													<input type="hidden" name="stamp" value={x.waiting.stamp} />
 													<Button size="sm" type="submit" aria-label="Apply for {x.name}">
@@ -219,7 +219,7 @@
 												</form>
 											{/if}
 											{#if x.waiting.awards.length || anyDue(x.waiting.dues)}
-												<form method="POST" action="?/waive" use:enhance={save}>
+												<form method="POST" action="?/waive" use:enhance={sending.submit}>
 													<input type="hidden" name="characterId" value={x.id} />
 													<Button
 														size="sm"
@@ -252,7 +252,7 @@
 	{/if}
 
 	{#if ahead}
-		<form id="pass" method="POST" action="?/pass" class="flex gap-2" use:enhance={save}>
+		<form id="pass" method="POST" action="?/pass" class="flex gap-2" use:enhance={sending.submit}>
 			<input type="hidden" name="from" value={t.today} />
 			<input type="hidden" name="to" value={t.to} />
 			<Button type="submit">Move to {mediumDate(t.to)}</Button>
@@ -269,7 +269,7 @@
 					method="POST"
 					action="?/busy"
 					class="mt-4 flex flex-wrap items-end gap-3"
-					use:enhance={save}
+					use:enhance={sending.submit}
 				>
 					<div class="space-y-1.5">
 						<Label for="busy-who">Who</Label>
@@ -301,7 +301,7 @@
 		{/if}
 		<details class="rounded-xl border bg-card p-4">
 			<summary class="cursor-pointer font-semibold">Day job pay</summary>
-			<form method="POST" action="?/pay" class="mt-4 space-y-4" use:enhance={save}>
+			<form method="POST" action="?/pay" class="mt-4 space-y-4" use:enhance={sending.submit}>
 				<fieldset>
 					<legend class="mb-2 text-sm font-medium">Nuyen a month, by hours a week</legend>
 					<div class="grid gap-3 sm:grid-cols-3 lg:max-w-2xl">
