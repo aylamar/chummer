@@ -462,6 +462,12 @@ test('house rules change the karma to build with', async ({ page }) => {
 	await expect(rules).toContainText('House rules (1 changed)');
 	await rules.getByRole('button', { name: 'Reset Karma to build with' }).click();
 	await expect(pool.getByTestId('left')).toHaveText(String(before));
+	await expect(rules.getByLabel('Karma to build with')).toHaveValue('800');
+	// Another gameplay option brings its own numbers.
+	await rules
+		.getByLabel('Gameplay option')
+		.selectOption({ label: 'Shadowrun Missions Neotokyo (Point Buy)' });
+	await expect(rules.locator('#rule-karma-nuyenPerKarma')).toHaveValue('1000');
 });
 
 test('fit an accessory, an armor mod and a vehicle mod', async ({ page }) => {

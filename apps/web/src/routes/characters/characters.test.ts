@@ -314,6 +314,28 @@ describe('the editor', () => {
 		});
 	});
 
+	it('answers a save with all that opening the editor shows', async () => {
+		const made = (await call(create.actions.default, {
+			...alice,
+			form: { name: 'Ruled', rulesetId, buildMethod: 'Karma' }
+		})) as { redirect: string };
+		const params = { id: made.redirect.split('/')[2] };
+		const save = async (json: unknown) => body(await asAlice(edit, { params, json }));
+		const opened = async () => {
+			const { state } = (await asAlice(build.load, { params })) as { state: unknown };
+			return JSON.parse(JSON.stringify(state)) as unknown;
+		};
+		const rule = (value: number | null) => [{ type: 'setHouseRule', key: 'buildKarma', value }];
+
+		const changed = await save({ version: 1, commands: rule(900) });
+		expect(changed).toMatchObject({ settings: { buildKarma: 900 } });
+		expect(changed).toEqual(await opened());
+		expect(await save({ version: 2, commands: rule(null) })).toMatchObject({
+			settings: { buildKarma: 800 }
+		});
+		expect(await save({ version: 3, undo: true })).toMatchObject({ settings: { buildKarma: 900 } });
+	});
+
 	it('says why an edit was refused', async () => {
 		expect(status(await post('not json'))).toBe(400);
 		const stale = await post({ version: 1, commands: name('Late') });

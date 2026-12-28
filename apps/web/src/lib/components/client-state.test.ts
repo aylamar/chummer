@@ -31,7 +31,10 @@ describe('Editor', () => {
 	});
 
 	it('sends the version it has and takes over the answer', async () => {
-		answer([200, state(2, { career: { balances: { karma: 5, nuyen: 0 } } })]);
+		answer([
+			200,
+			state(2, { career: { balances: { karma: 5, nuyen: 0 } }, settings: { name: 'House' } })
+		]);
 		expect(await editor.send([rename])).toBe(true);
 		expect(fetcher.mock.calls[0][0]).toBe('/api/characters/c1/edit');
 		expect(sent()).toEqual({ version: 1, commands: [rename] });
@@ -39,8 +42,8 @@ describe('Editor', () => {
 			version: 2,
 			doc: { v: 2 },
 			career: { balances: { karma: 5 } },
-			// The answer leaves out what does not change.
-			settings: { name: 'Standard' },
+			// House rules can change with any edit, and with an undo.
+			settings: { name: 'House' },
 			saved: true,
 			busy: false,
 			notice: { text: 'Changed the name.', undo: true }

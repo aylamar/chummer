@@ -36,6 +36,7 @@ import {
 	type BuildCheck,
 	type Character,
 	type Command,
+	type Improvement,
 	type Sheet
 } from '@chummer/engine';
 import { bookAgain } from './campaign-catchup.ts';
@@ -267,6 +268,42 @@ export async function createCharacter(
 	return id;
 }
 
+/**
+ * Everything the editor shows of a character. A save answers with the same as opening the editor, so
+ * that nothing on the page can be left over from before the change.
+ */
+async function editorState(
+	db: AppDb,
+	row: CharacterRow,
+	made: {
+		version: number;
+		doc: Character;
+		rules: RulesIndex;
+		improvements: Improvement[];
+		sheet: Sheet;
+		build: BuildCheck | null;
+	}
+): Promise<EditResult> {
+	const { version, doc, rules, improvements, sheet, build } = made;
+	return {
+		id: row.id,
+		version,
+		doc,
+		sheet,
+		build,
+		career: careerState(doc, sheet, rules),
+		startingNuyen: nuyenState(doc, rules),
+		spiritOptions: spiritOptions(doc, rules, improvements),
+		wareGrades: wareGradeOptions(doc, rules, improvements),
+		skillGroupOptions: skillGroupList(rules),
+		drugOptions: drugOptions(rules),
+		settings: buildSettings(doc, rules),
+		gameplayOptions: gameplayOptions(rules),
+		priorityOptions: (!doc.created && priorityOptions(doc, rules)) || null,
+		linkableCharacters: await linkableCharacters(db, row)
+	};
+}
+
 /** The character with its sheet and build check, for the editor. */
 export async function loadForEdit(
 	db: AppDb,
@@ -280,23 +317,8 @@ export async function loadForEdit(
 	const doc = parseCharacter(row.doc);
 	const improvements = await improvementsFor(db, row.id, doc, rules);
 	const sheet = buildSheet(doc, { rules, improvements });
-	return {
-		id,
-		version: row.version,
-		doc,
-		sheet,
-		build: doc.created ? null : checkBuild(doc, { rules, improvements, sheet }),
-		career: careerState(doc, sheet, rules),
-		startingNuyen: nuyenState(doc, rules),
-		spiritOptions: spiritOptions(doc, rules, improvements),
-		wareGrades: wareGradeOptions(doc, rules, improvements),
-		skillGroupOptions: skillGroupList(rules),
-		drugOptions: drugOptions(rules),
-		settings: buildSettings(doc, rules),
-		gameplayOptions: gameplayOptions(rules),
-		priorityOptions: (!doc.created && priorityOptions(doc, rules)) || null,
-		linkableCharacters: await linkableCharacters(db, row)
-	};
+	const build = doc.created ? null : checkBuild(doc, { rules, improvements, sheet });
+	return editorState(db, row, { version: row.version, doc, rules, improvements, sheet, build });
 }
 
 /** Refuse to spend karma that is set aside for training. */
@@ -475,21 +497,5 @@ export async function editCharacter(
 			});
 	});
 	await trimHistory(db, row.ownerId, opts.quota);
-	return {
-		id,
-		version,
-		doc,
-		sheet,
-		build,
-		career: careerState(doc, sheet, rules),
-		startingNuyen: nuyenState(doc, rules),
-		spiritOptions: spiritOptions(doc, rules, improvements),
-		wareGrades: wareGradeOptions(doc, rules, improvements),
-		skillGroupOptions: skillGroupList(rules),
-		drugOptions: drugOptions(rules),
-		settings: buildSettings(doc, rules),
-		gameplayOptions: gameplayOptions(rules),
-		priorityOptions: (!doc.created && priorityOptions(doc, rules)) || null,
-		linkableCharacters: await linkableCharacters(db, row)
-	};
+	return editorState(db, row, { version, doc, rules, improvements, sheet, build });
 }
