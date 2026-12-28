@@ -231,6 +231,15 @@ it('flags what cannot be paid, books the rest, and lets the GM decide', async ()
 		lifestyles: [{ due: 1, affordable: 0 }]
 	});
 	expect(await confirm(broke)).toMatchObject(says(/not enough nuyen for any/));
+	expect(await call(gmPage.load, { ...people.gm, params: { id: campaign } })).toMatchObject({
+		screen: {
+			characters: [
+				{ name: 'Broke', shortNuyen: 3995 },
+				{ name: 'Grit', shortNuyen: 0, shortKarma: 0 },
+				{ name: 'Poor', shortNuyen: 1500 }
+			]
+		}
+	});
 
 	expect(await act('waive', { characterId: broke })).toEqual({
 		done: 'Cleared without booking anything.'

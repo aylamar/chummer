@@ -83,12 +83,15 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 	});
 
 	await test.step('the GM lets them in and edits the sheet', async () => {
+		// The GM's open page shows the request by itself, and the player's that they got in.
+		await expect(gm.getByRole('button', { name: /^Let .* in$/ })).toBeVisible({ timeout: 15_000 });
 		await gm.goto('/campaigns');
 		await expect(gm.getByTestId('running')).toContainText('1 waiting');
 		await gm.getByRole('link', { name: campaign }).click();
 		await gm.getByRole('button', { name: /^Let .* in$/ }).click();
 		await expect(gm.getByText('Added to the campaign.')).toBeVisible({ timeout: 30_000 });
 		await expect(gm.getByTestId('requests')).toHaveCount(0);
+		await expect(player.getByTestId('members')).toBeVisible({ timeout: 15_000 });
 		await accessible(gm);
 		await gm.getByTestId('members').getByRole('link', { name: 'Gentle Earthquake' }).click();
 		await expect(gm.getByTestId('played-in')).toHaveText(`Played by player-${suffix}`);

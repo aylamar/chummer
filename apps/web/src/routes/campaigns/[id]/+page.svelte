@@ -1,11 +1,14 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- A campaign: its characters, and for the GM the requests, invite link and settings. -->
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
+	import { refreshAll } from '$app/navigation';
 	import CampaignForm from '#lib/components/campaigns/campaign-form.svelte';
 	import { Alert, Button, Card, Sheet } from '#lib/components/ui/index.ts';
 	import { longDate } from '#lib/campaign-dates.ts';
 	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
+	import { watchChanges } from '#lib/components/live.ts';
 	import type { CampaignCharacter } from '#lib/server/campaigns.ts';
 	import type { PageProps } from './$types';
 
@@ -13,6 +16,13 @@
 	const c = $derived(data.campaign);
 	const members = $derived(c.characters.filter((x) => !x.pending));
 	const waiting = $derived(c.characters.filter((x) => x.pending));
+	onMount(() =>
+		watchChanges({
+			url: () => `/api/campaigns/${c.id}/page`,
+			shown: () => data.stamp,
+			refresh: refreshAll
+		})
+	);
 	let settings = $state(false);
 	let copied = $state(false);
 	let problem = $state('');
@@ -154,8 +164,8 @@
 										aria-label="{x.mine ? 'Leave with' : 'Remove'} {x.name}"
 										onclick={sure(
 											x.mine
-												? `Take ${x.name} out of ${c.name}? The GM can no longer open the sheet.`
-												: `Remove ${x.name} from ${c.name}? You can no longer open the sheet.`
+												? `Take ${x.name} out of ${c.name}? The GM can no longer open the sheet, and training that is not finished is lost.`
+												: `Remove ${x.name} from ${c.name}? You can no longer open the sheet, and training that is not finished is lost.`
 										)}
 									>
 										{x.mine ? 'Leave' : 'Remove'}
