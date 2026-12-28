@@ -4,7 +4,7 @@
 	import { enhance } from '$app/forms';
 	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
 	import { Alert, Button, Card, Sheet } from '#lib/components/ui/index.ts';
-	import { weaponLine } from '#lib/rules/npc-stats.ts';
+	import type { Attack } from '#lib/rules/attack.ts';
 	import type { NpcOptions } from '#lib/server/campaign-npcs.ts';
 	import type { GmNpc } from '#lib/server/gm-screen.ts';
 	import GmTable from './gm-table.svelte';
@@ -15,11 +15,14 @@
 		campaignId,
 		npcs,
 		options,
+		onattack,
 		open = $bindable(false)
 	}: {
 		campaignId: string;
 		npcs: GmNpc[];
 		options: NpcOptions;
+		/** Rolls an attack with a weapon of one. */
+		onattack: (c: GmNpc, a: Attack) => void;
 		/** Whether one of its panels is open. */
 		open?: boolean;
 	} = $props();
@@ -65,15 +68,9 @@
 	</div>
 	{#if problem && !removing && !typing}<Alert>{problem}</Alert>{/if}
 	{#if npcs.length}
-		<GmTable {campaignId} characters={npcs} label="NPC" testid="gm-npcs" {onopen}>
+		<GmTable {campaignId} characters={npcs} label="NPC" testid="gm-npcs" {onopen} {onattack}>
 			{#snippet actions(c: GmNpc)}
 				{#if c.shown}<p class="text-xs font-medium">Players see it</p>{/if}
-				{#each c.stats?.weapons ?? [] as w, i (i)}
-					<p class="mt-1 max-w-72 text-xs wrap-anywhere" data-testid="npc-weapon">
-						<span class="font-medium">{w.name}:</span>
-						{weaponLine(w, c.wounds + c.sustaining)}
-					</p>
-				{/each}
 				<div class="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
 					<button
 						type="button"

@@ -5,7 +5,7 @@
 	the player presses Roll, so Edge can be decided on first.
 -->
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import {
 		rerollMisses,
 		rollDice,
@@ -16,7 +16,17 @@
 	} from '@chummer/engine';
 	import { Button, Sheet } from '#lib/components/ui/index.ts';
 	import { cn } from '#lib/utils.ts';
+	import {
+		addAp,
+		addDamage,
+		attackResult,
+		CLEAR,
+		diceParts,
+		modifierTotals,
+		type Modifier
+	} from '#lib/rules/attack.ts';
 	import type { RollRequest } from './dice-context.ts';
+	import RollModifiers from './roll-modifiers.svelte';
 
 	let {
 		open = $bindable(false),
@@ -41,6 +51,17 @@
 	} = $props();
 
 	let dice = $derived(request.dice);
+	let modifiers = $state<Modifier[]>([]);
+	let conditions = $state({ ...CLEAR });
+	const change = $derived(modifierTotals(modifiers, conditions));
+	/** The dice to roll, before any for Edge. */
+	const pool = $derived(Number(dice) + change.dice);
+	/** Shown once there is something to add up. */
+	const parts = $derived(
+		request.parts || modifiers.length
+			? diceParts(request, Number(dice), modifiers, conditions)
+			: undefined
+	);
 	let threshold = $state(0);
 	let method = $state<DiceMethod>('Standard');
 	let ruleOf6 = $state(false);
@@ -70,16 +91,24 @@
 	);
 	/** The limit the shown result was rolled under, and whether Edge ignored it. */
 	let rolledLimit = $state.raw<{ name: string; value: number; ignored: boolean } | null>(null);
+	/** What the shown attack does without net hits, and the target's hits once they are typed. */
+	let rolledAttack = $state.raw<{ damage: string; ap: string } | null>(null);
+	let defense = $state<number | null>(null);
+	/** The dice of the shown result. */
+	let rolledDice = 0;
 	/** One point of Edge can be spent on a test, before or after the roll. */
 	let edgeUsed = $state(false);
 	let busy = $state(false);
 	let result = $state.raw<DiceRoll | null>(null);
 	let initiative = $state.raw<{ total: number; dice: number[] } | null>(null);
 	let error = $state('');
+	let shown = $state<HTMLElement>();
 	$effect.pre(() => {
 		void request;
 		untrack(() => {
-			result = initiative = rolledLimit = null;
+			result = initiative = rolledLimit = rolledAttack = defense = null;
+			modifiers = [];
+			conditions = { ...CLEAR };
 			push = edgeUsed = false;
 			threshold = otherLimit = 0;
 			error = '';
@@ -106,7 +135,7 @@
 		}
 	}
 	const options = (pushed: boolean) => ({
-		dice: Number(dice) + (pushed ? edge : 0),
+		dice: pool + (pushed ? edge : 0),
 		method,
 		threshold: Number(threshold) || 0,
 		limit: pushed ? undefined : limit?.value,
@@ -127,6 +156,9 @@
 				return;
 			}
 			act();
+			// Under a long list of modifiers the result can be below the screen.
+			await tick();
+			shown?.scrollIntoView({ block: 'nearest' });
 		} catch (e) {
 			error = e instanceof Error ? e.message : String(e);
 		} finally {
@@ -140,7 +172,17 @@
 				initiative = rollInitiative(request.initiative, Number(dice), d6);
 				return;
 			}
-			result = rollDice(options(pushed), d6);
+			const o = options(pushed);
+			result = rollDice(o, d6);
+			rolledDice = o.dice;
+			const { attack } = request;
+			rolledAttack = attack
+				? {
+						damage: addDamage(attack.damage, change.damage),
+						ap: addAp(attack.ap, change.ap)
+					}
+				: null;
+			defense = null;
 			rolledLimit = limit ? { ...limit, ignored: pushed } : null;
 			edgeUsed = pushed;
 			push = false;
@@ -148,7 +190,7 @@
 	};
 	const secondChance = () =>
 		attempt(true, () => {
-			result = rerollMisses(result!, options(false), d6);
+			result = rerollMisses(result!, { ...options(false), dice: rolledDice }, d6);
 			rolledLimit = limit ? { ...limit, ignored: false } : null;
 			edgeUsed = true;
 		});
@@ -172,11 +214,13 @@
 	<div class="space-y-4" data-testid="dice-roller">
 		{#if request.note}<p class="text-sm text-muted-foreground">{request.note}</p>{/if}
 		<div class="grid grid-cols-2 gap-3 text-sm">
-			<label class="space-y-1">
+			<label class={cn('space-y-1', request.attack && 'col-span-2')}>
 				<span class="block text-xs text-muted-foreground">Dice</span>
 				<input class="{box} w-full" type="number" min="1" max="200" bind:value={dice} />
 			</label>
-			{#if request.initiative === undefined}
+			{#if request.attack}
+				<!-- The target's hits take the place of a threshold. -->
+			{:else if request.initiative === undefined}
 				<label class="space-y-1">
 					<span class="block text-xs text-muted-foreground">Threshold (optional)</span>
 					<input
@@ -221,6 +265,36 @@
 					</label>
 				{/if}
 			</div>
+			<RollModifiers attack={request.attack} bind:modifiers bind:conditions />
+			{#if parts}
+				<div class="rounded-md bg-muted/50 p-3 text-sm" data-testid="dice-parts">
+					<ul class="space-y-0.5 text-muted-foreground">
+						{#each parts as p, i (i)}
+							<li class="flex justify-between gap-2">
+								<span class="min-w-0 wrap-anywhere">{p.label}</span>
+								<span class="tabular-nums">{p.value > 0 && i > 0 ? '+' : ''}{p.value}</span>
+							</li>
+						{/each}
+					</ul>
+					<p class="mt-1 flex justify-between gap-2 border-t pt-1 font-semibold">
+						<span>Dice to roll</span><span class="tabular-nums">{Math.max(0, pool)}</span>
+					</p>
+					{#if request.attack && (request.attack.damage || request.attack.ap || change.damage || change.ap)}
+						<p class="mt-1 flex justify-between gap-2" data-testid="attack-damage">
+							<span>Damage and AP</span>
+							<span>
+								{addDamage(request.attack.damage, change.damage) || '?'}, AP {addAp(
+									request.attack.ap,
+									change.ap
+								) || '?'}
+							</span>
+						</p>
+					{/if}
+				</div>
+			{/if}
+			{#if pool < 1}
+				<p class="text-sm text-destructive" role="status">No dice are left to roll.</p>
+			{/if}
 			{#if edge > 0}
 				<label
 					class={cn(
@@ -296,7 +370,12 @@
 				</div>
 			</details>
 		{/if}
-		<Button type="button" class="w-full" disabled={busy} onclick={() => void roll()}>
+		<Button
+			type="button"
+			class="w-full"
+			disabled={busy || (request.initiative === undefined && pool < 1)}
+			onclick={() => void roll()}
+		>
 			{result || initiative ? 'Roll again' : 'Roll'}
 		</Button>
 		{#if error}<p class="text-sm text-destructive" role="alert">{error}</p>{/if}
@@ -309,7 +388,7 @@
 			</div>
 		{/if}
 		{#if result}
-			<div class="space-y-3" aria-live="polite">
+			<div class="space-y-3" aria-live="polite" bind:this={shown}>
 				<p
 					class={cn('text-lg font-semibold', result.glitch && 'text-destructive')}
 					data-testid="dice-result"
@@ -322,6 +401,23 @@
 							? `${left(result)} ${request.resist.what} left to take.`
 							: `No ${request.resist.what} to take.`}
 					</p>
+				{/if}
+				{#if rolledAttack}
+					<div class="flex items-end gap-3 text-sm">
+						<label class="w-28 shrink-0 space-y-1">
+							<span class="block text-xs text-muted-foreground">Target's hits</span>
+							<input
+								class="{box} w-full"
+								type="number"
+								min="0"
+								placeholder="Not yet"
+								bind:value={defense}
+							/>
+						</label>
+						<p class="flex min-h-10 items-center font-medium" data-testid="attack-result">
+							{attackResult(rolledAttack, result.counted, defense)}
+						</p>
+					</div>
 				{/if}
 				<ul class="flex flex-wrap gap-1.5" aria-label="Dice">
 					{#each result.dice as d, i (i)}

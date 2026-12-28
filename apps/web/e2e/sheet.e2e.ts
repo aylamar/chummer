@@ -154,6 +154,56 @@ test('roll a skill pool with the dice roller', async ({ page }) => {
 	await expect(roller.getByTestId('dice-result')).toHaveText(/^Initiative \d+$/);
 });
 
+test('attack with a weapon, with bonuses and deductions', async ({ page }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	await importOne(page, 'BLUE.chum5');
+	await page.getByRole('tab', { name: 'Gear' }).click();
+	const weapon = page.getByRole('button', { name: /^Roll Ares Predator V: / }).first();
+	const pool = Number((await weapon.innerText()).trim());
+	await weapon.click();
+	const roller = page.getByTestId('dice-roller');
+	const total = roller.getByTestId('dice-parts').getByText('Dice to roll').locator('..');
+	await expect(total).toContainText(String(pool));
+	await expect(
+		roller.getByRole('combobox', { name: 'Limit' }).locator('option:checked')
+	).toHaveText(/^Accuracy \(\d+\)$/);
+
+	// Aiming adds up, a called shot goes on and off, and anything else is typed.
+	const aim = roller.getByRole('button', { name: /^Take Aim/ });
+	await aim.click();
+	await aim.click();
+	const called = roller.getByRole('button', { name: /^Called shot −4/ });
+	await called.click();
+	await expect(called).toHaveAttribute('aria-pressed', 'true');
+	await called.click();
+	await roller.getByRole('button', { name: 'Add a bonus or deduction' }).click();
+	const other = roller.getByTestId('modifier').last();
+	await other.getByLabel('Bonus or deduction').fill('Tracer rounds');
+	await other.getByLabel(/^Dice for/).fill('60');
+	await other.getByLabel(/^AP for/).fill('-3');
+	await expect(roller.getByTestId('dice-parts')).toContainText(/Take Aim\s*\+2/);
+	await expect(roller.getByTestId('dice-parts')).toContainText(/Tracer rounds\s*\+60/);
+	await expect(total).toContainText(String(pool + 62));
+	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	const result = roller.getByTestId('attack-result');
+	await expect(result).toHaveText(/^Damage \d+P plus net hits, AP -\d+$/);
+	await roller.getByLabel("Target's hits").fill('0');
+	await expect(result).toHaveText(/^\d+ net hits: damage \d+P/);
+	await roller.getByLabel("Target's hits").fill('99');
+	await expect(result).toHaveText('Miss');
+
+	// With nothing left to roll there is no roll.
+	await other.getByLabel(/^Dice for/).fill('-99');
+	await expect(roller.getByRole('button', { name: 'Roll again' })).toBeDisabled();
+
+	// The next attack starts clean.
+	await page.keyboard.press('Escape');
+	await weapon.click();
+	await expect(roller.getByTestId('modifier')).toHaveCount(0);
+	await expect(total).toContainText(String(pool));
+});
+
 test('imported mugshots become portraits, and more can be added', async ({ page }) => {
 	await login(page, ADMIN.username, ADMIN.password);
 	await importOne(page, 'Glessner.chum5');
