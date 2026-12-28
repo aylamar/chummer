@@ -89,7 +89,8 @@ Before you open it up, check that:
    order), and tick the books you allow. Leave every book unticked to allow all of them.
 5. **Save and compile**. The compile report lists anything that could not be applied.
 
-The first ruleset becomes the default. Characters remember which ruleset they were made with.
+The first ruleset becomes the default. Characters remember which ruleset they were made with,
+and players can [change it](using.md#change-the-ruleset) later.
 
 ### Import a settings file
 

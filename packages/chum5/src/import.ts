@@ -9,7 +9,7 @@ import {
 } from '@chummer/engine';
 import { parseXml, rootOf } from '@chummer/xml';
 import { engineImprovements, itemBonuses, savedImprovements } from './improvements.ts';
-import { RulesIndex, linkCharacter, type UnmatchedItem } from './link.ts';
+import { RulesIndex, linkCharacter, missingBooks, type UnmatchedItem } from './link.ts';
 import { decodeLzma } from './lzma.ts';
 import { mapCharacter } from './map.ts';
 import { checkTotals, type TotalsCheck } from './totals-check.ts';
@@ -254,15 +254,6 @@ export function importChum5(input: Uint8Array | string, opts: ImportOptions = {}
 		character = { ...character, settings: resolved.record.id };
 	}
 
-	// Books: the character's sources against the ruleset's books and enabled list.
-	const sources = character.sources.filter((s) => !s.startsWith('custom:'));
-	const bundle = rules?.bundle;
-	const known = new Set(bundle?.books.map((b) => b.code) ?? []);
-	const enabled = new Set(bundle?.enabledBooks ?? []);
-	const missingBooks = bundle
-		? sources.filter((s) => !known.has(s) || (enabled.size > 0 && !enabled.has(s)))
-		: [];
-
 	const items = new Set(itemBonuses(root, saved).map((b) => b.sourceName));
 	const fromItems = saved.filter((i) => items.has(i.sourceName));
 	const engine = engineImprovements(
@@ -280,7 +271,7 @@ export function importChum5(input: Uint8Array | string, opts: ImportOptions = {}
 		unmatched: link.unmatched,
 		matchedById: link.matchedById,
 		matchedByName: link.matchedByName,
-		missingBooks,
+		missingBooks: rules ? missingBooks(character, rules) : [],
 		// What the character was saved with, and what its setting loads the data with.
 		customData: [
 			...new Set([

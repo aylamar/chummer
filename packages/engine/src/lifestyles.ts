@@ -24,7 +24,12 @@ const num = (s: string | undefined): number => {
 };
 
 const lifestyleNode = (l: Lifestyle, rules: RulesIndex) =>
-	rules.find('lifestyle', '', l.baseLifestyle || l.name)?.node;
+	(rules.find('lifestyle', '', l.baseLifestyle || l.name)?.node ?? l.snapshot) as
+		XmlNodeJson | undefined;
+
+const qualityNode = (q: LifestyleQuality, rules: RulesIndex) =>
+	(rules.find('lifestyleQuality', q.sourceId, q.name)?.node ?? q.snapshot) as
+		XmlNodeJson | undefined;
 
 interface QualityCost {
 	type: 'Positive' | 'Negative' | 'Contracts' | 'Entertainment';
@@ -35,7 +40,7 @@ interface QualityCost {
 }
 
 function qualityCost(q: LifestyleQuality, rules: RulesIndex): QualityCost {
-	const node = rules.find('lifestyleQuality', q.sourceId, q.name)?.node;
+	const node = qualityNode(q, rules);
 	const category = q.category ?? textOf(node, 'category') ?? '';
 	const upper = category.toUpperCase();
 	return {
@@ -93,9 +98,7 @@ export function lifestylePoints(l: Lifestyle, rules: RulesIndex): LifestylePoint
 	const node = lifestyleNode(l, rules);
 	const base = l.baseLifestyle || l.name;
 	const files = rules.bundle.files['lifestyles.xml'] ?? {};
-	const qualities = l.qualities
-		.filter((q) => !q.builtIn)
-		.map((q) => rules.find('lifestyleQuality', q.sourceId, q.name)?.node);
+	const qualities = l.qualities.filter((q) => !q.builtIn).map((q) => qualityNode(q, rules));
 	const categories = {} as LifestylePoints['categories'];
 	for (const c of LIFESTYLE_CATEGORIES) {
 		const [section] = CATEGORY_TABLE[c];

@@ -1,26 +1,11 @@
 <script lang="ts">
 	import { Button, Card } from '#lib/components/ui/index.ts';
+	import { kindLabel } from '#lib/item-kinds.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	const c = $derived(data.character);
 	const imp = $derived(data.importInfo);
-	const KIND_LABELS: Record<string, string> = {
-		quality: 'Quality',
-		lifestyleQuality: 'Lifestyle quality',
-		armorMod: 'Armor mod',
-		vehicleMod: 'Vehicle mod',
-		weaponMount: 'Weapon mount',
-		accessory: 'Weapon accessory',
-		mentorSpirit: 'Mentor spirit',
-		critterPower: 'Critter power',
-		complexForm: 'Complex form',
-		aiProgram: 'Program',
-		martialArt: 'Martial art',
-		knowledgeSkill: 'Knowledge skill',
-		drugComponent: 'Drug component'
-	};
-	const kindLabel = (k: string) => KIND_LABELS[k] ?? k.charAt(0).toUpperCase() + k.slice(1);
 	const itemCount = $derived(imp ? Object.values(imp.report.counts).reduce((a, b) => a + b, 0) : 0);
 	const totals = $derived(imp?.report.totals ?? null);
 	const fmt = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 3 });
@@ -65,7 +50,11 @@
 					<div>
 						<p class="font-medium">Not in the ruleset ({imp.report.unmatched.length})</p>
 						<p class="text-muted-foreground">
-							These were kept exactly as saved, but the app has no rules data for them.
+							These were kept exactly as saved, but the app has no rules data for them. If another
+							ruleset has them, you can
+							<a class="text-primary underline" href="/characters/{c.id}/ruleset">
+								change the ruleset
+							</a>.
 						</p>
 						<ul class="mt-1 list-disc pl-5">
 							{#each imp.report.unmatched as u, i (i)}
