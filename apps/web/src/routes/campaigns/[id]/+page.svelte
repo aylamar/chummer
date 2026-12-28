@@ -38,7 +38,7 @@
 
 <svelte:head><title>{c.name} · Chummer Web</title></svelte:head>
 
-{#snippet who(x: CampaignCharacter)}
+{#snippet face(x: { id: string; name: string; portrait: boolean })}
 	{#if x.portrait}
 		<img
 			src="/campaigns/{c.id}/portraits/{x.id}"
@@ -54,6 +54,10 @@
 			{[...x.name][0]?.toUpperCase() ?? '?'}
 		</span>
 	{/if}
+{/snippet}
+
+{#snippet who(x: CampaignCharacter)}
+	{@render face(x)}
 	<span class="min-w-0 flex-1">
 		{#if (c.manages && !x.pending) || x.mine}
 			<a class="block truncate font-medium hover:underline" href="/characters/{x.id}">{x.name}</a>
@@ -189,6 +193,24 @@
 				{/each}
 			</ul>
 		</section>
+		{#if c.npcs.length}
+			<section class="space-y-2" data-testid="npcs" aria-labelledby="npcs-heading">
+				<h2 id="npcs-heading" class="font-semibold">NPCs</h2>
+				<ul class="divide-y rounded-xl border bg-card">
+					{#each c.npcs as x (x.id)}
+						<li class="flex items-center gap-3 p-3">
+							{@render face(x)}
+							<span class="min-w-0 flex-1 truncate font-medium">{x.name}</span>
+						</li>
+					{/each}
+				</ul>
+				{#if c.manages}
+					<p class="text-xs text-muted-foreground">
+						Players see these. All NPCs are on the GM screen.
+					</p>
+				{/if}
+			</section>
+		{/if}
 	{:else if !waiting.length}
 		<Button href="/campaigns/{c.id}/join">Ask to join</Button>
 	{:else}
@@ -248,7 +270,9 @@
 				<Button
 					type="submit"
 					variant="destructive"
-					onclick={sure(`Delete ${c.name}? Its characters stay with their players.`)}
+					onclick={sure(
+						`Delete ${c.name}? Its characters stay with their players, and its NPCs move to the GM's characters.`
+					)}
 				>
 					Delete campaign
 				</Button>

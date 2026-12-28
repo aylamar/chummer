@@ -192,7 +192,8 @@ Anyone with an account can start a campaign with **New campaign**, and is then i
   what changes** and confirms.
 - Tap a character to open its sheet and edit it like your own. **Remove** takes it out of the
   campaign.
-- **Delete campaign** is in the settings. The characters stay with their players.
+- **Delete campaign** is in the settings. The characters stay with their players, and your NPCs move to
+  your characters.
 
 #### The GM screen
 
@@ -210,6 +211,36 @@ and most used dice pools. It is laid out for a computer. On a phone the table sc
 - Tap a name to open the full sheet and change anything else.
 - The screen updates by itself as players change their sheets, and says when someone is waiting to
   join. It also marks who is short on nuyen for a lifestyle, or on karma for training that is done.
+
+#### NPCs
+
+The GM screen also lists your NPCs, such as opponents and contacts, with their own damage and dice
+pools. Players cannot see them or that there are any.
+
+**Add NPCs** offers two kinds:
+
+- **Typed-in stats** are enough for a fight. Only a name, initiative and physical boxes are needed. Add
+  total armor, dice pools and weapons as you like, or type attributes to fill in what follows from them.
+- A **full sheet** is a copy of one of your characters, an imported `.chum5` file or a new character
+  that you build in the editor.
+
+Then, for both kinds:
+
+- You can add several at once, for example four gangers. Each has its own damage. **Copy** adds one more.
+- **Stats** changes the typed-in stats. For an NPC with a full sheet, what you type there counts instead
+  of the sheet, and an empty field goes by the sheet again.
+- Type stats without wounds. The screen takes them off initiative, dice pools and weapon dice by itself.
+- To use an NPC in another campaign of yours, choose **Copy a character or NPC of yours** there and
+  pick it.
+- **Show** lets the players see an NPC's name and portrait on the campaign's page, and nothing else.
+  **Hide** takes it away again.
+- **Remove** asks whether to delete the NPC or keep it among your characters. One with typed-in stats
+  can be copied into a campaign again, but not played.
+- NPCs get no pay, lifestyle costs, training or awards. They can use another ruleset than the one the
+  campaign is locked to.
+- The **Characters** page does not list NPCs. It links to the GM screens that have some.
+
+A campaign can have 50 NPCs. They count toward your storage like your other characters.
 
 #### The calendar and notes
 
