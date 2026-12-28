@@ -194,6 +194,12 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 		await player.keyboard.press('Escape');
 		await player.getByRole('link', { name: 'Next month' }).click();
 		await expect(player.getByRole('heading', { name: 'June 2077' })).toBeVisible();
+
+		await gm.getByTestId('undated').getByRole('button', { name: 'Who the traitor is' }).click();
+		await gm.getByRole('dialog').getByRole('button', { name: 'Delete note' }).click();
+		await confirm(gm, 'Delete note');
+		await expect(gm.getByRole('dialog')).toHaveCount(0);
+		await expect(gm.getByText('Who the traitor is')).toHaveCount(0);
 	});
 
 	await test.step('the player sees who changed it, then leaves', async () => {
@@ -240,7 +246,13 @@ test('an invite link survives logging in first', async ({ page, browser }, info)
 	await page.goto('/campaigns/new');
 	await page.getByLabel('Name', { exact: true }).fill(name);
 	await page.getByRole('button', { name: 'Start campaign' }).click();
-	const link = (await page.getByTestId('invite-url').textContent())!.trim();
+	const invite = page.getByTestId('invite-url');
+	const old = (await invite.textContent())!.trim();
+	await page.getByRole('button', { name: 'New link' }).click();
+	await confirm(page, 'Make a new link');
+	await expect(page.getByText('The old invite link no longer works.')).toBeVisible();
+	const link = (await invite.textContent())!.trim();
+	expect(link).not.toBe(old);
 	const other = await (await browser.newContext(info.project.use)).newPage();
 	await other.goto(link);
 	await expect(other).toHaveURL(/\/login\?next=/);

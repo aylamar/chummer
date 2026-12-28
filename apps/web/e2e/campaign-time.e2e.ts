@@ -198,6 +198,15 @@ test('a month passes, and the player confirms pay and rent', async ({ browser },
 		await expect(page.getByText('Nothing in training.')).toBeVisible();
 		await expect(page.getByTestId('karma')).toHaveText(/^-\d+$/);
 	});
+
+	await test.step('the GM clears what waits, and nothing is booked', async () => {
+		await gm.goto(`${home}/time?to=2077-08-05`);
+		await gm.getByRole('button', { name: /^Move to/ }).click();
+		await gm.getByRole('button', { name: /^Clear for/ }).click();
+		await expect(gm.getByRole('alertdialog')).toContainText('Nothing is paid or charged');
+		await confirm(gm, 'Clear');
+		await expect(gm.getByText('Nothing is waiting.')).toBeVisible();
+	});
 	await test.step('the GM gives karma and nuyen after a run, and the player sees it at once', async () => {
 		const owed = Number(await page.getByTestId('karma').textContent());
 		const nuyen = await amount(page);
