@@ -48,3 +48,22 @@ test('import several characters, find them, and read the import report', async (
 	const totals = page.getByTestId('totals-check');
 	await expect(totals).toContainText(/\d+ of \d+ totals match\s+what\s+Chummer\s+saved/);
 });
+
+test('a result opened right after typing a search stays open', async ({ page }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	await page.goto('/characters');
+	await importFiles(page, join(CHARACTERS_DIR, 'Barrett.chum5'));
+	await expect(page.getByTestId('import-results')).toContainText('Imported Barrett', {
+		timeout: 60_000
+	});
+
+	// The sheet takes longer to load than the pause before a typed search starts.
+	await page.route(/\/characters\/[^/?]+\/__data\.json/, async (route) => {
+		await new Promise((r) => setTimeout(r, 800));
+		await route.continue();
+	});
+	const link = page.getByTestId('character-list').getByRole('link', { name: /Barrett/ });
+	await page.getByLabel('Search characters').fill('barrett');
+	await link.first().click();
+	await expect(page.getByRole('heading', { name: 'Barrett', level: 1 })).toBeVisible();
+});
