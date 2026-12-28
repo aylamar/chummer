@@ -198,6 +198,29 @@ test('a month passes, and the player confirms pay and rent', async ({ browser },
 		await expect(page.getByText('Nothing in training.')).toBeVisible();
 		await expect(page.getByTestId('karma')).toHaveText(/^-\d+$/);
 	});
+	await test.step('the GM gives karma and nuyen after a run, and the player sees it at once', async () => {
+		const owed = Number(await page.getByTestId('karma').textContent());
+		const nuyen = await amount(page);
+		await gm.goto(`${home}/gm`);
+		await gm.getByRole('button', { name: 'Give karma and nuyen' }).click();
+		const dialog = gm.getByRole('dialog');
+		await dialog.getByLabel('What for').fill('Extraction at the docks');
+		await dialog.getByLabel('Karma', { exact: true }).fill('5');
+		await dialog.getByLabel('Nuyen', { exact: true }).fill('8000');
+		const karma = dialog.getByLabel(/^Karma for/);
+		await expect(karma).toHaveValue('5');
+		await expect(dialog.getByLabel(/^Nuyen for/)).toHaveValue('8000');
+		await karma.fill('60');
+		// What was set for one character stays when the amount for everyone changes.
+		await dialog.getByLabel('Karma', { exact: true }).fill('6');
+		await expect(karma).toHaveValue('60');
+		await accessible(gm);
+		await dialog.getByRole('button', { name: 'Give', exact: true }).click();
+		await expect(dialog).toHaveCount(0);
+		await expect(gm.getByText('Given to 1 character.')).toBeVisible();
+		await expect(page.getByTestId('karma')).toHaveText(String(owed + 60), { timeout: 15_000 });
+		expect(await amount(page)).toBe(nuyen + 8000);
+	});
 	gm.once('dialog', (d) => void d.accept());
 	await gm.goto(home);
 	await gm.getByRole('button', { name: 'Settings' }).click();

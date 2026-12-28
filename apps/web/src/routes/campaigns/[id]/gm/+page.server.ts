@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { error, fail } from '@sveltejs/kit';
 import { STORAGE_QUOTA_MB } from '$app/env/private';
+import { giveAwards } from '#lib/server/campaign-awards.ts';
 import { campaignOf } from '#lib/server/campaign-access.ts';
-import { text } from '#lib/server/campaign-form.ts';
+import { refused, text } from '#lib/server/campaign-form.ts';
 import { db } from '#lib/server/db/index.ts';
 import { gmScreen, gmStamp } from '#lib/server/gm-screen.ts';
 import { requireUser } from '#lib/server/guards.ts';
@@ -30,5 +31,32 @@ export const actions: Actions = {
 			return fail(404, { message: 'That character is no longer in the campaign.' });
 		if (!saved) return fail(400, { message: 'Unknown monitor.' });
 		return { ok: true };
+	},
+	/** The fields are `give` with each character's id, and `karma:<id>` and `nuyen:<id>`. */
+	award: async ({ locals, params, request }) => {
+		const me = requireUser(locals.user);
+		const form = await request.formData();
+		const awards = form
+			.getAll('give')
+			.filter((id) => typeof id === 'string')
+			.map((id) => ({
+				characterId: id,
+				karma: text(form, `karma:${id}`),
+				nuyen: text(form, `nuyen:${id}`)
+			}));
+		const quota = STORAGE_QUOTA_MB * 1024 * 1024;
+		try {
+			const n = await giveAwards(
+				db,
+				packStorage,
+				me,
+				params.id,
+				{ reason: text(form, 'reason'), awards },
+				quota
+			);
+			return { done: `Given to ${n === 1 ? '1 character' : `${n} characters`}.` };
+		} catch (e) {
+			return refused(e);
+		}
 	}
 };

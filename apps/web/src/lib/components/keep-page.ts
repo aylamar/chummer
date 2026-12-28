@@ -11,6 +11,8 @@ export const saving = { count: 0 };
 export function keepPage(options: {
 	/** Before it is sent, with the form's data. */
 	start?: (data: FormData) => void;
+	/** It was saved, and the page has been loaded again. */
+	done?: () => void;
 	/** The answer has been handled, whatever it was. */
 	end?: () => void;
 	/** Nothing was saved: the server failed or could not be reached. */
@@ -30,6 +32,7 @@ export function keepPage(options: {
 					options.failed(String(result.data?.message ?? NOT_SAVED));
 				// Without `navigate: false` an answer moves to the action's address, which has no `?tab=`.
 				else await update({ reset: options.reset ?? true, navigate: false });
+				if (result.type === 'success') options.done?.();
 			} finally {
 				saving.count--;
 				options.end?.();

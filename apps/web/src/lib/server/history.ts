@@ -22,6 +22,8 @@ export type VersionKind =
 	| 'ruleset'
 	/** Pay and lifestyle costs of a campaign. */
 	| 'time'
+	/** Karma and nuyen given to several characters at once. */
+	| 'award'
 	/** A save that nothing recorded, such as every one from before there was a history. */
 	| 'unrecorded';
 
