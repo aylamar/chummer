@@ -4,6 +4,7 @@
 export * from './improvement-types.ts';
 export * from './improvement.ts';
 export * from './character.ts';
+export * from './items.ts';
 export * from './bonus.ts';
 import './handlers/index.ts';
 export * from './compare.ts';

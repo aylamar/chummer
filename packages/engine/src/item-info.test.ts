@@ -118,6 +118,7 @@ describe.skipIf(!haveCharacters)('Chummer data', () => {
 			],
 			tradition: { name: 'Hermetic' }
 		});
+		doc.vehicles[0]!.weaponMounts[0]!.weapons = [{ ...doc.weapons[0]!, id: 'vg', accessories: [] }];
 		const info = characterItemInfo(doc, rules, {
 			critterPowers: [
 				{ id: 'cp', name: 'Fear', rating: 0 },
@@ -127,7 +128,7 @@ describe.skipIf(!haveCharacters)('Chummer data', () => {
 		expect(Object.keys(info).sort()).toEqual(
 			[
 				...['q', 's', 'p', 'cf', 'cp', 'mm', 'a', 'am', 'ag', 'w', 'wa', 'b', 'c', 'cc', 'g', 'gd'],
-				...['v', 'vm', 'vw', 'mentor', 'tradition', 'granted-0-Infection']
+				...['v', 'vm', 'vw', 'vg', 'mentor', 'tradition', 'granted-0-Infection']
 			].sort()
 		);
 		expect(info.b).toMatchObject({
