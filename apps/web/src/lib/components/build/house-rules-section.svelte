@@ -17,7 +17,7 @@
 	);
 	const rules = $derived([
 		...HOUSE_RULES,
-		...Object.keys(editor.settings?.karma.foci ?? {}).map((name): HouseRule => ({
+		...Object.keys(editor.settings.karma.foci).map((name): HouseRule => ({
 			key: `karma.foci.${name}`,
 			label: name,
 			group: 'Focus bonding',
@@ -25,8 +25,7 @@
 		}))
 	]);
 	const groups = $derived([...new Set(rules.map((r) => r.group))]);
-	const value = (key: string) =>
-		editor.settings ? houseRuleValue(editor.settings, key) : undefined;
+	const value = (key: string) => houseRuleValue(editor.settings, key);
 	const id = (key: string) => `rule-${key.replace(/[^a-z0-9]/gi, '-')}`;
 
 	function setNumber(rule: HouseRule, raw: string) {
@@ -44,14 +43,14 @@
 			<select
 				id="gameplay-option"
 				class="h-10 max-w-56 rounded-md border bg-background px-2 text-sm"
-				value={options.find((o) => o.id === editor.doc.settings || o.name === editor.settings?.name)
+				value={options.find((o) => o.id === editor.doc.settings || o.name === editor.settings.name)
 					?.id ?? ''}
 				onchange={(e) => save({ type: 'setGameplayOption', settings: e.currentTarget.value })}
 			>
 				{#each options as o (o.id)}<option value={o.id}>{o.name}</option>{/each}
 			</select>
 		</div>
-	{:else if editor.settings}
+	{:else}
 		<p class="text-sm text-muted-foreground">Gameplay option: {editor.settings.name}</p>
 	{/if}
 	<details class="rounded-lg border">

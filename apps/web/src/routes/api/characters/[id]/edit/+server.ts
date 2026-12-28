@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Save edit commands. Body: { version, commands, finish?, undo? }, where finish is
-// { roll, lifestyleId?, ignoreProblems? } and undo takes back the latest edit. Answers with the new version, the
-// sheet and the build check, or { message, problems } with 400, 404, 409 or 422.
+// { roll, lifestyleId?, ignoreProblems? } and undo takes back the latest edit. Answers with everything
+// the editor shows (EditResult), or { message, problems } with 400, 404, 409 or 422.
 import { error, json } from '@sveltejs/kit';
 import { STORAGE_QUOTA_MB } from '$app/env/private';
 import { db } from '#lib/server/db/index.ts';
@@ -18,24 +18,14 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 		return json({ message: 'Send JSON.' }, { status: 400 });
 	}
 	try {
-		const r = await editCharacter(db, packStorage, locals.user, params.id, {
+		const state = await editCharacter(db, packStorage, locals.user, params.id, {
 			version: Number(body.version),
 			quota: STORAGE_QUOTA_MB * 1024 * 1024,
 			commands: (body.commands ?? []) as never,
 			finish: finishOptions(body.finish),
 			undo: body.undo === true
 		});
-		return json({
-			version: r.version,
-			doc: r.doc,
-			sheet: r.sheet,
-			build: r.build,
-			career: r.career,
-			startingNuyen: r.startingNuyen,
-			spiritOptions: r.spiritOptions,
-			wareGrades: r.wareGrades,
-			priorityOptions: r.priorityOptions
-		});
+		return json(state);
 	} catch (e) {
 		if (e instanceof EditError)
 			return json({ message: e.message, problems: e.problems }, { status: e.status });

@@ -1,19 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Client state of the character builder: sends edit commands to the server, which applies and
 // checks them, and keeps the returned document, sheet and build check.
-import type {
-	AnyCommand,
-	BuildCheck,
-	Character,
-	ItemPrompt,
-	Sheet,
-	UpgradeCosts,
-	DrugOptions,
-	BuildSettings,
-	PriorityOptions
-} from '@chummer/engine';
+import type { AnyCommand, ItemPrompt } from '@chummer/engine';
 import { describeChange } from '#lib/rules/describe-change.ts';
 import { isTrainable, type TrainingCommand } from '#lib/rules/training.ts';
+import type { EditResult } from '#lib/server/edit.ts';
 
 /** A record from the picker API. */
 export interface PickedRecord {
@@ -40,42 +31,8 @@ export interface PickedRecord {
 	unmet?: string[];
 }
 
-export interface EditorState {
-	id: string;
-	version: number;
-	doc: Character;
-	sheet: Sheet;
-	build: BuildCheck | null;
-	career: {
-		balances: { karma: number; nuyen: number; karmaEarned: number };
-		costs: UpgradeCosts;
-	} | null;
-	startingNuyen: StartingNuyenOption[] | null;
-	/** Spirit or sprite types the character can bind or register. */
-	spiritOptions: { kind: 'Spirit' | 'Sprite'; names: string[] } | null;
-	/** Grades the character may pick for new cyberware and bioware. */
-	wareGrades?: { cyberware: string[]; bioware: string[] };
-	/** Every skill group in the rules, with its member skills. */
-	skillGroupOptions?: { name: string; skills: string[] }[];
-	/** Grades and components for the custom drug builder. */
-	drugOptions?: DrugOptions;
-	/** The gameplay settings in force, house rules included. */
-	settings?: BuildSettings;
-	/** Gameplay options the character could be built with. */
-	gameplayOptions?: { id: string; name: string; buildMethod: string }[];
-	/** What each priority letter gives, while building with priorities. */
-	priorityOptions?: PriorityOptions | null;
-	/** The user's other characters, which contacts and spirits can link to. */
-	linkableCharacters?: { id: string; name: string }[];
-}
-
-/** A lifestyle the starting nuyen roll can use: roll `dice`D6, times `multiplier` nuyen. */
-export interface StartingNuyenOption {
-	lifestyleId: string;
-	name: string;
-	dice: number;
-	multiplier: number;
-}
+/** What the server answers when the editor opens and after every change. */
+export type EditorState = EditResult;
 
 /** Ends creation with the starting nuyen dice result. */
 export interface FinishOptions {
@@ -87,20 +44,20 @@ export interface FinishOptions {
 
 export class Editor {
 	id: string;
-	version = $state(0);
-	doc = $state() as Character;
-	sheet = $state() as Sheet;
-	build = $state<BuildCheck | null>(null);
-	career = $state<EditorState['career']>(null);
-	startingNuyen = $state<StartingNuyenOption[] | null>(null);
-	spiritOptions = $state<EditorState['spiritOptions']>(null);
-	wareGrades = $state<NonNullable<EditorState['wareGrades']>>({ cyberware: [], bioware: [] });
-	skillGroupOptions = $state<NonNullable<EditorState['skillGroupOptions']>>([]);
-	drugOptions = $state<DrugOptions>({ grades: ['Standard'], components: [] });
-	settings = $state<BuildSettings | null>(null);
-	gameplayOptions = $state<NonNullable<EditorState['gameplayOptions']>>([]);
-	priorityOptions = $state<PriorityOptions | null>(null);
-	linkableCharacters = $state<NonNullable<EditorState['linkableCharacters']>>([]);
+	version = $state() as EditorState['version'];
+	doc = $state() as EditorState['doc'];
+	sheet = $state() as EditorState['sheet'];
+	build = $state() as EditorState['build'];
+	career = $state() as EditorState['career'];
+	startingNuyen = $state() as EditorState['startingNuyen'];
+	spiritOptions = $state() as EditorState['spiritOptions'];
+	wareGrades = $state() as EditorState['wareGrades'];
+	skillGroupOptions = $state() as EditorState['skillGroupOptions'];
+	drugOptions = $state() as EditorState['drugOptions'];
+	settings = $state() as EditorState['settings'];
+	gameplayOptions = $state() as EditorState['gameplayOptions'];
+	priorityOptions = $state() as EditorState['priorityOptions'];
+	linkableCharacters = $state() as EditorState['linkableCharacters'];
 	busy = $state(false);
 	/** Purchase options for the next item bought in the builder (black market, stolen). */
 	purchase = $state({ discounted: false, stolen: false });
@@ -129,13 +86,13 @@ export class Editor {
 		this.career = state.career;
 		this.startingNuyen = state.startingNuyen;
 		this.spiritOptions = state.spiritOptions;
-		this.wareGrades = state.wareGrades ?? { cyberware: [], bioware: [] };
-		this.skillGroupOptions = state.skillGroupOptions ?? [];
-		if (state.drugOptions) this.drugOptions = state.drugOptions;
-		this.settings = state.settings ?? null;
-		this.gameplayOptions = state.gameplayOptions ?? [];
-		this.priorityOptions = state.priorityOptions ?? null;
-		this.linkableCharacters = state.linkableCharacters ?? [];
+		this.wareGrades = state.wareGrades;
+		this.skillGroupOptions = state.skillGroupOptions;
+		this.drugOptions = state.drugOptions;
+		this.settings = state.settings;
+		this.gameplayOptions = state.gameplayOptions;
+		this.priorityOptions = state.priorityOptions;
+		this.linkableCharacters = state.linkableCharacters;
 	}
 
 	/** Take over what was saved elsewhere, such as by the GM, once the edits under way are done. */
@@ -194,37 +151,22 @@ export class Editor {
 					headers: { 'content-type': 'application/json' },
 					body: JSON.stringify({ version: this.version, commands, ...opts })
 				});
-				const body = (await res.json()) as {
-					message?: string;
-					problems?: string[];
-				} & Partial<EditorState>;
 				if (!res.ok) {
-					this.error = body.message ?? 'The change could not be saved.';
-					this.problems = body.problems ?? [];
+					const refusal = (await res.json()) as { message?: string; problems?: string[] };
+					this.error = refusal.message ?? 'The change could not be saved.';
+					this.problems = refusal.problems ?? [];
 					this.conflict = res.status === 409;
 					return false;
 				}
-				this.version = body.version!;
-				this.doc = body.doc!;
-				this.sheet = body.sheet!;
-				this.build = body.build ?? null;
-				this.career = body.career ?? null;
-				this.startingNuyen = body.startingNuyen ?? null;
-				this.spiritOptions = body.spiritOptions ?? null;
-				this.priorityOptions = body.priorityOptions ?? null;
-				if (body.wareGrades) this.wareGrades = body.wareGrades;
-				if (body.skillGroupOptions) this.skillGroupOptions = body.skillGroupOptions;
-				if (body.drugOptions) this.drugOptions = body.drugOptions;
-				if (body.settings) this.settings = body.settings;
-				if (body.gameplayOptions) this.gameplayOptions = body.gameplayOptions;
-				if (body.linkableCharacters) this.linkableCharacters = body.linkableCharacters;
+				const state = (await res.json()) as EditorState;
+				this.take(state);
 				this.saved = true;
 				this.notice = opts.undo
 					? { text: 'Undone.', undo: false }
 					: {
 							text: describeChange(commands, before, {
-								doc: body.doc!,
-								balances: body.career?.balances
+								doc: state.doc,
+								balances: state.career?.balances
 							}),
 							undo: !opts.finish
 						};
