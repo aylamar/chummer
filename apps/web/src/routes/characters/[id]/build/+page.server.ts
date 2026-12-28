@@ -14,7 +14,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		const state = await loadForEdit(db, packStorage, me, params.id);
 		if (state.doc.created) redirect(303, `/characters/${params.id}`);
 		const row = await getCharacter(db, me, params.id);
-		const time = row ? await characterTime(db, packStorage, row) : null;
+		const time = row ? await characterTime(db, packStorage, me, row) : null;
 		return { state, timeStamp: time?.stamp ?? '' };
 	} catch (e) {
 		if (e instanceof EditError) error(e.status, e.message);

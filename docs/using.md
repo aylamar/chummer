@@ -121,12 +121,41 @@ While a character is in a campaign:
 - When a month has passed, your sheet asks you to confirm your day job's pay and what your lifestyles
   cost. **Confirm** adds both to your nuyen log. **Later** leaves it waiting, with a notice on the
   sheet. If you do not answer, your GM can do it for you.
+- Raising attributes and skills takes training, unless the GM turned that off. See [Train](#train).
 - The other players see its name, metatype and portrait, and nothing else.
 - Only you and admins can delete, duplicate, export, tag or share it.
 - If the campaign has a locked ruleset, the character cannot change to a different one.
 
 A character can be in one campaign at a time. **Leave** on the campaign's page takes it out, which ends
 the GM's access at once. A character that switched ruleset keeps the new one.
+
+### Train
+
+While training takes time in the campaign, raising an attribute, skill or skill group, or learning a
+specialization, spell, complex form, martial art, metamagic or initiation grade in the career editor
+asks what to do:
+
+- **Start training** sets the karma aside. The character changes once the training is done. You can
+  start without having all the karma yet.
+- **Buy now without training** does it at once, as outside a campaign.
+
+**Training** at the top of the **Advance** tab shows how far each one is.
+
+- Training goes on whenever the GM moves the date. By default it is one thing at a time, in the order
+  of the list. **Do first** moves one to the top. The GM can allow several at once.
+- **Pause** stops one, and **Cancel** frees its karma. Karma that is set aside cannot be spent on
+  anything else.
+- When training is done, your sheet asks you to confirm it, along with pay and lifestyles. If you are
+  short on karma, it says by how much. It waits until you have enough, unless you tick **Take it
+  anyway**. Your karma then goes below zero, and you cannot spend any until you have earned it back.
+
+| Training for    | Time                                                                   |
+| --------------- | ---------------------------------------------------------------------- |
+| Attribute       | New rating × 1 week                                                    |
+| Skill           | New rating × 1 day up to 4, × 1 week from 5 to 8, and × 2 weeks from 9 |
+| Skill group     | New rating × 2 weeks                                                   |
+| Specialization  | 30 days                                                                |
+| Everything else | Set by the GM                                                          |
 
 ### Run one
 
@@ -163,7 +192,8 @@ for a computer. On a phone the month is a list.
 
 - A campaign starts on May 1, 2077. Pick another **Start date** when you start it or in the settings.
 - **Next day**, **Next week** and **Next month** move the date on, and **Pick a date** sets it to any
-  day from the start date on. If that brings pay or lifestyle costs, you see them first.
+  day from the start date on. If that brings pay, lifestyle costs or the end of a training, you see it
+  first.
 - **Add a note** writes a note on any day, past or future. On a computer, **+** in a day does the
   same for that day. Notes without a date are listed under **About the campaign**, for example
   people, places and house rules.
@@ -182,7 +212,7 @@ When the date moves on, day jobs pay and lifestyles cost nuyen.
 3. Choose **Move to** the new date. Each player is then asked to confirm on their character's sheet.
    Nothing is booked before that.
 
-**Pay and lifestyles** on the calendar page shows what still waits. **Apply** books it for a player who
+**Downtime** on the calendar page shows what still waits. **Apply** books it for a player who
 does not answer. **Clear** drops it without paying or charging anything.
 
 - Pay comes first, so it can help cover the lifestyles.
@@ -198,6 +228,20 @@ does not answer. **Clear** drops it without paying or charging anything.
 A day job pays at the end of each month: 1,000¥ for 10 hours a week, 2,500¥ for 20 and 5,000¥ for 40.
 Fame multiplies it: local by 2, national by 4, megacorporate by 6 and global by 10. You can change all
 of these under **Day job pay** on the same page.
+
+#### Training
+
+**Training** in the campaign settings says whether training takes time, for one thing at a time or for
+several at once. The **Downtime** page shows what each character trains.
+
+- **Set days** changes how long a training takes. Spells, martial arts, initiation and so on have no
+  usual time, so they do not start until you set one.
+- **Days without training** stops everyone or one character on certain days, for example while they are
+  on a job.
+- You can also pause, reorder and cancel training. To start one for a player, open the character's
+  career editor.
+- When a character is short on karma at the end, you can take it anyway when you choose **Apply**. To
+  clear the debt, log karma on the character.
 
 ## Look up rules and write descriptions
 

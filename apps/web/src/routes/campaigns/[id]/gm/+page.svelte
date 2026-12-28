@@ -49,7 +49,7 @@
 	{#if s.dues}
 		<p class="text-sm">
 			<a class="underline underline-offset-2" href="/campaigns/{s.id}/time">
-				{s.dues === 1 ? '1 character has' : `${s.dues} characters have`} pay or lifestyle costs to confirm
+				{s.dues === 1 ? '1 character needs' : `${s.dues} characters need`} pay, costs or training settled
 			</a>
 		</p>
 	{/if}

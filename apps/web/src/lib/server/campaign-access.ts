@@ -2,6 +2,7 @@
 // What being in a campaign means for a character: who else may open it, and which ruleset it has to
 // use. Kept apart from campaigns.ts, which builds on the character functions that need these.
 import { and, eq, exists } from 'drizzle-orm';
+import { karmaSetAside } from '#lib/rules/training.ts';
 import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import type { AppDb } from './users.ts';
@@ -33,7 +34,8 @@ export async function campaignFor(db: AppDb, viewer: Viewer, id: string) {
 			gmId: campaigns.gmId,
 			startDate: campaigns.startDate,
 			today: campaigns.today,
-			pay: campaigns.pay
+			pay: campaigns.pay,
+			training: campaigns.training
 		})
 		.from(campaigns)
 		.where(eq(campaigns.id, id));
@@ -74,6 +76,15 @@ export async function campaignOf(db: AppDb, characterId: string) {
 		.leftJoin(schema.rulesets, eq(schema.rulesets.id, campaigns.rulesetId))
 		.where(and(eq(members.characterId, characterId), eq(members.status, 'member')));
 	return row;
+}
+
+/** Karma that a character's training in its campaign has set aside. */
+export async function karmaForTraining(db: AppDb, characterId: string): Promise<number> {
+	const [row] = await db
+		.select({ training: members.training })
+		.from(members)
+		.where(and(eq(members.characterId, characterId), eq(members.status, 'member')));
+	return karmaSetAside(row?.training ?? []);
 }
 
 /** The ruleset that a character's campaign is locked to, if any. */

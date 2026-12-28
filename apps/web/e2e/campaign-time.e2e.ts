@@ -38,6 +38,7 @@ test('a month passes, and the player confirms pay and rent', async ({ browser },
 	const home = gm.url();
 
 	const page = await (await context()).newPage();
+	for (const p of [gm, page]) p.setDefaultTimeout(20_000);
 	await login(page, player, password);
 	await page.goto('/characters');
 	await importFiles(page, join(CHARACTERS_DIR, 'Munin_Career.chum5'));
@@ -62,6 +63,8 @@ test('a month passes, and the player confirms pay and rent', async ({ browser },
 		}
 	});
 	expect([edited.status(), edited.ok() ? '' : await edited.text()]).toEqual([200, '']);
+	const { doc } = (await edited.json()) as { doc: { expenses: { amount: number }[] } };
+	const earned = doc.expenses.findLastIndex((e) => e.amount === 100);
 	await page.goto(`${sheet}/career`);
 	await expect(page.getByTestId('save-state')).toBeVisible();
 	const before = await amount(page);
@@ -79,13 +82,13 @@ test('a month passes, and the player confirms pay and rent', async ({ browser },
 		await include.check();
 		await accessible(gm);
 		await gm.getByRole('button', { name: /^Move to/ }).click();
-		await expect(gm.getByRole('heading', { name: 'Pay and lifestyles' })).toBeVisible();
+		await expect(gm.getByRole('heading', { name: 'Downtime' })).toBeVisible();
 		await expect(gm.getByRole('button', { name: /^Apply for/ })).toBeVisible();
 		await accessible(gm);
 	});
 
 	await test.step('the open editor asks the player, who puts it off and then confirms', async () => {
-		const prompt = page.getByRole('dialog', { name: 'Pay and lifestyles' });
+		const prompt = page.getByRole('dialog', { name: 'Time has passed' });
 		await expect(prompt).toContainText('+2,500¥', { timeout: 15_000 });
 		await accessible(page);
 		await prompt.getByRole('button', { name: 'Later' }).click();
@@ -121,13 +124,79 @@ test('a month passes, and the player confirms pay and rent', async ({ browser },
 	await test.step('the sheet asks too, and the GM applies it instead', async () => {
 		await gm.getByRole('button', { name: /^Move to/ }).click();
 		await page.goto(sheet);
-		const prompt = page.getByRole('dialog', { name: 'Pay and lifestyles' });
+		const prompt = page.getByRole('dialog', { name: 'Time has passed' });
 		await expect(prompt).toContainText('+3,000¥');
 		await gm.getByRole('button', { name: /^Apply for/ }).click();
 		await expect(gm.getByText('Booked on the character.')).toBeVisible();
 		await expect(prompt).toHaveCount(0, { timeout: 15_000 });
 		await page.getByRole('tab', { name: 'History' }).click();
 		await expect(page.getByTestId('history')).toContainText('3,000¥ of pay');
+	});
+	await test.step('training starts in the career editor, with karma set aside', async () => {
+		await page.goto(`${sheet}/career`);
+		await page.getByRole('button', { name: /^Raise BOD:/ }).click();
+		const offer = page.getByRole('dialog');
+		await expect(offer.getByRole('heading', { name: /^Train for Body/ })).toBeVisible();
+		await accessible(page);
+		await offer.getByRole('button', { name: 'Start training' }).click();
+		await expect(offer).toHaveCount(0);
+		const training = page.getByTestId('training');
+		await expect(training).toContainText(/Body \d/);
+		await expect(training).toContainText(/0 of \d+ days/);
+		await expect(page.getByTestId('balances')).toContainText('set aside');
+		await page.getByRole('button', { name: /^Pause: Body/ }).click();
+		await expect(training).toContainText('paused');
+		await page.getByRole('button', { name: /^Resume: Body/ }).click();
+		await expect(training).not.toContainText('paused');
+		await accessible(page);
+		// Buying at once still works.
+		const karma = page.getByTestId('karma');
+		const before = Number(await karma.textContent());
+		await page.getByRole('button', { name: /^Raise STR:/ }).click();
+		await offer.getByRole('button', { name: 'Buy now without training' }).click();
+		await expect(offer).toHaveCount(0);
+		await expect.poll(async () => Number(await karma.textContent())).toBeLessThan(before);
+	});
+
+	await test.step('the GM sets the time and a busy day, and the training ends short of karma', async () => {
+		await gm.goto(`${home}/time`);
+		await gm.getByRole('spinbutton', { name: /^Days to train Body/ }).fill('3');
+		await gm.getByRole('button', { name: /^Set days: Body/ }).click();
+		await expect(gm.getByTestId('training')).toContainText('0 of 3 days');
+		await gm.getByText('Days without training').click();
+		await gm.getByRole('button', { name: 'No training then' }).click();
+		await expect(gm.getByText('No training on July 2, 2077.')).toBeVisible();
+		await accessible(gm);
+		// Someone corrects the karma log, so there is too little left for it.
+		const now = await page.request.get(`/api/characters/${id}/version`);
+		const { stamp } = (await now.json()) as { stamp: string };
+		const spent = await page.request.post(`/api/characters/${id}/edit`, {
+			headers: { origin },
+			data: {
+				version: Number(stamp.split(' ')[0]),
+				commands: [{ type: 'editExpense', index: earned, amount: 1 }]
+			}
+		});
+		expect(spent.status()).toBe(200);
+		await gm.goto(`${home}/time?to=2077-07-05`);
+		await expect(gm.getByTestId('finished')).toContainText('Not enough karma');
+		await accessible(gm);
+		await gm.getByRole('button', { name: /^Move to/ }).click();
+	});
+
+	await test.step('the player is warned, puts it off, and then goes into debt', async () => {
+		await page.goto(`${sheet}/career`);
+		const prompt = page.getByRole('dialog', { name: 'Time has passed' });
+		await expect(prompt).toContainText('Not enough karma');
+		await accessible(page);
+		await prompt.getByRole('button', { name: 'Confirm' }).click();
+		await expect(prompt).toHaveCount(0);
+		await expect(page.getByTestId('training')).toContainText('karma short');
+		await page.getByTestId('dues-notice').getByRole('button', { name: 'Review' }).click();
+		await prompt.getByRole('checkbox', { name: /^Take it anyway/ }).check();
+		await prompt.getByRole('button', { name: 'Confirm' }).click();
+		await expect(page.getByText('Nothing in training.')).toBeVisible();
+		await expect(page.getByTestId('karma')).toHaveText(/^-\d+$/);
 	});
 	gm.once('dialog', (d) => void d.accept());
 	await gm.goto(home);

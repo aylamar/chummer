@@ -3,10 +3,11 @@
 // the user who started it. Players are the owners of the characters in it. Admins may do what the
 // GM may.
 import { randomBytes, randomUUID } from 'node:crypto';
-import { and, asc, count, eq } from 'drizzle-orm';
+import { and, asc, count, eq, sql } from 'drizzle-orm';
 import { changeRuleset } from './change-ruleset.ts';
 import type { Viewer } from './characters.ts';
 import { DEFAULT_START, isDate, mediumDate } from '#lib/campaign-dates.ts';
+import { TRAINING_MODES, type TrainingMode } from '#lib/rules/training.ts';
 import * as schema from './db/schema.ts';
 import { getRuleset } from './rules/rulesets.ts';
 import type { PackStorage } from './rules/storage.ts';
@@ -38,6 +39,8 @@ export interface CampaignInput {
 	rulesetId: string;
 	/** The in-game day it starts, as YYYY-MM-DD; empty for the default, or to leave it as it is. */
 	startDate?: string;
+	/** Whether training takes time (TrainingMode); empty for the default, or to leave it as it is. */
+	training?: string;
 }
 
 const newToken = () => randomBytes(16).toString('base64url');
@@ -61,7 +64,15 @@ async function clean(db: AppDb, input: CampaignInput) {
 		throw new CampaignError('That ruleset no longer exists.');
 	if (input.startDate && !isDate(input.startDate))
 		throw new CampaignError('Pick the day the campaign starts.');
-	return { name, description, visibility: input.visibility, rulesetId: input.rulesetId || null };
+	if (input.training && !TRAINING_MODES.includes(input.training as TrainingMode))
+		throw new CampaignError('Pick how training works.');
+	return {
+		name,
+		description,
+		visibility: input.visibility,
+		rulesetId: input.rulesetId || null,
+		...(input.training ? { training: input.training } : {})
+	};
 }
 
 const log = (db: AppDb, actor: Viewer, action: string, campaignId: string, details = {}) =>
@@ -113,6 +124,12 @@ export async function updateCampaign(db: AppDb, viewer: Viewer, id: string, inpu
 	const before = await managed(db, viewer, id);
 	const values = { ...(await clean(db, input)), ...movedStart(before, input.startDate) };
 	await db.update(campaigns).set(values).where(eq(campaigns.id, id));
+	// Open career editors offer training or not, so they have to notice.
+	if (values.training && values.training !== before.training)
+		await db
+			.update(members)
+			.set({ revision: sql`${members.revision} + 1` })
+			.where(eq(members.campaignId, id));
 	await log(db, viewer, 'update', id, values);
 }
 
@@ -225,6 +242,7 @@ export interface CampaignView {
 	today: string | null;
 	/** For the GM only. */
 	startDate: string | null;
+	training: string | null;
 	inviteToken: string | null;
 }
 
@@ -301,6 +319,7 @@ export async function viewCampaign(
 			}),
 		today: manager || plays ? row.today : null,
 		startDate: manager ? row.startDate : null,
+		training: manager ? row.training : null,
 		inviteToken: manager ? row.inviteToken : null
 	};
 }

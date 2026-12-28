@@ -14,6 +14,7 @@ import {
 	timestamp,
 	uniqueIndex
 } from 'drizzle-orm/pg-core';
+import type { TrainingItem } from '../../rules/training.ts';
 import { user } from './auth.schema';
 
 /** Small key/value store for instance-wide settings, such as first-run state. */
@@ -258,6 +259,8 @@ export const campaigns = pgTable(
 		today: date('today', { mode: 'string' }).notNull().default('2077-05-01'),
 		/** What day jobs pay and fame multiplies it by (PayRates); null for the usual rates. */
 		pay: jsonb('pay'),
+		/** Whether advancement takes time (TrainingMode): 'one' thing at once, 'several', or 'off'. */
+		training: text('training').notNull().default('one'),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => [index('campaigns_gm_idx').on(t.gmId)]
@@ -286,11 +289,42 @@ export const campaignCharacters = pgTable(
 			.$type<Record<string, { until: string; months: number }>>()
 			.notNull()
 			.default({}),
+		/** What the character is training, in the order it is worked on. */
+		training: jsonb('training').$type<TrainingItem[]>().notNull().default([]),
+		/** Days to come, as YYYY-MM-DD, on which the character does not train. */
+		busy: jsonb('busy').$type<string[]>().notNull().default([]),
 		/** Counts changes to the columns above, for pages that watch for changes. */
 		revision: integer('revision').notNull().default(0),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => [index('campaign_characters_campaign_idx').on(t.campaignId)]
+);
+
+/**
+ * Every time the GM moved the date on, for each character it did something for. Nothing reads it yet:
+ * it is what a character restored to an earlier version would need to catch up.
+ */
+export const campaignTimeSteps = pgTable(
+	'campaign_time_steps',
+	{
+		id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+		campaignId: text('campaign_id')
+			.notNull()
+			.references(() => campaigns.id, { onDelete: 'cascade' }),
+		characterId: text('character_id')
+			.notNull()
+			.references(() => characters.id, { onDelete: 'cascade' }),
+		/** The character's version at the time. */
+		characterVersion: integer('character_version').notNull(),
+		from: date('from_day', { mode: 'string' }).notNull(),
+		to: date('to_day', { mode: 'string' }).notNull(),
+		/** The GM left the character out: no pay, no costs and no training. */
+		leftOut: boolean('left_out').notNull(),
+		/** What it trained when the time had passed. */
+		training: jsonb('training').$type<TrainingItem[]>().notNull(),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [index('campaign_time_steps_character_idx').on(t.characterId, t.id)]
 );
 
 /** The GM's notes, on an in-game day or about the campaign in general. */

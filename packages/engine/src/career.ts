@@ -168,6 +168,8 @@ export type AnyCommand = Command | CareerCommand;
 export interface CareerContext extends CommandContext {
 	/** Today's date for expense entries, ISO 8601. */
 	now?: () => string;
+	/** Karma may go below zero, for example for training that ends before the karma is earned. */
+	debt?: boolean;
 }
 
 /** Karma and nuyen left, and karma earned (gains that are not refunds). */
@@ -314,7 +316,9 @@ function spend(
 	}
 ) {
 	const left = balances(doc)[entry.type === 'Karma' ? 'karma' : 'nuyen'];
-	if (entry.cost > left)
+	// What is free can be had in debt too.
+	const owes = !!ctx.debt && entry.type === 'Karma';
+	if (entry.cost > 0 && entry.cost > left && !owes)
 		throw new CommandError(
 			`Not enough ${entry.type.toLowerCase()}: ${entry.cost} needed, ${left} left.`
 		);

@@ -1,11 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Passing time in a campaign: day-job pay and lifestyle costs. When the GM moves the date on, what
-// falls due waits on each character until its player confirms it or the GM books it for them. The
-// sums are in rules/dues.ts; nothing of them is stored on the character until they are booked.
+// Passing time in a campaign: day-job pay, lifestyle costs and training. When the GM moves the date
+// on, what falls due or is done waits on each character until its player confirms it or the GM books
+// it for them. The sums are in rules/dues.ts and rules/training.ts; nothing of them is stored on the
+// character until then.
 import { and, asc, eq, sql } from 'drizzle-orm';
-import { expenseDate, parseCharacter, type AnyCommand, type Character } from '@chummer/engine';
+import { randomUUID } from 'node:crypto';
+import {
+	balances,
+	CommandError,
+	expenseDate,
+	parseCharacter,
+	type AnyCommand,
+	type Character
+} from '@chummer/engine';
 import type { RulesIndex } from '@chummer/data';
 import {
+	addDays,
+	daysBetween,
 	isDate,
 	later,
 	mediumDate,
@@ -29,6 +40,19 @@ import {
 	type PayRates,
 	type TimeState
 } from '#lib/rules/dues.ts';
+import {
+	asksFor,
+	finishTraining,
+	isFinished,
+	karmaSetAside,
+	planTraining,
+	train,
+	trainingCommand,
+	type Finished,
+	type TrainingItem,
+	type TrainingMode,
+	type TrainingPlan
+} from '#lib/rules/training.ts';
 import { campaignFor } from './campaign-access.ts';
 import { CampaignError } from './campaigns.ts';
 import { getCharacter, type CharacterRow, type Viewer } from './characters.ts';
@@ -47,7 +71,7 @@ export const ratesOf = (pay: unknown): PayRates => (pay as PayRates | null) ?? D
 async function managed(db: AppDb, viewer: Viewer, id: string) {
 	const c = await campaignFor(db, viewer, id);
 	if (!c?.manages) throw new CampaignError('Campaign not found.', 404);
-	return { ...c, rates: ratesOf(c.pay) };
+	return { ...c, rates: ratesOf(c.pay), mode: c.training as TrainingMode };
 }
 
 /** Why time does nothing for a character, if so. */
@@ -81,6 +105,67 @@ async function membersOf(db: AppDb, storage: PackStorage, campaignId: string) {
 	return list;
 }
 
+/** What the campaign keeps about a character: the money side, and its training. */
+type State = TimeState & Pick<Member, 'training' | 'busy'>;
+
+interface Waiting {
+	dues: Dues;
+	/** Trainings that have ended. */
+	finished: Finished[];
+	/** Whether there is anything to ask the player. */
+	asks: boolean;
+	/** Different when something else would be booked than what was shown. */
+	stamp: string;
+}
+
+function waitingOn(
+	doc: Character,
+	rules: RulesIndex,
+	state: State,
+	today: string,
+	rates: PayRates
+): Waiting {
+	const dues = duesOf(doc, rules, state, today, rates);
+	const { finished } = finishTraining(doc, rules, state.training);
+	return {
+		dues,
+		finished,
+		asks: anyDue(dues) || finished.some(asksFor),
+		stamp: [
+			duesStamp(dues),
+			...finished.map((f) => `${f.id}:${f.karma}:${f.short}:${f.problem}`)
+		].join('|')
+	};
+}
+
+/** Whether something waits on a character: to be confirmed, or for the GM to say how long it takes. */
+export const needsGm = (
+	doc: Character,
+	rules: RulesIndex,
+	state: State,
+	c: { today: string; pay: unknown }
+) =>
+	state.training.some((t) => t.days === null) ||
+	waitingOn(doc, rules, state, c.today, ratesOf(c.pay)).asks;
+
+/** The state after time has passed, from the day it is in the campaign to a later one. */
+function pass(
+	doc: Character,
+	rules: RulesIndex,
+	state: State,
+	from: string,
+	to: string,
+	c: { rates: PayRates; mode: TrainingMode },
+	leftOut = false
+): State {
+	// After the date was set back, the days that were counted before do not count again.
+	const start = state.settled && state.settled > from ? state.settled : from;
+	return {
+		...countTime(doc, rules, state, from, to, c.rates, leftOut),
+		...train(state, start, to, c.mode, leftOut)
+	};
+}
+
 export interface TimeRow {
 	id: string;
 	name: string;
@@ -88,8 +173,11 @@ export interface TimeRow {
 	/** Time does nothing for a character in creation, or one whose ruleset was deleted. */
 	skipped: 'creation' | 'ruleset' | null;
 	/** Null when skipped. */
-	dues: Dues | null;
-	stamp: string;
+	waiting: Waiting | null;
+	karma: number;
+	training: TrainingItem[];
+	/** Days without training still to come. */
+	busy: string[];
 }
 
 export interface CampaignTime {
@@ -97,6 +185,7 @@ export interface CampaignTime {
 	name: string;
 	today: string;
 	rates: PayRates;
+	mode: TrainingMode;
 	/** The day looked at: a later one shows what moving there would do. */
 	to: string;
 	characters: TimeRow[];
@@ -118,29 +207,33 @@ export async function campaignTime(
 		name: c.name,
 		today: c.today,
 		rates: c.rates,
+		mode: c.mode,
 		to: day,
 		characters: list.map(({ member, row, player, skipped, doc, rules }) => {
-			const state = day === c.today ? member : countTime(doc, rules, member, c.today, day, c.rates);
-			const dues = skipped ? null : duesOf(doc, rules, state, day, c.rates);
+			const state = day === c.today ? member : pass(doc, rules, member, c.today, day, c);
 			return {
 				id: row.id,
 				name: row.name,
 				player,
 				skipped,
-				dues,
-				stamp: dues ? duesStamp(dues) : ''
+				waiting: skipped ? null : waitingOn(doc, rules, state, day, c.rates),
+				karma: balances(doc).karma,
+				training: state.training,
+				busy: state.busy
 			};
 		})
 	};
 }
 
-const saveState = (tx: AppDb, characterId: string, s: TimeState) =>
+const saveState = (tx: AppDb, characterId: string, s: State) =>
 	tx
 		.update(members)
 		.set({
 			settled: s.settled,
 			owedPay: s.owedPay,
 			lifestyles: s.lifestyles,
+			training: s.training,
+			busy: s.busy,
 			revision: sql`${members.revision} + 1`
 		})
 		.where(eq(members.characterId, characterId));
@@ -179,14 +272,24 @@ export async function passTime(
 				.where(and(eq(members.characterId, row.id), eq(members.campaignId, id)))
 				.for('update');
 			if (!member) continue;
-			const out = opts.leaveOut?.includes(row.id);
-			await saveState(tx, row.id, countTime(doc, rules, member, opts.from, opts.to, c.rates, out));
+			const leftOut = !!opts.leaveOut?.includes(row.id);
+			const state = pass(doc, rules, member, opts.from, opts.to, c, leftOut);
+			await saveState(tx, row.id, state);
+			await tx.insert(schema.campaignTimeSteps).values({
+				campaignId: id,
+				characterId: row.id,
+				characterVersion: row.version,
+				from: opts.from,
+				to: opts.to,
+				leftOut,
+				training: state.training
+			});
 		}
 	});
 }
 
 /**
- * Move to a later day at once when nobody has anything new to pay or be paid for it. Otherwise
+ * Move to a later day at once when nobody has anything new to pay, be paid or learn. Otherwise
  * nothing is changed, and the day is returned for the GM to look at the costs first.
  */
 async function moveOn(
@@ -198,7 +301,8 @@ async function moveOn(
 ): Promise<string | undefined> {
 	const now = await campaignTime(db, storage, viewer, id);
 	const then = await campaignTime(db, storage, viewer, id, to);
-	const stamps = (t: CampaignTime) => t.characters.map((x) => x.id + x.stamp).join(' ');
+	const stamps = (t: CampaignTime) =>
+		t.characters.map((x) => x.id + (x.waiting?.stamp ?? '')).join(' ');
 	if (stamps(now) !== stamps(then)) return to;
 	await passTime(db, storage, viewer, id, { from: now.today, to });
 }
@@ -249,9 +353,15 @@ export interface CharacterTime {
 	stamp: string;
 	/** Until when its lifestyles are paid (paidUntil in rules/dues.ts). */
 	lifestyles: TimeState['lifestyles'];
-	/** What waits for its player to confirm, if anything. */
-	dues: Dues | null;
-	duesStamp: string;
+	/** Null while it is in creation or without a ruleset. */
+	waiting: Waiting | null;
+	mode: TrainingMode;
+	training: TrainingItem[];
+	busy: string[];
+	/** Whether the viewer is its player, who is asked to confirm what waits. */
+	mine: boolean;
+	/** Whether the viewer runs the campaign, and may say how long training takes. */
+	manages: boolean;
 }
 
 async function memberOf(db: AppDb, characterId: string) {
@@ -263,18 +373,22 @@ async function memberOf(db: AppDb, characterId: string) {
 	return found;
 }
 
-/** A character's time in its campaign, or null outside one. The caller checks who is asking. */
+const runs = (viewer: Viewer, campaign: { gmId: string }) =>
+	viewer.role === 'admin' || campaign.gmId === viewer.id;
+
+/** A character's time in its campaign, or null outside one. The caller checks who may see it. */
 export async function characterTime(
 	db: AppDb,
 	storage: PackStorage,
+	viewer: Viewer,
 	row: CharacterRow
 ): Promise<CharacterTime | null> {
 	const found = await memberOf(db, row.id);
 	if (!found) return null;
 	const { member, campaign } = found;
-	const dues = outside(row)
+	const waiting = outside(row)
 		? null
-		: duesOf(
+		: waitingOn(
 				parseCharacter(row.doc),
 				await rulesFor(db, storage, row),
 				member,
@@ -286,8 +400,12 @@ export async function characterTime(
 		today: campaign.today,
 		stamp: timeStamp(campaign.today, member.revision),
 		lifestyles: member.lifestyles,
-		dues: dues && anyDue(dues) ? dues : null,
-		duesStamp: dues ? duesStamp(dues) : ''
+		waiting,
+		mode: campaign.training as TrainingMode,
+		training: member.training,
+		busy: member.busy,
+		mine: row.ownerId === viewer.id,
+		manages: runs(viewer, campaign)
 	};
 }
 
@@ -306,15 +424,16 @@ export async function waitingFor(
 		.orderBy(asc(characters.name));
 	const waiting: { id: string; name: string }[] = [];
 	for (const { row } of rows)
-		if ((await characterTime(db, storage, row))?.dues) waiting.push({ id: row.id, name: row.name });
+		if ((await characterTime(db, storage, viewer, row))?.waiting?.asks)
+			waiting.push({ id: row.id, name: row.name });
 	return waiting;
 }
 
 const yen = (n: number) => `${n.toLocaleString('en-US')}¥`;
 
 /**
- * Book what waits on a character: first its pay, then the lifestyles there is enough nuyen for. The
- * rest keeps waiting. For whoever may edit the character: its player, the GM and admins.
+ * Book what waits on a character: first its pay, then the lifestyles there is enough nuyen for, then
+ * the trainings that have ended and that there is karma for. The rest keeps waiting. For whoever may edit the character: its player, the GM and admins.
  */
 export async function settleDues(
 	db: AppDb,
@@ -322,8 +441,10 @@ export async function settleDues(
 	viewer: Viewer,
 	characterId: string,
 	opts: {
-		/** duesStamp of what was shown, so that nothing else is booked. */
+		/** The stamp of what was shown, so that nothing else is booked. */
 		stamp: string;
+		/** Trainings to take although it puts the character's karma below zero. */
+		take?: string[];
 		quota?: number;
 		/** Only while it is in this campaign. */
 		campaignId?: string;
@@ -335,14 +456,33 @@ export async function settleDues(
 	if (!found || (opts.campaignId && found.campaign.id !== opts.campaignId))
 		throw new CampaignError('That character is no longer in the campaign.');
 	const { member, campaign } = found;
-	const time = await characterTime(db, storage, row);
-	const dues = time?.dues;
-	if (!dues || time.duesStamp !== opts.stamp)
+	const time = await characterTime(db, storage, viewer, row);
+	const waiting = time?.waiting;
+	if (!waiting || waiting.stamp !== opts.stamp)
 		throw new CampaignError('That has changed since. Look at it again.', 409);
-	if (!canSettle(dues))
+	const { dues } = waiting;
+	const doc = parseCharacter(row.doc);
+	const rules = await rulesFor(db, storage, row);
+	const { applied } = finishTraining(doc, rules, member.training, new Set(opts.take));
+	const learned = new Set(applied.map((t) => t.id));
+	// The player has seen what there is no karma for, and is asked again once there is.
+	const training = member.training
+		.filter((t) => !learned.has(t.id))
+		.map((t) => (isFinished(t) ? { ...t, delayed: true } : t));
+	const save = async (tx: AppDb) => {
+		const saved = await tx
+			.update(members)
+			.set({ owedPay: [], training, revision: member.revision + 1 })
+			.where(and(eq(members.characterId, characterId), eq(members.revision, member.revision)))
+			.returning({ id: members.characterId });
+		if (!saved.length) throw new CampaignError('That has changed since. Look at it again.', 409);
+	};
+	if (!canSettle(dues) && !applied.length) {
+		if (waiting.finished.some(asksFor)) return save(db);
 		throw new CampaignError(
 			'There is not enough nuyen for any of it. The GM decides what happens.'
 		);
+	}
 	const date = expenseDate(time.today)!;
 	const paid = dues.lifestyles.filter((l) => l.affordable > 0);
 	const costs = paid.reduce((n, l) => n + l.affordable * l.cost, 0);
@@ -363,25 +503,21 @@ export async function settleDues(
 	}
 	const parts = [
 		...(dues.pay ? [`${yen(dues.pay.total)} of pay`] : []),
-		...(paid.length ? [`${yen(costs)} for ${paid.map((l) => l.name).join(', ')}`] : [])
+		...(paid.length ? [`${yen(costs)} for ${paid.map((l) => l.name).join(', ')}`] : []),
+		...(applied.length ? [`trained ${applied.map((t) => t.name).join(', ')}`] : [])
 	];
+	commands.push(...applied.map((t) => t.command));
 	await editCharacter(db, storage, viewer, characterId, {
 		version: row.version,
 		commands,
 		quota: opts.quota,
 		now: date,
+		training: true,
 		record: {
 			kind: 'time',
 			summary: `${campaign.name}, ${mediumDate(time.today)}: ${parts.join(', ')}.`
 		},
-		also: async (tx) => {
-			const saved = await tx
-				.update(members)
-				.set({ owedPay: [], revision: member.revision + 1 })
-				.where(and(eq(members.characterId, characterId), eq(members.revision, member.revision)))
-				.returning({ id: members.characterId });
-			if (!saved.length) throw new CampaignError('That has changed since. Look at it again.', 409);
-		}
+		also: save
 	});
 }
 
@@ -397,9 +533,9 @@ async function change(
 	next: (
 		doc: Character,
 		rules: RulesIndex,
-		state: TimeState,
+		state: State,
 		c: { today: string; rates: PayRates }
-	) => TimeState
+	) => State
 ) {
 	const c = await managed(db, viewer, campaignId);
 	const [row] = await db.select().from(characters).where(eq(characters.id, characterId));
@@ -430,9 +566,10 @@ export const waiveDues = (
 	campaignId: string,
 	characterId: string
 ) =>
-	change(db, storage, viewer, campaignId, characterId, (doc, rules, state, c) =>
-		dropDues(doc, state, duesOf(doc, rules, state, c.today, c.rates))
-	);
+	change(db, storage, viewer, campaignId, characterId, (doc, rules, state, c) => ({
+		...state,
+		...dropDues(doc, state, duesOf(doc, rules, state, c.today, c.rates))
+	}));
 
 /** Correct until when a character's lifestyle is paid: `date` is the first day that is not. */
 export async function setPaidUntil(
@@ -446,7 +583,7 @@ export async function setPaidUntil(
 	await change(db, storage, viewer, campaignId, input.characterId, (doc, _, state) => {
 		const l = doc.lifestyles.find((x) => x.id === input.lifestyleId);
 		if (!l) throw new CampaignError('That lifestyle is no longer on the character.');
-		return dueFrom(l, state, input.date);
+		return { ...state, ...dueFrom(l, state, input.date) };
 	});
 }
 
@@ -474,5 +611,180 @@ export async function setPay(
 			.update(members)
 			.set({ revision: sql`${members.revision} + 1` })
 			.where(eq(members.campaignId, campaignId));
+	});
+}
+
+// ---------------------------------------------------------------- training
+
+/** Most things in training at a time, and most days one can take or be busy. */
+const MAX_TRAINING = 30;
+const MAX_TRAINING_DAYS = 3650;
+const MAX_BUSY_DAYS = 366;
+
+/** Change one character's training. For whoever may edit the character: its player, the GM, admins. */
+async function changeTraining(
+	db: AppDb,
+	storage: PackStorage,
+	viewer: Viewer,
+	characterId: string,
+	next: (o: {
+		doc: Character;
+		rules: RulesIndex;
+		training: TrainingItem[];
+		mode: TrainingMode;
+		manages: boolean;
+	}) => TrainingItem[]
+) {
+	const row = await getCharacter(db, viewer, characterId);
+	if (!row) throw new CampaignError('Character not found.', 404);
+	const rules = await rulesFor(db, storage, row);
+	await db.transaction(async (tx) => {
+		const [found] = await tx
+			.select({ member: members, campaign: campaigns })
+			.from(members)
+			.innerJoin(campaigns, eq(campaigns.id, members.campaignId))
+			.where(and(eq(members.characterId, characterId), eq(members.status, 'member')))
+			.for('update', { of: members });
+		if (!found || outside(row))
+			throw new CampaignError('Only a finished character in a campaign can train.');
+		const training = next({
+			doc: parseCharacter(row.doc),
+			rules,
+			training: found.member.training,
+			mode: found.campaign.training as TrainingMode,
+			manages: runs(viewer, found.campaign)
+		});
+		await tx
+			.update(members)
+			.set({ training, revision: sql`${members.revision} + 1` })
+			.where(eq(members.characterId, characterId));
+	});
+}
+
+/** The refusal of the rules as one of the campaign's. */
+function planned<T>(run: () => T): T {
+	try {
+		return run();
+	} catch (e) {
+		if (e instanceof CommandError) throw new CampaignError(e.message);
+		throw e;
+	}
+}
+
+export interface TrainingQuote extends TrainingPlan {
+	/** Karma the character has, and how much of it other training has already set aside. */
+	balance: number;
+	setAside: number;
+}
+
+/** What training for an advancement would take, without starting it. */
+export async function quoteTraining(
+	db: AppDb,
+	storage: PackStorage,
+	viewer: Viewer,
+	characterId: string,
+	command: unknown
+): Promise<TrainingQuote> {
+	const row = await getCharacter(db, viewer, characterId);
+	if (!row) throw new CampaignError('Character not found.', 404);
+	const training = (await memberOf(db, characterId))?.member.training ?? [];
+	const rules = await rulesFor(db, storage, row);
+	const doc = parseCharacter(row.doc);
+	const plan = planned(() => planTraining(doc, rules, training, trainingCommand(command)));
+	return { ...plan, balance: balances(doc).karma, setAside: karmaSetAside(training) };
+}
+
+/** Start training for an advancement. The karma need not be there yet. */
+export const startTraining = (
+	db: AppDb,
+	storage: PackStorage,
+	viewer: Viewer,
+	characterId: string,
+	command: unknown
+) =>
+	changeTraining(db, storage, viewer, characterId, ({ doc, rules, training, mode }) => {
+		if (mode === 'off') throw new CampaignError('Training takes no time in this campaign.');
+		if (training.length >= MAX_TRAINING)
+			throw new CampaignError(`A character can have ${MAX_TRAINING} things in training.`);
+		const cmd = planned(() => trainingCommand(command));
+		const plan = planned(() => planTraining(doc, rules, training, cmd));
+		return [
+			...training,
+			{ id: randomUUID(), command: cmd, ...plan, done: 0, paused: false, delayed: false }
+		];
+	});
+
+/** Pause, resume, put first or cancel a training, or as the GM say how many days it takes. */
+export const updateTraining = (
+	db: AppDb,
+	storage: PackStorage,
+	viewer: Viewer,
+	characterId: string,
+	input: { id: string; op: string; days?: string }
+) =>
+	changeTraining(db, storage, viewer, characterId, ({ training, manages }) => {
+		const item = training.find((t) => t.id === input.id);
+		if (!item) throw new CampaignError('That is no longer in training.', 409);
+		const rest = training.filter((t) => t !== item);
+		const set = (change: Partial<TrainingItem>) =>
+			training.map((t) => (t === item ? { ...t, ...change } : t));
+		switch (input.op) {
+			case 'pause':
+			case 'resume':
+				return set({ paused: input.op === 'pause' });
+			case 'first':
+				return [item, ...rest];
+			case 'cancel':
+				return rest;
+			case 'days': {
+				if (!manages) throw new CampaignError('The GM says how long training takes.');
+				const days = Number(input.days?.trim() || NaN);
+				if (!Number.isInteger(days) || days < 0 || days > MAX_TRAINING_DAYS)
+					throw new CampaignError(`Enter whole days from 0 to ${MAX_TRAINING_DAYS}.`);
+				return set({ days });
+			}
+			default:
+				throw new CampaignError('Unknown change.');
+		}
+	});
+
+/** Set days without training for one character, or everyone; or take them back. */
+export async function setBusy(
+	db: AppDb,
+	viewer: Viewer,
+	campaignId: string,
+	input: { characterId: string; from: string; to: string; busy: boolean }
+) {
+	const c = await managed(db, viewer, campaignId);
+	const to = input.to || input.from;
+	if (!isDate(input.from) || !isDate(to) || to < input.from)
+		throw new CampaignError('Pick the first and the last day.');
+	if (daysBetween(input.from, to) >= MAX_BUSY_DAYS)
+		throw new CampaignError(`Pick ${MAX_BUSY_DAYS} days at most.`);
+	if (input.busy && to <= c.today) throw new CampaignError('Those days have already passed.');
+	const days = Array.from({ length: daysBetween(input.from, to) + 1 }, (_, i) =>
+		addDays(input.from, i)
+	).filter((d) => d > c.today);
+	await db.transaction(async (tx) => {
+		const rows = await tx
+			.select()
+			.from(members)
+			.where(
+				and(
+					eq(members.campaignId, campaignId),
+					eq(members.status, 'member'),
+					input.characterId ? eq(members.characterId, input.characterId) : undefined
+				)
+			)
+			.orderBy(asc(members.characterId))
+			.for('update');
+		if (!rows.length) throw new CampaignError('That character is no longer in the campaign.');
+		for (const m of rows) {
+			const others = m.busy.filter((d) => !days.includes(d));
+			await saveState(tx, m.characterId, {
+				...m,
+				busy: input.busy ? [...others, ...days].sort() : others
+			});
+		}
 	});
 }

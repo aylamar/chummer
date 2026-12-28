@@ -5,6 +5,7 @@ import { compileRuleset, textOf } from '@chummer/data';
 import {
 	allGear as allGearOf,
 	applyCommand,
+	balances,
 	collectImprovements,
 	newCharacter,
 	type Character
@@ -261,6 +262,26 @@ describe.skipIf(!have)('exportChum5', () => {
 		expect(secure).toContain('<basemultiplier>20</basemultiplier>');
 		expect(secure).toContain('<lifestylequalitytype>Positive</lifestylequalitytype>');
 		expect(secure).not.toContain('multiplierbaseonly');
+	});
+
+	it('keeps karma below zero, which training in a campaign can lead to', () => {
+		const file = new Uint8Array(readFileSync(join(CHARACTERS, 'Munin_Career.chum5')));
+		const { character: doc } = importChum5(file, { rules });
+		const owed = { ...doc, expenses: doc.expenses.filter((e) => e.type === 'Nuyen') };
+		owed.expenses.push({
+			date: '2077-06-01T00:00:00',
+			amount: -7,
+			reason: 'Improve AGI',
+			type: 'Karma',
+			refund: false
+		});
+		const { karma } = balances(owed);
+		expect(karma).toBe(-7);
+		const xml = exportChum5(owed, { rules: rules!, improvements: [], karma, nuyen: 0 });
+		// Port of Character.cs: Load reads it with TryGetInt32FieldQuickly, sign and all.
+		expect(xml).toContain('<karma>-7</karma>\n  <');
+		const back = importChum5(new TextEncoder().encode(xml), { rules }).character;
+		expect(balances(back).karma).toBe(-7);
 	});
 
 	it('writes the karma the metatype cost, which Chummer loads and never works out again', () => {

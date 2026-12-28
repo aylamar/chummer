@@ -53,6 +53,7 @@ const editors: Record<string, CallOptions> = {
 	[`${page} load`]: {},
 	[`${page} ?/damage`]: { form: { track: 'stun', value: '1' } },
 	[`${page} ?/settle`]: { form: { stamp: '' } },
+	[`${page} ?/training`]: { form: { trainingId: 'x', op: 'pause' } },
 	[`${page} ?/portrait`]: { form: { portrait: png } },
 	[`${page}/build load`]: {},
 	[`${page}/career load`]: {},
@@ -66,6 +67,7 @@ const editors: Record<string, CallOptions> = {
 	[`${api}/quote POST`]: { json: { item: { type: 'addItem', kind: 'gear', name: 'Medkit' } } },
 	[`${api}/records GET`]: { url: '/?kind=gear' },
 	[`${api}/story POST`]: { json: {} },
+	[`${api}/training POST`]: { json: { command: { type: 'improveAttribute', abbrev: 'BOD' } } },
 	[`${api}/version GET`]: {}
 };
 /** What only the owner and admins may do. */

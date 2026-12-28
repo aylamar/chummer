@@ -13,6 +13,7 @@ import type {
 	PriorityOptions
 } from '@chummer/engine';
 import { describeChange } from '#lib/rules/describe-change.ts';
+import { isTrainable, type TrainingCommand } from '#lib/rules/training.ts';
 
 /** A record from the picker API. */
 export interface PickedRecord {
@@ -110,6 +111,8 @@ export class Editor {
 	notice = $state<{ text: string; undo: boolean } | null>(null);
 	/** Something was saved since the page opened. */
 	saved = $state(false);
+	/** Offers to train for an advancement instead of buying it at once; resolves true if either is done. */
+	trainer = $state.raw<((command: TrainingCommand) => Promise<boolean>) | null>(null);
 	private queue: Promise<unknown> = Promise.resolve();
 
 	constructor(initial: EditorState) {
@@ -155,6 +158,18 @@ export class Editor {
 
 	/** Send commands; resolves true when saved. Calls are queued so versions stay in order. */
 	send(commands: AnyCommand[], finish?: FinishOptions): Promise<boolean> {
+		const [first] = commands;
+		if (this.trainer && commands.length === 1 && isTrainable(first)) return this.trainer(first);
+		return this.buy(commands, finish);
+	}
+
+	/** Whether an advancement can be started now. Training can start before all the karma is there. */
+	canStart(karma: number): boolean {
+		return !!this.trainer || karma <= (this.career?.balances.karma ?? 0);
+	}
+
+	/** Send commands as they are, without offering to train. */
+	buy(commands: AnyCommand[], finish?: FinishOptions): Promise<boolean> {
 		return this.post(commands, { finish });
 	}
 
