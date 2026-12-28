@@ -184,4 +184,16 @@ test('the GM adds NPCs, and players see only the one that is shown', async ({ br
 		await gm.goto('/characters');
 		await expect(gm.getByTestId('character-list')).toContainText(name);
 	});
+
+	await test.step('the GM copies the sheet they kept back in', async () => {
+		await gm.goto(`${home}/gm`);
+		await gm.getByRole('button', { name: 'Add NPCs' }).click();
+		await panel.getByRole('radio', { name: /Copy a character or NPC/ }).check();
+		const source = panel.getByRole('combobox', { name: 'Character' });
+		await expect(source.locator('option:checked')).toContainText(name);
+		await panel.getByRole('button', { name: 'Add', exact: true }).click();
+		await expect(panel).toHaveCount(0);
+		await expect(rows).toHaveCount(2);
+		await expect(rows.filter({ hasText: name })).toHaveCount(1);
+	});
 });

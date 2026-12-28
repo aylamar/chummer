@@ -411,3 +411,42 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	await page.getByRole('tab', { name: 'Profile' }).click();
 	await expect(page.getByLabel('Game notes')).toHaveValue('Owes Sly a favour');
 });
+
+test('buy a cyberdeck and swap two of its attributes', async ({ page }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	await page.goto('/characters');
+	await importFiles(page, join(CHARACTERS_DIR, 'Glessner.chum5'));
+	const results = page.getByTestId('import-results');
+	await expect(results).toContainText('from Glessner.chum5', { timeout: 60_000 });
+	await results.getByRole('link').first().click();
+	await page.getByRole('link', { name: 'Edit attributes' }).click();
+	await page.getByRole('tab', { name: 'Karma and nuyen' }).click();
+	await page.getByRole('button', { name: 'Nuyen gained' }).click();
+	await page.getByLabel('Amount').fill('100000');
+	await page.getByLabel('Reason').fill('Data steal');
+	await page.getByRole('button', { name: 'Add entry' }).click();
+	await expect(page.getByTestId('nuyen')).toHaveText('108,855¥');
+
+	await page.getByRole('tab', { name: 'Gear' }).click();
+	await page.getByRole('button', { name: 'Buy gear' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('textbox').fill('Erika MCD-1');
+	await dialog
+		.getByRole('button', { name: /^Erika MCD-1/ })
+		.first()
+		.click();
+	await dialog.getByRole('button', { name: 'Buy Erika MCD-1' }).click();
+	await expect(dialog).toHaveCount(0);
+	const deck = page.getByTestId('matrix-devices').locator('li', { hasText: 'Erika MCD-1' });
+	await deck.getByRole('button', { name: /^Erika MCD-1/ }).click();
+	const stats = deck.getByTestId('matrix-stats');
+	await expect(stats).toContainText(/Attack\s*4\s*Sleaze\s*3\s*Data P\.\s*2\s*Firewall\s*1/);
+	await deck
+		.getByRole('combobox', { name: 'First attribute to swap on Erika MCD-1' })
+		.selectOption('Sleaze');
+	await deck
+		.getByRole('combobox', { name: 'Second attribute to swap on Erika MCD-1' })
+		.selectOption('Firewall');
+	await deck.getByRole('button', { name: 'Swap attributes on Erika MCD-1' }).click();
+	await expect(stats).toContainText(/Attack\s*4\s*Sleaze\s*1\s*Data P\.\s*2\s*Firewall\s*3/);
+});

@@ -87,6 +87,17 @@ test('an imported character in creation moves to career mode', async ({ page }) 
 	await expect(page.getByTestId('nuyen-log')).toContainText('Starting Nuyen');
 });
 
+test('a character with two lifestyles picks one for the starting nuyen', async ({ page }) => {
+	await importOne(page, 'BLUE.chum5');
+	await page.getByRole('link', { name: 'Move to career mode' }).click();
+	const start = page.getByTestId('starting-nuyen');
+	const lifestyle = start.getByRole('combobox', { name: 'Lifestyle' });
+	await lifestyle.selectOption({ label: "Grannies House 'Hollywood'" });
+	await expect(start).toContainText("Roll 1D6 for Grannies House 'Hollywood'");
+	await lifestyle.selectOption({ label: 'Redmond' });
+	await expect(start).toContainText('Roll 4D6 for Redmond');
+});
+
 test('a lost connection keeps the sheet and offers to save the tap again', async ({ page }) => {
 	await importOne(page, 'Munin_Career.chum5');
 	const filled = page.getByTestId('physical-filled');
