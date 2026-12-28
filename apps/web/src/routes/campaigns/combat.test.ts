@@ -250,13 +250,17 @@ it('rolls the dice gained or lost by going into the matrix', async () => {
 	await setMode(db, storage, gm.user, campaign, id, 'physical', () => 2);
 	expect((await scores()).Grit).toBe(10);
 	expect(await on('Grit', 'mode', { mode: 'cold' })).toMatchObject({
-		done: expect.stringMatching(/^Gained 2 initiative dice and rolled \d+, which is added/) as string
+		done: expect.stringMatching(
+			/^Gained 2 initiative dice and rolled \d+, which is added/
+		) as string
 	});
 	expect(await on('Grit', 'mode', { mode: 'hot' })).toMatchObject({
 		done: expect.stringMatching(/^Gained 1 initiative die and/) as string
 	});
 	expect(await on('Grit', 'mode', { mode: 'physical' })).toMatchObject({
-		done: expect.stringMatching(/^Lost 3 initiative dice and rolled \d+, which is taken off/) as string
+		done: expect.stringMatching(
+			/^Lost 3 initiative dice and rolled \d+, which is taken off/
+		) as string
 	});
 	for (const mode of ['astral', 'nope'])
 		expect(await on('Grit', 'mode', { mode })).toMatchObject(
