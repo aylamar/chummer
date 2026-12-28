@@ -119,6 +119,10 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 		await accessible(gm);
 		const count = gm.getByTestId('physical-counter');
 		await expect(count).toContainText('3 /');
+		const column = gm.getByRole('columnheader').filter({ hasText: 'Perception' });
+		const at = await column.evaluate((th) => (th as HTMLTableCellElement).cellIndex);
+		const cells = gm.getByTestId('gm-screen').locator('tbody tr').first().locator('th, td');
+		await expect(cells.nth(at)).toHaveText(/^\d+$/);
 		const more = gm.getByRole('button', { name: /^Add physical damage/ });
 		await more.click();
 		await more.click();
