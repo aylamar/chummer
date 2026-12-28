@@ -15,6 +15,7 @@ import { getCharacter, listCharacters, listTags, setTags } from '#lib/server/cha
 import * as schema from '#lib/server/db/schema.ts';
 import type { GmScreen } from '#lib/server/gm-screen.ts';
 import { createRuleset } from '#lib/server/rules/rulesets.ts';
+import { setSpoilers } from '#lib/server/spoilers.ts';
 import { PackStorage } from '#lib/server/rules/storage.ts';
 import {
 	auditActions,
@@ -69,6 +70,8 @@ beforeAll(async () => {
 	for (const who of ['gm', ...players] as Who[])
 		people[who] = await signedIn(who === 'gm' ? 'gamemaster' : who);
 	people.admin = await signedIn('boss', 'admin');
+	// What admins see without this is in turns.test.ts.
+	await setSpoilers(db, people.admin.user, true);
 	core = await seedRules();
 });
 afterAll(cleanup);

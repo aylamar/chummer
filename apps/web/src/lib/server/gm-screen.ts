@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The GM screen: what a GM needs of every character in a campaign during play, on one page.
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, ne } from 'drizzle-orm';
 import { parseCharacter, type Sheet } from '@chummer/engine';
 import { npcNumbers, type NpcStats } from '#lib/rules/npc-stats.ts';
 import { campaignFor } from './campaign-access.ts';
@@ -16,6 +16,7 @@ import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import type { PackStorage } from './rules/storage.ts';
 import { canProject, edgeOf, rulesFor, sheetFor } from './sheets.ts';
+import { seesHidden } from './spoilers.ts';
 import type { AppDb } from './users.ts';
 
 const { campaignCharacters: members, characters } = schema;
@@ -71,6 +72,11 @@ export interface GmScreen {
 	/** The players' characters. */
 	characters: GmCharacter[];
 	npcs: GmNpc[];
+	/**
+	 * Whether NPCs and the fight are left out, for an admin who has not asked for spoilers. Nothing
+	 * then says whether there are any.
+	 */
+	spoilerFree: boolean;
 	/** The fight that is on. */
 	combat: CombatView | null;
 }
@@ -80,6 +86,10 @@ async function run(db: AppDb, viewer: Viewer, id: string) {
 	const c = await campaignFor(db, viewer, id);
 	return c?.manages ? c : undefined;
 }
+
+/** Who is on the screen: everyone in the campaign, or all but the NPCs. */
+const listed = (id: string, all: boolean) =>
+	and(eq(members.campaignId, id), all ? undefined : ne(members.status, 'npc'));
 
 const stampOf = (
 	today: string,
@@ -96,6 +106,7 @@ const stampOf = (
 export async function gmStamp(db: AppDb, viewer: Viewer, id: string): Promise<string | undefined> {
 	const campaign = await run(db, viewer, id);
 	if (!campaign) return undefined;
+	const all = await seesHidden(db, viewer, campaign);
 	const rows = await db
 		.select({
 			id: characters.id,
@@ -106,8 +117,8 @@ export async function gmStamp(db: AppDb, viewer: Viewer, id: string): Promise<st
 		})
 		.from(members)
 		.innerJoin(characters, eq(characters.id, members.characterId))
-		.where(eq(members.campaignId, id));
-	return stampOf(campaign.today, await combatStamp(db, id), rows);
+		.where(listed(id, all));
+	return stampOf(campaign.today, all ? await combatStamp(db, id) : '', rows);
 }
 
 /** Everything on the screen, or undefined for those who may not see it. */
@@ -119,6 +130,7 @@ export async function gmScreen(
 ): Promise<GmScreen | undefined> {
 	const campaign = await run(db, viewer, id);
 	if (!campaign) return undefined;
+	const all = await seesHidden(db, viewer, campaign);
 	const joined = await db
 		.select({
 			id: characters.id,
@@ -145,10 +157,10 @@ export async function gmScreen(
 				eq(schema.characterPortraits.main, true)
 			)
 		)
-		.where(eq(members.campaignId, id))
+		.where(listed(id, all))
 		.orderBy(asc(characters.name), asc(characters.id));
 	// Before the fight and the sheets are read, for the same reason as below.
-	const fightStamp = await combatStamp(db, id);
+	const fightStamp = all ? await combatStamp(db, id) : '';
 	const list: GmCharacter[] = [];
 	const npcs: GmNpc[] = [];
 	let dues = 0;
@@ -192,7 +204,8 @@ export async function gmScreen(
 		stamp: stampOf(campaign.today, fightStamp, joined),
 		characters: list,
 		npcs,
-		combat: await combatView(db, id, [...list, ...npcs])
+		spoilerFree: !all,
+		combat: all ? await combatView(db, id, [...list, ...npcs]) : null
 	};
 }
 

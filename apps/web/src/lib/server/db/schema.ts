@@ -413,4 +413,13 @@ export const campaignFighters = pgTable(
 	(t) => [index('campaign_fighters_combat_idx').on(t.combatId)]
 );
 
+/** What a user has set for themselves. Without a row, everything is at its default. */
+export const userSettings = pgTable('user_settings', {
+	userId: text('user_id')
+		.primaryKey()
+		.references(() => user.id, { onDelete: 'cascade' }),
+	/** For an admin: see what other GMs hide from their players, instead of what players see. */
+	spoilers: boolean('spoilers').notNull().default(false)
+});
+
 export * from './auth.schema';

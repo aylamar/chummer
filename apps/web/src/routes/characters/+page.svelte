@@ -247,6 +247,12 @@
 					{/if}
 				</p>
 			{/if}
+			{#if data.spoilerFree}
+				<p class="text-sm text-muted-foreground" data-testid="spoiler-free">
+					NPCs that other GMs hide from their players are left out. You can change that on
+					<a class="underline underline-offset-2" href="/account">your account</a>.
+				</p>
+			{/if}
 
 			<ul class="divide-y rounded-xl border bg-card" data-testid="character-list">
 				{#each data.characters as c (c.id)}

@@ -284,9 +284,8 @@ themselves.
   in which only hidden fighters act does not show. If everyone in the fight is hidden, players see no
   fight at all.
 
-**Admins** who are not the GM see the turn order as players do, also on the GM screen. **Show the full
-tracker** there switches to the GM's version until they leave the page. The rest of the GM screen still
-lists every NPC.
+**Admins** who are not the GM see the turn order as players do, also on the GM screen, which leaves out
+all NPCs for them. See [Campaign spoilers](self-hosting.md#campaign-spoilers) to change that.
 
 #### The calendar and notes
 

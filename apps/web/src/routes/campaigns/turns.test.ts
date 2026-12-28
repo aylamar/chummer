@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The turn order as players see it: what it shows, that it never gives away a hidden fighter, and
-// that admins get the full tracker only when they ask for it.
+// that admins get what is hidden only when they ask for it.
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import type { CombatView } from '#lib/server/campaign-combat.ts';
@@ -21,7 +21,11 @@ import {
 } from '#lib/server/test-app.ts';
 import * as campaignPage from './[id]/+page.server.ts';
 import * as gmPage from './[id]/gm/+page.server.ts';
+import * as accountPage from '../account/+page.server.ts';
+import * as adminCharacters from '../admin/characters/+page.server.ts';
+import * as charactersPage from '../characters/+page.server.ts';
 import * as sheetPage from '../characters/[id]/+page.server.ts';
+import * as versionApi from '../api/campaigns/[id]/version/+server.ts';
 import * as turnsApi from '../api/campaigns/[id]/turns/+server.ts';
 
 vi.mock('$app/env/private', async () => (await import('#lib/server/test-app.ts')).env);
@@ -70,10 +74,9 @@ const act = async (action: keyof typeof gmPage.actions, form: CallOptions['form'
 	expect(result, action).not.toHaveProperty('status');
 	expect(result, action).not.toHaveProperty('error');
 };
-const gmData = async (as = gm, url = '/') =>
-	(await call(gmPage.load, { ...as, params: { id: campaign }, url })) as {
+const gmData = async (as = gm) =>
+	(await call(gmPage.load, { ...as, params: { id: campaign } })) as {
 		screen: GmScreen;
-		isGm: boolean;
 		turns: Turns | null;
 	};
 const combat = async (): Promise<CombatView> => (await gmData()).screen.combat!;
@@ -276,20 +279,68 @@ it('is only for those in the campaign', async () => {
 	expect(await call(turnsApi.GET, { params: { id: campaign } })).toMatchObject({ error: 401 });
 });
 
-it('shows an admin the full tracker only when they ask for it', async () => {
-	const ghost = await npc('Ghost');
-	await act('startCombat', { fighter: [grit, ghost] });
-	const plain = await gmData(admin);
-	expect(plain).toMatchObject({ isGm: false, screen: { combat: null } });
-	expect(plain.turns!.order!.fighters.map((f) => f.name)).toEqual(['Grit']);
-	const full = await gmData(admin, '/?tracker=full');
+it('spares admins what other GMs hide, until they ask for it on their account', async () => {
+	const show = (value: string, as = admin) =>
+		call(accountPage.actions.spoilers, { ...as, form: { show: value } });
+	const setting = async (as: Session) =>
+		((await call(accountPage.load, as)) as { spoilers: boolean | null }).spoilers;
+	const lists = async () => {
+		const everyone = (await call(adminCharacters.load, admin)) as {
+			stats: { characters: number };
+			characters: { name: string }[];
+			spoilerFree: boolean;
+		};
+		const all = (await call(charactersPage.load, { ...admin, url: '/characters?all=1' })) as {
+			characters: { name: string }[];
+			spoilerFree: boolean;
+		};
+		const names = [everyone, all].map((l) => l.characters.map((c) => c.name));
+		expect(names[1]).toEqual(names[0]);
+		expect(all.spoilerFree).toBe(everyone.spoilerFree);
+		return { names: names[0], count: everyone.stats.characters };
+	};
+	const version = async () => {
+		const res = (await call(versionApi.GET, { ...admin, params: { id: campaign } })) as Response;
+		return ((await res.json()) as { stamp: string }).stamp;
+	};
+
+	expect(await setting(admin)).toBe(false);
+	const before = [await gmData(admin), await lists(), await version()];
+	const ghost = await npc('Phantom');
+	// Nothing says that there is an NPC now, or a fight that players do not know of.
+	await act('startCombat', { fighter: ghost });
+	expect([await gmData(admin), await lists(), await version()]).toEqual(before);
+	await act('addFighters', { fighter: grit });
+	const spared = await gmData(admin);
+	expect(spared.screen).toMatchObject({ combat: null, npcs: [], spoilerFree: true });
+	expect(spared.turns!.order!.fighters.map((f) => f.name)).toEqual(['Grit']);
+	// One that players know of is no secret.
+	await act('npcShow', { characterId: ghost, shown: 'yes' });
+	expect((await lists()).names).toContain('Phantom');
+	await act('npcShow', { characterId: ghost, shown: 'no' });
+	expect((await lists()).names).not.toContain('Phantom');
+
+	await show('yes');
+	expect(await setting(admin)).toBe(true);
+	const full = await gmData(admin);
 	expect(full.turns).toBeNull();
+	expect(full.screen).toEqual((await gmData()).screen);
 	expect(full.screen.combat!.fighters).toHaveLength(2);
-	// The GM always has it, also one who is an admin.
-	expect(await gmData()).toMatchObject({ isGm: true, turns: null });
+	expect(await version()).toBe(full.screen.stamp);
+	const { names, count } = await lists();
+	expect(names).toContain('Phantom');
+	await show('no');
+	expect((await lists()).count).toBe(count - 1);
+	expect((await gmData(admin)).screen.npcs).toEqual([]);
+
+	// Someone who runs the campaign always sees all of it, admin or not.
 	await db
 		.update(schema.campaigns)
 		.set({ gmId: admin.user.id })
 		.where(eq(schema.campaigns.id, campaign));
 	expect((await gmData(admin)).screen.combat!.fighters).toHaveLength(2);
+	expect((await lists()).names).toContain('Phantom');
+
+	expect(await setting(player)).toBeNull();
+	expect(await show('yes', player)).toMatchObject({ error: 403 });
 });

@@ -74,24 +74,9 @@
 	{/if}
 
 	{#if data.turns}
-		<section class="space-y-2" aria-label="Turn order">
-			<TurnOrder campaignId={s.id} turns={data.turns} />
-			<div class="flex flex-wrap items-center gap-x-4 gap-y-2" data-testid="tracker-switch">
-				<Button size="sm" variant="outline" href="?tracker=full" data-sveltekit-noscroll>
-					Show the full tracker
-				</Button>
-				<p class="text-sm text-muted-foreground">
-					As an admin you see fights the way players do. The full tracker includes hidden NPCs.
-				</p>
-			</div>
-		</section>
+		<TurnOrder campaignId={s.id} turns={data.turns} />
 	{:else}
 		<CombatTracker combat={s.combat} characters={s.characters} npcs={s.npcs} />
-		{#if !data.isGm}
-			<Button size="sm" variant="outline" href="/campaigns/{s.id}/gm" data-sveltekit-noscroll>
-				Back to the players’ view
-			</Button>
-		{/if}
 	{/if}
 
 	{#if s.characters.length}
@@ -108,7 +93,16 @@
 		</Card>
 	{/if}
 
-	<NpcList campaignId={s.id} npcs={s.npcs} options={data.npcOptions} bind:open={npcPanel} />
+	{#if s.spoilerFree}
+		<p class="text-sm text-muted-foreground" data-testid="spoiler-free">
+			You are not the GM, so NPCs are left out and fights show the way players see them. As an admin
+			you can change that on <a class="underline underline-offset-2" href="/account">
+				your account
+			</a>.
+		</p>
+	{:else}
+		<NpcList campaignId={s.id} npcs={s.npcs} options={data.npcOptions} bind:open={npcPanel} />
+	{/if}
 </div>
 
 <Sheet bind:open={awarding} title="Give karma and nuyen">

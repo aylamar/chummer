@@ -1,2 +1,8 @@
+CREATE TABLE "user_settings" (
+	"user_id" text PRIMARY KEY NOT NULL,
+	"spoilers" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
 ALTER TABLE "campaign_combats" ADD COLUMN "seen" jsonb;--> statement-breakpoint
-ALTER TABLE "campaign_fighters" ADD COLUMN "shown" boolean DEFAULT false NOT NULL;
+ALTER TABLE "campaign_fighters" ADD COLUMN "shown" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "user_settings" ADD CONSTRAINT "user_settings_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;

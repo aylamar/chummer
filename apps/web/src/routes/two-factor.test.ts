@@ -93,7 +93,7 @@ describe('turning it on', () => {
 		expect(result.codes).toHaveLength(10);
 		const headers = browser();
 		expect(await call(settings.load, ann)).toEqual({ on: true });
-		expect(await call(account.load, ann)).toEqual({ twoFactor: true });
+		expect(await call(account.load, ann)).toMatchObject({ twoFactor: true });
 		expect(await auditActions()).toContain('user.two-factor.on');
 		// This browser stays logged in; sessions from before do not.
 		expect(await isSignedIn(headers)).toBe(true);

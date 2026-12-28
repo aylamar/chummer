@@ -122,23 +122,30 @@ test('the GM runs a fight', async ({ browser }, info) => {
 	await context.close();
 });
 
-test('an admin switches to the full tracker', async ({ browser }, info) => {
+test('an admin sees no hidden NPCs until they ask for spoilers', async ({ browser }, info) => {
 	test.setTimeout(90_000);
-	const context = await browser.newContext(info.project.use);
-	context.setDefaultTimeout(15_000);
-	const admin = await context.newPage();
-	await login(admin, ADMIN.username, ADMIN.password);
+	const newPage = async () => {
+		const context = await browser.newContext(info.project.use);
+		context.setDefaultTimeout(15_000);
+		return context.newPage();
+	};
 	const tag = `${info.project.name}${info.retry}${info.repeatEachIndex}`;
-	const [username, password] = [`fight-gm-${tag}`, 'campaign-password'];
-	const added = await admin.request.post('/admin/users?/create', {
-		headers: { origin: new URL(admin.url()).origin },
-		form: { username, password, role: 'user' }
-	});
-	expect(await added.text()).toContain('admin.user.create');
-	const other = await browser.newContext(info.project.use);
-	other.setDefaultTimeout(15_000);
-	const gm = await other.newPage();
-	await login(gm, username, password);
+	const password = 'campaign-password';
+	const first = await newPage();
+	await login(first, ADMIN.username, ADMIN.password);
+	// An admin of its own: the setting would get in the way of other tests.
+	for (const [username, role] of [
+		[`fight-gm-${tag}`, 'user'],
+		[`fight-admin-${tag}`, 'admin']
+	]) {
+		const added = await first.request.post('/admin/users?/create', {
+			headers: { origin: new URL(first.url()).origin },
+			form: { username, password, role }
+		});
+		expect(await added.text()).toContain('admin.user.create');
+	}
+	const [gm, admin] = [await newPage(), await newPage()];
+	await login(gm, `fight-gm-${tag}`, password);
 	await gm.goto('/campaigns/new');
 	await gm.getByLabel('Name', { exact: true }).fill(`Ambush ${tag}`);
 	await gm.getByRole('button', { name: 'Start campaign' }).click();
@@ -151,17 +158,24 @@ test('an admin switches to the full tracker', async ({ browser }, info) => {
 	await gm.getByRole('button', { name: 'Start combat' }).click();
 	await expect(gm.getByTestId('fighter')).toHaveCount(1);
 
+	await login(admin, `fight-admin-${tag}`, password);
 	await admin.goto(screen);
-	await expect(admin.getByTestId('tracker-switch')).toBeVisible();
+	await expect(admin.getByTestId('spoiler-free')).toBeVisible();
 	await expect(admin.getByText('Sniper')).toHaveCount(0);
+	await expect(admin.getByTestId('npcs')).toHaveCount(0);
 	await accessible(admin);
-	await admin.getByRole('link', { name: 'Show the full tracker' }).click();
+	await admin.goto('/admin/characters');
+	await expect(admin.getByTestId('spoiler-free')).toBeVisible();
+	await admin.getByTestId('spoiler-free').getByRole('link').click();
+	await admin.getByRole('button', { name: 'Show spoilers' }).click();
+	await expect(admin.getByTestId('spoilers')).toContainText('Shown');
+	await accessible(admin);
+	await admin.goto(screen);
 	await expect(admin.getByTestId('fighter')).toContainText('Sniper');
-	// It stays while they use it.
-	await admin.getByRole('button', { name: 'Roll for Sniper' }).click();
-	await expect(admin.getByRole('button', { name: 'Start turn 1' })).toBeEnabled();
-	await admin.getByRole('link', { name: 'Back to the players’ view' }).click();
-	await expect(admin.getByTestId('fighter')).toHaveCount(0);
-	await context.close();
-	await other.close();
+	await expect(admin.getByTestId('npcs')).toBeVisible();
+	await expect(admin.getByTestId('spoiler-free')).toHaveCount(0);
+	await admin.goto('/account');
+	await admin.getByRole('button', { name: 'Hide spoilers' }).click();
+	await expect(admin.getByTestId('spoilers')).toContainText('Off');
+	for (const p of [first, gm, admin]) await p.context().close();
 });

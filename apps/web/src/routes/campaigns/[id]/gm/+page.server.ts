@@ -50,20 +50,16 @@ async function rulesetsFor(campaign: { rulesetId: string | null }) {
 	return { rulesets, usual };
 }
 
-export const load: PageServerLoad = async ({ locals, params, url }) => {
+export const load: PageServerLoad = async ({ locals, params }) => {
 	const me = requireUser(locals.user);
 	const screen = await gmScreen(db, packStorage, me, params.id);
 	const campaign = await campaignFor(db, me, params.id);
 	if (!screen || !campaign) error(404, 'Campaign not found');
 	const { rulesets, usual } = await rulesetsFor(campaign);
-	// An admin may be a player here, so the full tracker is theirs only once they ask for it.
-	const isGm = campaign.gmId === me.id;
-	const full = isGm || url.searchParams.get('tracker') === 'full';
 	return {
-		screen: full ? screen : { ...screen, combat: null },
-		isGm,
-		/** The turn order as players see it, in place of the full tracker. */
-		turns: full ? null : ((await turnOrder(db, packStorage, me, params.id)) ?? null),
+		screen,
+		/** The turn order as players see it, for an admin who has not asked for spoilers. */
+		turns: screen.spoilerFree ? ((await turnOrder(db, packStorage, me, params.id)) ?? null) : null,
 		/** What an NPC can be made from. */
 		npcOptions: {
 			sources: await npcSources(db, me, params.id),

@@ -7,6 +7,7 @@ import { importChum5, ImportError, itemIds, RulesIndex, type ImportReport } from
 import type { Character } from '@chummer/engine';
 import { characterStamp, timeStamp } from '#lib/campaign-dates.ts';
 import { isNpc, runBy } from './campaign-access.ts';
+import { notHiddenFrom, wantsSpoilers } from './spoilers.ts';
 import * as schema from './db/schema.ts';
 import { recordVersion } from './history.ts';
 import { storePortraits } from './portraits.ts';
@@ -159,7 +160,8 @@ export interface CharacterListItem {
 
 /**
  * Characters the viewer may open, newest first, optionally filtered by name or metatype. NPCs are
- * left out, except for an admin who lists everyone's: they are on their campaign's GM screen. The
+ * left out, except for an admin who lists everyone's: they are on their campaign's GM screen. That
+ * admin gets the hidden ones of other GMs only after asking for spoilers (spoilers.ts). The
  * list is also what the GM of another campaign can link the owner's character to, and that GM may
  * be a player in this one.
  */
@@ -171,7 +173,10 @@ export async function listCharacters(
 	const where: SQL[] = [];
 	if (!(isAdmin(viewer) && opts.allUsers))
 		where.push(eq(schema.characters.ownerId, viewer.id), not(isNpc(db)));
-	else if (opts.ownerId) where.push(eq(schema.characters.ownerId, opts.ownerId));
+	else {
+		if (opts.ownerId) where.push(eq(schema.characters.ownerId, opts.ownerId));
+		if (!(await wantsSpoilers(db, viewer))) where.push(notHiddenFrom(db, viewer));
+	}
 	const q = opts.search?.trim();
 	if (q) {
 		const like = `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
@@ -339,7 +344,8 @@ export async function characterStats(db: AppDb, viewer: Viewer) {
 			career: sql<number>`count(*) filter (where ${schema.characters.career})`.mapWith(Number),
 			owners: sql<number>`count(distinct ${schema.characters.ownerId})`.mapWith(Number)
 		})
-		.from(schema.characters);
+		.from(schema.characters)
+		.where((await wantsSpoilers(db, viewer)) ? undefined : notHiddenFrom(db, viewer));
 	const [users] = await db.select({ n: count() }).from(schema.user);
 	return { ...row, users: users.n };
 }
