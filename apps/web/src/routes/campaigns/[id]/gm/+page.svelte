@@ -46,6 +46,14 @@
 		</p>
 	{/if}
 
+	{#if s.dues}
+		<p class="text-sm">
+			<a class="underline underline-offset-2" href="/campaigns/{s.id}/time">
+				{s.dues === 1 ? '1 character has' : `${s.dues} characters have`} pay or lifestyle costs to confirm
+			</a>
+		</p>
+	{/if}
+
 	{#if s.characters.length}
 		<!-- Laid out for a computer. On a phone the table scrolls sideways. -->
 		<div class="overflow-x-auto rounded-xl border bg-card">

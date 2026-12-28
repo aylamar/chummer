@@ -34,10 +34,13 @@
 
 	let {
 		initial,
+		timeStamp = '',
 		startTab = null,
 		openedFrom = null
 	}: {
 		initial: EditorState;
+		/** Of characterTime, for noticing changes; empty outside a campaign. */
+		timeStamp?: string;
 		startTab?: string | null;
 		/** The sheet tab whose Edit link was followed. */
 		openedFrom?: string | null;
@@ -46,7 +49,7 @@
 	let from = $state(openedFrom);
 	// svelte-ignore state_referenced_locally
 	const editor = new Editor(initial);
-	onMount(() => watchEditor(editor));
+	onMount(() => watchEditor(editor, () => timeStamp));
 	$effect(() => void editor.adopt(initial));
 	const doc = $derived(editor.doc);
 	const sheet = $derived(editor.sheet);
@@ -506,7 +509,7 @@
 						rows={sheet.lifestyles.map((l) => ({
 							id: l.id,
 							name: l.name,
-							detail: `${l.cost.toLocaleString('en-US', { maximumFractionDigits: 2 })}¥ a month`,
+							detail: `${l.cost.toLocaleString('en-US', { maximumFractionDigits: 2 })}¥ a ${l.increment}`,
 							children: (doc.lifestyles.find((d) => d.id === l.id)?.qualities ?? []).map((q) => ({
 								id: q.id,
 								name: q.extra ? `${q.name} (${q.extra})` : q.name

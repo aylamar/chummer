@@ -1,0 +1,242 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// What passing time in a campaign does to a character's nuyen: day-job pay each month, then the
+// lifestyles whose paid time has run out. Chummer has neither; the rates are this app's own, and the
+// GM can change them.
+import type { RulesIndex } from '@chummer/data';
+import {
+	balances,
+	collectImprovements,
+	lifestyleIncrement,
+	lifestyleMonthlyCost,
+	lifestylePurchased,
+	type Character
+} from '@chummer/engine';
+import { addUnits, daysBetween, monthsEnded, type Unit } from '#lib/campaign-dates.ts';
+
+/** Nuyen a month by hours a week, and what each level of fame multiplies it by. */
+export interface PayRates {
+	jobs: Record<(typeof JOBS)[number], number>;
+	fame: Record<(typeof FAME)[number], number>;
+}
+export const JOBS = ['10', '20', '40'] as const;
+export const FAME = ['Local', 'National', 'Megacorporate', 'Global'] as const;
+export const DEFAULT_PAY: PayRates = {
+	jobs: { '10': 1000, '20': 2500, '40': 5000 },
+	fame: { Local: 2, National: 4, Megacorporate: 6, Global: 10 }
+};
+
+/** Until when a lifestyle was paid when this many months were paid on the character. */
+export interface PaidUntil {
+	until: string;
+	months: number;
+}
+
+/** What the campaign keeps about a character's time. */
+export interface TimeState {
+	/** The day up to which time has been counted. */
+	settled: string | null;
+	/** Months, as YYYY-MM, whose pay waits to be confirmed. */
+	owedPay: string[];
+	/** By lifestyle id. One that is not in it was paid from today on. */
+	lifestyles: Record<string, PaidUntil>;
+}
+
+type Lifestyle = Character['lifestyles'][number];
+
+export interface LifestyleDue {
+	id: string;
+	name: string;
+	unit: Unit;
+	/** Nuyen for one unit. */
+	cost: number;
+	/** Bought for good. */
+	purchased: boolean;
+	/** The first day that is not paid. */
+	paidUntil: string;
+	/** Units to pay to be paid past today, and how many of them there is nuyen for. */
+	due: number;
+	affordable: number;
+	/** The first day that is not paid once all that is due has been. */
+	next: string;
+}
+
+export interface Dues {
+	/** The pay waiting, if any. */
+	pay: { months: string[]; monthly: number; from: string; total: number } | null;
+	/** What a day job brings in a month; 0 without one. */
+	monthly: number;
+	lifestyles: LifestyleDue[];
+	/** Nuyen now, and after the pay and every lifestyle there is enough for. */
+	balance: number;
+	after: number;
+	/** Nuyen missing for the rest. */
+	short: number;
+}
+
+const cents = (n: number) => Math.round(n * 100) / 100;
+
+/** A month's pay for a character's day jobs, and the qualities it comes from. */
+export function monthlyPay(doc: Character, rates: PayRates): { amount: number; from: string } {
+	const has = (name: string) => doc.qualities.some((q) => q.name === name);
+	const jobs = JOBS.filter((h) => has(`Day Job (${h} hrs)`));
+	// The fame qualities exclude each other. Should there be several, the best one counts.
+	const fame = FAME.filter((f) => has(`Fame: ${f}`)).toSorted(
+		(a, b) => rates.fame[b] - rates.fame[a]
+	)[0];
+	const amount = jobs.reduce((n, h) => n + rates.jobs[h], 0) * (fame ? rates.fame[fame] : 1);
+	return {
+		amount: cents(amount),
+		from: [...jobs.map((h) => `Day Job (${h} hrs)`), ...(fame ? [`Fame: ${fame}`] : [])].join(', ')
+	};
+}
+
+/** How many more units have to be paid from `until` on for a day to be covered. */
+function unitsDue(until: string, unit: Unit, day: string): number {
+	if (unit !== 'month')
+		return Math.max(0, Math.floor(daysBetween(until, day) / (unit === 'week' ? 7 : 1)) + 1);
+	let n = 0;
+	while (addUnits(until, unit, n) <= day) n++;
+	return n;
+}
+
+/** A lifestyle is paid from `day` on when nothing says otherwise. */
+const fresh = (l: Pick<Lifestyle, 'months'>, unit: Unit, day: string): PaidUntil => ({
+	until: addUnits(day, unit, l.months),
+	months: l.months
+});
+
+/** The first day a lifestyle is not paid. What was paid since it was last counted moves it on. */
+export function paidUntil(
+	l: Pick<Lifestyle, 'id' | 'months'>,
+	unit: Unit,
+	state: Pick<TimeState, 'lifestyles'>,
+	today: string
+): string {
+	const paid = state.lifestyles[l.id] ?? fresh(l, unit, today);
+	return addUnits(paid.until, unit, l.months - paid.months);
+}
+
+function costsOf(doc: Character, rules: RulesIndex): (l: Lifestyle) => number {
+	// As the payLifestyle command works it out.
+	const { improvements } = collectImprovements(doc, rules);
+	return (l) => cents(lifestyleMonthlyCost(doc, l, rules, improvements));
+}
+
+/** What waits to be confirmed for a character on a day. */
+export function duesOf(
+	doc: Character,
+	rules: RulesIndex,
+	state: Omit<TimeState, 'settled'>,
+	today: string,
+	rates: PayRates
+): Dues {
+	const { amount: monthly, from } = monthlyPay(doc, rates);
+	const months = monthly ? state.owedPay : [];
+	const pay = months.length
+		? { months, monthly, from, total: cents(monthly * months.length) }
+		: null;
+	const balance = balances(doc).nuyen;
+	let left = cents(balance + (pay?.total ?? 0));
+	let short = 0;
+	const cost = costsOf(doc, rules);
+	const lifestyles = doc.lifestyles.map((l) => {
+		const unit = lifestyleIncrement(l, rules);
+		const each = cost(l);
+		const purchased = lifestylePurchased(l, rules);
+		const until = paidUntil(l, unit, state, today);
+		const due = purchased || !each ? 0 : unitsDue(until, unit, today);
+		const affordable = due ? Math.max(0, Math.min(due, Math.floor(left / each + 1e-9))) : 0;
+		left = cents(left - affordable * each);
+		short += (due - affordable) * each;
+		return {
+			id: l.id,
+			name: l.name,
+			unit,
+			cost: each,
+			purchased,
+			paidUntil: until,
+			due,
+			affordable,
+			next: addUnits(until, unit, due)
+		};
+	});
+	return {
+		pay,
+		monthly,
+		lifestyles,
+		balance,
+		after: left,
+		short: cents(Math.max(0, short - left))
+	};
+}
+
+/** Whether there is something to confirm. What there is no nuyen for has to wait for the GM. */
+export const canSettle = (d: Dues) => !!d.pay || d.lifestyles.some((l) => l.affordable > 0);
+export const anyDue = (d: Dues) => !!d.pay || d.lifestyles.some((l) => l.due > 0);
+
+/** Different when other amounts would be booked than the ones that were shown. */
+export const duesStamp = (d: Dues) =>
+	[
+		d.pay ? `${d.pay.months.join('+')}*${d.pay.monthly}` : '',
+		...d.lifestyles.map((l) => `${l.id}:${l.affordable}/${l.due}*${l.cost}`)
+	].join('|');
+
+/**
+ * Count the time between two days for a character. One that is left out gets no pay for it and owes
+ * none of the lifestyle costs that fall due in it.
+ */
+export function countTime(
+	doc: Character,
+	rules: RulesIndex,
+	state: TimeState,
+	from: string,
+	to: string,
+	rates: PayRates,
+	leftOut = false
+): TimeState {
+	// After the date was set back, the days that were counted before do not count again.
+	const start = state.settled && state.settled > from ? state.settled : from;
+	const paid = monthlyPay(doc, rates).amount > 0;
+	const months = leftOut || !paid ? [] : monthsEnded(start, to);
+	const cost = costsOf(doc, rules);
+	const lifestyles = doc.lifestyles.map((l): [string, PaidUntil] => {
+		const unit = lifestyleIncrement(l, rules);
+		const until = paidUntil(l, unit, state, from);
+		// What costs nothing never falls behind.
+		const skipped = !cost(l)
+			? unitsDue(until, unit, to)
+			: leftOut
+				? Math.max(0, unitsDue(until, unit, to) - unitsDue(until, unit, start))
+				: 0;
+		return [l.id, { until: addUnits(until, unit, skipped), months: l.months }];
+	});
+	return {
+		settled: start > to ? start : to,
+		// Pay that was never confirmed goes when the job does.
+		owedPay: paid ? [...state.owedPay, ...months] : [],
+		lifestyles: Object.fromEntries(lifestyles)
+	};
+}
+
+/** A lifestyle's paid time corrected: `date` is the first day that is not paid. */
+export const dueFrom = (l: Lifestyle, state: TimeState, date: string): TimeState => ({
+	...state,
+	lifestyles: { ...state.lifestyles, [l.id]: { until: date, months: l.months } }
+});
+
+/** Drop everything that is waiting, as if it had been settled outside the app. */
+export const dropDues = (doc: Character, state: TimeState, dues: Dues): TimeState => ({
+	...state,
+	owedPay: [],
+	lifestyles: {
+		...state.lifestyles,
+		...Object.fromEntries(
+			dues.lifestyles
+				.filter((d) => d.due)
+				.map((d) => [
+					d.id,
+					{ until: d.next, months: doc.lifestyles.find((l) => l.id === d.id)!.months }
+				])
+		)
+	}
+});

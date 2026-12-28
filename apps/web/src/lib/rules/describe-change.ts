@@ -93,7 +93,7 @@ function one(cmd: AnyCommand, before: Moment, after: Moment): string {
 		case 'sell':
 			return `Sold ${name(cmd.id)}${gained || ' for nothing'}`;
 		case 'payLifestyle':
-			return `Paid a month of ${name(cmd.id)}${spent}`;
+			return `Paid for ${name(cmd.id)}${(cmd.count ?? 1) > 1 ? ` ${cmd.count} times` : ''}${spent}`;
 		case 'addExpense': {
 			const amount = cmd.kind === 'Karma' ? karma : nuyen;
 			return `${cmd.amount < 0 ? 'Spent' : 'Added'} ${amount(Math.abs(cmd.amount))}`;

@@ -3,15 +3,14 @@
 // one. Players see the date and the notes that the GM shares.
 import { randomUUID } from 'node:crypto';
 import { and, asc, between, count, eq, gt, isNull, max, sql } from 'drizzle-orm';
-import { isDate, isMonth, later, monthOf, monthWeeks, UNITS } from '#lib/campaign-dates.ts';
-import type { Unit } from '#lib/campaign-dates.ts';
+import { isDate, isMonth, monthOf, monthWeeks } from '#lib/campaign-dates.ts';
 import { campaignFor } from './campaign-access.ts';
 import { CampaignError } from './campaigns.ts';
 import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import type { AppDb } from './users.ts';
 
-const { campaigns, campaignNotes: notes } = schema;
+const { campaignNotes: notes } = schema;
 
 export const MAX_NOTE_TITLE = 120;
 export const MAX_NOTE_BODY = 5000;
@@ -129,31 +128,6 @@ async function managed(db: AppDb, viewer: Viewer, id: string) {
 	const c = await campaignFor(db, viewer, id);
 	if (!c?.manages) throw new CampaignError('Campaign not found.', 404);
 	return c;
-}
-
-/** Set the day it is in the campaign, forward or back. */
-export async function setToday(db: AppDb, viewer: Viewer, id: string, date: string) {
-	const c = await managed(db, viewer, id);
-	if (!isDate(date)) throw new CampaignError('Pick a date.');
-	if (date < c.startDate)
-		throw new CampaignError('That is before the campaign starts. Change its start date first.');
-	await db.update(campaigns).set({ today: date }).where(eq(campaigns.id, id));
-}
-
-/** Move the campaign on by a day, week or month. */
-export async function advance(db: AppDb, viewer: Viewer, id: string, unit: string) {
-	await managed(db, viewer, id);
-	if (!UNITS.includes(unit as Unit)) throw new CampaignError('Pick how far to go.');
-	await db.transaction(async (tx) => {
-		const [{ today }] = await tx
-			.select({ today: campaigns.today })
-			.from(campaigns)
-			.where(eq(campaigns.id, id))
-			.for('update');
-		const next = later(today, unit as Unit);
-		if (!isDate(next)) throw new CampaignError('The calendar ends here.');
-		await tx.update(campaigns).set({ today: next }).where(eq(campaigns.id, id));
-	});
 }
 
 export interface NoteInput {

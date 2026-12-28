@@ -7,6 +7,8 @@
 	import { onTabChange } from '../tab-memory.ts';
 	import { Alert, Button, TabList } from '#lib/components/ui/index.ts';
 	import { Editor, type EditorState, type PickedRecord } from '../build/editor.svelte.ts';
+	import type { CharacterTime } from '#lib/server/campaign-time.ts';
+	import DuesPrompt from '../campaigns/dues-prompt.svelte';
 	import { watchEditor } from '../build/watch-editor.ts';
 	import BuyPanel from './buy-panel.svelte';
 	import RecordPicker from '../build/record-picker.svelte';
@@ -27,13 +29,13 @@
 
 	let {
 		initial,
-		campaignDate = null,
+		time = null,
 		startTab = null,
 		openedFrom = null
 	}: {
 		initial: EditorState;
-		/** The day it is in the character's campaign, as YYYY-MM-DD. */
-		campaignDate?: string | null;
+		/** The character's time in its campaign. */
+		time?: CharacterTime | null;
 		startTab?: string | null;
 		/** The sheet tab whose Edit link was followed. */
 		openedFrom?: string | null;
@@ -42,7 +44,7 @@
 	let from = $state(openedFrom);
 	// svelte-ignore state_referenced_locally
 	const editor = new Editor(initial);
-	onMount(() => watchEditor(editor));
+	onMount(() => watchEditor(editor, () => time?.stamp ?? ''));
 	$effect(() => void editor.adopt(initial));
 	const doc = $derived(editor.doc);
 	const sheet = $derived(editor.sheet);
@@ -104,6 +106,7 @@
 
 <div class="space-y-4" aria-busy={editor.busy}>
 	<EditorHeader {editor} fallback="Runner" {tab} {from} />
+	<DuesPrompt characterId={editor.id} {time} />
 	<!-- The balances, the tabs and any error stay in view on long pages. -->
 	<div
 		class="sticky top-[3.625rem] z-20 -mx-4 space-y-2 border-b bg-background/95 px-4 py-2 backdrop-blur"
@@ -218,13 +221,13 @@
 					{#if doc.magEnabled}<FociSection {editor} />{/if}
 				</div>
 			{:else if tab === 'Gear'}
-				<GearTab {editor} onbuy={startBuying} />
+				<GearTab {editor} {time} onbuy={startBuying} />
 			{:else if tab === 'Contacts'}
 				<ContactsSection {editor} />
 			{:else if tab === 'Effects'}
 				<EffectsSection {editor} />
 			{:else if tab === 'Calendar'}
-				<CalendarSection {editor} {campaignDate} />
+				<CalendarSection {editor} campaignDate={time?.today ?? null} />
 			{:else if tab === 'Profile'}
 				<div class="space-y-6">
 					<ReputationSection {editor} />

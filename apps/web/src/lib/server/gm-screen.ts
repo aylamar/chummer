@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The GM screen: what a GM needs of every character in a campaign during play, on one page.
 import { and, asc, eq } from 'drizzle-orm';
-import type { Sheet } from '@chummer/engine';
+import { parseCharacter, type Sheet } from '@chummer/engine';
+import { anyDue, duesOf } from '#lib/rules/dues.ts';
 import { campaignFor } from './campaign-access.ts';
+import { ratesOf } from './campaign-time.ts';
 import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import type { PackStorage } from './rules/storage.ts';
-import { edgeOf, sheetFor } from './sheets.ts';
+import { edgeOf, rulesFor, sheetFor } from './sheets.ts';
 import type { AppDb } from './users.ts';
 
 const { campaignCharacters: members, characters } = schema;
@@ -43,6 +45,8 @@ export interface GmScreen {
 	today: string;
 	/** Requests to join waiting for an answer. */
 	waiting: number;
+	/** Characters with pay or lifestyle costs that nobody has confirmed yet. */
+	dues: number;
 	stamp: string;
 	characters: GmCharacter[];
 }
@@ -53,15 +57,22 @@ async function run(db: AppDb, viewer: Viewer, id: string) {
 	return c?.manages ? c : undefined;
 }
 
-const stampOf = (today: string, rows: { id: string; version: number; status: string }[]) =>
-	[today, ...rows.map((r) => `${r.id}:${r.version}:${r.status}`).sort()].join(' ');
+const stampOf = (
+	today: string,
+	rows: { id: string; version: number; status: string; revision: number }[]
+) => [today, ...rows.map((r) => `${r.id}:${r.version}:${r.status}:${r.revision}`).sort()].join(' ');
 
-/** Changes whenever the screen would. Undefined for those who may not see it. */
+/** Changes whenever the screen would, or what waits to be paid. Undefined for those who may not see it. */
 export async function gmStamp(db: AppDb, viewer: Viewer, id: string): Promise<string | undefined> {
 	const campaign = await run(db, viewer, id);
 	if (!campaign) return undefined;
 	const rows = await db
-		.select({ id: characters.id, version: characters.version, status: members.status })
+		.select({
+			id: characters.id,
+			version: characters.version,
+			status: members.status,
+			revision: members.revision
+		})
 		.from(members)
 		.innerJoin(characters, eq(characters.id, members.characterId))
 		.where(eq(members.campaignId, id));
@@ -82,6 +93,9 @@ export async function gmScreen(
 			id: characters.id,
 			version: characters.version,
 			status: members.status,
+			revision: members.revision,
+			owedPay: members.owedPay,
+			lifestyles: members.lifestyles,
 			player: schema.user.username,
 			portraitId: schema.characterPortraits.id
 		})
@@ -98,12 +112,18 @@ export async function gmScreen(
 		.where(eq(members.campaignId, id))
 		.orderBy(asc(characters.name), asc(characters.id));
 	const list: GmCharacter[] = [];
+	let dues = 0;
 	for (const m of joined) {
 		if (m.status !== 'member') continue;
 		const [row] = await db.select().from(characters).where(eq(characters.id, m.id));
 		if (!row) continue;
 		// If it was saved since, the older stamp makes the page look again.
 		const sheet = await sheetFor(db, storage, row);
+		if (row.career && row.rulesetId) {
+			const rules = await rulesFor(db, storage, row);
+			const doc = parseCharacter(row.doc);
+			if (anyDue(duesOf(doc, rules, m, campaign.today, ratesOf(campaign.pay)))) dues++;
+		}
 		list.push({
 			id: row.id,
 			name: row.name,
@@ -120,6 +140,7 @@ export async function gmScreen(
 		name: campaign.name,
 		today: campaign.today,
 		waiting: joined.filter((m) => m.status === 'pending').length,
+		dues,
 		stamp: stampOf(campaign.today, joined),
 		characters: list
 	};

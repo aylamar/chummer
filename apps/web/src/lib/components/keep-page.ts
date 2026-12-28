@@ -15,6 +15,8 @@ export function keepPage(options: {
 	end?: () => void;
 	/** Nothing was saved: the server failed or could not be reached. */
 	onerror: () => void;
+	/** The server refused it, and why. For a form whose page does not show that itself. */
+	failed?: (message: string) => void;
 	/** Clear the form's fields after a success. */
 	reset?: boolean;
 }): SubmitFunction {
@@ -24,6 +26,8 @@ export function keepPage(options: {
 		return async ({ result, update }) => {
 			try {
 				if (result.type === 'error') options.onerror();
+				else if (result.type === 'failure' && options.failed)
+					options.failed(String(result.data?.message ?? NOT_SAVED));
 				// Without `navigate: false` an answer moves to the action's address, which has no `?tab=`.
 				else await update({ reset: options.reset ?? true, navigate: false });
 			} finally {

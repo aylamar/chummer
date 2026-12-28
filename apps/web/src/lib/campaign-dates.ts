@@ -36,9 +36,29 @@ export function addMonths(date: string, months: number): string {
 export const UNITS = ['day', 'week', 'month'] as const;
 export type Unit = (typeof UNITS)[number];
 
+/** Days from one date to another; negative when the other is earlier. */
+export const daysBetween = (from: string, to: string) =>
+	Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+
+/** A number of days, weeks or months later. */
+export const addUnits = (date: string, unit: Unit, n: number) =>
+	unit === 'month' ? addMonths(date, n) : addDays(date, unit === 'week' ? 7 * n : n);
+
 /** One day, week or month later. */
-export const later = (date: string, unit: Unit) =>
-	unit === 'month' ? addMonths(date, 1) : addDays(date, unit === 'week' ? 7 : 1);
+export const later = (date: string, unit: Unit) => addUnits(date, unit, 1);
+
+/** The months, as YYYY-MM, that end between two days. */
+export function monthsEnded(from: string, to: string): string[] {
+	const months: string[] = [];
+	for (let m = `${monthOf(from)}-01`; monthOf(m) < monthOf(to); m = addMonths(m, 1))
+		months.push(monthOf(m));
+	return months;
+}
+
+/** What a page that shows a character's time in its campaign compares to notice changes. */
+export const timeStamp = (today: string, revision: number) => `${today}:${revision}`;
+/** The same for the whole character; `time` is empty outside a campaign. */
+export const characterStamp = (version: number, time: string) => `${version} ${time}`;
 
 export const monthOf = (date: string) => date.slice(0, 7);
 

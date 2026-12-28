@@ -256,6 +256,8 @@ export const campaigns = pgTable(
 		/** In-game days: when it starts, and which one it is now. */
 		startDate: date('start_date', { mode: 'string' }).notNull().default('2077-05-01'),
 		today: date('today', { mode: 'string' }).notNull().default('2077-05-01'),
+		/** What day jobs pay and fame multiplies it by (PayRates); null for the usual rates. */
+		pay: jsonb('pay'),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => [index('campaigns_gm_idx').on(t.gmId)]
@@ -275,6 +277,17 @@ export const campaignCharacters = pgTable(
 		status: text('status').notNull(),
 		/** The locked ruleset the player agreed to switch to when they asked to join. */
 		agreedRulesetId: text('agreed_ruleset_id'),
+		/** The in-game day up to which passing time has been counted; null before the first time. */
+		settled: date('settled', { mode: 'string' }),
+		/** Months, as YYYY-MM, whose day-job pay waits to be confirmed. */
+		owedPay: jsonb('owed_pay').$type<string[]>().notNull().default([]),
+		/** By lifestyle id: until when it was paid, at how many months paid on the character. */
+		lifestyles: jsonb('lifestyles')
+			.$type<Record<string, { until: string; months: number }>>()
+			.notNull()
+			.default({}),
+		/** Counts changes to the columns above, for pages that watch for changes. */
+		revision: integer('revision').notNull().default(0),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => [index('campaign_characters_campaign_idx').on(t.campaignId)]

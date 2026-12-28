@@ -32,7 +32,8 @@ export async function campaignFor(db: AppDb, viewer: Viewer, id: string) {
 			name: campaigns.name,
 			gmId: campaigns.gmId,
 			startDate: campaigns.startDate,
-			today: campaigns.today
+			today: campaigns.today,
+			pay: campaigns.pay
 		})
 		.from(campaigns)
 		.where(eq(campaigns.id, id));

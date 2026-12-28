@@ -65,6 +65,22 @@ export function lifestyleBaseCost(l: Lifestyle, rules: RulesIndex): number {
 	return num(textOf(node, 'cost'));
 }
 
+/** What one payment of a lifestyle covers. */
+export type LifestyleIncrement = 'day' | 'week' | 'month';
+
+/** Port of Lifestyle.cs: ConvertToLifestyleIncrement and IncrementType. A hospital charges by the day. */
+export function lifestyleIncrement(l: Lifestyle, rules: RulesIndex): LifestyleIncrement {
+	const text = textOf(lifestyleNode(l, rules), 'increment')?.toLowerCase();
+	return text === 'day' || text === 'week' ? text : 'month';
+}
+
+/** Port of Lifestyle.cs: IncrementsRequiredForPermanent: paid this often, it is owned. */
+const PERMANENT: Record<LifestyleIncrement, number> = { day: 3044, week: 435, month: 100 };
+
+/** Port of Lifestyle.cs: Purchased: bought for good, so nothing more is due. */
+export const lifestylePurchased = (l: Lifestyle, rules: RulesIndex): boolean =>
+	l.months >= PERMANENT[lifestyleIncrement(l, rules)];
+
 export const LIFESTYLE_CATEGORIES = ['comforts', 'area', 'security'] as const;
 export type LifestyleCategory = (typeof LIFESTYLE_CATEGORIES)[number];
 /** lifestyles.xml tables for each category: comforts, neighborhoods and securities. */
@@ -185,9 +201,9 @@ export function applyLifestyleCommand(doc: Character, cmd: LifestyleCommand, rul
 }
 
 /**
- * Monthly cost of a lifestyle. Port of Lifestyle.cs: GetTotalMonthlyCost without the once-off
- * improvements. CHUMMER: the once-off ("once" condition) LifestyleCost improvements are not
- * ported; daily and weekly increments are treated as months.
+ * Cost of a lifestyle for a month, or for what its lifestyleIncrement says. Port of Lifestyle.cs:
+ * GetTotalMonthlyCost without the once-off improvements. CHUMMER: the once-off ("once" condition)
+ * LifestyleCost improvements are not ported.
  */
 export function lifestyleMonthlyCost(
 	doc: Character,

@@ -2,6 +2,8 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { STORAGE_QUOTA_MB } from '$app/env/private';
 import { campaignOf } from '#lib/server/campaign-access.ts';
+import { refused, text } from '#lib/server/campaign-form.ts';
+import { characterTime, settleDues } from '#lib/server/campaign-time.ts';
 import {
 	deleteCharacter,
 	duplicateCharacter,
@@ -43,7 +45,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		portraits,
 		ruleset,
 		campaign,
-		player
+		player,
+		time
 	] = await Promise.all([
 		sheetWithInfo(db, packStorage, row),
 		getCharacterImport(db, me, row.id),
@@ -51,7 +54,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		listPortraits(db, me, row.id),
 		row.rulesetId ? getRuleset(db, row.rulesetId) : undefined,
 		campaignOf(db, row.id),
-		row.ownerId === me.id ? null : ownerName(db, row)
+		row.ownerId === me.id ? null : ownerName(db, row),
+		characterTime(db, packStorage, row)
 	]);
 	return {
 		character: {
@@ -70,6 +74,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 			/** Null when the ruleset was deleted. */
 			ruleset: ruleset?.name ?? null
 		},
+		/** In a campaign: its date, and for the player what waits to be confirmed. */
+		time: time && { ...time, dues: row.ownerId === me.id ? time.dues : null },
 		sheet,
 		info,
 		descriptions,
@@ -97,6 +103,18 @@ export const actions: Actions = {
 		);
 		if (saved === undefined) error(404, 'Character not found');
 		if (!saved) return fail(400, { message: 'Unknown monitor.' });
+		return { ok: true };
+	},
+	settle: async ({ locals, params, request }) => {
+		const me = requireUser(locals.user);
+		try {
+			await settleDues(db, packStorage, me, params.id, {
+				stamp: text(await request.formData(), 'stamp'),
+				quota: STORAGE_QUOTA_MB * 1024 * 1024
+			});
+		} catch (e) {
+			return refused(e);
+		}
 		return { ok: true };
 	},
 	share: async ({ locals, params }) => {

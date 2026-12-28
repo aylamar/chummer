@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import {
 	addMonths,
+	addUnits,
+	daysBetween,
 	DEFAULT_START,
 	isDate,
 	isMonth,
@@ -9,11 +11,22 @@ import {
 	longDate,
 	mediumDate,
 	monthName,
+	monthsEnded,
 	monthWeeks,
 	sheetWeek
 } from './campaign-dates.ts';
 
 describe('campaign dates', () => {
+	it('counts units, and the months that end between two days', () => {
+		expect(addUnits('2077-01-31', 'month', 1)).toBe('2077-02-28');
+		expect(addUnits('2077-01-31', 'week', 2)).toBe('2077-02-14');
+		expect(addUnits('2077-03-01', 'day', -1)).toBe('2077-02-28');
+		expect(daysBetween('2077-02-28', '2077-03-31')).toBe(31);
+		expect(monthsEnded('2077-05-01', '2077-05-31')).toEqual([]);
+		expect(monthsEnded('2077-05-31', '2077-06-01')).toEqual(['2077-05']);
+		expect(monthsEnded('2077-11-15', '2078-02-15')).toEqual(['2077-11', '2077-12', '2078-01']);
+		expect(monthsEnded('2077-06-01', '2077-05-01')).toEqual([]);
+	});
 	it('knows real days from others', () => {
 		for (const d of [DEFAULT_START, '2076-02-29', '1999-12-31'])
 			expect([d, isDate(d)]).toEqual([d, true]);

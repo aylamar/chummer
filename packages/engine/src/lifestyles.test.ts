@@ -4,7 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { newCharacter, type Character } from './character.ts';
 import { applyCommand, applyCommands, CommandError, type Command } from './commands.ts';
 import { improvement } from './improvement.ts';
-import { lifestyleMonthlyCost, lifestylePoints } from './lifestyles.ts';
+import {
+	lifestyleIncrement,
+	lifestyleMonthlyCost,
+	lifestylePoints,
+	lifestylePurchased
+} from './lifestyles.ts';
 import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
 
 describe.skipIf(!haveCharacters)('lifestyle costs', () => {
@@ -39,6 +44,18 @@ describe.skipIf(!haveCharacters)('lifestyle costs', () => {
 		expect(monthly(contract)).toBeCloseTo(2000 + 5000 / 12, 6);
 		// Extra Secure multiplies the base cost only.
 		expect(monthly(withQualities(low(), ['Extra Secure']))).toBe(2400);
+	});
+
+	it('charges hospitals by the day, and nothing more for what is owned', () => {
+		const [l] = low().lifestyles;
+		const [bed] = start([
+			{ type: 'addItem', kind: 'lifestyle', name: 'Hospitalized, Basic' }
+		]).lifestyles;
+		expect(lifestyleIncrement(l!, rules)).toBe('month');
+		expect(lifestyleIncrement(bed!, rules)).toBe('day');
+		const owned = (x: typeof l, months: number) => lifestylePurchased({ ...x!, months }, rules);
+		expect([owned(l, 99), owned(l, 100)]).toEqual([false, true]);
+		expect([owned(bed, 3043), owned(bed, 3044)]).toEqual([false, true]);
 	});
 
 	it('shares the cost with roommates, and pays nothing on a trust fund', () => {

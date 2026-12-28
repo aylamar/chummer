@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it, vi } from 'vitest';
-import { keepPage } from './keep-page.ts';
+import { keepPage, NOT_SAVED } from './keep-page.ts';
 
 async function submit(type: 'error' | 'success' | 'failure' | 'redirect') {
 	const calls: string[] = [];
@@ -30,5 +30,21 @@ describe('keepPage', () => {
 			expect(calls).toEqual(['start 3', 'update', 'end']);
 			expect(update).toHaveBeenCalledWith({ reset: false, navigate: false });
 		}
+	});
+
+	it('passes on why the server refused, for a form that shows it itself', async () => {
+		const said: string[] = [];
+		const form = keepPage({ onerror: () => said.push('error'), failed: (m) => said.push(m) });
+		const update = vi.fn(() => Promise.resolve());
+		const answer = async (result: unknown) => {
+			const handler = await form({ formData: new FormData() } as never);
+			await (handler as (a: unknown) => Promise<void>)({ result, update });
+		};
+		await answer({ type: 'failure', data: { message: 'Look again.' } });
+		await answer({ type: 'failure' });
+		expect(said).toEqual(['Look again.', NOT_SAVED]);
+		expect(update).not.toHaveBeenCalled();
+		await answer({ type: 'success' });
+		expect(update).toHaveBeenCalledOnce();
 	});
 });

@@ -96,6 +96,7 @@
 		]
 			.filter(Boolean)
 			.join(' · ');
+	const short = { day: 'day', week: 'wk', month: 'mo' } as const;
 	const nuyen = (n: number) => `${n.toLocaleString('en-US')}¥`;
 	// Range bands as Chummer shows them: each band starts one metre past the last.
 	const rangeText = (r: NonNullable<SheetWeapon['ranges']>) =>
@@ -432,7 +433,8 @@
 							{l.name}{l.baseLifestyle && l.baseLifestyle !== l.name ? ` (${l.baseLifestyle})` : ''}
 						</span>
 						<span class="text-muted-foreground tabular-nums">
-							{l.months} mo · {nuyen(l.cost)}/mo
+							{l.months}
+							{short[l.increment]} · {nuyen(l.cost)}/{short[l.increment]}
 						</span>
 					</li>
 				{/each}

@@ -4,6 +4,7 @@
 	import type { ListKind } from '@chummer/engine';
 	import { FilterBar } from '#lib/components/ui/index.ts';
 	import DrugsSection from '../build/drugs-section.svelte';
+	import type { CharacterTime } from '#lib/server/campaign-time.ts';
 	import type { Editor } from '../build/editor.svelte.ts';
 	import LifestylePoints from '../build/lifestyle-points.svelte';
 	import { matches } from '../search.ts';
@@ -14,9 +15,11 @@
 
 	let {
 		editor,
+		time = null,
 		onbuy
 	}: {
 		editor: Editor;
+		time?: CharacterTime | null;
 		onbuy: (kind: ListKind, parent?: { id: string; name: string }) => void;
 	} = $props();
 	const sheet = $derived(editor.sheet);
@@ -62,7 +65,7 @@
 	{/if}
 	{#if show('drugs')}<DrugsSection {editor} />{/if}
 	{#if show('lifestyles')}
-		<LifestylesSection {editor} onbuy={() => onbuy('lifestyle')} />
+		<LifestylesSection {editor} {time} onbuy={() => onbuy('lifestyle')} />
 		<LifestylePoints {editor} />
 	{/if}
 </div>

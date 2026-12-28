@@ -735,6 +735,21 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 		const pay = doc.expenses.findIndex((e) => e.undo?.kind === 'IncreaseLifestyle');
 		doc = applyCareerCommand(doc, { type: 'undoExpense', index: pay }, ctx);
 		expect(doc.lifestyles.at(-1)!.months).toBe(1);
+		// Several at once are one entry, and undone together.
+		const once = applyCareerCommand(doc, { type: 'payLifestyle', id: low.id, count: 3 }, ctx);
+		expect(once.lifestyles.at(-1)!.months).toBe(4);
+		expect(once.expenses.at(-1)).toMatchObject({ amount: -6000, undo: { qty: 3 } });
+		const undone = applyCareerCommand(
+			once,
+			{ type: 'undoExpense', index: once.expenses.length - 1 },
+			ctx
+		);
+		expect(undone.lifestyles.at(-1)!.months).toBe(1);
+		expect(balances(undone).nuyen).toBe(balances(doc).nuyen);
+		for (const count of [0, 1.5])
+			expect(() =>
+				applyCareerCommand(doc, { type: 'payLifestyle', id: low.id, count }, ctx)
+			).toThrow('1 or more');
 		// Months cannot go below one.
 		const again = {
 			...doc,
