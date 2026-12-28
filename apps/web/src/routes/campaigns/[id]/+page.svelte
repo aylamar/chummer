@@ -4,6 +4,7 @@
 	import { enhance } from '$app/forms';
 	import CampaignForm from '#lib/components/campaigns/campaign-form.svelte';
 	import { Alert, Button, Card, Sheet } from '#lib/components/ui/index.ts';
+	import { longDate } from '#lib/campaign-dates.ts';
 	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
 	import type { CampaignCharacter } from '#lib/server/campaigns.ts';
 	import type { PageProps } from './$types';
@@ -76,6 +77,18 @@
 	{#if problem || form?.message}<Alert>{problem || form?.message}</Alert>{/if}
 	{#if !problem && form && 'done' in form}<Alert variant="success">{form.done}</Alert>{/if}
 	{#if c.description}<p class="wrap-anywhere whitespace-pre-line">{c.description}</p>{/if}
+
+	{#if c.today}
+		<Card class="flex flex-wrap items-center justify-between gap-3">
+			<div>
+				<p class="text-xs text-muted-foreground">Today in the campaign</p>
+				<p class="font-semibold" data-testid="campaign-date">{longDate(c.today)}</p>
+			</div>
+			<Button size="sm" variant="outline" href="/campaigns/{c.id}/calendar">
+				Calendar and notes
+			</Button>
+		</Card>
+	{/if}
 
 	{#if waiting.length}
 		<section class="space-y-2" data-testid="requests" aria-labelledby="requests-heading">
@@ -208,7 +221,8 @@
 					name: c.name,
 					description: c.description,
 					visibility: c.visibility,
-					rulesetId: c.ruleset?.id ?? ''
+					rulesetId: c.ruleset?.id ?? '',
+					startDate: c.startDate ?? ''
 				}}
 				message={form?.message}
 			/>

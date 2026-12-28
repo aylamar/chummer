@@ -27,10 +27,13 @@
 
 	let {
 		initial,
+		campaignDate = null,
 		startTab = null,
 		openedFrom = null
 	}: {
 		initial: EditorState;
+		/** The day it is in the character's campaign, as YYYY-MM-DD. */
+		campaignDate?: string | null;
 		startTab?: string | null;
 		/** The sheet tab whose Edit link was followed. */
 		openedFrom?: string | null;
@@ -221,7 +224,7 @@
 			{:else if tab === 'Effects'}
 				<EffectsSection {editor} />
 			{:else if tab === 'Calendar'}
-				<CalendarSection {editor} />
+				<CalendarSection {editor} {campaignDate} />
 			{:else if tab === 'Profile'}
 				<div class="space-y-6">
 					<ReputationSection {editor} />

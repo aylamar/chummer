@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import { refreshAll } from '$app/navigation';
 	import TapCounter from '#lib/components/campaigns/tap-counter.svelte';
+	import { longDate } from '#lib/campaign-dates.ts';
 	import { watchChanges } from '#lib/components/live.ts';
 	import { Alert, Button, Card } from '#lib/components/ui/index.ts';
 	import type { PageProps } from './$types';
@@ -26,7 +27,12 @@
 		<a href="/campaigns/{s.id}" class="text-sm text-muted-foreground hover:underline">
 			← {s.name}
 		</a>
-		<h1 class="mt-1 text-2xl font-semibold">GM screen</h1>
+		<div class="mt-1 flex flex-wrap items-baseline justify-between gap-x-6">
+			<h1 class="text-2xl font-semibold">GM screen</h1>
+			<a class="text-sm underline underline-offset-2" href="/campaigns/{s.id}/calendar">
+				{longDate(s.today)}
+			</a>
+		</div>
 		<p class="text-sm text-muted-foreground">
 			Click a name to open the full sheet. This page and your players' sheets update by themselves.
 		</p>

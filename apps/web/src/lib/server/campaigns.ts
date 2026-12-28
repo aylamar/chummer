@@ -6,6 +6,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { and, asc, count, eq } from 'drizzle-orm';
 import { changeRuleset } from './change-ruleset.ts';
 import type { Viewer } from './characters.ts';
+import { DEFAULT_START, isDate, mediumDate } from '#lib/campaign-dates.ts';
 import * as schema from './db/schema.ts';
 import { getRuleset } from './rules/rulesets.ts';
 import type { PackStorage } from './rules/storage.ts';
@@ -35,6 +36,8 @@ export interface CampaignInput {
 	visibility: string;
 	/** The ruleset to lock the campaign to; empty for none. */
 	rulesetId: string;
+	/** The in-game day it starts, as YYYY-MM-DD; empty for the default, or to leave it as it is. */
+	startDate?: string;
 }
 
 const newToken = () => randomBytes(16).toString('base64url');
@@ -56,6 +59,8 @@ async function clean(db: AppDb, input: CampaignInput) {
 		throw new CampaignError('Pick public or private.');
 	if (input.rulesetId && !(await getRuleset(db, input.rulesetId)))
 		throw new CampaignError('That ruleset no longer exists.');
+	if (input.startDate && !isDate(input.startDate))
+		throw new CampaignError('Pick the day the campaign starts.');
 	return { name, description, visibility: input.visibility, rulesetId: input.rulesetId || null };
 }
 
@@ -75,7 +80,10 @@ export async function createCampaign(db: AppDb, gm: Viewer, input: CampaignInput
 	if (n >= MAX_CAMPAIGNS)
 		throw new CampaignError(`You can run ${MAX_CAMPAIGNS} campaigns at most.`);
 	const id = randomUUID();
-	await db.insert(campaigns).values({ id, gmId: gm.id, inviteToken: newToken(), ...values });
+	const startDate = input.startDate || DEFAULT_START;
+	await db
+		.insert(campaigns)
+		.values({ id, gmId: gm.id, inviteToken: newToken(), startDate, today: startDate, ...values });
 	await log(db, gm, 'create', id, { name: values.name });
 	return id;
 }
@@ -90,9 +98,20 @@ async function managed(db: AppDb, viewer: Viewer, id: string): Promise<CampaignR
 	return row;
 }
 
+/** The dates after changing the start. Until time has passed, today is the start too. */
+function movedStart(c: CampaignRow, startDate?: string) {
+	if (!startDate || startDate === c.startDate) return {};
+	if (c.today === c.startDate) return { startDate, today: startDate };
+	if (startDate > c.today)
+		throw new CampaignError(
+			`The campaign has already reached ${mediumDate(c.today)}. Pick a start on or before that.`
+		);
+	return { startDate };
+}
+
 export async function updateCampaign(db: AppDb, viewer: Viewer, id: string, input: CampaignInput) {
-	await managed(db, viewer, id);
-	const values = await clean(db, input);
+	const before = await managed(db, viewer, id);
+	const values = { ...(await clean(db, input)), ...movedStart(before, input.startDate) };
 	await db.update(campaigns).set(values).where(eq(campaigns.id, id));
 	await log(db, viewer, 'update', id, values);
 }
@@ -202,7 +221,10 @@ export interface CampaignView {
 	/** The ruleset it is locked to. */
 	ruleset: { id: string; name: string } | null;
 	characters: CampaignCharacter[];
+	/** The in-game day, for the GM and players. */
+	today: string | null;
 	/** For the GM only. */
+	startDate: string | null;
 	inviteToken: string | null;
 }
 
@@ -277,6 +299,8 @@ export async function viewCampaign(
 					otherRuleset: (manager || mine) && !!ruleset && c.rulesetId !== ruleset.id
 				};
 			}),
+		today: manager || plays ? row.today : null,
+		startDate: manager ? row.startDate : null,
 		inviteToken: manager ? row.inviteToken : null
 	};
 }

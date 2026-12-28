@@ -3,19 +3,27 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
-	import { Alert, Button, Field, Label } from '#lib/components/ui/index.ts';
+	import { DEFAULT_START } from '#lib/campaign-dates.ts';
+	import { Alert, Button, Field, Input, Label } from '#lib/components/ui/index.ts';
 
 	interface Values {
 		name: string;
 		description: string;
 		visibility: string;
 		rulesetId: string;
+		startDate: string;
 	}
 	let {
 		action = '',
 		submit,
 		rulesets,
-		values = { name: '', description: '', visibility: 'private', rulesetId: '' },
+		values = {
+			name: '',
+			description: '',
+			visibility: 'private',
+			rulesetId: '',
+			startDate: DEFAULT_START
+		},
 		message = ''
 	}: {
 		action?: string;
@@ -100,6 +108,20 @@
 			With a locked ruleset, characters switch to it when they join and cannot leave it while they
 			are in the campaign.
 		</p>
+	</div>
+	<div class="space-y-1.5">
+		<Label for="startDate">Start date</Label>
+		<Input
+			id="startDate"
+			name="startDate"
+			type="date"
+			min="1000-01-01"
+			max="8999-12-31"
+			required
+			class="w-48"
+			bind:value={v.startDate}
+		/>
+		<p class="text-xs text-muted-foreground">The day it is in the game when the campaign begins.</p>
 	</div>
 	<Button type="submit" disabled={saving}>{submit}</Button>
 </form>
