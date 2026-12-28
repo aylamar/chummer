@@ -242,6 +242,34 @@ Then, for both kinds:
 
 A campaign can have 50 NPCs. They count toward your storage like your other characters.
 
+#### Running a fight
+
+**Start a combat** on the GM screen keeps the turn order. Only you and admins see it. The fight is
+kept on the server, so it survives a reload and shows the same on every device.
+
+1. Tick the characters and NPCs in the fight. For someone who needs no damage tracked, type a name, an
+   initiative and the dice instead. **Add fighters** adds more at any time.
+2. Type what each player rolled and choose **Set**, or **Roll** to let the app roll. **Roll for the
+   rest** rolls for everyone without a score. Initiative and dice come from the
+   sheet or the NPC's stats.
+3. **Start turn** begins with the highest score, and **Next** moves on. Its label says who is next.
+4. When everyone has acted, all scores drop by 10 and those still above 0 act again. When nobody is,
+   a new combat turn starts and everyone rolls again.
+
+- **Back** takes back the last step, up to 20 of them.
+- **−5** and **−10** take an interrupt action off a score, such as Block or Full Defense. To change it
+  to anything else, type the score and choose **Set**.
+- When wounds or anything else change the initiative on a sheet, the score changes with it. Whoever
+  has a full condition monitor is marked as down and passed over.
+- Pick **Astral** or a **Matrix** initiative when someone goes there. The app rolls the dice they gain
+  or lose and changes the score.
+- **Seize** puts someone first until the turn ends. Take the point of Edge off in the table below.
+- **Act now** lets someone act out of turn, for example after a delayed action. Whoever was acting is
+  done.
+- Ties go to the higher Edge, then Reaction, then Intuition, then to chance.
+- For someone who joins later in a turn, enter the full roll. The passes that are over are taken off.
+- **End combat** clears the turn order. Damage stays on the sheets.
+
 #### The calendar and notes
 
 **Calendar and notes** on the campaign's page keeps the in-game date and your notes. It is laid out

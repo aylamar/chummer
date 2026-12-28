@@ -15,6 +15,7 @@ import {
 	uniqueIndex
 } from 'drizzle-orm/pg-core';
 import type { WaitingAward } from '../../rules/awards.ts';
+import type { CombatUndo, Mode } from '../../rules/initiative.ts';
 import type { NpcStats } from '../../rules/npc-stats.ts';
 import type { TrainingItem } from '../../rules/training.ts';
 import { user } from './auth.schema';
@@ -351,6 +352,58 @@ export const campaignNotes = pgTable(
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => [index('campaign_notes_campaign_idx').on(t.campaignId, t.date)]
+);
+
+/** A fight that the GM keeps the turn order of; a campaign has one at a time. Gone once it ends. */
+export const campaignCombats = pgTable('campaign_combats', {
+	id: text('id').primaryKey(),
+	campaignId: text('campaign_id')
+		.notNull()
+		.unique()
+		.references(() => campaigns.id, { onDelete: 'cascade' }),
+	turn: integer('turn').notNull().default(1),
+	/** The initiative pass; 0 while initiative is being rolled. */
+	pass: integer('pass').notNull().default(0),
+	/** The id of the fighter whose go it is. It may be gone. */
+	acting: text('acting'),
+	/** What the latest steps changed, to go back. */
+	undo: jsonb('undo').$type<CombatUndo[]>().notNull().default([]),
+	/** Counts changes to the fight, for pages that watch for changes. */
+	revision: integer('revision').notNull().default(0),
+	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+});
+
+/** Who is in a fight: a character of the campaign, or one with only a name and an initiative. */
+export const campaignFighters = pgTable(
+	'campaign_fighters',
+	{
+		id: text('id').primaryKey(),
+		combatId: text('combat_id')
+			.notNull()
+			.references(() => campaignCombats.id, { onDelete: 'cascade' }),
+		/** Out of the fight when it leaves the campaign. */
+		characterId: text('character_id')
+			.unique()
+			.references(() => campaignCharacters.characterId, { onDelete: 'cascade' }),
+		/** For those without a character: their name, initiative and initiative dice. */
+		name: text('name'),
+		value: integer('value').notNull().default(0),
+		dice: integer('dice').notNull().default(1),
+		/** Which initiative they use (Mode). */
+		mode: text('mode').$type<Mode>().notNull().default('physical'),
+		/** Null until it is rolled for this turn. */
+		score: integer('score'),
+		/**
+		 * The initiative on the sheet that the score was made with. What it has changed by since, such
+		 * as from wounds, comes on top of the score.
+		 */
+		base: integer('base').notNull().default(0),
+		acted: boolean('acted').notNull().default(false),
+		seized: boolean('seized').notNull().default(false),
+		/** A random number that settles ties. */
+		toss: integer('toss').notNull()
+	},
+	(t) => [index('campaign_fighters_combat_idx').on(t.combatId)]
 );
 
 export * from './auth.schema';

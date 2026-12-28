@@ -4,11 +4,18 @@ import { and, asc, eq } from 'drizzle-orm';
 import { parseCharacter, type Sheet } from '@chummer/engine';
 import { npcNumbers, type NpcStats } from '#lib/rules/npc-stats.ts';
 import { campaignFor } from './campaign-access.ts';
+import {
+	combatStamp,
+	combatView,
+	fightNumbers,
+	type CombatView,
+	type FightNumbers
+} from './campaign-combat.ts';
 import { gmTasks } from './campaign-time.ts';
 import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import type { PackStorage } from './rules/storage.ts';
-import { edgeOf, rulesFor, sheetFor } from './sheets.ts';
+import { canProject, edgeOf, rulesFor, sheetFor } from './sheets.ts';
 import type { AppDb } from './users.ts';
 
 const { campaignCharacters: members, characters } = schema;
@@ -39,6 +46,8 @@ export interface GmCharacter {
 	astral: string | null;
 	/** The same ones in the same order for everyone; null for what the ruleset lacks. */
 	pools: { name: string; dice: number | null }[];
+	/** What the initiative tracker needs. */
+	fight: FightNumbers;
 }
 
 /** One of the GM's own, which players do not know of unless it is shown to them. */
@@ -62,6 +71,8 @@ export interface GmScreen {
 	/** The players' characters. */
 	characters: GmCharacter[];
 	npcs: GmNpc[];
+	/** The fight that is on. */
+	combat: CombatView | null;
 }
 
 /** The campaign, if the viewer is its GM or an admin. */
@@ -72,10 +83,12 @@ async function run(db: AppDb, viewer: Viewer, id: string) {
 
 const stampOf = (
 	today: string,
+	combat: string,
 	rows: { id: string; version: number; status: string; shown: boolean; revision: number }[]
 ) =>
 	[
 		today,
+		combat,
 		...rows.map((r) => [r.id, r.version, r.status, r.shown, r.revision].join(':')).sort()
 	].join(' ');
 
@@ -94,7 +107,7 @@ export async function gmStamp(db: AppDb, viewer: Viewer, id: string): Promise<st
 		.from(members)
 		.innerJoin(characters, eq(characters.id, members.characterId))
 		.where(eq(members.campaignId, id));
-	return stampOf(campaign.today, rows);
+	return stampOf(campaign.today, await combatStamp(db, id), rows);
 }
 
 /** Everything on the screen, or undefined for those who may not see it. */
@@ -134,6 +147,8 @@ export async function gmScreen(
 		)
 		.where(eq(members.campaignId, id))
 		.orderBy(asc(characters.name), asc(characters.id));
+	// Before the fight and the sheets are read, for the same reason as below.
+	const fightStamp = await combatStamp(db, id);
 	const list: GmCharacter[] = [];
 	const npcs: GmNpc[] = [];
 	let dues = 0;
@@ -174,17 +189,16 @@ export async function gmScreen(
 		today: campaign.today,
 		waiting: joined.filter((m) => m.status === 'pending').length,
 		dues,
-		stamp: stampOf(campaign.today, joined),
+		stamp: stampOf(campaign.today, fightStamp, joined),
 		characters: list,
-		npcs
+		npcs,
+		combat: await combatView(db, id, [...list, ...npcs])
 	};
 }
 
 /** What of a sheet the GM screen shows. */
 function inPlay(sheet: Sheet, stats: NpcStats | null) {
 	const d = sheet.derived;
-	const kind = sheet.magic?.kind;
-	const projects = !!kind && kind !== 'Technomancer' && kind !== 'Adept';
 	const perception = sheet.skills.find((s) => s.name === 'Perception');
 	const known = stats?.quick ? npcNumbers(stats) : undefined;
 	/** A quick NPC has only the pools that were typed or follow from its attributes. */
@@ -202,7 +216,7 @@ function inPlay(sheet: Sheet, stats: NpcStats | null) {
 		sustaining: sheet.sustainingPenalty,
 		armor: d.armor,
 		initiative: `${d.initiativeValue} + ${d.initiativeDice}d6`,
-		astral: projects ? `${d.astralInitiativeValue} + ${d.astralInitiativeDice}d6` : null,
+		astral: canProject(sheet) ? `${d.astralInitiativeValue} + ${d.astralInitiativeDice}d6` : null,
 		pools: [
 			{ name: 'Dodge', dice: pool('dodge', d.dodge) },
 			{ name: 'Damage resistance', dice: pool('damageResistance', d.damageResistance) },
@@ -213,6 +227,7 @@ function inPlay(sheet: Sheet, stats: NpcStats | null) {
 			{ name: 'Composure', dice: pool('composure', d.composure) },
 			{ name: 'Judge intentions', dice: pool('judgeIntentions', d.judgeIntentions) },
 			{ name: 'Memory', dice: pool('memory', d.memory) }
-		]
+		],
+		fight: fightNumbers(sheet)
 	};
 }

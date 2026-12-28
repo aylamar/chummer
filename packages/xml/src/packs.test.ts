@@ -132,7 +132,8 @@ describe.skipIf(!haveFixtures)('sample custom data packs', () => {
 
 	it(
 		'applies every pack and snapshots changes and unmatched operations',
-		{ timeout: 120_000 },
+		// About 25 s by itself, but up to 2 minutes on a CI runner that is busy with other packages.
+		{ timeout: 300_000 },
 		() => {
 			const results: Record<string, PackSummary> = {};
 			for (const pack of packs) results[pack] = applyPack(join(packsDir, pack));

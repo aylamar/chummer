@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import { refreshAll } from '$app/navigation';
 	import AwardForm from '#lib/components/campaigns/award-form.svelte';
+	import CombatTracker from '#lib/components/campaigns/combat-tracker.svelte';
 	import GmTable from '#lib/components/campaigns/gm-table.svelte';
 	import NpcList from '#lib/components/campaigns/npc-list.svelte';
 	import { longDate } from '#lib/campaign-dates.ts';
@@ -70,6 +71,8 @@
 			</a>
 		</p>
 	{/if}
+
+	<CombatTracker combat={s.combat} characters={s.characters} npcs={s.npcs} />
 
 	{#if s.characters.length}
 		<GmTable campaignId={s.id} characters={s.characters} label="Character" />
