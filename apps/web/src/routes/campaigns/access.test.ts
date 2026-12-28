@@ -64,7 +64,8 @@ const editors: Record<string, CallOptions> = {
 	[`${api}/history/[version] POST`]: { params: { version: '1' }, json: { version: 1 } },
 	[`${api}/quote POST`]: { json: { item: { type: 'addItem', kind: 'gear', name: 'Medkit' } } },
 	[`${api}/records GET`]: { url: '/?kind=gear' },
-	[`${api}/story POST`]: { json: {} }
+	[`${api}/story POST`]: { json: {} },
+	[`${api}/version GET`]: {}
 };
 /** What only the owner and admins may do. */
 const owners: Record<string, CallOptions> = {

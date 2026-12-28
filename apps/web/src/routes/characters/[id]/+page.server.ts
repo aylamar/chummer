@@ -27,10 +27,8 @@ import {
 	createShare,
 	listShares,
 	revokeShare,
-	setDamage,
-	sheetFor,
-	sheetWithInfo,
-	type DamageTrack
+	saveDamage,
+	sheetWithInfo
 } from '#lib/server/sheets.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -89,29 +87,16 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 export const actions: Actions = {
 	damage: async ({ locals, params, request }) => {
 		const me = requireUser(locals.user);
-		const form = await request.formData();
-		const track = form.get('track');
-		if (track !== 'physical' && track !== 'stun' && track !== 'edge')
-			return fail(400, { message: 'Unknown monitor.' });
-		const row = await getCharacter(db, me, params.id);
-		if (!row) error(404, 'Character not found');
-		const sheet = await sheetFor(db, packStorage, row);
-		const max =
-			track === 'physical'
-				? sheet.derived.physicalCM + sheet.derived.cmOverflow
-				: track === 'stun'
-					? sheet.derived.stunCM
-					: (sheet.attributes.find((a) => a.abbrev === 'EDG')?.totalValue ?? 0);
-		const value = Number(form.get('value'));
-		await setDamage(
+		const saved = await saveDamage(
 			db,
+			packStorage,
 			me,
-			row.id,
-			track satisfies DamageTrack,
-			value,
-			max,
+			params.id,
+			await request.formData(),
 			STORAGE_QUOTA_MB * 1024 * 1024
 		);
+		if (saved === undefined) error(404, 'Character not found');
+		if (!saved) return fail(400, { message: 'Unknown monitor.' });
 		return { ok: true };
 	},
 	share: async ({ locals, params }) => {

@@ -61,7 +61,10 @@
 		<div class="mt-1 flex items-start justify-between gap-3">
 			<h1 class="min-w-0 text-2xl font-semibold wrap-anywhere">{c.name}</h1>
 			{#if c.manages}
-				<Button variant="outline" onclick={() => (settings = true)}>Settings</Button>
+				<div class="flex shrink-0 flex-wrap justify-end gap-2">
+					<Button href="/campaigns/{c.id}/gm">GM screen</Button>
+					<Button variant="outline" onclick={() => (settings = true)}>Settings</Button>
+				</div>
 			{/if}
 		</div>
 		<p class="text-sm text-muted-foreground">

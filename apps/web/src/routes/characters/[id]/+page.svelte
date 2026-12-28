@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { deserialize } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
 	import DicesIcon from '@lucide/svelte/icons/dices';
@@ -7,6 +8,7 @@
 	import DiceRoller from '#lib/components/sheet/dice-roller.svelte';
 	import { setDiceRoller, type RollRequest } from '#lib/components/sheet/dice-context.ts';
 	import ChangeNotice from '#lib/components/build/change-notice.svelte';
+	import { watchChanges } from '#lib/components/live.ts';
 	import BalanceLinks from '#lib/components/sheet/balance-links.svelte';
 	import ManageSheet from '#lib/components/sheet/manage-sheet.svelte';
 	import { SheetActions, setSheetActions } from '#lib/components/sheet/sheet-actions.svelte.ts';
@@ -27,6 +29,18 @@
 		refresh: refreshAll
 	});
 	setSheetActions(() => actions);
+	onMount(() =>
+		watchChanges({
+			url: () => `/api/characters/${c.id}/version`,
+			shown: () => String(c.version),
+			busy: () => actions.busy,
+			refresh: async () => {
+				await refreshAll();
+				// Undo takes back the latest change, which is now someone else's.
+				actions.notice = null;
+			}
+		})
+	);
 	let rolling = $state(false);
 	let request = $state.raw<RollRequest>({ dice: 1, label: '' });
 	const openRoller = (r: RollRequest) => {
@@ -40,6 +54,7 @@
 	async function spendEdge(): Promise<boolean> {
 		const body = new FormData();
 		body.set('track', 'edge');
+		body.set('from', String(s.condition.edge));
 		body.set('value', String(s.condition.edge + 1));
 		const res = await fetch('?/damage', {
 			method: 'POST',
@@ -58,11 +73,11 @@
 	<div>
 		{#if c.player && c.campaign}
 			<a
-				href="/campaigns/{c.campaign.id}"
+				href="/campaigns/{c.campaign.id}/gm"
 				class="text-sm text-muted-foreground hover:underline"
 				data-testid="back-to-campaign"
 			>
-				← {c.campaign.name}
+				← GM screen
 			</a>
 		{:else}
 			<a href="/characters" class="text-sm text-muted-foreground hover:underline">← Characters</a>

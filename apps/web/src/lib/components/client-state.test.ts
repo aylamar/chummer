@@ -5,6 +5,8 @@ import type { AnyCommand, Sheet } from '@chummer/engine';
 import { Editor, type EditorState } from './build/editor.svelte.ts';
 import { groupBy } from './group-by.svelte.ts';
 import { SheetActions } from './sheet/sheet-actions.svelte.ts';
+import { saving } from './keep-page.ts';
+import { Taps } from './sheet/taps.svelte.ts';
 
 const fetcher = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
 beforeEach(() => vi.stubGlobal('fetch', fetcher));
@@ -83,6 +85,27 @@ describe('Editor', () => {
 		expect(editor.error).toBe('The change could not be saved.');
 		await editor.send([rename]);
 		expect(editor).toMatchObject({ version: 2, error: '' });
+	});
+
+	it('takes over what was changed elsewhere, after its own edits', async () => {
+		answer([200, state(2)], [409, { message: 'Someone else changed it.' }]);
+		await Promise.all([editor.send([rename]), editor.adopt(state(2))]);
+		// Its own change, loaded once more, is nothing new.
+		expect(editor.notice).toEqual({ text: 'Changed the name.', undo: true });
+		await editor.send([rename]);
+		expect(editor.conflict).toBe(true);
+		await editor.adopt(state(3, { settings: { name: 'House' } }));
+		expect(editor).toMatchObject({
+			version: 3,
+			doc: { v: 3 },
+			settings: { name: 'House' },
+			conflict: false,
+			error: expect.stringContaining('was not saved') as string,
+			// Undo would take back what the other one did.
+			notice: { undo: false }
+		});
+		await editor.adopt(state(1));
+		expect(editor.version).toBe(3);
 	});
 
 	it('says when the server cannot be reached', async () => {
@@ -169,5 +192,41 @@ describe('groupBy', () => {
 		groupBy.choose('legality');
 		groupBy.restore();
 		expect(groupBy.mode).toBe('legality');
+	});
+});
+
+describe('Taps', () => {
+	/** Tap a box; returns how to deliver the answer. */
+	const tap = (taps: Taps, value: number) => {
+		const formData = new FormData();
+		formData.set('value', String(value));
+		const answered = taps.submit({ formData } as Parameters<typeof taps.submit>[0]) as (o: {
+			result: { type: string };
+			update: () => Promise<void>;
+		}) => Promise<void>;
+		return (type = 'success', update = () => Promise.resolve()) =>
+			answered({ result: { type }, update });
+	};
+
+	it('shows the last of several quick taps until all are saved', async () => {
+		let saved = 0;
+		const taps = new Taps(() => saved);
+		const first = tap(taps, 1);
+		const second = tap(taps, 2);
+		expect([taps.shown, saving.count]).toEqual([2, 2]);
+		await first('success', () => Promise.resolve(void (saved = 1)));
+		expect(taps.shown).toBe(2);
+		await second('success', () => Promise.resolve(void (saved = 2)));
+		saved = 5;
+		expect([taps.shown, taps.failed, saving.count]).toEqual([5, null, 0]);
+	});
+
+	it('goes back to what is saved when a tap fails, and offers it again', async () => {
+		const taps = new Taps(() => 1);
+		await tap(taps, 4)('error');
+		expect([taps.shown, taps.failed]).toEqual([1, 4]);
+		const again = tap(taps, 4);
+		expect(taps.failed).toBeNull();
+		await again();
 	});
 });

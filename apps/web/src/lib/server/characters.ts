@@ -334,14 +334,28 @@ export async function getCharacter(
 	viewer: Viewer,
 	id: string
 ): Promise<CharacterRow | undefined> {
-	const scope = isAdmin(viewer)
-		? undefined
-		: or(eq(schema.characters.ownerId, viewer.id), runBy(db, viewer.id));
 	const [row] = await db
 		.select()
 		.from(schema.characters)
-		.where(and(eq(schema.characters.id, id), scope));
+		.where(and(eq(schema.characters.id, id), mayEdit(db, viewer)));
 	return row;
+}
+
+/** A condition on characters: those the viewer may open and edit. */
+const mayEdit = (db: AppDb, viewer: Viewer) =>
+	isAdmin(viewer) ? undefined : or(eq(schema.characters.ownerId, viewer.id), runBy(db, viewer.id));
+
+/** A character's version, for those who may open it, without reading the character. */
+export async function characterVersion(
+	db: AppDb,
+	viewer: Viewer,
+	id: string
+): Promise<number | undefined> {
+	const [row] = await db
+		.select({ version: schema.characters.version })
+		.from(schema.characters)
+		.where(and(eq(schema.characters.id, id), mayEdit(db, viewer)));
+	return row?.version;
 }
 
 /** Whether the viewer may delete, copy, export, tag or share a character. A GM may not. */

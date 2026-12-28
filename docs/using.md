@@ -116,6 +116,7 @@ While a character is in a campaign:
 
 - The GM can see and change everything on it, including your private notes. The **History** tab shows
   who made each change, and you can restore an earlier version.
+- An open sheet updates by itself a few seconds after the GM changes something.
 - The other players see its name, metatype and portrait, and nothing else.
 - Only you and admins can delete, duplicate, export, tag or share it.
 - If the campaign has a locked ruleset, the character cannot change to a different one.
@@ -137,6 +138,19 @@ Anyone with an account can start a campaign with **New campaign**, and is then i
 - Tap a character to open its sheet and edit it like your own. **Remove** takes it out of the
   campaign.
 - **Delete campaign** is in the settings. The characters stay with their players.
+
+#### The GM screen
+
+**GM screen** on the campaign's page lists every character with their damage, Edge, initiative, armor
+and most used dice pools. It is laid out for a computer. On a phone the table scrolls sideways.
+
+- **−** and **+** change damage and Edge a point at a time. If a player marks damage at the same
+  moment, both count.
+- The dice pools are the full number of dice to roll, not limits. What wounds and sustained spells
+  take off is already included.
+- Tap a name to open the full sheet and change anything else.
+- The screen updates by itself as players change their sheets, and says when someone is waiting to
+  join.
 
 ## Look up rules and write descriptions
 
