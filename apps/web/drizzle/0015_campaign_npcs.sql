@@ -1,0 +1,1 @@
+ALTER TABLE "campaign_characters" ADD COLUMN "shown" boolean DEFAULT false NOT NULL;

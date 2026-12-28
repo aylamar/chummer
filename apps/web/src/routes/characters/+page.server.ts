@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { fail } from '@sveltejs/kit';
 import { STORAGE_QUOTA_MB } from '$app/env/private';
+import { npcCampaigns } from '#lib/server/campaign-npcs.ts';
 import {
 	importCharacters,
 	listCharacters,
@@ -25,6 +26,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		isAdmin: me.role === 'admin',
 		tag,
 		tags: await listTags(db, me),
+		/** Their NPCs, which the list leaves out. */
+		npcCampaigns: await npcCampaigns(db, me),
 		characters: await listCharacters(db, me, { search, allUsers, tag }),
 		rulesets: rulesets.map((r) => ({ id: r.id, name: r.name, isDefault: r.isDefault }))
 	};

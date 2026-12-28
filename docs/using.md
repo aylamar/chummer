@@ -192,7 +192,8 @@ Anyone with an account can start a campaign with **New campaign**, and is then i
   what changes** and confirms.
 - Tap a character to open its sheet and edit it like your own. **Remove** takes it out of the
   campaign.
-- **Delete campaign** is in the settings. The characters stay with their players.
+- **Delete campaign** is in the settings. The characters stay with their players, and your NPCs move to
+  your characters.
 
 #### The GM screen
 
@@ -210,6 +211,23 @@ and most used dice pools. It is laid out for a computer. On a phone the table sc
 - Tap a name to open the full sheet and change anything else.
 - The screen updates by itself as players change their sheets, and says when someone is waiting to
   join. It also marks who is short on nuyen for a lifestyle, or on karma for training that is done.
+
+#### NPCs
+
+The GM screen also lists your NPCs, such as opponents and contacts, with their own damage and dice
+pools. Players cannot see them or that there are any.
+
+- **Add NPCs** copies one of your characters, imports `.chum5` files or starts a new one in the editor.
+  You can add several copies at once, for example four gangers. Each has its own damage.
+- To use an NPC in another campaign of yours, choose **Copy a character** there and pick it.
+- **Show** lets the players see an NPC's name and portrait on the campaign's page, and nothing else.
+  **Hide** takes it away again.
+- **Remove** asks whether to delete the NPC or keep its sheet among your characters.
+- NPCs get no pay, lifestyle costs, training or awards. They can use another ruleset than the one the
+  campaign is locked to.
+- The **Characters** page does not list NPCs. It links to the GM screens that have some.
+
+A campaign can have 50 NPCs. They count toward your storage like your other characters.
 
 #### The calendar and notes
 

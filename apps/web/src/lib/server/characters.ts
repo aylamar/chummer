@@ -2,11 +2,11 @@
 // Characters: import, list and read. Every query is scoped to the owner unless the caller is an
 // admin, or the GM of the campaign the character is in.
 import { randomUUID } from 'node:crypto';
-import { and, count, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, inArray, not, or, sql, type SQL } from 'drizzle-orm';
 import { importChum5, ImportError, itemIds, RulesIndex, type ImportReport } from '@chummer/chum5';
 import type { Character } from '@chummer/engine';
 import { characterStamp, timeStamp } from '#lib/campaign-dates.ts';
-import { runBy } from './campaign-access.ts';
+import { isNpc, runBy } from './campaign-access.ts';
 import * as schema from './db/schema.ts';
 import { recordVersion } from './history.ts';
 import { storePortraits } from './portraits.ts';
@@ -157,14 +157,20 @@ export interface CharacterListItem {
 	portraitId: string | null;
 }
 
-/** Characters the viewer may open, newest first, optionally filtered by name or metatype. */
+/**
+ * Characters the viewer may open, newest first, optionally filtered by name or metatype. NPCs are
+ * left out, except for an admin who lists everyone's: they are on their campaign's GM screen. The
+ * list is also what the GM of another campaign can link the owner's character to, and that GM may
+ * be a player in this one.
+ */
 export async function listCharacters(
 	db: AppDb,
 	viewer: Viewer,
 	opts: { search?: string; allUsers?: boolean; ownerId?: string; tag?: string; limit?: number } = {}
 ): Promise<CharacterListItem[]> {
 	const where: SQL[] = [];
-	if (!(isAdmin(viewer) && opts.allUsers)) where.push(eq(schema.characters.ownerId, viewer.id));
+	if (!(isAdmin(viewer) && opts.allUsers))
+		where.push(eq(schema.characters.ownerId, viewer.id), not(isNpc(db)));
 	else if (opts.ownerId) where.push(eq(schema.characters.ownerId, opts.ownerId));
 	const q = opts.search?.trim();
 	if (q) {
@@ -240,12 +246,12 @@ export async function setTags(
 	return clean;
 }
 
-/** Every tag on the viewer's own characters, sorted. */
+/** Every tag on the viewer's own characters, NPCs aside, sorted. */
 export async function listTags(db: AppDb, viewer: Viewer): Promise<string[]> {
 	const rows = await db
 		.select({ tags: schema.characters.tags })
 		.from(schema.characters)
-		.where(eq(schema.characters.ownerId, viewer.id));
+		.where(and(eq(schema.characters.ownerId, viewer.id), not(isNpc(db))));
 	return [...new Set(rows.flatMap((r) => r.tags))].sort((a, b) => a.localeCompare(b));
 }
 
@@ -257,21 +263,29 @@ export async function duplicateCharacter(
 	db: AppDb,
 	viewer: Viewer,
 	id: string,
-	quota?: number
+	quota?: number,
+	/** For an NPC: whose copy it is and what it is called. It starts unhurt, with all its Edge. */
+	npc?: { ownerId: string; name: string }
 ): Promise<string | undefined> {
 	const row = await getOwnCharacter(db, viewer, id);
 	if (!row) return undefined;
-	await requireRoom(db, viewer.id, await characterSize(db, id), quota);
+	const ownerId = npc?.ownerId ?? viewer.id;
+	const name = npc?.name ?? `${row.name} (copy)`;
+	await requireRoom(db, ownerId, await characterSize(db, id), quota);
 	const doc = structuredClone(row.doc) as Character;
-	if (doc.identity?.name) doc.identity.name = `${doc.identity.name} (copy)`;
+	if (npc) {
+		// Characters go by their alias, if they have one.
+		doc.identity[doc.identity.alias.trim() ? 'alias' : 'name'] = name;
+		doc.condition = { ...doc.condition, physical: 0, stun: 0, edge: 0 };
+	} else if (doc.identity?.name) doc.identity.name = `${doc.identity.name} (copy)`;
 	else if (doc.identity?.alias) doc.identity.alias = `${doc.identity.alias} (copy)`;
 	const newId = randomUUID();
 	await db.transaction(async (tx) => {
 		await tx.insert(schema.characters).values({
 			id: newId,
-			ownerId: viewer.id,
+			ownerId,
 			rulesetId: row.rulesetId,
-			name: `${row.name} (copy)`,
+			name,
 			metatype: row.metatype,
 			buildMethod: row.buildMethod,
 			career: row.career,

@@ -69,7 +69,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 			owns: ownsCharacter(me, row),
 			/** Who plays it, when that is someone else. */
 			player,
-			campaign: campaign ? { id: campaign.id, name: campaign.name } : null,
+			campaign: campaign ? { id: campaign.id, name: campaign.name, npc: campaign.npc } : null,
 			tags: row.tags,
 			/** Null when the ruleset was deleted. */
 			ruleset: ruleset?.name ?? null

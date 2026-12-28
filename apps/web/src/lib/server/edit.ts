@@ -106,7 +106,7 @@ export async function requireAllowedRuleset(db: AppDb, characterId: string, rule
 		throw new EditError(`${lock.campaign} only allows the ruleset ${lock.ruleset}.`, 400);
 }
 
-/** The owner's characters other than this one, for linking contacts and spirits. */
+/** The owner's characters other than this one, NPCs aside, for linking contacts and spirits. */
 async function linkableCharacters(db: AppDb, row: CharacterRow) {
 	return (await listCharacters(db, { id: row.ownerId }))
 		.filter((c) => c.id !== row.id)

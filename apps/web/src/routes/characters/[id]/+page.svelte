@@ -73,7 +73,7 @@
 
 <div class="space-y-4">
 	<div>
-		{#if c.player && c.campaign}
+		{#if c.campaign && (c.player || c.campaign.npc)}
 			<a
 				href="/campaigns/{c.campaign.id}/gm"
 				class="text-sm text-muted-foreground hover:underline"
@@ -105,9 +105,10 @@
 					</p>
 					{#if c.player || c.campaign}
 						<p class="text-sm text-muted-foreground" data-testid="played-in">
-							{#if c.player}Played by {c.player}{/if}
-							{#if c.campaign && !c.player}
-								In <a class="underline underline-offset-2" href="/campaigns/{c.campaign.id}">
+							{#if c.player && !c.campaign?.npc}Played by {c.player}{/if}
+							{#if c.campaign && (c.campaign.npc || !c.player)}
+								{c.campaign.npc ? 'NPC in' : 'In'}
+								<a class="underline underline-offset-2" href="/campaigns/{c.campaign.id}">
 									{c.campaign.name}
 								</a>
 							{/if}
@@ -159,7 +160,7 @@
 		descriptions={data.descriptions}
 		editable
 		editBase="/characters/{c.id}"
-		history={{ characterId: c.id, version: c.version, inCampaign: !!c.campaign }}
+		history={{ characterId: c.id, version: c.version, inCampaign: !!c.campaign && !c.campaign.npc }}
 	/>
 	<DiceRoller
 		bind:open={rolling}

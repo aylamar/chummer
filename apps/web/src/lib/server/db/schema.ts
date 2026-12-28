@@ -267,7 +267,7 @@ export const campaigns = pgTable(
 	(t) => [index('campaigns_gm_idx').on(t.gmId)]
 );
 
-/** Characters in campaigns, and requests to join. The key keeps a character to one at a time. */
+/** Characters in campaigns, requests to join, and the GM's NPCs. The key keeps a character to one at a time. */
 export const campaignCharacters = pgTable(
 	'campaign_characters',
 	{
@@ -277,8 +277,13 @@ export const campaignCharacters = pgTable(
 		campaignId: text('campaign_id')
 			.notNull()
 			.references(() => campaigns.id, { onDelete: 'cascade' }),
-		/** 'pending' until the GM lets it in, then 'member'. Only members are open to the GM. */
+		/**
+		 * 'pending' until the GM lets it in, then 'member'. 'npc' is one of the GM's own, which players
+		 * must not find out about: whatever asks for members leaves it out.
+		 */
 		status: text('status').notNull(),
+		/** For an NPC: whether players see its name and portrait. */
+		shown: boolean('shown').notNull().default(false),
 		/** The locked ruleset the player agreed to switch to when they asked to join. */
 		agreedRulesetId: text('agreed_ruleset_id'),
 		/** The in-game day up to which passing time has been counted; null before the first time. */

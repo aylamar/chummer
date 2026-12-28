@@ -3,7 +3,7 @@
 // the user who started it. Players are the owners of the characters in it. Admins may do what the
 // GM may.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { and, asc, count, eq, sql } from 'drizzle-orm';
+import { and, asc, count, eq, ne, sql } from 'drizzle-orm';
 import { changeRuleset } from './change-ruleset.ts';
 import type { Viewer } from './characters.ts';
 import { DEFAULT_START, isDate, mediumDate } from '#lib/campaign-dates.ts';
@@ -133,7 +133,7 @@ export async function updateCampaign(db: AppDb, viewer: Viewer, id: string, inpu
 	await log(db, viewer, 'update', id, values);
 }
 
-/** Delete a campaign. Its characters stay with their players. */
+/** Delete a campaign. Its characters stay with their players, and its NPCs with the GM. */
 export async function deleteCampaign(db: AppDb, viewer: Viewer, id: string) {
 	const { name } = await managed(db, viewer, id);
 	await db.delete(campaigns).where(eq(campaigns.id, id));
@@ -192,7 +192,8 @@ export async function listCampaigns(db: AppDb, viewer: Viewer): Promise<Campaign
 			ownerId: characters.ownerId
 		})
 		.from(members)
-		.innerJoin(characters, eq(characters.id, members.characterId));
+		.innerJoin(characters, eq(characters.id, members.characterId))
+		.where(ne(members.status, 'npc'));
 	return rows
 		.map((c) => {
 			const all = joined.filter((m) => m.campaignId === c.id);
@@ -224,6 +225,13 @@ export interface CampaignCharacter {
 	otherRuleset: boolean;
 }
 
+/** An NPC that the GM shows to the players: nothing else about it is theirs to know. */
+export interface ShownNpc {
+	id: string;
+	name: string;
+	portrait: boolean;
+}
+
 export interface CampaignView {
 	id: string;
 	name: string;
@@ -237,7 +245,10 @@ export interface CampaignView {
 	plays: boolean;
 	/** The ruleset it is locked to. */
 	ruleset: { id: string; name: string } | null;
+	/** Without NPCs, whoever looks. The GM screen lists those. */
 	characters: CampaignCharacter[];
+	/** For the GM and players: the NPCs that players may know of. */
+	npcs: ShownNpc[];
 	/** The in-game day, for the GM and players. */
 	today: string | null;
 	/** For the GM only. */
@@ -259,7 +270,7 @@ export async function viewCampaign(
 ): Promise<CampaignView | undefined> {
 	const row = await one(db, id);
 	if (!row) return undefined;
-	const list = await db
+	const everyone = await db
 		.select({
 			id: characters.id,
 			name: characters.name,
@@ -268,6 +279,7 @@ export async function viewCampaign(
 			rulesetId: characters.rulesetId,
 			player: schema.user.username,
 			status: members.status,
+			shown: members.shown,
 			portraitId: schema.characterPortraits.id
 		})
 		.from(members)
@@ -282,6 +294,8 @@ export async function viewCampaign(
 		)
 		.where(eq(members.campaignId, id))
 		.orderBy(asc(characters.name));
+	// NPCs leave the list at once, so that nothing below can count or show a hidden one.
+	const list = everyone.filter((c) => c.status !== 'npc');
 	const manager = manages(viewer, row);
 	const own = list.filter((c) => c.ownerId === viewer.id);
 	const plays = own.some((c) => c.status === 'member');
@@ -317,6 +331,12 @@ export async function viewCampaign(
 					otherRuleset: (manager || mine) && !!ruleset && c.rulesetId !== ruleset.id
 				};
 			}),
+		npcs:
+			manager || plays
+				? everyone
+						.filter((c) => c.status === 'npc' && c.shown)
+						.map((c) => ({ id: c.id, name: c.name, portrait: !!c.portraitId }))
+				: [],
 		today: manager || plays ? row.today : null,
 		startDate: manager ? row.startDate : null,
 		training: manager ? row.training : null,
@@ -339,7 +359,9 @@ export async function campaignStamp(
 		.select({ id: characters.id, version: characters.version, revision: members.revision })
 		.from(members)
 		.innerJoin(characters, eq(characters.id, members.characterId))
-		.where(and(eq(members.campaignId, id), eq(characters.ownerId, viewer.id)))
+		.where(
+			and(eq(members.campaignId, id), eq(characters.ownerId, viewer.id), ne(members.status, 'npc'))
+		)
 		.orderBy(asc(characters.id));
 	return createHash('sha256')
 		.update(JSON.stringify([view, own]))
@@ -364,7 +386,10 @@ export async function campaignPortrait(
 	characterId: string
 ): Promise<{ mime: string; data: Buffer } | undefined> {
 	const view = await viewCampaign(db, viewer, campaignId);
-	if (!view?.characters.some((c) => c.id === characterId && c.portrait)) return undefined;
+	if (!view) return undefined;
+	const seen = [...view.characters, ...view.npcs].some((c) => c.id === characterId && c.portrait);
+	// The GM screen also shows the NPCs that players do not know of.
+	if (!seen && !(view.manages && (await isNpcOf(db, campaignId, characterId)))) return undefined;
 	const [row] = await db
 		.select({ mime: schema.characterPortraits.mime, data: schema.characterPortraits.data })
 		.from(schema.characterPortraits)
@@ -375,6 +400,21 @@ export async function campaignPortrait(
 			)
 		);
 	return row;
+}
+
+/** Whether a character is an NPC of this campaign. The caller checks who may know. */
+export async function isNpcOf(db: AppDb, campaignId: string, characterId: string) {
+	const [row] = await db
+		.select({ id: members.characterId })
+		.from(members)
+		.where(
+			and(
+				eq(members.characterId, characterId),
+				eq(members.campaignId, campaignId),
+				eq(members.status, 'npc')
+			)
+		);
+	return !!row;
 }
 
 /** The viewer's own characters that are free to join a campaign. */
@@ -485,7 +525,14 @@ async function admit(
 		})
 		.from(members)
 		.innerJoin(characters, eq(characters.id, members.characterId))
-		.where(and(eq(members.characterId, characterId), eq(members.campaignId, campaign.id)))
+		.where(
+			and(
+				eq(members.characterId, characterId),
+				eq(members.campaignId, campaign.id),
+				// An NPC never asked, and letting it in would show it to the players.
+				ne(members.status, 'npc')
+			)
+		)
 		.for('update');
 	if (!c) throw new CampaignError('That request is no longer there.', 404);
 	if (campaign.rulesetId && campaign.rulesetId !== c.rulesetId) {
