@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import './layout.css';
 	import favicon from '#lib/assets/favicon.svg';
@@ -8,6 +8,9 @@
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
+
+	// Presses the button that was tapped before the app started (see app.html).
+	onMount(() => window.__appStarted?.());
 
 	// Back leaves the entry an open sheet added, which closes the sheet.
 	$effect(() => {

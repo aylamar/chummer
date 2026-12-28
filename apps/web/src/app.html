@@ -21,6 +21,21 @@
 				mq.addEventListener('change', apply);
 				window.__applyTheme = apply;
 			})();
+			// A button does nothing until the app has started. Keep the last one pressed before that,
+			// and press it again then. A form's submit button works by itself, so it is left alone.
+			(function () {
+				var pressed = null;
+				function keep(e) {
+					var button = e.target.closest && e.target.closest('button');
+					if (button && !(button.form && button.type === 'submit')) pressed = button;
+				}
+				window.addEventListener('click', keep, true);
+				window.__appStarted = function () {
+					window.removeEventListener('click', keep, true);
+					if (pressed && pressed.isConnected) pressed.click();
+					pressed = null;
+				};
+			})();
 		</script>
 		%sveltekit.head%
 	</head>
