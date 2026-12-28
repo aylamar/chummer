@@ -12,6 +12,9 @@ const MARKER = /<!-- suggested version: (\S+) -->/;
 /** Commit types that change nothing for someone who runs the app. */
 const NO_RELEASE = new Set(['ci', 'docs', 'test', 'style', 'chore']);
 
+/** Starts the part of the notes written here. What a person writes above it stays. */
+const CHANGES = '<!-- CI rewrites everything below this line. Write your own notes above it. -->';
+
 /** Splits a "type(scope)!: summary" commit. Without a known shape the type is empty. */
 export function parseCommit(message) {
 	const [subject, ...body] = message.trim().split('\n');
@@ -73,7 +76,7 @@ export function releaseNotes(commits) {
 
 /**
  * The draft to save, given the current one. Someone can set another version by editing the draft's tag,
- * so a tag that is not the one suggested last time stays. The notes are written anew each time.
+ * so a tag that is not the one suggested last time stays. So does what they wrote above the changes.
  */
 export function nextDraft(previous, commits, draft) {
 	const bump = previous ? bumpFor(commits) : 'minor';
@@ -86,11 +89,15 @@ export function nextDraft(previous, commits, draft) {
 		chosen !== lastSuggested &&
 		latestVersion([`v${previous}`, `v${chosen}`]) !== previous;
 	const version = keep ? chosen : suggested;
-	const notes = previous ? releaseNotes(commits) : 'The first numbered release.';
+	const body = draft?.body ?? '';
+	const own = body.includes(CHANGES) ? body.slice(0, body.indexOf(CHANGES)).trim() : '';
+	const notes = previous ? releaseNotes(commits) : own ? '' : 'The first numbered release.';
 	return {
 		tag_name: `v${version}`,
 		name: `v${version}`,
-		body: `${notes}\n\n<!-- suggested version: ${suggested} -->\n`
+		body: [own, CHANGES, notes, `<!-- suggested version: ${suggested} -->`]
+			.filter(Boolean)
+			.join('\n\n')
 	};
 }
 
