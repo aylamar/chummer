@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { expect, test } from '@playwright/test';
+import { ADMIN, login } from './helpers.ts';
 
 test('home page renders with navigation for the viewport', async ({ page, isMobile }) => {
 	await page.goto('/');
@@ -59,4 +60,21 @@ test('the theme follows the system and the toggle overrides it', async ({ page }
 	await page.getByTestId('theme-toggle').click();
 	await expect(page.getByTestId('theme-toggle')).toHaveAccessibleName(/Theme: System/);
 	await expect(html).not.toHaveClass(/dark/);
+});
+
+test('a button tapped while the page is still loading works once it has loaded', async ({
+	page
+}) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	let load = () => {};
+	const loaded = new Promise<void>((resolve) => (load = resolve));
+	await page.route(/\.js$/, async (route) => {
+		await loaded;
+		await route.continue();
+	});
+	await page.goto('/admin/users', { waitUntil: 'commit' });
+	await page.getByRole('button', { name: 'New user' }).click();
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	load();
+	await expect(page.getByRole('dialog', { name: 'New user' })).toBeVisible();
 });
