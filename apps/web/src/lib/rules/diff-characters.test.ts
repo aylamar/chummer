@@ -151,6 +151,31 @@ describe('diffCharacters', () => {
 		);
 	});
 
+	it('names items that were renamed or have no name', () => {
+		const contacts =
+			(...list: object[]) =>
+			(c: Character) =>
+				void set(c, { contacts: list });
+		expect(
+			diff(
+				contacts({ id: 'c1', name: 'Dex' }, { id: 'c2', role: 'Fixer' }, { id: 'c3' }),
+				contacts({ id: 'c1', name: 'Dexter' })
+			)
+		).toEqual(['Contacts: Added Fixer', 'Contacts: Added Unnamed', 'Contacts: Dexter is now Dex']);
+		expect(
+			diff((c) => set(c, { stackedFoci: [{ id: 's1', gearId: 'g1', gearIds: ['g1'] }] }))
+		).toEqual(['Magic and Resonance: Added Stacked focus']);
+	});
+
+	it('shows a corrected log entry when the balance stays the same', () => {
+		const entry = (reason: string) => (c: Character) =>
+			void set(c, { expenses: [{ date: '2078-01-01', amount: 5, reason, type: 'Karma' }] });
+		expect(diff(entry('Second run'), entry('Run'))).toEqual([
+			'Karma and nuyen: Logged Second run (+5 karma)',
+			'Karma and nuyen: Took out of the log: Run (+5 karma)'
+		]);
+	});
+
 	it('follows the logs, damage, foci, spells and locations', () => {
 		const gain = { date: '2078-01-01', amount: 12, reason: 'Run', type: 'Karma' };
 		const pay = { date: '2078-01-02', amount: 5000, reason: '', type: 'Nuyen' };

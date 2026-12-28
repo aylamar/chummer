@@ -59,3 +59,51 @@ test('see what changed and restore an earlier version', async ({ page }) => {
 	await page.getByRole('tab', { name: 'Overview' }).click();
 	await expect(filled).toHaveText(/^0 /);
 });
+
+test('long histories, lost connections and refused restores', async ({ page }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	await page.goto('/characters/new');
+	await page.getByRole('button', { name: 'Start building' }).click();
+	await expect(page.getByTestId('points-bar')).toBeVisible();
+	const id = new URL(page.url()).pathname.split('/')[2];
+	const edit = async (version: number) => {
+		const res = await page.request.post(`/api/characters/${id}/edit`, {
+			headers: { origin: new URL(page.url()).origin },
+			data: {
+				version,
+				commands: [{ type: 'setIdentity', field: 'name', value: `Runner ${version}` }]
+			}
+		});
+		expect(res.ok()).toBe(true);
+	};
+	for (let v = 1; v <= 51; v++) await edit(v);
+
+	// The first load fails, and trying again gets it.
+	const api = `**/api/characters/${id}/history*`;
+	await page.route(api, (r) => r.abort());
+	await page.goto(`/characters/${id}?tab=history`);
+	const history = page.getByTestId('history');
+	await expect(history.getByRole('alert')).toContainText('could not be loaded');
+	await page.unroute(api);
+	await history.getByRole('button', { name: 'Try again' }).click();
+	const rows = history.locator('button[aria-expanded]');
+	await expect(rows).toHaveCount(50);
+	await history.getByRole('button', { name: 'Show older changes' }).click();
+	await expect(rows).toHaveCount(52);
+	await expect(history.getByRole('button', { name: 'Show older changes' })).toHaveCount(0);
+
+	await rows.last().click();
+	await expect(history).toContainText('nothing to compare it with');
+	// Changed elsewhere since the list was loaded: nothing is restored over it.
+	await edit(52);
+	await history.getByRole('button', { name: 'Restore this version' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('button', { name: 'Restore', exact: true }).click();
+	await expect(dialog.getByRole('alert')).toContainText('Someone else changed this character');
+	await page.context().setOffline(true);
+	await dialog.getByRole('button', { name: 'Restore', exact: true }).click();
+	await expect(dialog.getByRole('alert')).toContainText('could not be reached');
+	await page.context().setOffline(false);
+	await page.reload();
+	await expect(page.getByTestId('character-name')).toHaveText('Runner 52');
+});

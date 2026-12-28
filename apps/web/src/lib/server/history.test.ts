@@ -218,6 +218,20 @@ describe('undo and restore', () => {
 		expect(await send(id, { version: 5, undo: true })).toMatchObject({ status: 400 });
 	});
 
+	it('saves only one of two edits made at the same time, in the history too', async () => {
+		const id = await draft();
+		const answers = await Promise.all([
+			send(id, { version: 1, commands: rename('Razor') }),
+			send(id, { version: 1, commands: rename('Blade') })
+		]);
+		expect(answers.map((r) => r.status).sort()).toEqual([200, 409]);
+		expect(await versions(id)).toEqual([2, 1]);
+		const { name } = await saved(id);
+		expect((await look(id, 2)).changes).toEqual([
+			{ title: 'Profile and notes', changes: [`Name: Draft → ${name}`] }
+		]);
+	});
+
 	it('says what was undone', async () => {
 		const id = await draft();
 		await send(id, { version: 1, commands: rename('Razor') });
