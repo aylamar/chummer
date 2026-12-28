@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { newCharacter } from './character.ts';
-import { DiceError, gremlinsRating, rerollMisses, rollDice, rollInitiative } from './dice.ts';
+import {
+	DiceError,
+	gremlinsRating,
+	rerollMisses,
+	rollDice,
+	rollInitiative,
+	sumDice
+} from './dice.ts';
 
 /** A d6 that rolls the given results in order. */
 const fixed = (...results: number[]) => {
@@ -89,6 +96,11 @@ describe('dice roller (DiceRoller.cs)', () => {
 		expect(() => rollDice({ dice: 0 }, fixed())).toThrow('between 1 and 200');
 		expect(() => rollDice({ dice: 2, gremlins: -1 }, fixed())).toThrow('Gremlins');
 		expect(() => rollDice({ dice: 1 }, fixed(7))).toThrow('1 to 6');
+	});
+
+	it('adds up dice', () => {
+		expect(sumDice(3, fixed(4, 6, 1))).toEqual({ total: 11, dice: [4, 6, 1] });
+		expect(() => sumDice(0, fixed())).toThrow(DiceError);
 	});
 
 	it('adds initiative dice to the initiative value', () => {

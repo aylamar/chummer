@@ -4,7 +4,8 @@
 // the order are in lib/rules/initiative.ts.
 import { randomInt, randomUUID } from 'node:crypto';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
-import { rollInitiative, type D6, type Sheet } from '@chummer/engine';
+import { rollInitiative, sumDice, type D6, type Sheet } from '@chummer/engine';
+import { d6 } from '#lib/rules/d6.ts';
 import {
 	inOrder,
 	isMode,
@@ -194,8 +195,6 @@ export async function combatView(
 }
 
 // ---------------------------------------------------------------- changing
-
-const d6: D6 = () => randomInt(1, 7);
 
 async function managed(db: AppDb, viewer: Viewer, campaignId: string) {
 	if (!(await campaignFor(db, viewer, campaignId))?.manages)
@@ -425,7 +424,7 @@ export const setMode = (
 			return undefined;
 		}
 		const dice = Math.abs(more);
-		const by = Math.sign(more) * rollInitiative(0, dice, die).total;
+		const by = Math.sign(more) * sumDice(dice, die).total;
 		await update(tx, id, { mode, score: row.score + by });
 		return { dice, by };
 	});

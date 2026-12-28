@@ -25,6 +25,7 @@
 		modifierTotals,
 		type Modifier
 	} from '#lib/rules/attack.ts';
+	import { d6 } from '#lib/rules/d6.ts';
 	import type { RollRequest } from './dice-context.ts';
 	import RollModifiers from './roll-modifiers.svelte';
 
@@ -126,14 +127,6 @@
 		].filter(Boolean).length
 	);
 
-	/** An unbiased d6 from the browser's crypto random numbers. */
-	function d6(): number {
-		const buf = new Uint8Array(1);
-		for (;;) {
-			crypto.getRandomValues(buf);
-			if (buf[0] < 252) return (buf[0] % 6) + 1;
-		}
-	}
 	const options = (pushed: boolean) => ({
 		dice: pool + (pushed ? edge : 0),
 		method,

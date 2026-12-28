@@ -182,13 +182,19 @@ export function gremlinsRating(doc: { qualities: readonly { name: string }[] }):
 	return doc.qualities.filter((x) => x.name.startsWith('Gremlins')).length;
 }
 
+/** Dice that are added up, such as for starting nuyen. */
+export function sumDice(dice: number, d6: D6): { total: number; dice: number[] } {
+	const roll = check({ dice }, d6);
+	const rolled = Array.from({ length: dice }, roll);
+	return { total: rolled.reduce((s, r) => s + r, 0), dice: rolled };
+}
+
 /** An initiative roll: the value plus 1d6 for each initiative die. */
 export function rollInitiative(
 	value: number,
 	dice: number,
 	d6: D6
 ): { total: number; dice: number[] } {
-	const roll = check({ dice }, d6);
-	const rolled = Array.from({ length: dice }, roll);
-	return { total: rolled.reduce((s, r) => s + r, value), dice: rolled };
+	const rolled = sumDice(dice, d6);
+	return { ...rolled, total: value + rolled.total };
 }
