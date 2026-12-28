@@ -11,7 +11,7 @@
 	import ManageSheet from '#lib/components/sheet/manage-sheet.svelte';
 	import { SheetActions, setSheetActions } from '#lib/components/sheet/sheet-actions.svelte.ts';
 	import SheetView from '#lib/components/sheet/sheet-view.svelte';
-	import { Button } from '#lib/components/ui/index.ts';
+	import { Alert, Button } from '#lib/components/ui/index.ts';
 	import { buildMethodLabel } from '#lib/build-methods.ts';
 	import type { PageProps } from './$types';
 
@@ -85,7 +85,7 @@
 					type="button"
 					class="self-start"
 					aria-haspopup="dialog"
-					title="Share, export, duplicate, portraits, delete"
+					title="Share, ruleset, export, duplicate, portraits, delete"
 					onclick={() => (managing = true)}
 				>
 					<MoreIcon class="size-4" aria-hidden="true" /> More
@@ -108,6 +108,12 @@
 			</p>
 		{/if}
 	</div>
+	{#if !c.ruleset}
+		<Alert>
+			The ruleset of this character was deleted, so most totals are missing.
+			<a class="font-medium underline" href="/characters/{c.id}/ruleset">Pick another ruleset</a>
+		</Alert>
+	{/if}
 
 	<SheetView
 		sheet={s}

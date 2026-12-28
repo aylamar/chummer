@@ -13,7 +13,12 @@ import {
 	type ItemInfo,
 	type Sheet
 } from '@chummer/engine';
-import { mergeImprovements } from '@chummer/chum5';
+import {
+	mergeImprovements,
+	missingBooks,
+	unmatchedItems,
+	type UnmatchedItem
+} from '@chummer/chum5';
 import { getCharacter, type CharacterRow, type Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import { descriptionsOf } from './descriptions.ts';
@@ -68,6 +73,21 @@ export async function improvementsFor(
 	return mergeImprovements(row.saved as Improvement[], collected, doc, new Set(imported ?? []));
 }
 
+/**
+ * What of a character its ruleset does not have: items with no record, and books. Undefined when
+ * the character has no ruleset.
+ */
+export async function rulesetGaps(
+	db: AppDb,
+	storage: PackStorage,
+	row: CharacterRow
+): Promise<{ unmatched: UnmatchedItem[]; missingBooks: string[] } | undefined> {
+	if (!row.rulesetId) return undefined;
+	const rules = await rulesFor(db, storage, row);
+	const doc = parseCharacter(row.doc);
+	return { unmatched: unmatchedItems(doc, rules), missingBooks: missingBooks(doc, rules) };
+}
+
 /** Build the sheet of a character row. The caller checks access. */
 export async function sheetFor(db: AppDb, storage: PackStorage, row: CharacterRow): Promise<Sheet> {
 	return (await buildFor(db, storage, row)).sheet;
@@ -89,11 +109,18 @@ export async function sheetWithInfo(
 	sheet: Sheet;
 	info: Record<string, ItemInfo>;
 	descriptions: Record<string, Description>;
+	/** How many items the ruleset has no record of. */
+	unmatched: number;
 }> {
 	const { doc, rules, sheet } = await buildFor(db, storage, row);
 	const info = characterItemInfo(doc, rules, sheet);
 	const refs = Object.values(info).flatMap((i) => (i.record ? [i.record] : []));
-	return { sheet, info, descriptions: await descriptionsOf(db, refs) };
+	return {
+		sheet,
+		info,
+		descriptions: await descriptionsOf(db, refs),
+		unmatched: unmatchedItems(doc, rules).length
+	};
 }
 
 /**

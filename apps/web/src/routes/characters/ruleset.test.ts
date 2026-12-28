@@ -1,0 +1,234 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Changing a character's ruleset, through its page.
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { parseCharacter } from '@chummer/engine';
+import type { RulesetPreview } from '#lib/server/change-ruleset.ts';
+import { getCharacter } from '#lib/server/characters.ts';
+import * as schema from '#lib/server/db/schema.ts';
+import { createCharacter, editCharacter, loadForEdit } from '#lib/server/edit.ts';
+import { importPackUpload } from '#lib/server/rules/packs.ts';
+import { createRuleset, deleteRuleset } from '#lib/server/rules/rulesets.ts';
+import { PackStorage } from '#lib/server/rules/storage.ts';
+import {
+	auditActions,
+	call,
+	cleanup,
+	db,
+	env,
+	RULES,
+	seedCharacter,
+	seedRules,
+	signedIn,
+	zip
+} from '#lib/server/test-app.ts';
+import * as sheet from './[id]/+page.server.ts';
+import * as report from './[id]/import/+page.server.ts';
+import * as page from './[id]/ruleset/+page.server.ts';
+
+vi.mock('$app/env/private', async () => (await import('#lib/server/test-app.ts')).env);
+vi.mock('$app/server', async () => (await import('#lib/server/test-app.ts')).appServer);
+
+type Session = Awaited<ReturnType<typeof signedIn>>;
+let alice: Session;
+let bob: Session;
+let core: string;
+/** Rules without the Medkit, with stronger humans, a settings file and a book turned off. */
+let table: string;
+let id: string;
+const storage = new PackStorage(env.DATA_DIR);
+
+const setting = (method: string, name: string, id = '') =>
+	`<name>${name}</name><buildmethod>${method}</buildmethod><buildpoints>700</buildpoints><karmacost><karmaattribute>5</karmaattribute></karmacost>${id}`;
+
+beforeAll(async () => {
+	alice = await signedIn('alice');
+	bob = await signedIn('bob');
+	core = await seedRules();
+	const { added } = await importPackUpload(db, storage, {
+		bytes: zip({
+			...RULES,
+			'data/books.xml':
+				'<chummer><books><book><id>b1</id><name>Core</name><code>SR5</code></book><book><id>b2</id><name>Run Faster</name><code>RF</code></book></books></chummer>',
+			'data/gear.xml':
+				'<chummer><gears><gear><id>66666666-6666-6666-6666-666666666662</id><name>Rope</name><category>Survival</category><rating>0</rating><cost>50</cost><source>SR5</source></gear></gears></chummer>',
+			'data/qualities.xml': RULES['data/qualities.xml'].replace('>SR5<', '>RF<'),
+			'data/metatypes.xml': RULES['data/metatypes.xml'].replace('<bodmin>1<', '<bodmin>2<'),
+			'data/settings.xml': `<chummer><settings><setting>${setting('Karma', 'Point Buy', '<id>aaaaaaaa-0000-0000-0000-000000000001</id>')}</setting></settings></chummer>`
+		}),
+		fileName: 'data.zip',
+		uploadedBy: null
+	});
+	table = (
+		await createRuleset(db, {
+			name: 'Table',
+			basePackId: added[0].id,
+			enabledBooks: ['SR5'],
+			settingsFile: {
+				fileName: 'Table.xml',
+				xml: `<settings>${setting('Karma', 'Our Table')}</settings>`
+			}
+		})
+	).id;
+});
+afterAll(cleanup);
+
+beforeEach(async () => {
+	id = await seedCharacter(alice.user, core, 'Grit');
+});
+
+const open = (o: { to?: string; as?: Session; of?: string } = {}) =>
+	call(page.load, {
+		...(o.as ?? alice),
+		params: { id: o.of ?? id },
+		url: `/?to=${o.to ?? ''}`
+	}) as Promise<{ preview: RulesetPreview | null; problem: string; [k: string]: unknown }>;
+const change = (rulesetId: string, version: number, as = alice, of = id) =>
+	call(page.actions.default, {
+		...as,
+		params: { id: of },
+		form: { rulesetId, version: String(version) }
+	});
+const row = async (of = id) => (await getCharacter(db, alice.user, of))!;
+const addQuality = (version: number, of = id) =>
+	editCharacter(db, storage, alice.user, of, {
+		version,
+		commands: [{ type: 'addItem', kind: 'quality', name: 'Lucky' }]
+	});
+
+describe('the change ruleset page', () => {
+	it('offers the other rulesets', async () => {
+		expect(await open()).toMatchObject({
+			character: { id, name: 'Grit', version: 1 },
+			current: 'Core',
+			others: [{ id: table, name: 'Table' }],
+			preview: null,
+			problem: ''
+		});
+		expect(await open({ to: core })).toMatchObject({ preview: null, problem: '' });
+		expect(await open({ to: 'nope' })).toMatchObject({ preview: null, problem: 'Pick a ruleset.' });
+	});
+
+	it('is for the owner', async () => {
+		expect(await open({ as: bob })).toMatchObject({ error: 404 });
+		expect(await change(table, 1, bob)).toMatchObject({ error: 404 });
+		expect((await row()).rulesetId).toBe(core);
+	});
+
+	it('shows what would change and saves nothing', async () => {
+		const { preview } = await open({ to: table });
+		expect(preview).toMatchObject({
+			ruleset: { id: table, name: 'Table' },
+			settings: { from: 'Point Buy', to: 'Our Table' },
+			unmatched: [{ kind: 'gear', name: 'Medkit' }],
+			found: [],
+			problems: [],
+			blocking: []
+		});
+		expect(preview!.totals).toContainEqual({ label: 'BOD', from: 2, to: 3 });
+		expect(await row()).toMatchObject({ rulesetId: core, version: 1 });
+	});
+});
+
+describe('changing the ruleset', () => {
+	it('keeps edits and the items the new ruleset lacks, and can be changed back', async () => {
+		await call(sheet.actions.damage, {
+			...alice,
+			params: { id },
+			form: { track: 'physical', value: '2' }
+		});
+		const before = parseCharacter((await row()).doc);
+		expect(await change(table, 2)).toEqual({ redirect: `/characters/${id}` });
+		const moved = await row();
+		expect(moved).toMatchObject({ rulesetId: table, version: 3 });
+		const doc = parseCharacter(moved.doc);
+		expect(doc).toMatchObject({ settings: 'Table.xml', condition: { physical: 2 } });
+		expect(doc.gear[0].snapshot).toMatchObject({ n: 'gear' });
+		expect(await auditActions()).toContain('character.ruleset');
+
+		// The sheet and the import report describe the ruleset the character has now.
+		expect(await call(sheet.load, { ...alice, params: { id } })).toMatchObject({
+			character: { ruleset: 'Table' },
+			imported: { unmatched: 1 }
+		});
+		expect(await call(report.load, { ...alice, params: { id } })).toMatchObject({
+			importInfo: { report: { unmatched: [{ name: 'Medkit' }], missingBooks: [] } }
+		});
+
+		expect((await open({ to: core })).preview).toMatchObject({
+			found: [{ name: 'Medkit' }],
+			unmatched: []
+		});
+		await change(core, 3);
+		expect(parseCharacter((await row()).doc)).toMatchObject({
+			gear: before.gear,
+			condition: before.condition
+		});
+	});
+
+	it('refuses a stale page, the same ruleset and one that does not load', async () => {
+		expect(await change(table, 7)).toMatchObject({ status: 409 });
+		expect(await change(core, 1)).toMatchObject({
+			status: 400,
+			data: { message: 'The character already uses Core.' }
+		});
+		expect(await change('', 1)).toMatchObject({ status: 400 });
+		const [good] = await db.select().from(schema.rulesets).where(eq(schema.rulesets.id, core));
+		await db
+			.insert(schema.rulesets)
+			.values({ ...good, id: 'broken', name: 'Broken', isDefault: false, customPackIds: ['gone'] });
+		expect(await open({ to: 'broken' })).toMatchObject({
+			problem: 'Broken could not be loaded. Ask an admin.'
+		});
+		await deleteRuleset(db, 'broken');
+		expect(await row()).toMatchObject({ rulesetId: core, version: 1 });
+	});
+
+	it('keeps to the storage quota', async () => {
+		const quota = env.STORAGE_QUOTA_MB;
+		env.STORAGE_QUOTA_MB = 0.0001;
+		try {
+			expect(await change(table, 1)).toMatchObject({ status: 400 });
+		} finally {
+			env.STORAGE_QUOTA_MB = quota;
+		}
+	});
+
+	it('an unfinished build takes the new settings, and its last edit can no longer be undone', async () => {
+		const of = await createCharacter(db, alice.user, {
+			name: 'New',
+			rulesetId: core,
+			buildMethod: 'Karma'
+		});
+		await addQuality(1, of);
+		const { preview } = await open({ to: table, of });
+		expect(preview!.offBooks).toEqual([{ book: 'Run Faster', items: ['Lucky'] }]);
+		expect(preview!.totals.map((t) => t.label)).toContain('Karma left');
+		await change(table, 2, alice, of);
+		const edit = await loadForEdit(db, storage, alice.user, of);
+		expect(edit).toMatchObject({ version: 3, settings: { name: 'Our Table', buildKarma: 700 } });
+		expect(edit.doc.qualities).toHaveLength(1);
+		await expect(
+			editCharacter(db, storage, alice.user, of, { version: 3, commands: [], undo: true })
+		).rejects.toThrow('can no longer be undone');
+	});
+
+	it('gives a character whose ruleset was deleted a new one', async () => {
+		const [good] = await db.select().from(schema.rulesets).where(eq(schema.rulesets.id, core));
+		await db
+			.insert(schema.rulesets)
+			.values({ ...good, id: 'short', name: 'Short', isDefault: false });
+		const of = await seedCharacter(alice.user, 'short', 'Lost');
+		await deleteRuleset(db, 'short');
+		expect(await call(sheet.load, { ...alice, params: { id: of } })).toMatchObject({
+			character: { ruleset: null },
+			imported: { unmatched: 0 }
+		});
+		expect(await open({ to: core, of })).toMatchObject({
+			current: null,
+			preview: { settings: null, unmatched: [], found: [], totals: [], pools: [] }
+		});
+		await change(core, 1, alice, of);
+		expect((await row(of)).rulesetId).toBe(core);
+	});
+});

@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Behind "More" beside the character's name: share, tag, export, duplicate, portraits, delete. -->
+<!-- Behind "More" beside the character's name: share, tag, change ruleset, export, duplicate, portraits, delete. -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
@@ -68,6 +68,13 @@
 			</div>
 			<p class="text-xs text-muted-foreground">Separate tags with commas.</p>
 		</form>
+		<div class="space-y-1" data-testid="ruleset">
+			<p class="text-sm font-medium">Ruleset</p>
+			<div class="flex items-center gap-2">
+				<p class="min-w-0 flex-1 truncate text-sm">{c.ruleset ?? 'Deleted'}</p>
+				<Button variant="outline" href="/characters/{c.id}/ruleset">Change ruleset</Button>
+			</div>
+		</div>
 		<div class="flex flex-wrap gap-2">
 			<Button
 				variant="outline"

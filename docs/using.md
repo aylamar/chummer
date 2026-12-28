@@ -61,8 +61,25 @@ returns to the sheet. For a character in creation, that page is the builder. In 
   are left out; the character's concept, description and background are shown. **Revoke** turns a
   link off.
 - **Tags** sort your characters, for example by campaign. The **Characters** page filters by them.
+- **Change ruleset** moves the character to another ruleset; see [below](#change-the-ruleset).
 - **Export .chum5** saves a file that desktop Chummer can open.
 - **Duplicate character**, **Portraits** and **Delete character** are here too.
+
+## Change the ruleset
+
+A character can move to another ruleset without importing it again, for example when it joins a
+campaign with different books or house rules. Your edits, logs, notes and portraits stay.
+
+1. Open **More** on the sheet and choose **Change ruleset**.
+2. Pick the new ruleset and choose **See what changes**. The page lists totals and dice pools that
+   change, items the new ruleset does not have, items from books it does not allow, and, for a
+   character in creation, anything new in the build check. Nothing is saved yet.
+3. Choose **Change to** followed by the ruleset's name.
+
+Nothing is removed from the character. An item the new ruleset does not have keeps the rules it had,
+and items keep the price they were bought for. If the new ruleset came from a Chummer settings file,
+the character uses that file's rules; one still in creation does so only when its build method is the
+file's. To go back, change the ruleset again.
 
 ## Look up rules and write descriptions
 
