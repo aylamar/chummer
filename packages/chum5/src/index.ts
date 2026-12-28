@@ -6,6 +6,7 @@ export * from './improvements.ts';
 export * from './link.ts';
 export * from './lzma.ts';
 export * from './map.ts';
+export * from './relink.ts';
 export * from './upgrade.ts';
 export * from './export.ts';
 export * from './totals-check.ts';
