@@ -3,7 +3,7 @@
 	it is added. Calls onanswer with the answer; closing the sheet cancels.
 -->
 <script lang="ts">
-	import { Button, Input, Sheet } from '#lib/components/ui/index.ts';
+	import { Button, Input, Sheet, Select } from '#lib/components/ui/index.ts';
 	import type { PickedRecord } from './editor.svelte.ts';
 
 	let {
@@ -41,9 +41,9 @@
 			<label class="block space-y-1 text-sm">
 				<span>{p.label}</span>
 				{#if p.kind === 'choice'}
-					<select bind:value={answer} class="h-10 w-full rounded-md border bg-background px-2">
+					<Select bind:value={answer} class="w-full">
 						{#each p.options as o (o)}<option value={o}>{o}</option>{/each}
-					</select>
+					</Select>
 				{:else}
 					<Input bind:value={answer} maxlength={200} list="prompt-suggestions" required />
 					<datalist id="prompt-suggestions">

@@ -7,7 +7,13 @@
 	import { untrack } from 'svelte';
 	import { calendarWeeks } from '@chummer/engine';
 	import { longDate, sheetWeek } from '#lib/campaign-dates.ts';
-	import { Button, DisclosureRow, Input } from '#lib/components/ui/index.ts';
+	import {
+		Button,
+		DisclosureRow,
+		Input,
+		Textarea,
+		type FieldEvent
+	} from '#lib/components/ui/index.ts';
 	import type { Editor } from '../build/editor.svelte.ts';
 
 	let {
@@ -103,13 +109,13 @@
 						Remove
 					</Button>
 				{/snippet}
-				<textarea
+				<Textarea
 					aria-label="Notes for {w.year}, week {w.week}"
-					class="min-h-16 w-full rounded-md border bg-background px-3 py-2 text-sm"
+					class="min-h-16"
 					value={w.notes}
-					onchange={(e) =>
+					onchange={(e: FieldEvent<HTMLTextAreaElement>) =>
 						void send({ type: 'updateCalendarWeek', id: w.id, notes: e.currentTarget.value })}
-				></textarea>
+				/>
 			</DisclosureRow>
 		{/each}
 	</ul>

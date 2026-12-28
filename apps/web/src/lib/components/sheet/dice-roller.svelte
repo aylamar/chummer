@@ -14,7 +14,7 @@
 		type DiceRoll,
 		type LimitName
 	} from '@chummer/engine';
-	import { Button, Sheet } from '#lib/components/ui/index.ts';
+	import { Button, Sheet, Input, Select } from '#lib/components/ui/index.ts';
 	import { cn } from '#lib/utils.ts';
 	import {
 		addAp,
@@ -200,7 +200,6 @@
 	};
 	/** What is left of the damage, drain or fading after the hits. */
 	const left = (r: DiceRoll) => request.resist && Math.max(0, request.resist.value - r.counted);
-	const box = 'h-10 rounded-md border bg-background px-2 text-sm';
 </script>
 
 <Sheet bind:open title="Dice roller" description={request.label || undefined}>
@@ -209,15 +208,14 @@
 		<div class="grid grid-cols-2 gap-3 text-sm">
 			<label class={cn('space-y-1', request.attack && 'col-span-2')}>
 				<span class="block text-xs text-muted-foreground">Dice</span>
-				<input class="{box} w-full" type="number" min="1" max="200" bind:value={dice} />
+				<Input type="number" min="1" max="200" bind:value={dice} />
 			</label>
 			{#if request.attack}
 				<!-- The target's hits take the place of a threshold. -->
 			{:else if request.initiative === undefined}
 				<label class="space-y-1">
 					<span class="block text-xs text-muted-foreground">Threshold (optional)</span>
-					<input
-						class="{box} w-full"
+					<Input
 						type="number"
 						min="0"
 						placeholder="None"
@@ -237,19 +235,18 @@
 			<div class="grid grid-cols-2 gap-3 text-sm">
 				<label class={cn('space-y-1', limitName !== 'other' && 'col-span-2')}>
 					<span class="block text-xs text-muted-foreground">Limit</span>
-					<select class="{box} w-full" bind:value={limitName}>
+					<Select class="w-full" bind:value={limitName}>
 						<option value="">No limit</option>
 						{#each limitChoices as l (l.name)}
 							<option value={l.name}>{l.name} ({l.value})</option>
 						{/each}
 						<option value="other">Other…</option>
-					</select>
+					</Select>
 				</label>
 				{#if limitName === 'other'}
 					<label class="space-y-1">
 						<span class="block text-xs text-muted-foreground">Limit value</span>
-						<input
-							class="{box} w-full"
+						<Input
 							type="number"
 							min="1"
 							placeholder="None"
@@ -319,8 +316,8 @@
 					<div class="grid grid-cols-2 gap-3">
 						<label class="space-y-1">
 							<span class="block text-xs text-muted-foreground">Method</span>
-							<select
-								class="{box} w-full"
+							<Select
+								class="w-full"
 								bind:value={method}
 								onchange={() => {
 									if (method !== 'Standard') push = false;
@@ -329,11 +326,11 @@
 								<option value="Standard">Standard (5+)</option>
 								<option value="Large">Large pool (3+)</option>
 								<option value="ReallyLarge">Really large pool (sum)</option>
-							</select>
+							</Select>
 						</label>
 						<label class="space-y-1">
 							<span class="block text-xs text-muted-foreground">Gremlins rating</span>
-							<input class="{box} w-full" type="number" min="0" bind:value={gremlinRating} />
+							<Input type="number" min="0" bind:value={gremlinRating} />
 						</label>
 					</div>
 					<fieldset class="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -399,13 +396,7 @@
 					<div class="flex items-end gap-3 text-sm">
 						<label class="w-28 shrink-0 space-y-1">
 							<span class="block text-xs text-muted-foreground">Target's hits</span>
-							<input
-								class="{box} w-full"
-								type="number"
-								min="0"
-								placeholder="Not yet"
-								bind:value={defense}
-							/>
+							<Input type="number" min="0" placeholder="Not yet" bind:value={defense} />
 						</label>
 						<p class="flex min-h-10 items-center font-medium" data-testid="attack-result">
 							{attackResult(rolledAttack, result.counted, defense)}

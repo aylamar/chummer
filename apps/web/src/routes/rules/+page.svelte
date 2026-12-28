@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import type { DataRecord, RulesBundle } from '@chummer/data';
-	import { Alert, Input, Sheet } from '#lib/components/ui/index.ts';
+	import { Alert, Input, Sheet, Select, type FieldEvent } from '#lib/components/ui/index.ts';
 	import {
 		browsableFiles,
 		distinct,
@@ -107,7 +107,6 @@
 		rating = 1;
 		if (entry) void loadDescription(entry.file, r.id);
 	}
-	const selectClass = 'h-10 rounded-md border border-input bg-background px-2 text-sm';
 </script>
 
 {#snippet details()}
@@ -163,14 +162,9 @@
 	<div class="flex flex-wrap items-center gap-3">
 		<h1 class="flex-1 text-2xl font-semibold">Rules data</h1>
 		{#if data.rulesets.length > 1}
-			<select
-				class={selectClass}
-				aria-label="Ruleset"
-				bind:value={rulesetId}
-				onchange={() => load(rulesetId)}
-			>
+			<Select aria-label="Ruleset" bind:value={rulesetId} onchange={() => load(rulesetId)}>
 				{#each data.rulesets as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
-			</select>
+			</Select>
 		{/if}
 	</div>
 
@@ -186,14 +180,14 @@
 		<div
 			class="grid gap-2 sm:grid-cols-[minmax(0,14rem)_1fr] xl:grid-cols-[14rem_minmax(0,1fr)_26rem] xl:items-start xl:gap-4"
 		>
-			<select
-				class="{selectClass} sm:hidden"
+			<Select
+				class="sm:hidden"
 				aria-label="Data file"
 				value={entry?.file}
-				onchange={(e) => pickFile(e.currentTarget.value)}
+				onchange={(e: FieldEvent<HTMLSelectElement>) => pickFile(e.currentTarget.value)}
 			>
 				{#each files as f (f.file)}<option value={f.file}>{f.label} ({f.count})</option>{/each}
-			</select>
+			</Select>
 			<nav
 				class="hidden max-h-[70vh] overflow-y-auto rounded-xl border bg-card p-1 sm:sticky sm:top-20 sm:block sm:self-start xl:max-h-[calc(100dvh-6.5rem)]"
 				aria-label="Data files"
@@ -224,16 +218,16 @@
 						oninput={() => (shown = PAGE)}
 					/>
 					{#if categories.length}
-						<select class={selectClass} aria-label="Category" bind:value={category}>
+						<Select aria-label="Category" bind:value={category}>
 							<option value="">All categories</option>
 							{#each categories as c (c)}<option value={c}>{c}</option>{/each}
-						</select>
+						</Select>
 					{/if}
 					{#if sources.length > 1}
-						<select class={selectClass} aria-label="Book" bind:value={source}>
+						<Select aria-label="Book" bind:value={source}>
 							<option value="">All books</option>
 							{#each sources as s (s)}<option value={s}>{s}</option>{/each}
-						</select>
+						</Select>
 					{/if}
 				</div>
 				<p class="text-xs text-muted-foreground">{filtered.length.toLocaleString()} results</p>

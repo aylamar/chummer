@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Alert, Button, Card, Input } from '#lib/components/ui/index.ts';
+	import { Alert, Button, Card, Input, Select } from '#lib/components/ui/index.ts';
 	import { BUILD_METHOD_HINTS, buildMethodLabel } from '#lib/build-methods.ts';
 	import type { PageProps } from './$types';
 
@@ -24,13 +24,9 @@
 			</label>
 			<label class="block space-y-1.5 text-sm font-medium">
 				<span>Ruleset</span>
-				<select
-					name="rulesetId"
-					class="block h-10 w-full rounded-md border bg-background px-3 text-sm"
-					bind:value={rulesetId}
-				>
+				<Select name="rulesetId" class="w-full" bind:value={rulesetId}>
 					{#each data.rulesets as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
-				</select>
+				</Select>
 			</label>
 			<fieldset class="space-y-2">
 				<legend class="text-sm font-medium">Build method</legend>

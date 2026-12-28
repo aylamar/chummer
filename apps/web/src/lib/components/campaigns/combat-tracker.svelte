@@ -6,7 +6,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
-	import { Alert, Button, Input, Sheet } from '#lib/components/ui/index.ts';
+	import { Alert, Button, Input, Sheet, Select } from '#lib/components/ui/index.ts';
 	import type { Mode } from '#lib/rules/initiative.ts';
 	import type { CombatFighter, CombatView } from '#lib/server/campaign-combat.ts';
 	import CombatForm from './combat-form.svelte';
@@ -115,15 +115,15 @@
 			{#if f.modes.length > 1}
 				<form method="POST" action="?/mode" class="mt-1" use:enhance={send}>
 					<input type="hidden" name="id" value={f.id} />
-					<select
+					<Select
 						name="mode"
 						aria-label="Initiative used by {f.name}"
-						class="h-8 rounded-md border bg-background px-1 text-xs"
+						class="h-9 md:h-8 md:text-xs"
 						value={f.mode}
 						onchange={submit}
 					>
 						{#each f.modes as m (m)}<option value={m}>{MODE_NAMES[m]}</option>{/each}
-					</select>
+					</Select>
 				</form>
 			{/if}
 		</td>

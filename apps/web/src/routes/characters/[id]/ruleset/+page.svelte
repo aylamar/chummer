@@ -2,7 +2,7 @@
 <!-- Change a character's ruleset: pick one, see what it changes, then confirm. -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { Alert, Button, Card } from '#lib/components/ui/index.ts';
+	import { Alert, Button, Card, Select } from '#lib/components/ui/index.ts';
 	import RulesetChanges from '#lib/components/sheet/ruleset-changes.svelte';
 	import type { PageProps } from './$types';
 
@@ -44,13 +44,9 @@
 			<form method="GET" class="flex flex-wrap items-end gap-2">
 				<label class="block min-w-0 flex-1 basis-56 space-y-1.5 text-sm font-medium">
 					<span>New ruleset</span>
-					<select
-						name="to"
-						class="block h-10 w-full rounded-md border bg-background px-3 text-sm"
-						value={p ? data.picked : data.others[0].id}
-					>
+					<Select name="to" class="w-full" value={p ? data.picked : data.others[0].id}>
 						{#each data.others as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
-					</select>
+					</Select>
 				</label>
 				<Button type="submit" variant={p ? 'outline' : 'default'}>See what changes</Button>
 			</form>

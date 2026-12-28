@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { Alert, Button, Card, Field, Sheet } from '#lib/components/ui/index.ts';
+	import { Alert, Button, Card, Field, Sheet, Select } from '#lib/components/ui/index.ts';
 	import type { SettingsDraft } from '#lib/server/rules/settings-import.ts';
 	import type { PageProps } from './$types';
 
@@ -254,28 +254,21 @@
 			<Field label="Name" name="name" required value={initial?.name ?? 'Shadowrun 5'} />
 			<label class="block space-y-1.5 text-sm font-medium">
 				<span>Base data</span>
-				<select
-					name="basePackId"
-					class="w-full rounded-md border-input bg-background text-sm"
-					required
-				>
+				<Select name="basePackId" class="w-full" required>
 					{#each basePacks as p (p.id)}
 						<option value={p.id} selected={initial?.basePackId === p.id}>{p.name}</option>
 					{/each}
-				</select>
+				</Select>
 			</label>
 			<label class="block space-y-1.5 text-sm font-medium">
 				<span>Default build method</span>
-				<select
-					name="defaultBuildMethod"
-					class="w-full rounded-md border-input bg-background text-sm"
-				>
+				<Select name="defaultBuildMethod" class="w-full">
 					{#each data.buildMethods as m (m)}
 						<option value={m} selected={(initial?.defaultBuildMethod ?? 'Priority') === m}>
 							{m}
 						</option>
 					{/each}
-				</select>
+				</Select>
 			</label>
 			<label class="flex items-center gap-2 text-sm">
 				<input

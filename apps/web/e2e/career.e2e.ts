@@ -3,7 +3,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { ADMIN, CHARACTERS_DIR, login, importFiles } from './helpers.ts';
+import { ADMIN, CHARACTERS_DIR, login, importFiles, expectNoZoom } from './helpers.ts';
 
 test.skip(!existsSync(CHARACTERS_DIR), 'Run pnpm fixtures to get the sample characters');
 test.skip(({ isMobile }) => !isMobile, 'Career mode is tested on the phone');
@@ -361,6 +361,8 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 		.click();
 	const location = inventory.getByRole('combobox', { name: /^Location of / }).first();
 	await location.selectOption({ label: 'New location…' });
+	await expect(location).toHaveValue('');
+	await expectNoZoom(page);
 	await armor.getByLabel(/^New location for /).fill('Safehouse');
 	await armor.getByRole('button', { name: 'Put it there' }).click();
 	await expect(location).toHaveValue('Safehouse');

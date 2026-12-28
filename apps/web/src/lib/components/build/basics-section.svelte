@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Command } from '@chummer/engine';
-	import { Button } from '#lib/components/ui/index.ts';
+	import { Button, Select, type FieldEvent } from '#lib/components/ui/index.ts';
 	import type { Editor, PickedRecord } from './editor.svelte.ts';
 	import NameFields from './name-fields.svelte';
 	import RecordPicker from './record-picker.svelte';
@@ -61,23 +61,20 @@
 					<div class="space-y-1">
 						<div class="space-y-1 sm:flex sm:items-center sm:justify-between sm:gap-3 sm:space-y-0">
 							<label for="prio-{key}" class="block shrink-0 text-sm">{label}</label>
-							<select
+							<Select
 								id="prio-{key}"
-								class={[
-									'h-10 w-full min-w-0 rounded-md border bg-background px-2 pr-8 text-sm sm:w-3/5',
-									twice.length && 'border-destructive'
-								]}
+								class={['w-full min-w-0 sm:w-3/5', twice.length && 'border-destructive']}
 								aria-invalid={twice.length > 0}
 								aria-describedby={twice.length ? `prio-${key}-twice` : undefined}
 								value={letterOf(key)}
-								onchange={(e) =>
+								onchange={(e: FieldEvent<HTMLSelectElement>) =>
 									save({ type: 'setPriority', category: key, value: e.currentTarget.value })}
 							>
 								<option value="" disabled>Pick</option>
 								{#each options?.categories[key] ?? [] as o (o.letter)}
 									<option value={o.letter}>{o.letter}: {o.gives}</option>
 								{/each}
-							</select>
+							</Select>
 						</div>
 						{#if twice.length}
 							<p id="prio-{key}-twice" class="text-xs text-destructive sm:text-right">
@@ -105,14 +102,15 @@
 		<div class="space-y-1 sm:flex sm:items-center sm:justify-between sm:gap-2 sm:space-y-0">
 			<label for="talent" class="block shrink-0 text-sm font-medium">Type of magic user</label>
 			{#if priority}
-				<select
+				<Select
 					id="talent"
-					class="h-10 w-full min-w-0 rounded-md border bg-background px-2 pr-8 text-sm sm:w-3/5"
+					class="w-full min-w-0 sm:w-3/5"
 					value={doc.priorities?.talent ?? ''}
-					onchange={(e) => save({ type: 'setTalent', talent: e.currentTarget.value })}
+					onchange={(e: FieldEvent<HTMLSelectElement>) =>
+						save({ type: 'setTalent', talent: e.currentTarget.value })}
 				>
 					{#each TALENTS as t (t)}<option value={t}>{talentLabel(t)}</option>{/each}
-				</select>
+				</Select>
 			{:else}
 				<span class="text-sm text-muted-foreground">
 					Add the Magician, Adept or Technomancer quality

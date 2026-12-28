@@ -5,7 +5,7 @@
 	import { enhance } from '$app/forms';
 	import { buildMethodLabel } from '#lib/build-methods.ts';
 	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
-	import { Alert, Button, Field, Label } from '#lib/components/ui/index.ts';
+	import { Alert, Button, Field, Label, Select } from '#lib/components/ui/index.ts';
 	import NpcNumbers from './npc-numbers.svelte';
 	import type { NpcOptions } from '#lib/server/campaign-npcs.ts';
 
@@ -35,7 +35,6 @@
 		end: () => (busy = false),
 		reset: false
 	});
-	const select = 'block h-10 w-full rounded-md border bg-background px-3 text-sm';
 </script>
 
 {#snippet howMany()}
@@ -76,13 +75,13 @@
 		{#if options.sources.length}
 			<div class="space-y-1.5">
 				<Label for="npc-source">Character</Label>
-				<select id="npc-source" name="characterId" class={select}>
+				<Select id="npc-source" name="characterId" class="w-full">
 					{#each options.sources as c (c.id)}
 						<option value={c.id}>
 							{c.name} · {c.metatype}{c.campaign ? ` · NPC in ${c.campaign}` : ''}
 						</option>
 					{/each}
-				</select>
+				</Select>
 				<p class="text-xs text-muted-foreground">
 					The original stays as it is. Copies start without damage.
 				</p>
@@ -109,18 +108,18 @@
 		{/if}
 		<div class="space-y-1.5">
 			<Label for="npc-ruleset">Ruleset</Label>
-			<select id="npc-ruleset" name="rulesetId" class={select} bind:value={rulesetId}>
+			<Select id="npc-ruleset" name="rulesetId" class="w-full" bind:value={rulesetId}>
 				{#each options.rulesets as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
-			</select>
+			</Select>
 		</div>
 		{#if way === 'npcNew'}
 			<div class="space-y-1.5">
 				<Label for="npc-method">Build method</Label>
-				<select id="npc-method" name="buildMethod" class={select} bind:value={buildMethod}>
+				<Select id="npc-method" name="buildMethod" class="w-full" bind:value={buildMethod}>
 					{#each options.buildMethods as m (m)}
 						<option value={m}>{buildMethodLabel(m)}</option>
 					{/each}
-				</select>
+				</Select>
 			</div>
 		{/if}
 	{/if}

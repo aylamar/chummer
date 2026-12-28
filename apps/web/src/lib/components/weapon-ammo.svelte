@@ -2,7 +2,7 @@
 <!-- The rounds in a ranged weapon, with fire, reload and unload. -->
 <script lang="ts">
 	import type { AnyCommand, SheetWeapon } from '@chummer/engine';
-	import { Button } from '#lib/components/ui/index.ts';
+	import { Button, Select, type FieldEvent } from '#lib/components/ui/index.ts';
 
 	let {
 		weapon,
@@ -58,29 +58,25 @@
 	</div>
 	<div class="flex flex-wrap items-center gap-2">
 		{#if weapon.clips.length > 1}
-			<select
+			<Select
 				aria-label="Clip in use for {weapon.name}"
-				class="h-9 rounded-md border bg-background px-2 pr-8"
+				class="h-9"
 				value={weapon.activeClip}
-				onchange={(e) =>
+				onchange={(e: FieldEvent<HTMLSelectElement>) =>
 					send({ type: 'setActiveClip', id: weapon.id, clip: Number(e.currentTarget.value) })}
 			>
 				{#each weapon.clips as c, i (i)}
 					<option value={i}>Clip {i + 1}: {c.rounds}</option>
 				{/each}
-			</select>
+			</Select>
 		{/if}
 		{#if weapon.requireAmmo}
-			<select
-				aria-label="Ammunition for {weapon.name}"
-				class="h-9 max-w-48 rounded-md border bg-background px-2 pr-8"
-				bind:value={choice}
-			>
+			<Select aria-label="Ammunition for {weapon.name}" class="h-9 max-w-48" bind:value={choice}>
 				<option value="">{clip?.ammo ? 'Same rounds' : 'Choose rounds'}</option>
 				{#each stock as a (a.id)}
 					<option value={a.id}>{a.name} ({a.qty})</option>
 				{/each}
-			</select>
+			</Select>
 		{/if}
 		<Button
 			size="sm"

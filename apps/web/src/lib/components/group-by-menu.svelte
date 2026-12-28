@@ -3,17 +3,19 @@
 	import { onMount } from 'svelte';
 	import { groupBy, GROUP_MODES } from './group-by.svelte.ts';
 	import type { GroupMode } from './item-groups.ts';
+	import { Select, type FieldEvent } from '#lib/components/ui/index.ts';
 
 	onMount(() => groupBy.restore());
 </script>
 
 <label class="flex items-center gap-2 text-sm text-muted-foreground">
 	Group by
-	<select
-		class="h-9 rounded-md border bg-background px-2 pr-8 text-sm text-foreground"
+	<Select
+		class="h-9"
 		value={groupBy.mode}
-		onchange={(e) => groupBy.choose(e.currentTarget.value as GroupMode)}
+		onchange={(e: FieldEvent<HTMLSelectElement>) =>
+			groupBy.choose(e.currentTarget.value as GroupMode)}
 	>
 		{#each GROUP_MODES as m (m.id)}<option value={m.id}>{m.label}</option>{/each}
-	</select>
+	</Select>
 </label>

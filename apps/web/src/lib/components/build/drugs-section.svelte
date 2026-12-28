@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
 	import type { DrugStats } from '@chummer/engine';
-	import { Button, Input } from '#lib/components/ui/index.ts';
+	import { Button, Input, Select } from '#lib/components/ui/index.ts';
 	import type { Editor, PickedRecord } from './editor.svelte.ts';
 	import RecordPicker from './record-picker.svelte';
 	import Stepper from './stepper.svelte';
@@ -97,15 +97,11 @@
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<h2 id="drugs-heading" class="text-sm font-semibold">Drugs</h2>
 		<div class="flex flex-wrap items-center gap-2">
-			<select
-				aria-label="Drug grade"
-				class="h-9 rounded-md border bg-background px-2 text-sm"
-				bind:value={grade}
-			>
+			<Select aria-label="Drug grade" class="h-9" bind:value={grade}>
 				{#each options.grades as g (g)}
 					<option value={g}>{g}</option>
 				{/each}
-			</select>
+			</Select>
 			<Button size="sm" variant="outline" onclick={() => (pickerOpen = true)}>
 				{career ? 'Buy drug' : 'Add drug'}
 			</Button>
@@ -124,16 +120,12 @@
 					placeholder="Drug name"
 					bind:value={customName}
 				/>
-				<select
-					aria-label="Foundation"
-					class="h-9 min-w-40 rounded-md border bg-background px-2"
-					bind:value={foundation}
-				>
+				<Select aria-label="Foundation" class="h-9 min-w-40" bind:value={foundation}>
 					<option value="">Pick a foundation</option>
 					{#each foundations as f (f.id)}
 						<option value={f.name}>{f.name} ({f.cost}¥)</option>
 					{/each}
-				</select>
+				</Select>
 			</div>
 			{#if parts.length}
 				<ul class="space-y-1 text-sm">
@@ -162,16 +154,12 @@
 				</ul>
 			{/if}
 			<div class="flex flex-wrap gap-2">
-				<select
-					aria-label="Block or enhancer"
-					class="h-9 min-w-40 flex-1 rounded-md border bg-background px-2"
-					bind:value={partPick}
-				>
+				<Select aria-label="Block or enhancer" class="h-9 min-w-40 flex-1" bind:value={partPick}>
 					<option value="">Add a block or enhancer</option>
 					{#each extras as c (c.id)}
 						<option value={c.name}>{c.name} · {c.category} ({c.cost}¥)</option>
 					{/each}
-				</select>
+				</Select>
 				<Button
 					size="sm"
 					variant="outline"

@@ -4,7 +4,15 @@
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { DEFAULT_START } from '#lib/campaign-dates.ts';
-	import { Alert, Button, Field, Input, Label } from '#lib/components/ui/index.ts';
+	import {
+		Alert,
+		Button,
+		Field,
+		Input,
+		Label,
+		Select,
+		Textarea
+	} from '#lib/components/ui/index.ts';
 
 	interface Values {
 		name: string;
@@ -66,13 +74,13 @@
 	<Field label="Name" name="name" bind:value={v.name} maxlength={100} required />
 	<div class="space-y-1.5">
 		<Label for="description">Description</Label>
-		<textarea
+		<Textarea
 			id="description"
 			name="description"
-			rows="4"
-			maxlength="5000"
-			class="w-full rounded-md border bg-background px-3 py-2 text-sm"
-			bind:value={v.description}></textarea>
+			rows={4}
+			maxlength={5000}
+			bind:value={v.description}
+		/>
 		<p class="text-xs text-muted-foreground">
 			Shown to players, and to anyone who is deciding whether to join.
 		</p>
@@ -97,15 +105,10 @@
 	</fieldset>
 	<div class="space-y-1.5">
 		<Label for="rulesetId">Ruleset</Label>
-		<select
-			id="rulesetId"
-			name="rulesetId"
-			class="block h-10 w-full rounded-md border bg-background px-3 text-sm"
-			bind:value={v.rulesetId}
-		>
+		<Select id="rulesetId" name="rulesetId" class="w-full" bind:value={v.rulesetId}>
 			<option value="">Any ruleset</option>
 			{#each rulesets as r (r.id)}<option value={r.id}>Locked to {r.name}</option>{/each}
-		</select>
+		</Select>
 		<p class="text-xs text-muted-foreground">
 			With a locked ruleset, characters switch to it when they join and cannot leave it while they
 			are in the campaign.
@@ -127,16 +130,11 @@
 	</div>
 	<div class="space-y-1.5">
 		<Label for="training">Training</Label>
-		<select
-			id="training"
-			name="training"
-			class="block h-10 w-full rounded-md border bg-background px-3 text-sm"
-			bind:value={v.training}
-		>
+		<Select id="training" name="training" class="w-full" bind:value={v.training}>
 			<option value="one">Takes time, one thing at a time</option>
 			<option value="several">Takes time, several things at once</option>
 			<option value="off">Takes no time</option>
-		</select>
+		</Select>
 		<p class="text-xs text-muted-foreground">
 			Whether raising attributes and skills, learning spells and so on takes in-game days.
 		</p>

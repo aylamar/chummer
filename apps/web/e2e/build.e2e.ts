@@ -3,7 +3,7 @@
 // build methods and finished, and the server refuses a tampered save.
 import { existsSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { ADMIN, DATA_DIR, login } from './helpers.ts';
+import { ADMIN, DATA_DIR, login, expectNoZoom } from './helpers.ts';
 
 test.skip(!existsSync(DATA_DIR), 'Run pnpm fixtures to get the rules data');
 test.skip(({ isMobile }) => !isMobile, 'Character building is tested on the phone');
@@ -456,6 +456,7 @@ test('house rules change the karma to build with', async ({ page }) => {
 	const rules = page.getByTestId('house-rules');
 	await expect(rules.getByLabel('Gameplay option')).toHaveValue(/.+/);
 	await rules.getByText('House rules', { exact: true }).click();
+	await expectNoZoom(page);
 	await rules.getByLabel('Karma to build with').fill('900');
 	await rules.getByLabel('Karma to build with').blur();
 	await expect(pool.getByTestId('left')).toHaveText(String(before + 100));

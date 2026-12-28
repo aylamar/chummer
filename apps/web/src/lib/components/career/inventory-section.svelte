@@ -5,7 +5,14 @@
 -->
 <script lang="ts">
 	import type { Character, ListKind, LocationList } from '@chummer/engine';
-	import { Button, DisclosureRow, Input } from '#lib/components/ui/index.ts';
+	import {
+		Button,
+		DisclosureRow,
+		Input,
+		Textarea,
+		Select,
+		type FieldEvent
+	} from '#lib/components/ui/index.ts';
 	import type { Editor } from '../build/editor.svelte.ts';
 	import { GROUP_OVER } from '../item-groups.ts';
 	import GroupByMenu from '../group-by-menu.svelte';
@@ -166,11 +173,12 @@
 					{/if}
 					{#if g.list && top}
 						{@const list = g.list}
-						<select
+						<!-- "New location…" is not a value: the handler puts the choice back. -->
+						<Select
 							aria-label="Location of {it.name}"
-							class="h-9 max-w-full rounded-md border bg-background px-2 pr-8 text-sm"
-							value={it.location ?? ''}
-							onchange={(e) => {
+							class="h-9 max-w-full"
+							bind:value={() => it.location ?? '', () => {}}
+							onchange={(e: FieldEvent<HTMLSelectElement>) => {
 								if (e.currentTarget.value === NEW_LOCATION) {
 									e.currentTarget.value = it.location ?? '';
 									filing = it.id;
@@ -189,7 +197,7 @@
 								<option value={l}>{l}</option>
 							{/each}
 							<option value={NEW_LOCATION}>New location…</option>
-						</select>
+						</Select>
 						{#if filing === it.id}
 							<form
 								class="flex gap-2"
@@ -246,10 +254,7 @@
 						notesFor = '';
 					}}
 				>
-					<textarea
-						aria-label="Notes for {it.name}"
-						class="min-h-20 w-full rounded-md border bg-background px-3 py-2 text-sm"
-						bind:value={notesText}></textarea>
+					<Textarea aria-label="Notes for {it.name}" class="min-h-20" bind:value={notesText} />
 					<div class="flex gap-2">
 						<Button size="sm" type="submit">Save notes</Button>
 						<Button size="sm" variant="ghost" type="button" onclick={() => (notesFor = '')}>

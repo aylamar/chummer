@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
 	import type { RecordRef } from '@chummer/engine';
-	import { Alert, Button } from '#lib/components/ui/index.ts';
+	import { Alert, Button, Textarea } from '#lib/components/ui/index.ts';
 	import { MAX_DESCRIPTION, type Description } from '#lib/rules/descriptions.ts';
 
 	let {
@@ -85,13 +85,13 @@
 			{#if message}<Alert variant="error">{message}</Alert>{/if}
 			<label class="sr-only" for="{uid}-text">Description of {name}</label>
 			<!-- 16px on phones, or iOS zooms in on focus. -->
-			<textarea
+			<Textarea
 				id="{uid}-text"
-				rows="6"
+				rows={6}
 				maxlength={MAX_DESCRIPTION}
-				class="w-full rounded-md border border-input bg-background p-2 text-base md:text-sm"
 				placeholder="What it does, in your own words"
-				bind:value={draft}></textarea>
+				bind:value={draft}
+			/>
 			<p class="text-xs text-muted-foreground">
 				Everyone on this server sees this, and so does anyone with a share link to a character that
 				has it.{description ? ' Clear the text to remove it.' : ''}

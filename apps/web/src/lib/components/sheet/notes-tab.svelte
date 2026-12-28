@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
 	import type { Sheet } from '@chummer/engine';
-	import { Button } from '#lib/components/ui/index.ts';
+	import { Button, Textarea } from '#lib/components/ui/index.ts';
 	import Section from './section.svelte';
 	import { getSheetActions } from './sheet-actions.svelte.ts';
 
@@ -65,12 +65,13 @@
 	<Section title={label}>
 		{#if drafts[field] !== undefined}
 			<div class="space-y-2">
-				<textarea
-					class="field-sizing-content min-h-32 w-full rounded-md border bg-background px-3 py-2 text-base md:text-sm"
+				<Textarea
+					class="field-sizing-content min-h-32"
 					aria-label={label}
 					bind:value={drafts[field]}
 					onchange={() => void save(field)}
-					use:focusEnd></textarea>
+					{@attach focusEnd}
+				/>
 				<Button size="sm" type="button" disabled={actions?.busy} onclick={() => void save(field)}>
 					Save
 				</Button>

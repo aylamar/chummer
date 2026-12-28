@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { skillLimit, type Sheet, type SheetSkill } from '@chummer/engine';
-	import { FilterBar } from '#lib/components/ui/index.ts';
+	import { FilterBar, Select } from '#lib/components/ui/index.ts';
 	import { matches } from '../search.ts';
 	import ItemName from './item-name.svelte';
 	import PoolValue from './pool-value.svelte';
@@ -41,15 +41,11 @@
 <div class="mb-4">
 	<FilterBar bind:query label="Search skills">
 		{#snippet extra()}
-			<select
-				bind:value={sort}
-				aria-label="Sort skills"
-				class="h-10 rounded-md border bg-background px-2 pr-8 text-sm"
-			>
+			<Select bind:value={sort} aria-label="Sort skills">
 				<option value="name">A to Z</option>
 				<option value="pool">Highest pool</option>
 				<option value="attribute">By attribute</option>
-			</select>
+			</Select>
 		{/snippet}
 	</FilterBar>
 </div>

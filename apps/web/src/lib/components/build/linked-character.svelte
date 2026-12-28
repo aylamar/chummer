@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
 	import type { Editor } from './editor.svelte.ts';
+	import { Select, type FieldEvent } from '#lib/components/ui/index.ts';
 
 	let {
 		editor,
@@ -21,16 +22,16 @@
 </script>
 
 <span class="flex items-center gap-2 text-xs text-muted-foreground">
-	<select
-		class="h-8 max-w-48 rounded-md border bg-background px-2 text-xs"
+	<Select
+		class="h-9 max-w-48 md:h-8 md:text-xs"
 		aria-label="{label} linked character"
 		value={value ?? ''}
-		onchange={(e) => onchange(e.currentTarget.value || null)}
+		onchange={(e: FieldEvent<HTMLSelectElement>) => onchange(e.currentTarget.value || null)}
 	>
 		<option value="">No linked character</option>
 		{#if missing}<option {value}>Linked character</option>{/if}
 		{#each editor.linkableCharacters as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
-	</select>
+	</Select>
 	{#if value}
 		<a class="text-primary hover:underline" href="/characters/{value}">Open</a>
 	{/if}

@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
 	import type { AnyCommand, CareerCommand, ListKind } from '@chummer/engine';
-	import { Button, Input } from '#lib/components/ui/index.ts';
+	import { Button, Input, Select } from '#lib/components/ui/index.ts';
 	import type { Editor, PickedRecord } from '../build/editor.svelte.ts';
 	import Stepper from '../build/stepper.svelte';
 
@@ -168,9 +168,9 @@
 		<label class="block space-y-1 text-sm">
 			<span class="font-medium">{prompt.label}</span>
 			{#if prompt.kind === 'choice'}
-				<select bind:value={answer} class="h-10 w-full rounded-md border bg-background px-2">
+				<Select bind:value={answer} class="w-full">
 					{#each prompt.options as o (o)}<option value={o}>{o}</option>{/each}
-				</select>
+				</Select>
 			{:else}
 				<Input bind:value={answer} maxlength={200} list="buy-suggestions" required />
 				<datalist id="buy-suggestions">
@@ -238,9 +238,9 @@
 	{#if grades.length > 1}
 		<label class="flex items-center justify-between gap-2 text-sm">
 			<span class="font-medium">Grade</span>
-			<select class="h-10 rounded-md border bg-background px-2 pr-8" bind:value={grade}>
+			<Select bind:value={grade}>
 				{#each grades as g (g)}<option value={g}>{g}</option>{/each}
-			</select>
+			</Select>
 		</label>
 	{/if}
 
