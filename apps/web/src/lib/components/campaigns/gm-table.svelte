@@ -2,6 +2,7 @@
 <!-- What the GM needs of each character in play: damage, Edge, initiative, armor and dice pools. -->
 <script lang="ts" generics="T extends GmCharacter">
 	import type { Snippet } from 'svelte';
+	import type { Attack } from '#lib/rules/attack.ts';
 	import type { GmCharacter } from '#lib/server/gm-screen.ts';
 	import TapCounter from './tap-counter.svelte';
 
@@ -11,7 +12,8 @@
 		label,
 		testid = 'gm-screen',
 		actions,
-		onopen
+		onopen,
+		onattack
 	}: {
 		campaignId: string;
 		/** At least one. */
@@ -23,8 +25,29 @@
 		actions?: Snippet<[T]>;
 		/** Opens one on this page instead of its sheet, if it returns true. */
 		onopen?: (c: T) => boolean;
+		/** Rolls an attack with one of its weapons. */
+		onattack: (c: T, a: Attack) => void;
 	} = $props();
 </script>
+
+{#snippet weapon(c: T, a: Attack)}
+	<li data-testid="gm-weapon">
+		{#if a.dice}
+			<button
+				type="button"
+				class="-mx-1 rounded px-1 py-0.5 text-left hover:bg-accent"
+				onclick={() => onattack(c, a)}
+			>
+				<span class="sr-only">Attack with</span>
+				<span class="font-medium underline decoration-dotted underline-offset-2">{a.name}:</span>
+				{a.line}<span class="sr-only">, {c.name}</span>
+			</button>
+		{:else}
+			<span class="font-medium">{a.name}:</span>
+			{a.line}
+		{/if}
+	</li>
+{/snippet}
 
 <!-- Laid out for a computer. On a phone the table scrolls sideways. -->
 <div class="overflow-x-auto rounded-xl border bg-card">
@@ -103,6 +126,21 @@
 									<p class="text-xs text-destructive">
 										Its ruleset was deleted, so most numbers are missing.
 									</p>
+								{/if}
+								{#if c.typedWeapons.length}
+									<ul class="mt-1 max-w-72 text-xs wrap-anywhere">
+										{#each c.typedWeapons as a, i (i)}{@render weapon(c, a)}{/each}
+									</ul>
+								{/if}
+								{#if c.weapons.length}
+									<details class="mt-1 max-w-72 text-xs wrap-anywhere">
+										<summary class="cursor-pointer py-0.5">
+											Weapons ({c.weapons.length})<span class="sr-only"> of {c.name}</span>
+										</summary>
+										<ul>
+											{#each c.weapons as a, i (i)}{@render weapon(c, a)}{/each}
+										</ul>
+									</details>
 								{/if}
 								{@render actions?.(c)}
 							</div>

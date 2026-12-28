@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The GM screen: what a GM needs of every character in a campaign during play, on one page.
 import { and, asc, eq, ne } from 'drizzle-orm';
-import { parseCharacter, type Sheet } from '@chummer/engine';
+import { gremlinsRating, parseCharacter, type Sheet } from '@chummer/engine';
+import { sheetAttack, typedAttack, type Attack } from '#lib/rules/attack.ts';
 import { npcNumbers, type NpcStats } from '#lib/rules/npc-stats.ts';
 import { campaignFor } from './campaign-access.ts';
 import {
@@ -47,6 +48,11 @@ export interface GmCharacter {
 	astral: string | null;
 	/** The same ones in the same order for everyone; null for what the ruleset lacks. */
 	pools: { name: string; dice: number | null }[];
+	/** What it can attack with: weapons the GM typed, and those on the sheet with equipped ones first. */
+	typedWeapons: Attack[];
+	weapons: Attack[];
+	/** The rating of the Gremlins quality, which the dice roller counts. */
+	gremlins: number;
 	/** What the initiative tracker needs. */
 	fight: FightNumbers;
 }
@@ -214,6 +220,7 @@ function inPlay(sheet: Sheet, stats: NpcStats | null) {
 	const d = sheet.derived;
 	const perception = sheet.skills.find((s) => s.name === 'Perception');
 	const known = stats?.quick ? npcNumbers(stats) : undefined;
+	const penalties = { wounds: d.woundModifier, sustaining: sheet.sustainingPenalty };
 	/** A quick NPC has only the pools that were typed or follow from its attributes. */
 	const pool = (key: keyof NpcStats['numbers'], dice: number | null) =>
 		known && known[key] === undefined ? null : dice;
@@ -241,6 +248,14 @@ function inPlay(sheet: Sheet, stats: NpcStats | null) {
 			{ name: 'Judge intentions', dice: pool('judgeIntentions', d.judgeIntentions) },
 			{ name: 'Memory', dice: pool('memory', d.memory) }
 		],
+		typedWeapons: (stats?.weapons ?? []).map((w) => typedAttack(w, penalties)),
+		// The sheet behind a quick NPC is empty: its only weapon would be bare hands without dice.
+		weapons: stats?.quick
+			? []
+			: [...sheet.weapons]
+					.sort((a, b) => Number(b.equipped) - Number(a.equipped))
+					.map((w) => sheetAttack(w, penalties)),
+		gremlins: gremlinsRating(sheet),
 		fight: fightNumbers(sheet)
 	};
 }

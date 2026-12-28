@@ -10,6 +10,7 @@
 		SheetWeapon
 	} from '@chummer/engine';
 	import { FilterBar } from '#lib/components/ui/index.ts';
+	import { attackRequest, sheetAttack } from '#lib/rules/attack.ts';
 	import { GROUP_OVER } from '../item-groups.ts';
 	import GroupByMenu from '../group-by-menu.svelte';
 	import ItemGroups from '../item-groups.svelte';
@@ -24,11 +25,10 @@
 	const getActions = getSheetActions();
 
 	const actions = $derived(getActions?.());
-	/** Attacks are limited by the weapon's Accuracy. */
-	const accuracy = (w: SheetWeapon) => {
-		const value = Number.parseInt(w.accuracy, 10);
-		return value > 0 ? { limit: { name: 'Accuracy', value } } : {};
-	};
+	const penalties = $derived({
+		wounds: sheet.derived.woundModifier,
+		sustaining: sheet.sustainingPenalty
+	});
 	const flat = (list: SheetGear[]): SheetGear[] => list.flatMap((g) => [g, ...flat(g.children)]);
 	const ammoStock = $derived(
 		flat(sheet.gear).filter((g) => g.category === 'Ammunition' && g.qty > 0)
@@ -211,7 +211,7 @@
 			pool={w.pool}
 			breakdown={w.breakdown}
 			detail={weaponDetail(w)}
-			roll={accuracy(w)}
+			roll={attackRequest(sheetAttack(w, penalties))}
 		>
 			{#if w.ranges}
 				<p class="mt-1 text-muted-foreground">

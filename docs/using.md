@@ -36,10 +36,28 @@ To go back to creation, restore a version from before the move: see
 - **Damage and Edge** are on the **Overview** tab. On the other tabs they are in the line under the
   tabs, or beside the sheet on wide screens. Wounds lower your dice pools automatically.
 - **Dice:** tap a dice pool to roll it, or **Roll dice** for any number of dice. The roller handles
-  limits and thresholds, and can spend Edge to push the limit or reroll misses.
+  limits and thresholds, and can spend Edge to push the limit or reroll misses. **Add a bonus or
+  deduction** changes the dice and keeps a note of what for.
+- **Attacks:** on the **Gear** tab, tap a weapon's dice pool. See [attack with a weapon](#attack-with-a-weapon).
 - **Items:** tap an item's name to see what it does. **Group by** sorts long lists by type,
   legality, location or whether the item is equipped.
 - **Notes** are written in place on the **Notes** tab.
+
+### Attack with a weapon
+
+The dice roller starts with the weapon's dice, its Accuracy as the limit, and its damage and AP. What
+wounds and sustained spells take off is already included.
+
+1. Pick the range, light and weather. They do not add up: only the worst counts, or one step worse if
+   two are equally bad.
+2. Tap what else applies, such as **Called shot** or **Running**. Tap it again to take it off.
+   **Take Aim** and **Recoil** count one die for each tap. **Add a bonus or deduction** is for
+   everything else. Every number can be changed, and each one can also change the damage or AP.
+3. Check the list of what adds up to the dice, then choose **Roll**.
+4. Type the **Target's hits** to see whether it hits, and for how much damage.
+
+The app does not keep track of recoil between shots, roll for the target or mark the damage. If the
+target resists, roll that from its own sheet.
 
 ## Change and advance a character
 
@@ -204,6 +222,9 @@ and most used dice pools. It is laid out for a computer. On a phone the table sc
   moment, both count.
 - The dice pools are the full number of dice to roll, not limits. What wounds and sustained spells
   take off is already included.
+- Tap a weapon under a name to [attack with it](#attack-with-a-weapon). **Weapons** opens the list for
+  those with a full sheet. Edge spent on the roll is taken off that character. Players do not see your
+  rolls.
 - **Give karma and nuyen** rewards everyone at once, for example after a run. Say what it is for and
   type the amounts for everyone. You can then change them for a single character, or untick one. It
   goes straight into each character's log, dated today in the campaign. Characters still in creation

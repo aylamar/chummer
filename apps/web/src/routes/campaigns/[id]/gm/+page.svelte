@@ -8,6 +8,11 @@
 	import GmTable from '#lib/components/campaigns/gm-table.svelte';
 	import NpcList from '#lib/components/campaigns/npc-list.svelte';
 	import TurnOrder from '#lib/components/campaigns/turn-order.svelte';
+	import type { RollRequest } from '#lib/components/sheet/dice-context.ts';
+	import DiceRoller from '#lib/components/sheet/dice-roller.svelte';
+	import { spendEdge } from '#lib/components/sheet/spend-edge.ts';
+	import { attackRequest, type Attack } from '#lib/rules/attack.ts';
+	import type { GmCharacter } from '#lib/server/gm-screen.ts';
 	import { longDate } from '#lib/campaign-dates.ts';
 	import { watchChanges } from '#lib/components/live.ts';
 	import { Alert, Button, Card, Sheet } from '#lib/components/ui/index.ts';
@@ -20,6 +25,16 @@
 	let awarding = $state(false);
 	/** A panel about NPCs is open, which shows what went wrong itself. */
 	let npcPanel = $state(false);
+	let rolling = $state(false);
+	/** Kept as it was when tapped, so that an update of the page does not clear a roll. */
+	let request = $state.raw<RollRequest>({ dice: 1, label: '' });
+	let attackerId = $state('');
+	const attacker = $derived([...s.characters, ...s.npcs].find((c) => c.id === attackerId));
+	const attack = (c: GmCharacter, a: Attack) => {
+		attackerId = c.id;
+		request = { ...attackRequest(a), label: `${c.name}: ${a.name}` };
+		rolling = true;
+	};
 	onMount(() =>
 		watchChanges({
 			url: () => `/api/campaigns/${s.id}/version`,
@@ -80,7 +95,7 @@
 	{/if}
 
 	{#if s.characters.length}
-		<GmTable campaignId={s.id} characters={s.characters} label="Character" />
+		<GmTable campaignId={s.id} characters={s.characters} label="Character" onattack={attack} />
 		<p class="text-xs text-muted-foreground">
 			Dice pools are the full number of dice to roll. What wounds and sustaining take off is already
 			included.
@@ -101,10 +116,25 @@
 			</a>.
 		</p>
 	{:else}
-		<NpcList campaignId={s.id} npcs={s.npcs} options={data.npcOptions} bind:open={npcPanel} />
+		<NpcList
+			campaignId={s.id}
+			npcs={s.npcs}
+			options={data.npcOptions}
+			onattack={attack}
+			bind:open={npcPanel}
+		/>
 	{/if}
 </div>
 
 <Sheet bind:open={awarding} title="Give karma and nuyen">
 	<AwardForm characters={earners} ondone={() => (awarding = false)} />
 </Sheet>
+
+<DiceRoller
+	bind:open={rolling}
+	{request}
+	gremlins={attacker?.gremlins}
+	edge={attacker?.edge.total}
+	edgeLeft={attacker && Math.max(0, attacker.edge.total - attacker.edge.spent)}
+	onspendedge={async () => !!attacker && spendEdge(attacker.edge.spent, attacker.id)}
+/>
