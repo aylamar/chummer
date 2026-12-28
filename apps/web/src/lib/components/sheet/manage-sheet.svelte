@@ -163,7 +163,7 @@
 				<Button
 					type="submit"
 					variant="destructive"
-					onclick={confirmFirst({
+					{...confirmFirst({
 						title: `Delete ${c.name}?`,
 						text: 'This cannot be undone.',
 						action: 'Delete character'

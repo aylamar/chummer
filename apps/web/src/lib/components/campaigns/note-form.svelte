@@ -89,7 +89,7 @@
 			type="submit"
 			variant="destructive"
 			disabled={busy}
-			onclick={confirmFirst({
+			{...confirmFirst({
 				title: 'Delete this note?',
 				text: 'This cannot be undone.',
 				action: 'Delete note'

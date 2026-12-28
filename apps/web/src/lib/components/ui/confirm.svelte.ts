@@ -17,16 +17,21 @@ export interface Question {
 export const asked = $state<{ question?: Question; yes?: () => void }>({});
 
 /**
- * For the `onclick` of a submit button: asks first, and sends the button's form on yes.
+ * For a submit button, `{...confirmFirst(question)}`: asks first, and sends the button's form on yes.
  * Nothing is asked without a question, for a button that only sometimes needs one.
+ *
+ * `data-asks` stops a press from sending the form before the app has started (see app.html).
  */
 export function confirmFirst(question: Question | undefined) {
-	return (e: MouseEvent) => {
-		if (!question) return;
-		e.preventDefault();
-		const button = e.currentTarget as HTMLButtonElement;
-		asked.question = question;
-		asked.yes = () => button.form?.requestSubmit(button);
+	return {
+		'data-asks': question ? '' : undefined,
+		onclick: (e: MouseEvent) => {
+			if (!question) return;
+			e.preventDefault();
+			const button = e.currentTarget as HTMLButtonElement;
+			asked.question = question;
+			asked.yes = () => button.form?.requestSubmit(button);
+		}
 	};
 }
 

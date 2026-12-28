@@ -22,12 +22,16 @@
 				window.__applyTheme = apply;
 			})();
 			// A button does nothing until the app has started. Keep the last one pressed before that,
-			// and press it again then. A form's submit button works by itself, so it is left alone.
+			// and press it again then. A form's submit button works by itself, so it is left alone,
+			// unless it asks a question first (confirm.svelte.ts): that one must not send the form unasked.
 			(function () {
 				var pressed = null;
 				function keep(e) {
 					var button = e.target.closest && e.target.closest('button');
-					if (button && !(button.form && button.type === 'submit')) pressed = button;
+					if (!button) return;
+					var asks = button.hasAttribute('data-asks');
+					if (asks) e.preventDefault();
+					if (asks || !button.form || button.type !== 'submit') pressed = button;
 				}
 				window.addEventListener('click', keep, true);
 				window.__appStarted = function () {

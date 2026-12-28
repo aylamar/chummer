@@ -85,7 +85,7 @@
 			aria-label={o.name}
 			title={o.title}
 			disabled={o.disabled}
-			onclick={confirmFirst(o.ask)}
+			{...confirmFirst(o.ask)}
 		>
 			<span class="truncate">{label}</span>
 		</Button>

@@ -26,12 +26,14 @@
 		})
 	);
 	let settings = $state(false);
-	let copied = $state(false);
+	/** The link that was copied. A new link is not. */
+	let copied = $state<string | null>(null);
 	let problem = $state('');
 	const save = keepPage({ start: () => (problem = ''), onerror: () => (problem = NOT_SAVED) });
 	async function copy() {
-		await navigator.clipboard?.writeText(data.inviteUrl ?? '');
-		copied = true;
+		const url = data.inviteUrl ?? '';
+		await navigator.clipboard?.writeText(url);
+		copied = url;
 	}
 </script>
 
@@ -155,7 +157,7 @@
 										variant="ghost"
 										type="submit"
 										aria-label="{x.mine ? 'Leave with' : 'Remove'} {x.name}"
-										onclick={confirmFirst({
+										{...confirmFirst({
 											title: x.mine
 												? `Take ${x.name} out of ${c.name}?`
 												: `Remove ${x.name} from ${c.name}?`,
@@ -219,20 +221,19 @@
 					<code class="min-w-0 flex-1 basis-60 truncate" data-testid="invite-url">
 						{data.inviteUrl}
 					</code>
-					<Button size="sm" variant="outline" onclick={copy}>{copied ? 'Copied' : 'Copy'}</Button>
+					<Button size="sm" variant="outline" onclick={copy}>
+						{copied === data.inviteUrl ? 'Copied' : 'Copy'}
+					</Button>
 					<form method="POST" action="?/resetLink" use:enhance={save}>
 						<Button
 							size="sm"
 							variant="ghost"
 							type="submit"
-							onclick={(e: MouseEvent) => {
-								copied = false;
-								confirmFirst({
-									title: 'Make a new link?',
-									text: 'The old one stops working.',
-									action: 'Make a new link'
-								})(e);
-							}}
+							{...confirmFirst({
+								title: 'Make a new link?',
+								text: 'The old one stops working.',
+								action: 'Make a new link'
+							})}
 						>
 							New link
 						</Button>
@@ -265,7 +266,7 @@
 				<Button
 					type="submit"
 					variant="destructive"
-					onclick={confirmFirst({
+					{...confirmFirst({
 						title: `Delete ${c.name}?`,
 						text: "Its characters stay with their players, and its NPCs move to the GM's characters.",
 						action: 'Delete campaign'
