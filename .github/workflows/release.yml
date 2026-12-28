@@ -7,7 +7,7 @@ on:
     types: [published]
 
 permissions:
-  contents: read
+  contents: write
   packages: write
 
 # One at a time, so that two releases cannot both decide that they are the latest.
@@ -28,6 +28,10 @@ jobs:
           git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
           git fetch -q --tags origin master
           git checkout -q "refs/tags/$TAG"
+      - name: Correct the changelog link if the version was changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/release/release.mjs fix-published "$TAG"
       - name: Choose the image tags
         id: image
         env:

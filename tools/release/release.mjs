@@ -14,6 +14,7 @@ const NO_RELEASE = new Set(['ci', 'docs', 'test', 'style', 'chore']);
 
 /** Starts the part of the notes written here. What a person writes above it stays. */
 const CHANGES = '<!-- CI rewrites everything below this line. Write your own notes above it. -->';
+const HEADING = "## What's Changed";
 
 /** Splits a "type(scope)!: summary" commit. Without a known shape the type is empty. */
 export function parseCommit(message) {
@@ -49,36 +50,35 @@ export function latestVersion(tags) {
 	return versions.sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).at(-1) ?? null;
 }
 
-/** Release notes in Markdown. GitHub turns "(#12)" into a link to the pull request. */
+/** What changed, in Markdown. GitHub turns "(#12)" into a link to the pull request. */
 export function releaseNotes(commits) {
-	const listed = commits.filter((c) => c.breaking || !NO_RELEASE.has(c.type));
-	const section = (title, items) =>
-		items.length
-			? [
-					`## ${title}\n\n${items.map((c) => `- ${c.summary[0].toUpperCase()}${c.summary.slice(1)}`).join('\n')}`
-				]
-			: [];
-	return [
-		...section(
-			'Read before you upgrade',
-			listed.filter((c) => c.breaking)
-		),
-		...section(
-			'New',
-			listed.filter((c) => !c.breaking && c.type === 'feat')
-		),
-		...section(
-			'Fixes and improvements',
-			listed.filter((c) => !c.breaking && c.type !== 'feat')
-		)
-	].join('\n\n');
+	const section = (commit) => {
+		if (commit.breaking) return '🚨 Breaking changes';
+		if (commit.type === 'feat') return '🚀 Features';
+		if (commit.type === 'fix') return '🐛 Bug fixes';
+		return NO_RELEASE.has(commit.type) ? null : '🌟 Improvements';
+	};
+	const parts = ['🚨 Breaking changes', '🚀 Features', '🌟 Improvements', '🐛 Bug fixes'].map(
+		(title) => {
+			const items = commits.filter((c) => section(c) === title);
+			const lines = items.map((c) => `- ${c.summary[0].toUpperCase()}${c.summary.slice(1)}`);
+			return items.length ? `### ${title}\n\n${lines.join('\n')}` : '';
+		}
+	);
+	return [HEADING, ...parts].filter(Boolean).join('\n\n');
+}
+
+/** The part of the notes that a person wrote: all of it up to the first line that comes from here. */
+function ownNotes(body) {
+	const ends = [CHANGES, HEADING, '<!-- suggested version:'].map((line) => body.indexOf(line));
+	return body.slice(0, Math.min(...ends.filter((at) => at >= 0), body.length)).trim();
 }
 
 /**
  * The draft to save, given the current one. Someone can set another version by editing the draft's tag,
  * so a tag that is not the one suggested last time stays. So does what they wrote above the changes.
  */
-export function nextDraft(previous, commits, draft) {
+export function nextDraft(previous, commits, draft, repo) {
 	const bump = previous ? bumpFor(commits) : 'minor';
 	if (!bump) return null;
 	const suggested = previous ? nextVersion(previous, bump) : FIRST_VERSION;
@@ -89,16 +89,31 @@ export function nextDraft(previous, commits, draft) {
 		chosen !== lastSuggested &&
 		latestVersion([`v${previous}`, `v${chosen}`]) !== previous;
 	const version = keep ? chosen : suggested;
-	const body = draft?.body ?? '';
-	const own = body.includes(CHANGES) ? body.slice(0, body.indexOf(CHANGES)).trim() : '';
-	const notes = previous ? releaseNotes(commits) : own ? '' : 'The first numbered release.';
+	const range = previous ? `compare/v${previous}...v${version}` : `commits/v${version}`;
 	return {
 		tag_name: `v${version}`,
 		name: `v${version}`,
-		body: [own, CHANGES, notes, `<!-- suggested version: ${suggested} -->`]
+		body: [
+			ownNotes(draft?.body ?? ''),
+			CHANGES,
+			// Up to the first release, history is too long to list.
+			previous && releaseNotes(commits),
+			`**Full Changelog**: https://github.com/${repo}/${range}`,
+			`<!-- suggested version: ${suggested} -->`
+		]
 			.filter(Boolean)
 			.join('\n\n')
 	};
+}
+
+/**
+ * The notes of a published release, or null when they are right. The version may have been changed just
+ * before publishing, after the changelog link was written.
+ */
+export function publishedNotes(tag, body) {
+	const link = /(\*\*Full Changelog\*\*: \S+\/(?:compare\/v[\d.]+\.\.\.|commits\/))v[\d.]+/;
+	const notes = body.replace(link, `$1${tag}`);
+	return notes === body ? null : notes;
 }
 
 /** The image tags of a published release. An older or a test version does not move the shared ones. */
@@ -124,7 +139,6 @@ const versionTags = () => run('git', ['tag', '--list', 'v*']).split('\n');
 
 function saveDraft(commit) {
 	const previous = latestVersion(versionTags());
-	// Up to the last release, history is not worth listing.
 	const commits = previous
 		? run('git', ['log', '--no-merges', '--format=%B%x00', `v${previous}..${commit}`])
 				.split('\0')
@@ -135,8 +149,12 @@ function saveDraft(commit) {
 	const releases = repo
 		? JSON.parse(run('gh', ['api', `repos/${repo}/releases?per_page=100`]))
 		: [];
-	const draft = releases.find((r) => r.draft && MARKER.test(r.body ?? ''));
-	const next = nextDraft(previous, commits, draft);
+	const drafts = releases.filter((r) => r.draft);
+	// Without the comment, as when someone replaced the whole text, it is the draft with a version.
+	const draft =
+		drafts.find((r) => MARKER.test(r.body ?? '')) ??
+		drafts.find((r) => latestVersion([r.tag_name]));
+	const next = nextDraft(previous, commits, draft, repo ?? 'aylamar/chummer');
 	console.log(next ? `${next.tag_name}\n\n${next.body}` : 'Nothing to release.');
 	if (!next || !repo) return;
 	const path = `repos/${repo}/releases${draft ? `/${draft.id}` : ''}`;
@@ -145,10 +163,21 @@ function saveDraft(commit) {
 	run('gh', ['api', '-X', draft ? 'PATCH' : 'POST', path, '--input', '-'], body);
 }
 
+function fixPublished(tag) {
+	const repo = process.env.GITHUB_REPOSITORY;
+	const release = JSON.parse(run('gh', ['api', `repos/${repo}/releases/tags/${tag}`]));
+	const body = publishedNotes(tag, release.body ?? '');
+	if (!body) return;
+	const path = `repos/${repo}/releases/${release.id}`;
+	run('gh', ['api', '-X', 'PATCH', path, '--input', '-'], JSON.stringify({ body }));
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	const [command, arg] = process.argv.slice(2);
 	if (command === 'draft') saveDraft(run('git', ['rev-parse', arg ?? 'HEAD']));
 	else if (command === 'image-tags')
 		console.log(imageTags(arg, process.env.PRERELEASE === 'true', versionTags()).join('\n'));
-	else throw new Error('Usage: release.mjs draft [commit] | image-tags <tag>');
+	else if (command === 'fix-published') fixPublished(arg);
+	else
+		throw new Error('Usage: release.mjs draft [commit] | image-tags <tag> | fix-published <tag>');
 }
