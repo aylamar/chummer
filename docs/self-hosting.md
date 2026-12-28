@@ -98,6 +98,11 @@ Before you open it up, check that:
 The first ruleset becomes the default. Characters remember which ruleset they were made with,
 and players can [change it](using.md#change-the-ruleset) later.
 
+To delete a ruleset, choose **Delete** next to it. If characters or campaigns use it, pick the ruleset
+to move them to first; the default one is filled in. Every character keeps its items, edits and logs,
+and its history says that you moved it. **Do not move them** leaves the characters without rules, so
+they lose most of their numbers until someone changes their ruleset.
+
 ### Import a settings file
 
 A settings file is the `.xml` that desktop Chummer saves in its `settings` folder, with your books,
