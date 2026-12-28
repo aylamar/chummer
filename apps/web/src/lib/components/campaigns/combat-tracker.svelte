@@ -103,7 +103,8 @@
 				{[
 					f.acting ? 'Acting now' : f.acted ? 'Has acted' : '',
 					f.seized ? 'Seized the initiative' : '',
-					f.down ? (f.acting ? 'Down' : 'Down, passed over') : ''
+					f.down ? (f.acting ? 'Down' : 'Down, passed over') : '',
+					f.shown === false ? 'Hidden from players' : ''
 				]
 					.filter(Boolean)
 					.join(' · ')}
@@ -191,6 +192,22 @@
 						title: f.seized ? undefined : 'Goes first until the turn ends. Costs a point of Edge.'
 					}
 				)}
+				{#if f.shown !== null}
+					{@render act(
+						f.characterId ? 'npcShow' : 'showFighter',
+						f.shown ? 'Hide' : 'Show',
+						{
+							[f.characterId ? 'characterId' : 'id']: f.characterId ?? f.id,
+							shown: f.shown ? 'no' : 'yes'
+						},
+						{
+							name: `${f.shown ? 'Hide' : 'Show'} ${f.name} ${f.shown ? 'from' : 'to'} players`,
+							ask: f.shown
+								? undefined
+								: `Show ${f.name} to the players? They see the name${f.characterId ? ' and portrait' : ''} at once.`
+						}
+					)}
+				{/if}
 				{@render act('removeFighter', 'Remove', { id: f.id }, { name: `Remove ${f.name}` })}
 			</div>
 		</td>

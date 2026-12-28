@@ -12,6 +12,7 @@ import {
 	viewCampaign
 } from '#lib/server/campaigns.ts';
 import { waitingFor } from '#lib/server/campaign-time.ts';
+import { turnOrder } from '#lib/server/campaign-turns.ts';
 import type { Viewer } from '#lib/server/characters.ts';
 import { db } from '#lib/server/db/index.ts';
 import { requireUser } from '#lib/server/guards.ts';
@@ -29,6 +30,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	return {
 		campaign: shown,
 		stamp,
+		/** For the GM and players: the fight as players see it. */
+		turns: (await turnOrder(db, packStorage, me, params.id)) ?? null,
 		/** The viewer's own characters with pay or lifestyle costs to confirm. */
 		waiting: await waitingFor(db, packStorage, me, params.id),
 		inviteUrl: inviteToken && `${ORIGIN.replace(/\/$/, '')}/campaigns/invite/${inviteToken}`,

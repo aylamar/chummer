@@ -86,6 +86,34 @@ export function nextStep(now: Moment, fighters: readonly Fighter[]): Step {
 	return { kind: 'turn', turn: now.turn + 1, pass: 0, acting: null };
 }
 
+/** A moment of the fight and who had acted in its pass by then. */
+export type Seen = Moment & { acted: string[] };
+
+/**
+ * The moment that players see. While someone acts whom they do not know of, it stays at the last one
+ * they could see, as if that fighter took longer: neither a gap nor a pass gives the other one away.
+ */
+export function playersMoment(now: Seen, seen: Seen | null, known: ReadonlySet<string>): Seen {
+	const { turn } = now;
+	const knows = (id: string | null) => id !== null && known.has(id);
+	const at =
+		now.pass === 0 || knows(now.acting)
+			? now
+			: seen?.turn === turn
+				? seen
+				: // Nobody they know of has acted yet, so to them the turn has not started.
+					{ turn, pass: 0, acting: null, acted: [] };
+	return {
+		turn,
+		pass: at.pass,
+		acting: knows(at.acting) ? at.acting : null,
+		acted: at.acted.filter(knows)
+	};
+}
+
+/** What the passes before this one have taken off a roll. */
+export const spent = (pass: number) => PASS_COST * Math.max(0, pass - 1);
+
 /** A step to take back. */
 export interface CombatUndo {
 	turn: number;
@@ -93,6 +121,8 @@ export interface CombatUndo {
 	acting: string | null;
 	/** Those who had acted. */
 	acted: string[];
+	/** What players saw last before the step. */
+	seen?: Seen | null;
 	/** Whether the step started a new pass, which lowered every score. */
 	lowered?: boolean;
 	/** The scores that a new turn cleared, by fighter. */

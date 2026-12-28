@@ -7,6 +7,7 @@
 	import CombatTracker from '#lib/components/campaigns/combat-tracker.svelte';
 	import GmTable from '#lib/components/campaigns/gm-table.svelte';
 	import NpcList from '#lib/components/campaigns/npc-list.svelte';
+	import TurnOrder from '#lib/components/campaigns/turn-order.svelte';
 	import { longDate } from '#lib/campaign-dates.ts';
 	import { watchChanges } from '#lib/components/live.ts';
 	import { Alert, Button, Card, Sheet } from '#lib/components/ui/index.ts';
@@ -72,7 +73,26 @@
 		</p>
 	{/if}
 
-	<CombatTracker combat={s.combat} characters={s.characters} npcs={s.npcs} />
+	{#if data.turns}
+		<section class="space-y-2" aria-label="Turn order">
+			<TurnOrder campaignId={s.id} turns={data.turns} />
+			<div class="flex flex-wrap items-center gap-x-4 gap-y-2" data-testid="tracker-switch">
+				<Button size="sm" variant="outline" href="?tracker=full" data-sveltekit-noscroll>
+					Show the full tracker
+				</Button>
+				<p class="text-sm text-muted-foreground">
+					As an admin you see fights the way players do. The full tracker includes hidden NPCs.
+				</p>
+			</div>
+		</section>
+	{:else}
+		<CombatTracker combat={s.combat} characters={s.characters} npcs={s.npcs} />
+		{#if !data.isGm}
+			<Button size="sm" variant="outline" href="/campaigns/{s.id}/gm" data-sveltekit-noscroll>
+				Back to the players’ view
+			</Button>
+		{/if}
+	{/if}
 
 	{#if s.characters.length}
 		<GmTable campaignId={s.id} characters={s.characters} label="Character" />

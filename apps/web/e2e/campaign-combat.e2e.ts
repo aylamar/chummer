@@ -95,8 +95,73 @@ test('the GM runs a fight', async ({ browser }, info) => {
 		for (let i = 0; i < 10; i++) await more.click();
 		await expect(gm.getByTestId('fighter').filter({ hasText: 'Guard' })).toContainText('Down');
 	});
+	await test.step('players see the order without hidden NPCs, on its own page and the sheet', async () => {
+		const wait = { timeout: 15_000 };
+		await other.goto(home);
+		const turns = other.getByTestId('turn-order');
+		await expect(turns.getByTestId('turn')).toHaveCount(1);
+		await expect(turns).toContainText(`Your turn: ${name}`);
+		await expect(turns).not.toContainText('Guard');
+		gm.once('dialog', (d) => void d.accept());
+		await gm
+			.getByTestId('fighter')
+			.filter({ hasText: 'Drone' })
+			.getByRole('button', { name: 'Show Drone to players' })
+			.click();
+		await expect(turns.getByTestId('turn')).toHaveCount(2, wait);
+		await accessible(other);
+		await other.goto(`/characters/${character}`);
+		await expect(other.getByTestId('turn-line')).toContainText('It’s your turn');
+		await accessible(other);
+		await gm.getByRole('button', { name: 'Act now: Drone' }).click();
+		await expect(other.getByTestId('turn-line')).toContainText('Drone is acting', wait);
+	});
 	gm.once('dialog', (d) => void d.accept());
 	await gm.getByRole('button', { name: 'End combat' }).click();
 	await expect(gm.getByRole('button', { name: 'Start a combat' })).toBeVisible();
 	await context.close();
+});
+
+test('an admin switches to the full tracker', async ({ browser }, info) => {
+	test.setTimeout(90_000);
+	const context = await browser.newContext(info.project.use);
+	context.setDefaultTimeout(15_000);
+	const admin = await context.newPage();
+	await login(admin, ADMIN.username, ADMIN.password);
+	const tag = `${info.project.name}${info.retry}${info.repeatEachIndex}`;
+	const [username, password] = [`fight-gm-${tag}`, 'campaign-password'];
+	const added = await admin.request.post('/admin/users?/create', {
+		headers: { origin: new URL(admin.url()).origin },
+		form: { username, password, role: 'user' }
+	});
+	expect(await added.text()).toContain('admin.user.create');
+	const other = await browser.newContext(info.project.use);
+	other.setDefaultTimeout(15_000);
+	const gm = await other.newPage();
+	await login(gm, username, password);
+	await gm.goto('/campaigns/new');
+	await gm.getByLabel('Name', { exact: true }).fill(`Ambush ${tag}`);
+	await gm.getByRole('button', { name: 'Start campaign' }).click();
+	await expect(gm.getByTestId('invite-url')).toBeVisible();
+	const screen = `${new URL(gm.url()).pathname}/gm`;
+	await gm.goto(screen);
+	await gm.getByRole('button', { name: 'Start a combat' }).click();
+	await gm.getByRole('dialog').getByLabel('Name').fill('Sniper');
+	await gm.getByRole('dialog').getByLabel('Initiative', { exact: true }).fill('9');
+	await gm.getByRole('button', { name: 'Start combat' }).click();
+	await expect(gm.getByTestId('fighter')).toHaveCount(1);
+
+	await admin.goto(screen);
+	await expect(admin.getByTestId('tracker-switch')).toBeVisible();
+	await expect(admin.getByText('Sniper')).toHaveCount(0);
+	await accessible(admin);
+	await admin.getByRole('link', { name: 'Show the full tracker' }).click();
+	await expect(admin.getByTestId('fighter')).toContainText('Sniper');
+	// It stays while they use it.
+	await admin.getByRole('button', { name: 'Roll for Sniper' }).click();
+	await expect(admin.getByRole('button', { name: 'Start turn 1' })).toBeEnabled();
+	await admin.getByRole('link', { name: 'Back to the players’ view' }).click();
+	await expect(admin.getByTestId('fighter')).toHaveCount(0);
+	await context.close();
+	await other.close();
 });

@@ -14,6 +14,7 @@ import {
 	setMode,
 	setScore,
 	setSeized,
+	showFighter,
 	startCombat,
 	undoStep
 } from '#lib/server/campaign-combat.ts';
@@ -29,6 +30,7 @@ import {
 	setNpcNumbers,
 	showNpc
 } from '#lib/server/campaign-npcs.ts';
+import { turnOrder } from '#lib/server/campaign-turns.ts';
 import { db } from '#lib/server/db/index.ts';
 import { gmScreen, gmStamp } from '#lib/server/gm-screen.ts';
 import type { Viewer } from '#lib/server/characters.ts';
@@ -48,14 +50,20 @@ async function rulesetsFor(campaign: { rulesetId: string | null }) {
 	return { rulesets, usual };
 }
 
-export const load: PageServerLoad = async ({ locals, params }) => {
+export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const me = requireUser(locals.user);
 	const screen = await gmScreen(db, packStorage, me, params.id);
 	const campaign = await campaignFor(db, me, params.id);
 	if (!screen || !campaign) error(404, 'Campaign not found');
 	const { rulesets, usual } = await rulesetsFor(campaign);
+	// An admin may be a player here, so the full tracker is theirs only once they ask for it.
+	const isGm = campaign.gmId === me.id;
+	const full = isGm || url.searchParams.get('tracker') === 'full';
 	return {
-		screen,
+		screen: full ? screen : { ...screen, combat: null },
+		isGm,
+		/** The turn order as players see it, in place of the full tracker. */
+		turns: full ? null : ((await turnOrder(db, packStorage, me, params.id)) ?? null),
 		/** What an NPC can be made from. */
 		npcOptions: {
 			sources: await npcSources(db, me, params.id),
@@ -110,6 +118,10 @@ export const actions: Actions = {
 	),
 	seize: fight((me, id, form) =>
 		setSeized(db, me, id, text(form, 'id'), text(form, 'seized') === 'true')
+	),
+	/** For those without a character. NPCs are shown with `npcShow`. */
+	showFighter: fight((me, id, form) =>
+		showFighter(db, me, id, text(form, 'id'), text(form, 'shown') === 'yes')
 	),
 	mode: fight(async (me, id, form) => {
 		const mode = text(form, 'mode');

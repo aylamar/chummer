@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { inOrder, isMode, nextStep, unrolled, type Fighter } from './initiative.ts';
+import {
+	inOrder,
+	isMode,
+	nextStep,
+	playersMoment,
+	spent,
+	unrolled,
+	type Fighter
+} from './initiative.ts';
 
 const fighter = (id: string, score: number | null, more: Partial<Fighter> = {}): Fighter => ({
 	id,
@@ -79,6 +87,43 @@ describe('the next step', () => {
 		const down = [fighter('a', 12, { down: true })];
 		expect(nextStep(at(1, 'a'), down)).toEqual({ kind: 'none', ...at(1, 'a') });
 		expect(nextStep(at(0), [])).toEqual({ kind: 'none', ...at(0) });
+	});
+});
+
+describe('the moment players see', () => {
+	const known = new Set(['a', 'b']);
+	const moment = (turn: number, pass: number, acting: string | null, acted: string[] = []) => ({
+		turn,
+		pass,
+		acting,
+		acted
+	});
+
+	it('is the current one while someone they know of acts, or before the turn starts', () => {
+		expect(playersMoment(moment(1, 2, 'b', ['a', 'x']), null, known)).toEqual(
+			moment(1, 2, 'b', ['a'])
+		);
+		expect(playersMoment(moment(2, 0, null), moment(1, 3, 'a'), known)).toEqual(moment(2, 0, null));
+	});
+
+	it('stays at the last one they saw in the turn while a hidden fighter acts', () => {
+		expect(playersMoment(moment(1, 3, 'x'), moment(1, 2, 'b', ['a', 'x']), known)).toEqual(
+			moment(1, 2, 'b', ['a'])
+		);
+		expect(playersMoment(moment(2, 1, 'x', ['x']), moment(1, 2, 'b'), known)).toEqual(
+			moment(2, 0, null)
+		);
+		expect(playersMoment(moment(1, 1, 'x'), null, known)).toEqual(moment(1, 0, null));
+	});
+
+	it('has nobody acting once the last one they saw is hidden or gone', () => {
+		expect(playersMoment(moment(1, 1, 'x'), moment(1, 1, 'gone', ['a']), known)).toEqual(
+			moment(1, 1, null, ['a'])
+		);
+	});
+
+	it('knows what earlier passes took off', () => {
+		expect([0, 1, 2, 3].map(spent)).toEqual([0, 0, 10, 20]);
 	});
 });
 

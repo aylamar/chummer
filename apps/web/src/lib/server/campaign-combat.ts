@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The initiative tracker on the GM screen: who is in the fight, their scores and whose go it is.
-// Only the GM and admins see it. The rules for the order are in lib/rules/initiative.ts.
+// Only the GM sees it, and admins who ask to; what players see is in campaign-turns.ts. The rules for
+// the order are in lib/rules/initiative.ts.
 import { randomInt, randomUUID } from 'node:crypto';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { rollInitiative, type D6, type Sheet } from '@chummer/engine';
@@ -10,11 +11,13 @@ import {
 	MODES,
 	nextStep,
 	PASS_COST,
+	spent,
 	unrolled,
 	type CombatUndo,
 	type Fighter,
 	type Initiative,
 	type Mode,
+	type Seen,
 	type Step
 } from '#lib/rules/initiative.ts';
 import { campaignFor } from './campaign-access.ts';
@@ -37,7 +40,7 @@ export const MAX_DICE = 5;
 const MAX_UNDO = 20;
 
 type CombatRow = typeof combats.$inferSelect;
-type FighterRow = typeof fighters.$inferSelect;
+export type FighterRow = typeof fighters.$inferSelect;
 
 /** What the tracker needs from a sheet. */
 export interface FightNumbers {
@@ -71,7 +74,7 @@ export function fightNumbers(sheet: Sheet): FightNumbers {
 }
 
 /** The numbers of a fighter without a character. */
-const plain = (row: FighterRow): FightNumbers => ({
+export const plain = (row: FighterRow): FightNumbers => ({
 	modes: { physical: { value: row.value, dice: row.dice } },
 	down: false,
 	edge: 0,
@@ -84,7 +87,7 @@ const initiativeOf = (n: FightNumbers, mode: Mode): Initiative =>
 	n.modes[mode] ?? n.modes.physical!;
 
 /** A fighter as the rules see them: the score follows what changed on the sheet since the roll. */
-const asFighter = (row: FighterRow, n: FightNumbers): Fighter => ({
+export const asFighter = (row: FighterRow, n: FightNumbers): Fighter => ({
 	id: row.id,
 	score: row.score === null ? null : row.score + initiativeOf(n, row.mode).value - row.base,
 	acted: row.acted,
@@ -112,6 +115,8 @@ export interface CombatFighter {
 	acted: boolean;
 	seized: boolean;
 	down: boolean;
+	/** Whether players see them in the turn order. Null for the players' characters: always. */
+	shown: boolean | null;
 }
 
 export interface CombatView {
@@ -144,7 +149,7 @@ export async function combatStamp(db: AppDb, campaignId: string): Promise<string
 export async function combatView(
 	db: AppDb,
 	campaignId: string,
-	characters: { id: string; name: string; fight: FightNumbers }[]
+	characters: { id: string; name: string; fight: FightNumbers; shown?: boolean }[]
 ): Promise<CombatView | null> {
 	const combat = await combatOf(db, campaignId);
 	if (!combat) return null;
@@ -154,7 +159,8 @@ export async function combatView(
 		// Joined after the characters were read. The stamp makes the page look again.
 		if (row.characterId && !c) return [];
 		const n = c?.fight ?? plain(row);
-		return [{ row, n, name: c?.name ?? row.name ?? '', ...asFighter(row, n) }];
+		const shown = c ? (c.shown ?? null) : row.shown;
+		return [{ row, n, shown, name: c?.name ?? row.name ?? '', ...asFighter(row, n) }];
 	});
 	const step = nextStep(combat, list);
 	return {
@@ -180,7 +186,8 @@ export async function combatView(
 				acting: f.id === combat.acting,
 				acted: f.acted,
 				seized: f.seized,
-				down: f.down
+				down: f.down,
+				shown: f.shown
 			};
 		})
 	};
@@ -239,9 +246,6 @@ async function fighterOf(tx: AppDb, combat: CombatRow, id: string): Promise<Figh
 	if (!row) throw new CampaignError('They are no longer in the fight.', 409);
 	return row;
 }
-
-/** What earlier passes have taken off a roll made now, as for someone who joins late. */
-const spent = (combat: CombatRow) => PASS_COST * Math.max(0, combat.pass - 1);
 
 const within = (n: number, min: number, max: number) => Number.isInteger(n) && n >= min && n <= max;
 
@@ -326,9 +330,11 @@ export const addFighters = (
 
 export const removeFighter = (db: AppDb, viewer: Viewer, campaignId: string, id: string) =>
 	change(db, viewer, campaignId, async (tx, combat) => {
+		const seen =
+			combat.acting === id ? await seenIn(tx, combat, await rowsOf(tx, combat)) : combat.seen;
 		await tx.delete(fighters).where(and(eq(fighters.id, id), eq(fighters.combatId, combat.id)));
 		if (combat.acting === id)
-			await tx.update(combats).set({ acting: null }).where(eq(combats.id, combat.id));
+			await tx.update(combats).set({ acting: null, seen }).where(eq(combats.id, combat.id));
 	});
 
 export async function endCombat(db: AppDb, viewer: Viewer, campaignId: string) {
@@ -350,7 +356,7 @@ export const rollScores = (
 			if (row.score !== null || (id && row.id !== id)) continue;
 			const { value, dice } = initiativeOf(await numbersOf(tx, storage, row), row.mode);
 			const { total } = rollInitiative(value, dice, die);
-			await update(tx, row.id, { score: total - spent(combat), base: value });
+			await update(tx, row.id, { score: total - spent(combat.pass), base: value });
 		}
 	});
 
@@ -373,7 +379,7 @@ export const setScore = (
 		const row = await fighterOf(tx, combat, id);
 		const { value } = initiativeOf(await numbersOf(tx, storage, row), row.mode);
 		await update(tx, id, {
-			score: row.score === null ? score - spent(combat) : score,
+			score: row.score === null ? score - spent(combat.pass) : score,
 			base: value
 		});
 	});
@@ -437,20 +443,65 @@ export const setSeized = (
 		await update(tx, id, { seized });
 	});
 
+/** Show a fighter without a character to the players, or hide them. NPCs have showNpc() for that. */
+export const showFighter = (
+	db: AppDb,
+	viewer: Viewer,
+	campaignId: string,
+	id: string,
+	shown: boolean
+) =>
+	change(db, viewer, campaignId, async (tx, combat) => {
+		await fighterOf(tx, combat, id);
+		await update(tx, id, { shown });
+	});
+
+/**
+ * The fighters players know of, with what the turn order needs of their characters: the players'
+ * characters, and whoever the GM shows them.
+ */
+export async function knownFighters(db: AppDb, combatId: string) {
+	const { campaignCharacters: members, characters } = schema;
+	const rows = await db
+		.select({
+			row: fighters,
+			status: members.status,
+			npcShown: members.shown,
+			name: characters.name,
+			version: characters.version,
+			ownerId: characters.ownerId
+		})
+		.from(fighters)
+		.leftJoin(members, eq(members.characterId, fighters.characterId))
+		.leftJoin(characters, eq(characters.id, fighters.characterId))
+		.where(eq(fighters.combatId, combatId));
+	return rows.filter((f) =>
+		f.row.characterId ? f.status === 'member' || (f.status === 'npc' && f.npcShown) : f.row.shown
+	);
+}
+
+/** The latest moment players could see, as the fight leaves the current one. */
+async function seenIn(tx: AppDb, combat: CombatRow, rows: FighterRow[]): Promise<Seen | null> {
+	const known = await knownFighters(tx, combat.id);
+	if (!known.some((f) => f.row.id === combat.acting)) return combat.seen;
+	const { turn, pass, acting } = combat;
+	return { turn, pass, acting, acted: rows.filter((f) => f.acted).map((f) => f.id) };
+}
+
 /** Move the fight to a moment, keeping what is needed to go back. */
-const moveTo = (
+const moveTo = async (
 	tx: AppDb,
 	combat: CombatRow,
 	rows: FighterRow[],
 	to: { turn: number; pass: number; acting: string | null },
 	more: Pick<CombatUndo, 'lowered' | 'scores'> = {}
 ) => {
-	const { turn, pass, acting } = combat;
+	const { turn, pass, acting, seen } = combat;
 	const acted = rows.filter((f) => f.acted).map((f) => f.id);
-	const undo = [...combat.undo, { turn, pass, acting, acted, ...more }].slice(-MAX_UNDO);
-	return tx
+	const undo = [...combat.undo, { turn, pass, acting, acted, seen, ...more }].slice(-MAX_UNDO);
+	await tx
 		.update(combats)
-		.set({ ...to, undo })
+		.set({ ...to, undo, seen: await seenIn(tx, combat, rows) })
 		.where(eq(combats.id, combat.id));
 };
 
@@ -506,10 +557,10 @@ export const undoStep = (db: AppDb, viewer: Viewer, campaignId: string, at: stri
 	change(db, viewer, campaignId, async (tx, combat) => {
 		const last = combat.undo.at(-1);
 		if (!last || at !== momentOf(combat)) return;
-		const { turn, pass, acting, acted, lowered, scores } = last;
+		const { turn, pass, acting, acted, seen = null, lowered, scores } = last;
 		await tx
 			.update(combats)
-			.set({ turn, pass, acting, undo: combat.undo.slice(0, -1) })
+			.set({ turn, pass, acting, seen, undo: combat.undo.slice(0, -1) })
 			.where(eq(combats.id, combat.id));
 		for (const row of await rowsOf(tx, combat)) {
 			const score = lowered && row.score !== null ? row.score + PASS_COST : row.score;
