@@ -6,7 +6,15 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
-	import { Alert, Button, Input, Sheet, Select } from '#lib/components/ui/index.ts';
+	import {
+		Alert,
+		Button,
+		Input,
+		Sheet,
+		Select,
+		confirmFirst,
+		type Question
+	} from '#lib/components/ui/index.ts';
 	import type { Mode } from '#lib/rules/initiative.ts';
 	import type { CombatFighter, CombatView } from '#lib/server/campaign-combat.ts';
 	import CombatForm from './combat-form.svelte';
@@ -63,7 +71,7 @@
 	action: string,
 	label: string,
 	fields: Record<string, string>,
-	o: { name?: string; title?: string; disabled?: boolean; main?: boolean; ask?: string } = {}
+	o: { name?: string; title?: string; disabled?: boolean; main?: boolean; ask?: Question } = {}
 )}
 	<form method="POST" action="?/{action}" use:enhance={send}>
 		{#each Object.entries(fields) as [name, value] (name)}
@@ -77,9 +85,7 @@
 			aria-label={o.name}
 			title={o.title}
 			disabled={o.disabled}
-			onclick={(e: MouseEvent) => {
-				if (o.ask && !confirm(o.ask)) e.preventDefault();
-			}}
+			onclick={confirmFirst(o.ask)}
 		>
 			<span class="truncate">{label}</span>
 		</Button>
@@ -204,7 +210,12 @@
 							name: `${f.shown ? 'Hide' : 'Show'} ${f.name} ${f.shown ? 'from' : 'to'} players`,
 							ask: f.shown
 								? undefined
-								: `Show ${f.name} to the players? They see the name${f.characterId ? ' and portrait' : ''} at once.`
+								: {
+										title: `Show ${f.name} to the players?`,
+										text: `They see the name${f.characterId ? ' and portrait' : ''} at once.`,
+										action: 'Show',
+										destructive: false
+									}
 						}
 					)}
 				{/if}
@@ -235,7 +246,13 @@
 					'endCombat',
 					'End combat',
 					{},
-					{ ask: 'End this combat? The turn order is not kept.' }
+					{
+						ask: {
+							title: 'End this combat?',
+							text: 'The turn order is not kept.',
+							action: 'End combat'
+						}
+					}
 				)}
 				{#if combat.unrolled}
 					{@render act('roll', 'Roll for the rest', {}, { main: combat.pass === 0 })}

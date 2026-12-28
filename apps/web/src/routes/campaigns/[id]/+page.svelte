@@ -6,7 +6,7 @@
 	import { refreshAll } from '$app/navigation';
 	import CampaignForm from '#lib/components/campaigns/campaign-form.svelte';
 	import TurnOrder from '#lib/components/campaigns/turn-order.svelte';
-	import { Alert, Button, Card, Sheet } from '#lib/components/ui/index.ts';
+	import { Alert, Button, Card, Sheet, confirmFirst } from '#lib/components/ui/index.ts';
 	import { longDate } from '#lib/campaign-dates.ts';
 	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
 	import { watchChanges } from '#lib/components/live.ts';
@@ -32,9 +32,6 @@
 		await navigator.clipboard?.writeText(data.inviteUrl ?? '');
 		copied = true;
 	}
-	const sure = (question: string) => (e: MouseEvent) => {
-		if (!confirm(question)) e.preventDefault();
-	};
 </script>
 
 <svelte:head><title>{c.name} · Chummer Web</title></svelte:head>
@@ -175,11 +172,13 @@
 										variant="ghost"
 										type="submit"
 										aria-label="{x.mine ? 'Leave with' : 'Remove'} {x.name}"
-										onclick={sure(
-											x.mine
-												? `Take ${x.name} out of ${c.name}? The GM can no longer open the sheet, and training that is not finished is lost.`
-												: `Remove ${x.name} from ${c.name}? You can no longer open the sheet, and training that is not finished is lost.`
-										)}
+										onclick={confirmFirst({
+											title: x.mine
+												? `Take ${x.name} out of ${c.name}?`
+												: `Remove ${x.name} from ${c.name}?`,
+											text: `${x.mine ? 'The GM' : 'You'} can no longer open the sheet, and training that is not finished is lost.`,
+											action: x.mine ? 'Leave' : 'Remove'
+										})}
 									>
 										{x.mine ? 'Leave' : 'Remove'}
 									</Button>
@@ -245,7 +244,11 @@
 							type="submit"
 							onclick={(e: MouseEvent) => {
 								copied = false;
-								sure('Make a new link? The old one stops working.')(e);
+								confirmFirst({
+									title: 'Make a new link?',
+									text: 'The old one stops working.',
+									action: 'Make a new link'
+								})(e);
 							}}
 						>
 							New link
@@ -279,9 +282,11 @@
 				<Button
 					type="submit"
 					variant="destructive"
-					onclick={sure(
-						`Delete ${c.name}? Its characters stay with their players, and its NPCs move to the GM's characters.`
-					)}
+					onclick={confirmFirst({
+						title: `Delete ${c.name}?`,
+						text: "Its characters stay with their players, and its NPCs move to the GM's characters.",
+						action: 'Delete campaign'
+					})}
 				>
 					Delete campaign
 				</Button>

@@ -15,7 +15,16 @@
 	import TrainingList from '#lib/components/campaigns/training-list.svelte';
 	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
 	import { watchChanges } from '#lib/components/live.ts';
-	import { Alert, Button, Card, Field, Input, Label, Select } from '#lib/components/ui/index.ts';
+	import {
+		Alert,
+		Button,
+		Card,
+		Field,
+		Input,
+		Label,
+		Select,
+		confirmFirst
+	} from '#lib/components/ui/index.ts';
 	import { anyDue, canSettle, FAME, JOBS, type LifestyleDue } from '#lib/rules/dues.ts';
 	import type { TimeRow } from '#lib/server/campaign-time.ts';
 	import type { PageProps } from './$types';
@@ -217,14 +226,11 @@
 														variant="outline"
 														type="submit"
 														aria-label="Clear for {x.name}"
-														onclick={(e: MouseEvent) => {
-															if (
-																!confirm(
-																	`Clear what waits for ${x.name}? Nothing is paid or charged, and the lifestyles count as paid.`
-																)
-															)
-																e.preventDefault();
-														}}
+														onclick={confirmFirst({
+															title: `Clear what waits for ${x.name}?`,
+															text: 'Nothing is paid or charged, and the lifestyles count as paid.',
+															action: 'Clear'
+														})}
 													>
 														Clear
 													</Button>

@@ -4,6 +4,7 @@
 	import './layout.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import AppShell from '#lib/components/layout/app-shell.svelte';
+	import ConfirmDialog from '#lib/components/ui/confirm-dialog.svelte';
 	import { panels } from '#lib/components/ui/open-panels.ts';
 	import type { LayoutProps } from './$types';
 
@@ -24,3 +25,4 @@
 <AppShell user={data.user}>
 	{@render children()}
 </AppShell>
+<ConfirmDialog />

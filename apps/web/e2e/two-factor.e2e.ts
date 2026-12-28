@@ -4,7 +4,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { totp } from '../src/lib/server/test-totp.ts';
-import { ADMIN, login, logout } from './helpers.ts';
+import { ADMIN, login, logout, confirm } from './helpers.ts';
 
 async function passesAxe(page: Page) {
 	const { violations } = await new AxeBuilder({ page }).analyze();
@@ -132,8 +132,8 @@ test('a player sets up two-factor login, uses it, and an admin turns it off', as
 	// Lost phone: an admin turns it off, and the password is enough again.
 	await login(page, ADMIN.username, ADMIN.password);
 	await page.goto(`/admin/users?q=${player.username}`);
-	page.once('dialog', (d) => void d.accept());
 	await page.getByRole('button', { name: 'Turn off two-factor' }).click();
+	await confirm(page, 'Turn off');
 	await expect(page.getByRole('status')).toContainText('Two-factor login turned off.');
 	await logout(page);
 	await login(page, player.username, player.password);

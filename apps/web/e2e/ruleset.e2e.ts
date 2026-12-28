@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { ADMIN, CHARACTERS_DIR, importFiles, login } from './helpers.ts';
+import { ADMIN, CHARACTERS_DIR, confirm, importFiles, login } from './helpers.ts';
 
 test.skip(!existsSync(CHARACTERS_DIR), 'Run pnpm fixtures to get the sample characters');
 
@@ -48,4 +48,39 @@ test('change the ruleset of a character and keep its edits', async ({ page }, in
 	await expect(page.getByTestId('physical-filled')).toHaveText(/^3 \//);
 	await page.getByRole('button', { name: 'More', exact: true }).click();
 	await expect(page.getByTestId('ruleset')).toContainText(name);
+
+	// Deleting asks first. Cancel and the Back button both mean no, and leave the sheet under it open.
+	const more = page.getByRole('dialog');
+	const question = page.getByRole('alertdialog');
+	await more.getByRole('button', { name: 'Delete character' }).click();
+	await expect(question).toContainText('This cannot be undone.');
+	await expect(question.getByRole('button', { name: 'Cancel' })).toBeFocused();
+	const asked = await new AxeBuilder({ page }).include('[role=alertdialog]').analyze();
+	expect(asked.violations).toEqual([]);
+	await question.getByRole('button', { name: 'Cancel' }).click();
+	await expect(question).toHaveCount(0);
+	await more.getByRole('button', { name: 'Delete character' }).click();
+	await expect(question).toBeVisible();
+	await page.goBack();
+	await expect(question).toHaveCount(0);
+	await expect(more).toBeVisible();
+	await more.getByRole('button', { name: 'Delete character' }).click();
+	await confirm(page, 'Delete character');
+	await expect(page).toHaveURL(/\/characters$/);
+
+	await page.goto('/admin/data');
+	const drop = page.getByRole('button', { name: `Delete the ruleset ${name}` });
+	await drop.click();
+	await expect(question).toContainText('lose most of their numbers');
+	await page.keyboard.press('Escape');
+	await expect(question).toHaveCount(0);
+	await expect(drop).toBeFocused();
+	await drop.click();
+	await confirm(page, 'Delete ruleset');
+	await expect(page.getByText('Ruleset deleted.')).toBeVisible();
+	await expect(drop).toHaveCount(0);
+	// A pack in use is refused after the question.
+	await page.getByRole('button', { name: 'Delete the data pack' }).first().click();
+	await confirm(page, 'Delete data pack');
+	await expect(page.getByText(/uses this pack/)).toBeVisible();
 });

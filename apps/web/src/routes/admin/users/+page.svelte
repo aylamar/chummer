@@ -1,6 +1,14 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { Alert, Button, Card, Field, Input, Sheet } from '#lib/components/ui/index.ts';
+	import {
+		Alert,
+		Button,
+		Card,
+		Field,
+		Input,
+		Sheet,
+		confirmFirst
+	} from '#lib/components/ui/index.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -87,15 +95,20 @@
 							Reset password
 						</Button>
 						{#if u.twoFactor}
-							<form
-								method="POST"
-								action="?/twoFactorOff"
-								use:enhance={({ cancel }) => {
-									if (!confirm(`Turn off two-factor login for ${u.username}?`)) cancel();
-								}}
-							>
+							<form method="POST" action="?/twoFactorOff" use:enhance>
 								<input type="hidden" name="userId" value={u.id} />
-								<Button size="sm" variant="outline" type="submit">Turn off two-factor</Button>
+								<Button
+									size="sm"
+									variant="outline"
+									type="submit"
+									onclick={confirmFirst({
+										title: `Turn off two-factor login for ${u.username}?`,
+										text: 'Their password alone is enough to sign in, until they set it up again.',
+										action: 'Turn off'
+									})}
+								>
+									Turn off two-factor
+								</Button>
 							</form>
 						{/if}
 						<form method="POST" action={u.banned ? '?/unban' : '?/ban'} use:enhance>
@@ -104,15 +117,20 @@
 								{u.banned ? 'Enable' : 'Disable'}
 							</Button>
 						</form>
-						<form
-							method="POST"
-							action="?/delete"
-							use:enhance={({ cancel }) => {
-								if (!confirm(`Delete ${u.username} and everything they own?`)) cancel();
-							}}
-						>
+						<form method="POST" action="?/delete" use:enhance>
 							<input type="hidden" name="userId" value={u.id} />
-							<Button size="sm" variant="destructive" type="submit">Delete</Button>
+							<Button
+								size="sm"
+								variant="destructive"
+								type="submit"
+								onclick={confirmFirst({
+									title: `Delete ${u.username}?`,
+									text: 'Everything they own is deleted too. This cannot be undone.',
+									action: 'Delete user'
+								})}
+							>
+								Delete
+							</Button>
 						</form>
 					</div>
 				{:else}

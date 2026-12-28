@@ -1,6 +1,14 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { Alert, Button, Card, Field, Sheet, Select } from '#lib/components/ui/index.ts';
+	import {
+		Alert,
+		Button,
+		Card,
+		Field,
+		Sheet,
+		Select,
+		confirmFirst
+	} from '#lib/components/ui/index.ts';
 	import type { SettingsDraft } from '#lib/server/rules/settings-import.ts';
 	import type { PageProps } from './$types';
 
@@ -113,7 +121,19 @@
 					</div>
 					<form method="POST" action="?/deletePack" use:enhance>
 						<input type="hidden" name="id" value={p.id} />
-						<Button size="sm" variant="ghost" type="submit">Delete</Button>
+						<Button
+							size="sm"
+							variant="ghost"
+							type="submit"
+							aria-label="Delete the data pack {p.name}"
+							onclick={confirmFirst({
+								title: `Delete the data pack ${p.name}?`,
+								text: 'You can upload it again. A pack that a ruleset uses is not deleted.',
+								action: 'Delete data pack'
+							})}
+						>
+							Delete
+						</Button>
 					</form>
 				</li>
 			{:else}
@@ -187,7 +207,19 @@
 						</form>
 						<form method="POST" action="?/deleteRuleset" use:enhance>
 							<input type="hidden" name="id" value={r.id} />
-							<Button size="sm" variant="ghost" type="submit">Delete</Button>
+							<Button
+								size="sm"
+								variant="ghost"
+								type="submit"
+								aria-label="Delete the ruleset {r.name}"
+								onclick={confirmFirst({
+									title: `Delete the ruleset ${r.name}?`,
+									text: 'Characters that use it lose most of their numbers until they are moved to another ruleset. This cannot be undone.',
+									action: 'Delete ruleset'
+								})}
+							>
+								Delete
+							</Button>
 						</form>
 					</div>
 					<p class="text-xs text-muted-foreground">

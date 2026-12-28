@@ -17,6 +17,7 @@ export function createPanelHistory(options: PanelHistoryOptions) {
 	const open: (() => void)[] = [];
 	/** Going back over the entry; the browser reports it a moment later. */
 	let leaving = false;
+	const waiting: (() => void)[] = [];
 	return {
 		/** A sheet opened. Returns what to call when it has closed. */
 		opened(close: () => void): () => void {
@@ -35,12 +36,23 @@ export function createPanelHistory(options: PanelHistoryOptions) {
 				});
 			};
 		},
+		/**
+		 * Resolves once a sheet that just closed has gone back over its entry. Going back cancels a
+		 * page load that started in the meantime.
+		 */
+		settled(): Promise<void> {
+			return new Promise((done) =>
+				options.later(() => void (leaving ? waiting.push(done) : done()))
+			);
+		},
 		/** The reader moved through the history. */
 		moved() {
 			if (options.marked()) return;
 			// A sheet opened while the last one's entry was being left gets its own.
-			if (leaving) leaving = false;
-			else open.pop()?.();
+			if (leaving) {
+				leaving = false;
+				waiting.splice(0).forEach((done) => done());
+			} else open.pop()?.();
 			// Such a sheet, or one that was under the closed one.
 			if (open.length) options.push();
 		}

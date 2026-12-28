@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { expect, test } from '@playwright/test';
-import { ADMIN, login, logout } from './helpers.ts';
+import { confirm, ADMIN, login, logout } from './helpers.ts';
 
 test('the setup page is closed once an admin exists', async ({ page }) => {
 	await page.goto('/setup');
@@ -146,4 +146,12 @@ test('admin can disable a user, who then cannot log in', async ({ page }, testIn
 	await page.getByLabel('Password').fill(victim.password);
 	await page.getByRole('button', { name: 'Log in' }).click();
 	await expect(page.getByRole('alert')).toHaveText('This account has been disabled.');
+
+	await login(page, ADMIN.username, ADMIN.password);
+	await page.goto('/admin/users');
+	await row.getByRole('button', { name: 'Delete' }).click();
+	await expect(page.getByRole('alertdialog')).toContainText('Everything they own is deleted too.');
+	await confirm(page, 'Delete user');
+	await expect(page.getByRole('status')).toHaveText('User deleted.');
+	await expect(row).toHaveCount(0);
 });
