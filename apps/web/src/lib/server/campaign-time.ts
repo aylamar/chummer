@@ -138,15 +138,26 @@ function waitingOn(
 	};
 }
 
-/** Whether something waits on a character: to be confirmed, or for the GM to say how long it takes. */
-export const needsGm = (
+/** What a GM should know waits on a character. */
+export function gmTasks(
 	doc: Character,
 	rules: RulesIndex,
 	state: State,
 	c: { today: string; pay: unknown }
-) =>
-	state.training.some((t) => t.days === null) ||
-	waitingOn(doc, rules, state, c.today, ratesOf(c.pay)).asks;
+) {
+	const waiting = waitingOn(doc, rules, state, c.today, ratesOf(c.pay));
+	const unpaid = waiting.finished.filter((f) => f.short);
+	const last = unpaid.at(-1);
+	// Each says what it lacks by itself, so for all of them count the karma there is only once.
+	const there = last ? last.karma - last.short : 0;
+	return {
+		/** Something is to be confirmed, or the GM has to say how long a training takes. */
+		waits: waiting.asks || state.training.some((t) => t.days === null),
+		/** Nuyen missing for lifestyles, and karma for training that is done. */
+		shortNuyen: waiting.dues.short,
+		shortKarma: unpaid.reduce((n, f) => n + f.karma, 0) - there
+	};
+}
 
 /** The state after time has passed, from the day it is in the campaign to a later one. */
 function pass(

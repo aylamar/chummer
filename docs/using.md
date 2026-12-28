@@ -127,7 +127,8 @@ While a character is in a campaign:
 - If the campaign has a locked ruleset, the character cannot change to a different one.
 
 A character can be in one campaign at a time. **Leave** on the campaign's page takes it out, which ends
-the GM's access at once. A character that switched ruleset keeps the new one.
+the GM's access at once and drops training that is not finished. A character that switched ruleset
+keeps the new one.
 
 ### Train
 
@@ -183,7 +184,7 @@ and most used dice pools. It is laid out for a computer. On a phone the table sc
   take off is already included.
 - Tap a name to open the full sheet and change anything else.
 - The screen updates by itself as players change their sheets, and says when someone is waiting to
-  join.
+  join. It also marks who is short on nuyen for a lifestyle, or on karma for training that is done.
 
 #### The calendar and notes
 

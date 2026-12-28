@@ -4,8 +4,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { eq } from 'drizzle-orm';
 import { parseCharacter } from '@chummer/engine';
 import {
+	approveRequest,
 	createCampaign,
+	joinCampaign,
 	MAX_CAMPAIGNS,
+	updateCampaign,
 	type CampaignSummary,
 	type CampaignView
 } from '#lib/server/campaigns.ts';
@@ -29,6 +32,7 @@ import * as list from './+page.server.ts';
 import * as page from './[id]/+page.server.ts';
 import * as join from './[id]/join/+page.server.ts';
 import * as portrait from './[id]/portraits/[character]/+server.ts';
+import * as stamps from '../api/campaigns/[id]/page/+server.ts';
 import * as invite from './invite/[token]/+page.server.ts';
 import * as create from './new/+page.server.ts';
 import * as sheet from '../characters/[id]/+page.server.ts';
@@ -457,4 +461,33 @@ describe('a locked ruleset', () => {
 		expect((await view(id, gm)).campaign.ruleset).toBeNull();
 		await joined(id);
 	});
+});
+
+it('gives open pages of the campaign a new stamp for what they show', async () => {
+	const id = await start({ visibility: 'public' });
+	const stamp = async (as: Session) => {
+		const res = (await call(stamps.GET, { ...as, params: { id } })) as Response;
+		return ((await res.json()) as { stamp: string }).stamp;
+	};
+	const all = async () => [await stamp(gm), await stamp(alice), await stamp(bob)];
+	let last = await all();
+	expect((await view(id, gm)) as unknown).toMatchObject({ stamp: last[0] });
+	const expectNew = async (...who: boolean[]) => {
+		const now = await all();
+		expect(now.map((s, i) => s !== last[i])).toEqual(who);
+		last = now;
+	};
+	// Asking to join shows to the GM and whoever asked; being let in too.
+	await joinCampaign(db, storage, alice.user, id, { characterId: grit });
+	await expectNew(true, true, false);
+	await approveRequest(db, storage, gm.user, id, grit);
+	await expectNew(true, true, false);
+	// The player's page says when something is to be confirmed, which their own changes can settle.
+	await db.update(schema.campaignCharacters).set({ revision: 7 });
+	await expectNew(false, true, false);
+
+	await updateCampaign(db, gm.user, id, { ...fields, visibility: 'private' });
+	const gone = { error: 404, message: 'Campaign not found' };
+	expect(await call(stamps.GET, { ...bob, params: { id } })).toEqual(gone);
+	expect(await call(stamps.GET, { params: { id } })).toMatchObject({ error: 401 });
 });

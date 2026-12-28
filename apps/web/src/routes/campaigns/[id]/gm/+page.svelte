@@ -29,9 +29,12 @@
 		</a>
 		<div class="mt-1 flex flex-wrap items-baseline justify-between gap-x-6">
 			<h1 class="text-2xl font-semibold">GM screen</h1>
-			<a class="text-sm underline underline-offset-2" href="/campaigns/{s.id}/calendar">
-				{longDate(s.today)}
-			</a>
+			<p class="flex gap-4 text-sm">
+				<a class="underline underline-offset-2" href="/campaigns/{s.id}/calendar">
+					{longDate(s.today)}
+				</a>
+				<a class="underline underline-offset-2" href="/campaigns/{s.id}/time">Downtime</a>
+			</p>
 		</div>
 		<p class="text-sm text-muted-foreground">
 			Click a name to open the full sheet. This page and your players' sheets update by themselves.
@@ -111,6 +114,16 @@
 												{[
 													...(c.wounds ? [`${c.wounds} from wounds`] : []),
 													...(c.sustaining ? [`${c.sustaining} from sustaining`] : [])
+												].join(', ')}
+											</p>
+										{/if}
+										{#if c.shortNuyen || c.shortKarma}
+											<p class="text-xs font-medium text-destructive" data-testid="short">
+												{[
+													...(c.shortNuyen
+														? [`${c.shortNuyen.toLocaleString('en-US')}¥ short for lifestyles`]
+														: []),
+													...(c.shortKarma ? [`${c.shortKarma} karma short for training`] : [])
 												].join(', ')}
 											</p>
 										{/if}

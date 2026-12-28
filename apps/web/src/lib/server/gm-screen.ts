@@ -3,7 +3,7 @@
 import { and, asc, eq } from 'drizzle-orm';
 import { parseCharacter, type Sheet } from '@chummer/engine';
 import { campaignFor } from './campaign-access.ts';
-import { needsGm } from './campaign-time.ts';
+import { gmTasks } from './campaign-time.ts';
 import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import type { PackStorage } from './rules/storage.ts';
@@ -21,6 +21,9 @@ export interface GmCharacter {
 	career: boolean;
 	/** Whether its ruleset still exists; without one most numbers are missing. */
 	hasRuleset: boolean;
+	/** Nuyen missing for lifestyles, and karma for training that is done. */
+	shortNuyen: number;
+	shortKarma: number;
 	/** Boxes filled, how many there are, and for physical damage the overflow after them. */
 	physical: { filled: number; boxes: number; overflow: number };
 	stun: { filled: number; boxes: number };
@@ -121,10 +124,13 @@ export async function gmScreen(
 		if (!row) continue;
 		// If it was saved since, the older stamp makes the page look again.
 		const sheet = await sheetFor(db, storage, row);
+		let short = { shortNuyen: 0, shortKarma: 0 };
 		if (row.career && row.rulesetId) {
 			const rules = await rulesFor(db, storage, row);
 			const doc = parseCharacter(row.doc);
-			if (needsGm(doc, rules, m, campaign)) dues++;
+			const { waits, ...missing } = gmTasks(doc, rules, m, campaign);
+			if (waits) dues++;
+			short = missing;
 		}
 		list.push({
 			id: row.id,
@@ -134,6 +140,7 @@ export async function gmScreen(
 			portrait: !!m.portraitId,
 			career: row.career,
 			hasRuleset: !!row.rulesetId,
+			...short,
 			...inPlay(sheet)
 		});
 	}

@@ -2,7 +2,7 @@
 // Campaigns: starting one, joining with a character, and who may do what. A campaign has one GM,
 // the user who started it. Players are the owners of the characters in it. Admins may do what the
 // GM may.
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { and, asc, count, eq, sql } from 'drizzle-orm';
 import { changeRuleset } from './change-ruleset.ts';
 import type { Viewer } from './characters.ts';
@@ -322,6 +322,28 @@ export async function viewCampaign(
 		training: manager ? row.training : null,
 		inviteToken: manager ? row.inviteToken : null
 	};
+}
+
+/**
+ * Changes whenever what the campaign's page shows the viewer does, or what their own characters have
+ * to confirm. Undefined for those who may not see it.
+ */
+export async function campaignStamp(
+	db: AppDb,
+	viewer: Viewer,
+	id: string
+): Promise<string | undefined> {
+	const view = await viewCampaign(db, viewer, id);
+	if (!view) return undefined;
+	const own = await db
+		.select({ id: characters.id, version: characters.version, revision: members.revision })
+		.from(members)
+		.innerJoin(characters, eq(characters.id, members.characterId))
+		.where(and(eq(members.campaignId, id), eq(characters.ownerId, viewer.id)))
+		.orderBy(asc(characters.id));
+	return createHash('sha256')
+		.update(JSON.stringify([view, own]))
+		.digest('base64url');
 }
 
 /** The id of the campaign behind an invite link. */

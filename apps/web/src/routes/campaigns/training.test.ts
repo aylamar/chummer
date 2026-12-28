@@ -223,6 +223,16 @@ it('can be put off when it is the only thing that waits, and taken by the GM', a
 	expect(await karma()).toBe(-9);
 });
 
+it('shows the GM how much karma is missing for all that is done', async () => {
+	for (const abbrev of ['STR', 'AGI', 'REA']) await start(abbrev);
+	await pass('2077-07-01');
+	// 12 karma for three times 10: the first is paid, and the others are 18 short together.
+	expect((await time()).waiting!.finished.map((f) => f.short)).toEqual([0, 8, 8]);
+	expect(await call(gmPage.load, { ...people.gm, params: { id: campaign } })).toMatchObject({
+		screen: { characters: [{ shortKarma: 18, shortNuyen: 0 }] }
+	});
+});
+
 it('is paused, put first and given another time', async () => {
 	await start('STR');
 	await start('AGI', 'gm');

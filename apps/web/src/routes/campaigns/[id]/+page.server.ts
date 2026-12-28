@@ -4,6 +4,7 @@ import { ORIGIN, STORAGE_QUOTA_MB } from '$app/env/private';
 import { campaignInput, refused, text } from '#lib/server/campaign-form.ts';
 import {
 	approveRequest,
+	campaignStamp,
 	deleteCampaign,
 	removeFromCampaign,
 	resetInvite,
@@ -20,11 +21,14 @@ import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
 	const me = requireUser(locals.user);
+	// First, so that a change in between makes the page look again.
+	const stamp = await campaignStamp(db, me, params.id);
 	const campaign = await viewCampaign(db, me, params.id);
-	if (!campaign) error(404, 'Campaign not found');
+	if (!campaign || !stamp) error(404, 'Campaign not found');
 	const { inviteToken, ...shown } = campaign;
 	return {
 		campaign: shown,
+		stamp,
 		/** The viewer's own characters with pay or lifestyle costs to confirm. */
 		waiting: await waitingFor(db, packStorage, me, params.id),
 		inviteUrl: inviteToken && `${ORIGIN.replace(/\/$/, '')}/campaigns/invite/${inviteToken}`,
