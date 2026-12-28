@@ -52,6 +52,7 @@ const api = 'api/characters/[id]';
 const editors: Record<string, CallOptions> = {
 	[`${page} load`]: {},
 	[`${page} ?/damage`]: { form: { track: 'stun', value: '1' } },
+	[`${page} ?/settle`]: { form: { stamp: '' } },
 	[`${page} ?/portrait`]: { form: { portrait: png } },
 	[`${page}/build load`]: {},
 	[`${page}/career load`]: {},

@@ -11,6 +11,7 @@
 {#key data.state.id}
 	<BuildEditor
 		initial={data.state}
+		timeStamp={data.timeStamp}
 		startTab={page.url.searchParams.get('tab')}
 		openedFrom={page.url.searchParams.get('from')}
 	/>

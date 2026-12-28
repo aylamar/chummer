@@ -134,18 +134,29 @@ export const auditActions = async () =>
 const attribute = (a: string) => `<${a}min>1</${a}min><${a}max>6</${a}max><${a}aug>10</${a}aug>`;
 const attributes = ['bod', 'agi', 'rea', 'str', 'cha', 'int', 'log', 'wil', 'edg'];
 
+const quality = (n: number, name: string) =>
+	`<quality><id>11111111-1111-1111-1111-11111111111${n}</id><name>${name}</name><karma>5</karma><category>Positive</category><source>SR5</source></quality>`;
+const lifestyle = (n: number, name: string, cost: number, increment = 'month') =>
+	`<lifestyle><id>44444444-4444-4444-4444-44444444444${n}</id><name>${name}</name><cost>${cost}</cost><dice>3</dice><multiplier>60</multiplier><increment>${increment}</increment><source>SR5</source></lifestyle>`;
+
 /** A very small set of rules data. */
 export const RULES = {
 	'data/books.xml':
 		'<chummer><books><book><id>b1</id><name>Core</name><code>SR5</code></book></books></chummer>',
 	'data/qualities.xml':
-		'<chummer><qualities><quality><id>11111111-1111-1111-1111-111111111111</id><name>Lucky</name><karma>12</karma><category>Positive</category><source>SR5</source></quality></qualities></chummer>',
+		'<chummer><qualities><quality><id>11111111-1111-1111-1111-111111111111</id><name>Lucky</name><karma>12</karma><category>Positive</category><source>SR5</source></quality>' +
+		quality(2, 'Day Job (20 hrs)') +
+		quality(3, 'Fame: Local') +
+		'</qualities></chummer>',
 	'data/gear.xml':
 		'<chummer><gears><gear><id>66666666-6666-6666-6666-666666666661</id><name>Medkit</name><category>Biotech</category><rating>6</rating><cost>Rating * 250</cost><source>SR5</source></gear></gears></chummer>',
 	'data/skills.xml':
 		'<chummer><skills><skill><id>33333333-3333-3333-3333-333333333333</id><name>Pistols</name><attribute>AGI</attribute><category>Combat Active</category><default>True</default></skill></skills></chummer>',
 	'data/lifestyles.xml':
-		'<chummer><lifestyles><lifestyle><id>44444444-4444-4444-4444-444444444444</id><name>Street</name><cost>0</cost><dice>1</dice><multiplier>20</multiplier><source>SR5</source></lifestyle></lifestyles></chummer>',
+		'<chummer><lifestyles><lifestyle><id>44444444-4444-4444-4444-444444444444</id><name>Street</name><cost>0</cost><dice>1</dice><multiplier>20</multiplier><source>SR5</source></lifestyle>' +
+		lifestyle(5, 'Low', 2000) +
+		lifestyle(6, 'Hospitalized, Basic', 500, 'day') +
+		'</lifestyles></chummer>',
 	'data/metatypes.xml': `<chummer><metatypes><metatype><id>22222222-2222-2222-2222-222222222222</id><name>Human</name><category>Metahuman</category>${attributes.map(attribute).join('')}<essmax>6</essmax></metatype></metatypes></chummer>`
 };
 

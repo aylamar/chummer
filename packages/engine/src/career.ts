@@ -107,7 +107,8 @@ export type CareerCommand =
 	/** Mystic adepts: buy a power point with karma. */
 	| { type: 'buyPowerPoint' }
 	/** Pay another month of a lifestyle. */
-	| { type: 'payLifestyle'; id: string }
+	/** Pay a lifestyle for `count` more months, or days or weeks if it is priced by those. */
+	| { type: 'payLifestyle'; id: string; count?: number }
 	| { type: 'initiate'; group?: boolean; ordeal?: boolean; schooling?: boolean }
 	| { type: 'bondFocus'; gearId: string }
 	| { type: 'bondStackedFocus'; id: string }
@@ -847,17 +848,25 @@ export function applyCareerCommand(
 			// Port of Equipment/Lifestyle.cs: BuyExtraMonth.
 			const l = doc.lifestyles.find((x) => x.id === career.id);
 			if (!l) throw new CommandError('That lifestyle is not on the character.');
+			// CHUMMER: Chummer pays one at a time. Several are one entry here, whose `qty` undoes them
+			// all; Chummer's own undo of it takes back one.
+			const count = career.count ?? 1;
+			if (!Number.isInteger(count) || count < 1) throw new CommandError('Pay for 1 or more.');
 			const cost =
 				Math.round(
 					lifestyleMonthlyCost(doc, l, rules, collectImprovements(doc, rules).improvements) * 100
 				) / 100;
 			spend(doc, ctx, {
 				type: 'Nuyen',
-				cost,
+				cost: Math.round(cost * count * 100) / 100,
 				reason: `Lifestyle ${l.name}`,
-				undo: { kind: 'IncreaseLifestyle', objectId: l.id }
+				undo: {
+					kind: 'IncreaseLifestyle',
+					objectId: l.id,
+					...(count > 1 ? { qty: count } : {})
+				}
 			});
-			l.months += 1;
+			l.months += count;
 			return doc;
 		}
 		case 'buy': {
@@ -993,8 +1002,9 @@ export function applyCareerCommand(
 					break;
 				case 'IncreaseLifestyle': {
 					const l = doc.lifestyles.find((x) => x.id === objectId);
-					if (!l || l.months <= 1) throw cannot();
-					l.months -= 1;
+					const count = Math.max(1, entry.undo.qty ?? 1);
+					if (!l || l.months <= count) throw cannot();
+					l.months -= count;
 					break;
 				}
 				case 'RemoveQuality': {

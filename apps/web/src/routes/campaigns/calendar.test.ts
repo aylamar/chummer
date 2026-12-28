@@ -245,9 +245,9 @@ it('shows the date elsewhere, to those in the campaign', async () => {
 	const opts = { ...people.gm, params: { id: campaign } };
 	expect(await call(gmPage.load, opts)).toMatchObject({ screen: { today: '2077-06-01' } });
 	const own = { ...people.player, params: { id: grit } };
-	expect(await call(career.load, own)).toMatchObject({ campaignDate: '2077-06-01' });
+	expect(await call(career.load, own)).toMatchObject({ time: { today: '2077-06-01' } });
 	const free = await seedCharacter(people.player.user, core, 'Loner');
 	expect(await call(career.load, { ...own, params: { id: free } })).toMatchObject({
-		campaignDate: null
+		time: null
 	});
 });

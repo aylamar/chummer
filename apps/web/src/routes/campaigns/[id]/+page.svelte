@@ -90,6 +90,13 @@
 		</Card>
 	{/if}
 
+	{#each data.waiting as x (x.id)}
+		<Alert variant="info">
+			<a class="underline underline-offset-2" href="/characters/{x.id}">{x.name}</a> has pay or lifestyle
+			costs to confirm.
+		</Alert>
+	{/each}
+
 	{#if waiting.length}
 		<section class="space-y-2" data-testid="requests" aria-labelledby="requests-heading">
 			<h2 id="requests-heading" class="font-semibold">Waiting to join</h2>

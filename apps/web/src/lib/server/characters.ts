@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { and, count, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { importChum5, ImportError, itemIds, RulesIndex, type ImportReport } from '@chummer/chum5';
 import type { Character } from '@chummer/engine';
+import { characterStamp, timeStamp } from '#lib/campaign-dates.ts';
 import { runBy } from './campaign-access.ts';
 import * as schema from './db/schema.ts';
 import { recordVersion } from './history.ts';
@@ -345,17 +346,31 @@ export async function getCharacter(
 const mayEdit = (db: AppDb, viewer: Viewer) =>
 	isAdmin(viewer) ? undefined : or(eq(schema.characters.ownerId, viewer.id), runBy(db, viewer.id));
 
-/** A character's version, for those who may open it, without reading the character. */
+/** Changes with a character and its time in a campaign. Undefined for those who may not open it. */
 export async function characterVersion(
 	db: AppDb,
 	viewer: Viewer,
 	id: string
-): Promise<number | undefined> {
+): Promise<string | undefined> {
+	const members = schema.campaignCharacters;
 	const [row] = await db
-		.select({ version: schema.characters.version })
+		.select({
+			version: schema.characters.version,
+			today: schema.campaigns.today,
+			revision: members.revision
+		})
 		.from(schema.characters)
+		.leftJoin(
+			members,
+			and(eq(members.characterId, schema.characters.id), eq(members.status, 'member'))
+		)
+		.leftJoin(schema.campaigns, eq(schema.campaigns.id, members.campaignId))
 		.where(and(eq(schema.characters.id, id), mayEdit(db, viewer)));
-	return row?.version;
+	if (!row) return undefined;
+	return characterStamp(
+		row.version,
+		row.today === null ? '' : timeStamp(row.today, row.revision ?? 0)
+	);
 }
 
 /** Whether the viewer may delete, copy, export, tag or share a character. A GM may not. */

@@ -20,6 +20,8 @@ export type VersionKind =
 	| 'undo'
 	| 'restore'
 	| 'ruleset'
+	/** Pay and lifestyle costs of a campaign. */
+	| 'time'
 	/** A save that nothing recorded, such as every one from before there was a history. */
 	| 'unrecorded';
 

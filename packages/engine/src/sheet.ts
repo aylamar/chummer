@@ -8,7 +8,13 @@ import { armorCapacityRemaining } from './capacity.ts';
 import { createImprovements, valueToDec } from './bonus.ts';
 import { buildSettings } from './build.ts';
 import { weaponStats, type WeaponRanges } from './weapons.ts';
-import { lifestyleMonthlyCost, lifestylePoints, type LifestylePoints } from './lifestyles.ts';
+import {
+	lifestyleIncrement,
+	lifestyleMonthlyCost,
+	lifestylePoints,
+	type LifestyleIncrement,
+	type LifestylePoints
+} from './lifestyles.ts';
 import { evaluate, needsEvaluation, processFixedValues, standardRound } from '@chummer/expr';
 import {
 	childNode,
@@ -229,8 +235,11 @@ export interface SheetVehicle extends SheetItem {
 
 export interface SheetLifestyle extends SheetItem {
 	baseLifestyle: string;
+	/** Months paid, or days or weeks as `increment` says. */
 	months: number;
+	/** What one of them costs. */
 	cost: number;
+	increment: LifestyleIncrement;
 	styleType: Character['lifestyles'][number]['styleType'];
 	/** Advanced lifestyle points (comforts, area, security and LP). */
 	points: LifestylePoints;
@@ -1280,6 +1289,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			baseLifestyle: l.baseLifestyle,
 			months: l.months,
 			cost: Math.round(lifestyleMonthlyCost(doc, l, rules, list) * 100) / 100,
+			increment: lifestyleIncrement(l, rules),
 			styleType: l.styleType,
 			points: lifestylePoints(l, rules)
 		};

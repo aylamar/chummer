@@ -118,6 +118,9 @@ While a character is in a campaign:
   who made each change, and you can restore an earlier version.
 - An open sheet updates by itself a few seconds after the GM changes something.
 - **Calendar and notes** on the campaign's page shows the in-game date and what the GM shares.
+- When a month has passed, your sheet asks you to confirm your day job's pay and what your lifestyles
+  cost. **Confirm** adds both to your nuyen log. **Later** leaves it waiting, with a notice on the
+  sheet. If you do not answer, your GM can do it for you.
 - The other players see its name, metatype and portrait, and nothing else.
 - Only you and admins can delete, duplicate, export, tag or share it.
 - If the campaign has a locked ruleset, the character cannot change to a different one.
@@ -160,7 +163,7 @@ for a computer. On a phone the month is a list.
 
 - A campaign starts on May 1, 2077. Pick another **Start date** when you start it or in the settings.
 - **Next day**, **Next week** and **Next month** move the date on, and **Pick a date** sets it to any
-  day from the start date on.
+  day from the start date on. If that brings pay or lifestyle costs, you see them first.
 - **Add a note** writes a note on any day, past or future. On a computer, **+** in a day does the
   same for that day. Notes without a date are listed under **About the campaign**, for example
   people, places and house rules.
@@ -168,6 +171,33 @@ for a computer. On a phone the month is a list.
   shows at once, also when its day is still to come.
 
 The date also shows in the career editor of each character, above the player's own calendar.
+
+#### Pay and lifestyle costs
+
+When the date moves on, day jobs pay and lifestyles cost nuyen.
+
+1. Move the date. If anyone has something new to pay or be paid, a page lists it for each character,
+   and nothing has happened yet.
+2. Clear **Include** for a character who should get no pay and owe nothing for this time.
+3. Choose **Move to** the new date. Each player is then asked to confirm on their character's sheet.
+   Nothing is booked before that.
+
+**Pay and lifestyles** on the calendar page shows what still waits. **Apply** books it for a player who
+does not answer. **Clear** drops it without paying or charging anything.
+
+- Pay comes first, so it can help cover the lifestyles.
+- A character who cannot afford a lifestyle is marked with how much is missing. What they can pay is
+  booked, and the rest waits until you decide what happens. There is no automatic penalty.
+- Each lifestyle has a date until which it is paid. It starts from the months already on the sheet,
+  counted from the day you first move the date on. If that is wrong, use **Change the date**.
+- Players can pay ahead under **Lifestyles** in the career editor. Time uses that up first.
+- Hospital stays are charged by the day. Lifestyles that are owned cost nothing more.
+- Moving the date back takes nothing back, and no day counts twice when you move on again.
+- Characters still in creation are skipped.
+
+A day job pays at the end of each month: 1,000¥ for 10 hours a week, 2,500¥ for 20 and 5,000¥ for 40.
+Fame multiplies it: local by 2, national by 4, megacorporate by 6 and global by 10. You can change all
+of these under **Day job pay** on the same page.
 
 ## Look up rules and write descriptions
 

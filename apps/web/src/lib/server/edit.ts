@@ -50,7 +50,7 @@ import { describeChange } from '#lib/rules/describe-change.ts';
 import * as schema from './db/schema.ts';
 import { getRuleset, rulesetSettings } from './rules/rulesets.ts';
 import type { PackStorage } from './rules/storage.ts';
-import { recordVersion, versionToRestore, versionToUndo } from './history.ts';
+import { recordVersion, versionToRestore, versionToUndo, type VersionKind } from './history.ts';
 import { QuotaError, requireRoom, trimHistory } from './quota.ts';
 import { improvementsFor, rulesFor } from './sheets.ts';
 import type { AppDb } from './users.ts';
@@ -343,6 +343,12 @@ export async function editCharacter(
 		undo?: boolean;
 		restore?: number;
 		quota?: number;
+		/** The date of new log entries, instead of the real one. */
+		now?: string;
+		/** How the history names the change, instead of describing the commands. */
+		record?: { kind: VersionKind; summary: string };
+		/** More to save along with the character. If it throws, nothing is saved. */
+		also?: (tx: AppDb) => Promise<void>;
 	}
 ): Promise<EditResult> {
 	const row = await getCharacter(db, viewer, id);
@@ -361,7 +367,8 @@ export async function editCharacter(
 	const rules = await rulesFor(db, storage, { ...row, rulesetId });
 	let doc: Character;
 	try {
-		const ctx = { rules, newId: randomUUID };
+		const { now } = opts;
+		const ctx = { rules, newId: randomUUID, ...(now ? { now: () => now } : {}) };
 		if (back) doc = back.doc;
 		else
 			doc = before.created
@@ -425,6 +432,7 @@ export async function editCharacter(
 			actorId: viewer.id,
 			before: row,
 			...(back?.record ??
+				opts.record ??
 				(opts.finish
 					? { kind: 'finish', summary: 'Moved to career mode.' }
 					: {
@@ -432,6 +440,7 @@ export async function editCharacter(
 							summary: describeChange(opts.commands, moment(before), moment(doc))
 						}))
 		});
+		await opts.also?.(tx);
 		if (opts.finish || opts.restore !== undefined)
 			await tx.insert(schema.auditLog).values({
 				actorId: viewer.id,

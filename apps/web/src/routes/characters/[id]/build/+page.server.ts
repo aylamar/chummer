@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { error, redirect } from '@sveltejs/kit';
+import { characterTime } from '#lib/server/campaign-time.ts';
+import { getCharacter } from '#lib/server/characters.ts';
 import { db } from '#lib/server/db/index.ts';
 import { EditError, loadForEdit } from '#lib/server/edit.ts';
 import { requireUser } from '#lib/server/guards.ts';
@@ -11,7 +13,9 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	try {
 		const state = await loadForEdit(db, packStorage, me, params.id);
 		if (state.doc.created) redirect(303, `/characters/${params.id}`);
-		return { state };
+		const row = await getCharacter(db, me, params.id);
+		const time = row ? await characterTime(db, packStorage, row) : null;
+		return { state, timeStamp: time?.stamp ?? '' };
 	} catch (e) {
 		if (e instanceof EditError) error(e.status, e.message);
 		throw e;

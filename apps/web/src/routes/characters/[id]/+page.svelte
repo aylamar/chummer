@@ -7,6 +7,8 @@
 	import { gremlinsRating, sheetLimits } from '@chummer/engine';
 	import DiceRoller from '#lib/components/sheet/dice-roller.svelte';
 	import { setDiceRoller, type RollRequest } from '#lib/components/sheet/dice-context.ts';
+	import { characterStamp } from '#lib/campaign-dates.ts';
+	import DuesPrompt from '#lib/components/campaigns/dues-prompt.svelte';
 	import ChangeNotice from '#lib/components/build/change-notice.svelte';
 	import { watchChanges } from '#lib/components/live.ts';
 	import BalanceLinks from '#lib/components/sheet/balance-links.svelte';
@@ -32,7 +34,7 @@
 	onMount(() =>
 		watchChanges({
 			url: () => `/api/characters/${c.id}/version`,
-			shown: () => String(c.version),
+			shown: () => characterStamp(c.version, data.time?.stamp ?? ''),
 			busy: () => actions.busy,
 			refresh: async () => {
 				await refreshAll();
@@ -143,6 +145,7 @@
 			</p>
 		{/if}
 	</div>
+	{#key c.id}<DuesPrompt characterId={c.id} time={data.time} />{/key}
 	{#if !c.ruleset}
 		<Alert>
 			The ruleset of this character was deleted, so most totals are missing.

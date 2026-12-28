@@ -1,10 +1,17 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- The character's lifestyles in play: buy one, or pay another month. -->
+<!-- The character's lifestyles in play: buy one, or pay for more time. -->
 <script lang="ts">
+	import { mediumDate } from '#lib/campaign-dates.ts';
 	import { Button } from '#lib/components/ui/index.ts';
+	import { paidUntil } from '#lib/rules/dues.ts';
+	import type { CharacterTime } from '#lib/server/campaign-time.ts';
 	import type { Editor } from '../build/editor.svelte.ts';
 
-	let { editor, onbuy }: { editor: Editor; onbuy: () => void } = $props();
+	let {
+		editor,
+		time = null,
+		onbuy
+	}: { editor: Editor; time?: CharacterTime | null; onbuy: () => void } = $props();
 	const nuyen = (n: number) => `${n.toLocaleString('en-US')}¥`;
 </script>
 
@@ -23,18 +30,21 @@
 					<span class="block font-medium">{l.name}</span>
 					<span class="block text-xs text-muted-foreground">
 						{l.months}
-						{l.months === 1 ? 'month' : 'months'}, {nuyen(l.cost)} a month
+						{l.increment}{l.months === 1 ? '' : 's'}, {nuyen(l.cost)} a {l.increment}
+						{#if time && l.cost}
+							· paid until {mediumDate(paidUntil(l, l.increment, time, time.today))}
+						{/if}
 					</span>
 				</span>
 				<Button
 					size="sm"
 					variant="outline"
 					type="button"
-					aria-label="Pay a month of {l.name}"
+					aria-label="Pay a {l.increment} of {l.name}"
 					disabled={l.cost > (editor.career?.balances.nuyen ?? 0) || editor.busy}
 					onclick={() => void editor.send([{ type: 'payLifestyle', id: l.id }])}
 				>
-					Pay a month
+					Pay a {l.increment}
 				</Button>
 			</li>
 		{:else}

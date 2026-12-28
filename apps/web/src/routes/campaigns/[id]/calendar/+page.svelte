@@ -145,6 +145,9 @@
 					<Button size="sm" variant="ghost" type="button" onclick={() => (picking = true)}>
 						Pick a date
 					</Button>
+					<Button size="sm" variant="ghost" href="/campaigns/{c.id}/time">
+						Pay and lifestyles
+					</Button>
 				{/if}
 			</div>
 		{/if}

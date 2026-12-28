@@ -10,6 +10,7 @@ import {
 	updateCampaign,
 	viewCampaign
 } from '#lib/server/campaigns.ts';
+import { waitingFor } from '#lib/server/campaign-time.ts';
 import type { Viewer } from '#lib/server/characters.ts';
 import { db } from '#lib/server/db/index.ts';
 import { requireUser } from '#lib/server/guards.ts';
@@ -24,6 +25,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	const { inviteToken, ...shown } = campaign;
 	return {
 		campaign: shown,
+		/** The viewer's own characters with pay or lifestyle costs to confirm. */
+		waiting: await waitingFor(db, packStorage, me, params.id),
 		inviteUrl: inviteToken && `${ORIGIN.replace(/\/$/, '')}/campaigns/invite/${inviteToken}`,
 		rulesets: campaign.manages
 			? (await listRulesets(db)).map((r) => ({ id: r.id, name: r.name }))
