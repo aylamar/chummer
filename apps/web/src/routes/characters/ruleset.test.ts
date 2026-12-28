@@ -231,4 +231,52 @@ describe('changing the ruleset', () => {
 		await change(core, 1, alice, of);
 		expect((await row(of)).rulesetId).toBe(core);
 	});
+
+	it('warns about what a stricter ruleset would break', async () => {
+		const { added } = await importPackUpload(db, storage, {
+			bytes: zip({
+				...RULES,
+				'data/metatypes.xml': RULES['data/metatypes.xml']
+					.replace('<bodmax>6<', '<bodmax>2<')
+					.replace('<agimin>1<', '<agimin>2<')
+			}),
+			fileName: 'data.zip',
+			uploadedBy: null
+		});
+		const strict = await createRuleset(db, {
+			name: 'Strict',
+			basePackId: added[0].id,
+			settingsFile: {
+				fileName: 'Strict.xml',
+				xml: `<settings>${setting('Karma', 'Strict').replace('>700<', '>1<')}</settings>`
+			}
+		});
+		const of = await createCharacter(db, alice.user, {
+			name: 'Bruiser',
+			rulesetId: core,
+			buildMethod: 'Karma'
+		});
+		await editCharacter(db, storage, alice.user, of, {
+			version: 1,
+			commands: [
+				{ type: 'setAttribute', abbrev: 'BOD', karma: 3 },
+				{ type: 'setSkill', name: 'Pistols', karma: 2 }
+			]
+		});
+		const { preview } = await open({ to: strict.id, of });
+		expect(preview!.blocking).toEqual(['BOD 4 is above its maximum of 2.']);
+		expect(preview!.problems).toContainEqual(expect.stringMatching(/karma/i));
+		expect(preview!.pools).toEqual([{ label: 'Pistols', from: 3, to: 4 }]);
+		// It is a warning: the change can still be made, and taken back.
+		await change(strict.id, 2, alice, of);
+		await change(core, 3, alice, of);
+		expect((await open({ to: strict.id, of })).preview!.blocking).toHaveLength(1);
+	});
+
+	it('lets only one of two changes made at once through', async () => {
+		const out = await Promise.all([change(table, 1), change(table, 1)]);
+		expect(out).toContainEqual({ redirect: `/characters/${id}` });
+		expect(await row()).toMatchObject({ rulesetId: table, version: 2 });
+		expect(out.filter((r) => (r as { status?: number }).status)).toHaveLength(1);
+	});
 });
