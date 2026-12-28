@@ -9,6 +9,7 @@ export interface UserRow {
 	username: string;
 	role: string;
 	banned: boolean;
+	twoFactor: boolean;
 	createdAt: Date;
 }
 
@@ -22,6 +23,7 @@ export async function searchUsers(db: AppDb, q: string, limit = 200): Promise<Us
 			name: schema.user.name,
 			role: schema.user.role,
 			banned: schema.user.banned,
+			twoFactor: schema.user.twoFactorEnabled,
 			createdAt: schema.user.createdAt
 		})
 		.from(schema.user)
@@ -37,6 +39,7 @@ export async function searchUsers(db: AppDb, q: string, limit = 200): Promise<Us
 		username: r.displayUsername ?? r.username ?? r.name,
 		role: r.role ?? 'user',
 		banned: !!r.banned,
+		twoFactor: !!r.twoFactor,
 		createdAt: r.createdAt
 	}));
 }

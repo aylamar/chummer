@@ -37,8 +37,14 @@ export const actions: Actions = {
 		// Count the attempt before checking it, so attempts sent at once cannot pass the limit together.
 		loginLimiter.fail(key);
 		addressLimiter.fail(address);
+		let needsCode: boolean;
 		try {
-			await auth.api.signInUsername({ body: { username, password }, headers: request.headers });
+			const res = await auth.api.signInUsername({
+				body: { username, password },
+				headers: request.headers
+			});
+			// With two-factor login on, there is no session yet: the next page asks for a code.
+			needsCode = !!res && 'twoFactorRedirect' in res;
 		} catch (e) {
 			if (e instanceof APIError) {
 				const banned = /banned/i.test(e.message);
@@ -51,6 +57,7 @@ export const actions: Actions = {
 		}
 		loginLimiter.reset(key);
 		addressLimiter.forgive(address);
-		redirect(303, safeNext(url.searchParams.get('next')));
+		const next = safeNext(url.searchParams.get('next'));
+		redirect(303, needsCode ? `/login/two-factor?next=${encodeURIComponent(next)}` : next);
 	}
 };

@@ -6,6 +6,7 @@ import { auth } from '#lib/server/auth.ts';
 import { searchUsers } from '#lib/server/admin-users.ts';
 import { db } from '#lib/server/db/index.ts';
 import { requireAdmin } from '#lib/server/guards.ts';
+import { removeTwoFactor } from '#lib/server/two-factor.ts';
 import {
 	createAccount,
 	createInvite,
@@ -125,6 +126,16 @@ export const actions: Actions = {
 			await auth.api.setUserPassword({ body: { userId, newPassword }, headers: request.headers });
 			await auth.api.revokeUserSessions({ body: { userId }, headers: request.headers });
 		});
+	},
+	twoFactorOff: async ({ request, locals }) => {
+		const me = requireAdmin(locals.user);
+		const userId = field((await request.formData()).get('userId'));
+		// Your own account page asks for your password first; this button must not be a way around it.
+		if (userId === me.id)
+			return fail(400, { message: 'Turn off your own two-factor login on your account page.' });
+		return adminAction(locals, 'admin.user.two-factor.off', userId, () =>
+			removeTwoFactor(db, userId)
+		);
 	},
 	invite: async ({ request, locals }) => {
 		const me = requireAdmin(locals.user);
