@@ -236,7 +236,11 @@ jobs:
   publish:
     name: Publish the Docker image
     needs: [changes, success]
-    if: github.event_name == 'push' && needs.changes.outputs.docker == 'true'
+    # Without a status function GitHub adds success(), which is false when a job further up was skipped,
+    # as the Chummer comparison usually is.
+    if: >-
+      !cancelled() && needs.success.result == 'success' &&
+      github.event_name == 'push' && needs.changes.outputs.docker == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
