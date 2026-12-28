@@ -462,6 +462,23 @@ describe('typed-in stats', () => {
 		});
 	});
 
+	it('leave the weapons of a full sheet beside those typed in, equipped ones first', async () => {
+		const weapon = (n: number, name: string, equipped: string) =>
+			`<weapon><guid>b0000000-0000-0000-0000-00000000000${n}</guid><name>${name}</name><category>Heavy Pistols</category><type>Ranged</type><equipped>${equipped}</equipped></weapon>`;
+		const armed = chum5('Merc').replace(
+			'</character>',
+			`<weapons>${weapon(1, 'Spare', 'False')}${weapon(2, 'Sidearm', 'True')}</weapons></character>`
+		);
+		await act('npcImport', { rulesetId: core, files: file('Merc.chum5', armed) });
+		const [{ id }] = (await screen()).npcs;
+		await act('npcNumbers', { characterId: id, 'weapon:0:name': 'Bat', 'weapon:0:dice': '4' });
+		const [merc] = (await screen()).npcs;
+		expect(merc.typedWeapons).toMatchObject([{ name: 'Bat', dice: 4 }]);
+		const own = merc.weapons.map((w) => w.name).filter((n) => n === 'Spare' || n === 'Sidearm');
+		expect(own).toEqual(['Sidearm', 'Spare']);
+		expect(merc.gremlins).toBe(0);
+	});
+
 	it('can follow from the attributes', async () => {
 		const attributes = { BOD: 5, REA: 4, WIL: 3, LOG: 2, INT: 3, CHA: 1 };
 		const fields = Object.fromEntries(
