@@ -129,7 +129,9 @@ These guides are for your players too:
 - `REGISTRATION=closed`: only admins create accounts.
 
 On **Admin**, **Users**, admins can also create accounts, reset passwords, make other people admins,
-and disable or delete users. On **Admin**, **Characters**, they can see and open every character.
+and disable or delete users. On **Admin**, **Characters**, they can see, open and edit every
+character. Admins can also open and manage every campaign, private ones included. Deleting a user
+deletes their characters and the campaigns they run; other players' characters are not affected.
 
 After 10 failed logins for one username from the same address, or 50 from the same address in total,
 further attempts are refused. The limits cover the last 15 minutes.

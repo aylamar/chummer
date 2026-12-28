@@ -19,7 +19,7 @@ import {
 	unmatchedItems,
 	type UnmatchedItem
 } from '@chummer/chum5';
-import { getCharacter, type CharacterRow, type Viewer } from './characters.ts';
+import { getCharacter, getOwnCharacter, type CharacterRow, type Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import { descriptionsOf } from './descriptions.ts';
 import { recordVersion } from './history.ts';
@@ -143,7 +143,7 @@ export function redactSharedSheet(sheet: Sheet): Sheet {
 export type DamageTrack = 'physical' | 'stun' | 'edge';
 
 /**
- * Set the boxes filled on a condition monitor. Only the owner (or an admin) may; the value is
+ * Set the boxes filled on a condition monitor. Whoever may edit the character may; the value is
  * clamped to 0..max. Returns the new condition, or undefined when the character is not found.
  */
 export async function setDamage(
@@ -195,13 +195,13 @@ export interface ShareLink {
 	createdAt: Date;
 }
 
-/** Share links of a character the viewer may open. */
+/** Share links of a character the viewer owns. */
 export async function listShares(
 	db: AppDb,
 	viewer: Viewer,
 	characterId: string
 ): Promise<ShareLink[]> {
-	if (!(await getCharacter(db, viewer, characterId))) return [];
+	if (!(await getOwnCharacter(db, viewer, characterId))) return [];
 	return db
 		.select({
 			id: schema.characterShares.id,
@@ -219,7 +219,7 @@ export async function createShare(
 	viewer: Viewer,
 	characterId: string
 ): Promise<ShareLink | undefined> {
-	const row = await getCharacter(db, viewer, characterId);
+	const row = await getOwnCharacter(db, viewer, characterId);
 	if (!row) return undefined;
 	const share = {
 		id: randomUUID(),
@@ -245,7 +245,7 @@ export async function revokeShare(
 	characterId: string,
 	shareId: string
 ): Promise<boolean> {
-	if (!(await getCharacter(db, viewer, characterId))) return false;
+	if (!(await getOwnCharacter(db, viewer, characterId))) return false;
 	const removed = await db
 		.delete(schema.characterShares)
 		.where(

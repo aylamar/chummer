@@ -21,7 +21,7 @@ import {
 } from '@chummer/engine';
 import { getCharacter, type CharacterRow, type Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
-import { EditError } from './edit.ts';
+import { EditError, requireAllowedRuleset } from './edit.ts';
 import { recordVersion } from './history.ts';
 import { QuotaError, requireRoom, trimHistory } from './quota.ts';
 import { compileRulesetById, getRuleset, loadBundle } from './rules/rulesets.ts';
@@ -107,6 +107,7 @@ async function moveTo(
 	if (!ruleset) throw new EditError('Pick a ruleset.', 400);
 	if (row.rulesetId === ruleset.id)
 		throw new EditError(`The character already uses ${ruleset.name}.`, 400);
+	await requireAllowedRuleset(db, id, ruleset.id);
 	// rulesFor falls back to empty rules, which must not replace a character's own.
 	const bundle = await compileRulesetById(db, storage, ruleset.id)
 		.then((c) => loadBundle(db, c.hash))

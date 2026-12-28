@@ -2,6 +2,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { STORAGE_QUOTA_MB } from '$app/env/private';
 import { changeRuleset, previewRuleset } from '#lib/server/change-ruleset.ts';
+import { rulesetLock } from '#lib/server/campaign-access.ts';
 import { getCharacter } from '#lib/server/characters.ts';
 import { db } from '#lib/server/db/index.ts';
 import { EditError } from '#lib/server/edit.ts';
@@ -15,11 +16,15 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const row = await getCharacter(db, me, params.id);
 	if (!row) error(404, 'Character not found');
 	const rulesets = await listRulesets(db);
+	const lock = await rulesetLock(db, row.id);
 	const picked = url.searchParams.get('to') ?? '';
 	const shown = {
 		character: { id: row.id, name: row.name, version: row.version, career: row.career },
 		current: rulesets.find((r) => r.id === row.rulesetId)?.name ?? null,
-		others: rulesets.filter((r) => r.id !== row.rulesetId).map((r) => ({ id: r.id, name: r.name })),
+		others: rulesets
+			.filter((r) => r.id !== row.rulesetId && (!lock || lock.rulesetId === r.id))
+			.map((r) => ({ id: r.id, name: r.name })),
+		lock: lock ? { campaign: lock.campaign, ruleset: lock.ruleset } : null,
 		picked
 	};
 	if (!picked || picked === row.rulesetId) return { ...shown, preview: null, problem: '' };

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import HomeIcon from '@lucide/svelte/icons/house';
 import UsersIcon from '@lucide/svelte/icons/users';
+import CampaignIcon from '@lucide/svelte/icons/swords';
 import BookIcon from '@lucide/svelte/icons/book-open';
 import ShieldIcon from '@lucide/svelte/icons/shield';
 import type { Component } from 'svelte';
@@ -14,6 +15,7 @@ export interface NavItem {
 export const mainNav: NavItem[] = [
 	{ href: '/', label: 'Home', icon: HomeIcon },
 	{ href: '/characters', label: 'Characters', icon: UsersIcon },
+	{ href: '/campaigns', label: 'Campaigns', icon: CampaignIcon },
 	{ href: '/rules', label: 'Rules', icon: BookIcon }
 ];
 

@@ -3,7 +3,7 @@
 import { error } from '@sveltejs/kit';
 import { exportChum5 } from '@chummer/chum5';
 import { buildSheet, parseCharacter } from '@chummer/engine';
-import { getCharacter } from '#lib/server/characters.ts';
+import { getOwnCharacter } from '#lib/server/characters.ts';
 import { db } from '#lib/server/db/index.ts';
 import { portraitsForExport } from '#lib/server/portraits.ts';
 import { requireUser } from '#lib/server/guards.ts';
@@ -13,7 +13,7 @@ import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ locals, params }) => {
 	const me = requireUser(locals.user);
-	const row = await getCharacter(db, me, params.id);
+	const row = await getOwnCharacter(db, me, params.id);
 	if (!row) error(404, 'Character not found');
 	const rules = await rulesFor(db, packStorage, row);
 	const doc = parseCharacter(row.doc);
