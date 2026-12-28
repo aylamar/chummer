@@ -246,3 +246,45 @@ describe('managing it', () => {
 		expect((await enterPassword('ivy')).result).toEqual({ redirect: '/characters' });
 	});
 });
+
+describe('when something else goes wrong', () => {
+	const rows = (userId: string) =>
+		db.select().from(schema.twoFactor).where(eq(schema.twoFactor.userId, userId));
+
+	it('does not blame the code when the stored secret cannot be read', async () => {
+		// What a changed BETTER_AUTH_SECRET looks like: the secret no longer decrypts.
+		const spoil = (userId: string) =>
+			db
+				.update(schema.twoFactor)
+				.set({ secret: 'not encrypted' })
+				.where(eq(schema.twoFactor.userId, userId));
+		const { who, secret } = await withTwoFactor('jon');
+		await spoil(who.user.id);
+		const { headers } = await enterPassword('jon');
+		await expect(enterCode(headers, totp(secret))).rejects.toThrow();
+		expect(cookies.get(SESSION)).toBeFalsy();
+
+		const kim = await signedIn('kim');
+		await act('start', kim, { password: PASSWORD });
+		await spoil(kim.user.id);
+		await expect(act('confirm', kim, { code: '123456' })).rejects.toThrow();
+		expect(await call(settings.load, kim)).toEqual({ on: false });
+	});
+
+	it('does not blame the password when the server fails', async () => {
+		const lee = await signedIn('lee');
+		const { auth } = await import('#lib/server/auth.ts');
+		const enable = vi
+			.spyOn(auth.api, 'enableTwoFactor')
+			.mockRejectedValueOnce(new Error('no database'));
+		await expect(act('start', lee, { password: PASSWORD })).rejects.toThrow('no database');
+		enable.mockRestore();
+	});
+
+	it('forgets the secret and backup codes of a deleted account', async () => {
+		const { who } = await withTwoFactor('max');
+		expect(await rows(who.user.id)).toHaveLength(1);
+		await call(users.actions.delete, { ...boss, form: { userId: who.user.id } });
+		expect(await rows(who.user.id)).toEqual([]);
+	});
+});
