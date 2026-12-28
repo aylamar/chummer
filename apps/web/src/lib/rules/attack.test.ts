@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { describe, expect, it } from 'vitest';
+import type { SheetWeapon } from '@chummer/engine';
+import {
+	addAp,
+	addDamage,
+	attackRequest,
+	attackResult,
+	CLEAR,
+	conditionDice,
+	conditionsFor,
+	diceParts,
+	modifierTotals,
+	newModifier,
+	PRESETS,
+	presetsFor,
+	sheetAttack,
+	tapPreset,
+	typedAttack,
+	type Modifier
+} from './attack.ts';
+
+const unhurt = { wounds: 0, sustaining: 0 };
+const predator = {
+	name: 'Ares Predator V',
+	type: 'Ranged',
+	damage: '8P',
+	ap: '-1',
+	accuracy: '7',
+	mode: 'SA',
+	rc: '3',
+	reach: 0,
+	pool: 11,
+	breakdown: [
+		{ label: 'Pistols', value: 7 },
+		{ label: 'Specialization (Semi-Automatics)', value: 2 },
+		{ label: 'Smartlink', value: 2 }
+	]
+} as unknown as SheetWeapon;
+const typed = { name: 'Bat', dice: 9, accuracy: '4', damage: '7P', ap: '', notes: 'reach 1' };
+const sum = (parts: { value: number }[]) => parts.reduce((n, p) => n + p.value, 0);
+const preset = (name: string) => PRESETS.find((p) => p.name === name)!;
+const tap = (...names: string[]) =>
+	names.reduce<Modifier[]>((list, n) => tapPreset(list, preset(n)), []);
+
+describe('the weapon', () => {
+	it('of a sheet lists wounds and sustaining apart from the skill', () => {
+		const a = sheetAttack(predator, { wounds: -1, sustaining: -2 });
+		expect(a.parts).toEqual([
+			{ label: 'Pistols', value: 10 },
+			{ label: 'Wounds', value: -1 },
+			{ label: 'Sustaining', value: -2 },
+			...predator.breakdown.slice(1)
+		]);
+		expect(sum(a.parts)).toBe(a.dice);
+		expect(a.line).toBe('11 dice, accuracy 7, 8P, AP -1, SA');
+		expect(attackRequest(a)).toMatchObject({
+			dice: 11,
+			limit: { name: 'Accuracy', value: 7 },
+			attack: { damage: '8P', ap: '-1', type: 'Ranged', rc: '3' }
+		});
+	});
+
+	it('of a sheet keeps its parts when no dice of the skill are left', () => {
+		const breakdown = [
+			{ label: 'Clubs', value: 0 },
+			{ label: 'Weapon', value: 1 }
+		];
+		const club = { ...predator, type: 'Melee', reach: 1, pool: 1, breakdown } as SheetWeapon;
+		const a = sheetAttack(club, { wounds: -4, sustaining: 0 });
+		expect(a.parts).toEqual(breakdown);
+		expect(a.rc).toBeUndefined();
+		expect(a.line).toContain('reach 1');
+	});
+
+	it('typed in by the GM loses the same dice', () => {
+		const a = typedAttack(typed, { wounds: -2, sustaining: 0 });
+		expect(a).toMatchObject({ dice: 7, line: '7 dice, accuracy 4, 7P, reach 1' });
+		expect(sum(a.parts)).toBe(7);
+		expect(typedAttack(typed, { wounds: -12, sustaining: 0 }).dice).toBe(0);
+	});
+
+	it('typed in without dice or a number for Accuracy has neither', () => {
+		const a = typedAttack({ ...typed, dice: null, accuracy: 'Physical' }, unhurt);
+		expect(a).toMatchObject({ dice: null, parts: [] });
+		expect(attackRequest(a)).not.toHaveProperty('limit');
+	});
+});
+
+describe('bonuses and deductions', () => {
+	it('offers those that fit the weapon, and all if its type is not known', () => {
+		const names = (type?: SheetWeapon['type']) => presetsFor(type).map((p) => p.name);
+		expect(names('Ranged')).toContain('Recoil');
+		expect(names('Ranged')).not.toContain('Charging');
+		expect(names('Melee')).not.toContain('Recoil');
+		expect(names()).toHaveLength(PRESETS.length);
+		expect(conditionsFor('Melee').map((c) => c.key)).toEqual(['light', 'visibility']);
+		expect(conditionsFor('Ranged')).toHaveLength(4);
+		expect(conditionsFor()).toHaveLength(4);
+	});
+
+	it('puts one on and takes it off again', () => {
+		expect(tap('Running')).toMatchObject([{ name: 'Running', dice: -2 }]);
+		expect(tap('Running', 'Running')).toEqual([]);
+	});
+
+	it('adds up aiming and recoil tap by tap', () => {
+		expect(tap('Recoil', 'Take Aim', 'Recoil', 'Recoil')).toMatchObject([
+			{ name: 'Recoil', dice: -3 },
+			{ name: 'Take Aim', dice: 1 }
+		]);
+		const emptied = tap('Recoil').map((m) => ({ ...m, dice: null }));
+		expect(tapPreset(emptied, preset('Recoil'))[0].dice).toBe(-1);
+	});
+
+	it('has one kind of called shot at a time, and the vitals add damage', () => {
+		const list = tap('Called shot', 'Running', 'Called shot, vitals');
+		expect(list.map((m) => m.name)).toEqual(['Running', 'Called shot, vitals']);
+		expect(modifierTotals(list)).toEqual({ dice: -6, damage: 2, ap: 0 });
+		expect(new Set(list.map((m) => m.id)).size).toBe(2);
+	});
+
+	it('counts whole numbers, and an emptied field as nothing', () => {
+		const list = [newModifier([], { dice: 1.5, damage: null, ap: -2 })];
+		expect(modifierTotals(list)).toEqual({ dice: 1, damage: 0, ap: -2 });
+	});
+
+	it.each([
+		[{}, 0],
+		[{ range: 1 }, -1],
+		[{ range: 1, light: 2 }, -3],
+		[{ range: 1, light: 1 }, -3],
+		[{ range: 2, wind: 2, light: 1 }, -6],
+		[{ range: 3, visibility: 3 }, -10],
+		[{ range: 3, light: 3, visibility: 3, wind: 3 }, -10]
+	])('takes only the worst of range and conditions %j: %i', (some, dice) => {
+		expect(conditionDice({ ...CLEAR, ...some })).toBe(dice);
+	});
+
+	it('lists everything that adds up to the dice', () => {
+		const request = attackRequest(sheetAttack(predator, unhurt));
+		const list = [...tap('Called shot'), newModifier([], { dice: 1 }), newModifier([])];
+		const parts = diceParts(request, 12, list, { ...CLEAR, range: 1 });
+		expect(parts.slice(3)).toEqual([
+			{ label: 'Changed by hand', value: 1 },
+			{ label: 'Range and conditions', value: -1 },
+			{ label: 'Called shot', value: -4 },
+			{ label: 'Other', value: 1 }
+		]);
+		expect(sum(parts)).toBe(8);
+		expect(diceParts({ dice: 5 }, 5, [])).toEqual([{ label: 'Pool', value: 5 }]);
+	});
+});
+
+describe('damage', () => {
+	it.each([
+		['8P', 2, '10P'],
+		['10S(e)', 1, '11S(e)'],
+		['16P (-2/m)', 1, '17P (-2/m)'],
+		['8P or S', 1, '9P or S'],
+		['6', 1, '7'],
+		['2P', -5, '0P'],
+		['Grenade', 3, 'Grenade +3'],
+		['Grenade', 0, 'Grenade'],
+		['2d6', 1, '2d6 +1'],
+		['', 2, '']
+	])('%s with %i more is %s', (damage, add, sum) => {
+		expect(addDamage(damage, add)).toBe(sum);
+	});
+
+	it.each([
+		['-1', -4, '-5'],
+		['−2', 0, '-2'],
+		['-', 0, '-'],
+		['-', -2, '-2'],
+		['+1', 1, '+2'],
+		['-1', 1, '-'],
+		['', 0, ''],
+		['', -1, '-1'],
+		['-1/-4', -1, '-1/-4 -1'],
+		['-1/-4', 0, '-1/-4']
+	])('AP %s with %i more is %s', (ap, add, sum) => {
+		expect(addAp(ap, add)).toBe(sum);
+	});
+
+	it('follows the net hits', () => {
+		const a = { damage: '8P', ap: '-1' };
+		expect(attackResult(a, 4, null)).toBe('Damage 8P plus net hits, AP -1');
+		expect(attackResult(a, 4, 1)).toBe('3 net hits: damage 11P, AP -1');
+		expect(attackResult(a, 4, 3)).toBe('1 net hit: damage 9P, AP -1');
+		expect(attackResult(a, 4, 4)).toMatch(/^Tie/);
+		expect(attackResult(a, 4, 5)).toBe('Miss');
+		expect(attackResult({ damage: '', ap: '' }, 2, null)).toBe('Damage plus net hits');
+		expect(attackResult({ damage: '', ap: '' }, 2, 0)).toBe('2 net hits');
+	});
+});

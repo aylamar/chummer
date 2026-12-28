@@ -127,10 +127,40 @@ test('the GM adds NPCs, and players see only the one that is shown', async ({ br
 		await expect(gm.getByText('Added Aztech Guard, Aztech Guard 2.')).toBeVisible();
 		await expect(rows).toHaveCount(5);
 		await expect(rows.first()).toContainText('7 + 1d6');
-		await expect(rows.first().getByTestId('npc-weapon')).toHaveText(
+		await expect(rows.first().getByTestId('gm-weapon')).toHaveText(
 			/Ares Predator V:\s+9 dice, accuracy 5, 8P, AP -1/
 		);
 		await accessible(gm);
+
+		// The GM attacks with it, with a called shot at medium range.
+		await gm
+			.getByRole('button', { name: /^Attack with Ares Predator V: .*, Aztech Guard$/ })
+			.click();
+		const roller = gm.getByTestId('dice-roller');
+		await roller.getByLabel('Range').selectOption('Medium');
+		await roller.getByRole('button', { name: /^Called shot, vitals/ }).click();
+		await expect(roller.getByTestId('dice-parts')).toContainText(/Dice to roll\s*4/);
+		await accessible(gm);
+		await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+		await expect(roller.getByRole('list', { name: 'Dice' }).getByRole('listitem')).toHaveCount(4);
+		await expect(roller.getByTestId('attack-result')).toHaveText('Damage 10P plus net hits, AP -1');
+		await gm.keyboard.press('Escape');
+		await expect(panel).toHaveCount(0);
+
+		// A full sheet attacks with its own weapons, and can spend its Edge.
+		const full = rows.filter({ hasText: name }).first();
+		const edge = full.getByTestId('edge-counter');
+		const [left] = (await edge.innerText()).match(/\d+/)!.map(Number);
+		await full.getByText(/^Weapons \(\d+\)/).click();
+		await full
+			.getByRole('button', { name: /^Attack with / })
+			.first()
+			.click();
+		await roller.getByLabel(/Push the limit/).check();
+		await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+		await expect(roller.getByTestId('dice-result')).toHaveText(/limit ignored/);
+		await gm.keyboard.press('Escape');
+		await expect(edge).toContainText(new RegExp(`${left - 1} /`));
 		await rows.first().getByRole('link', { name: 'Aztech Guard' }).click();
 		await panel.getByLabel('Initiative', { exact: true }).fill('11');
 		await panel.getByRole('button', { name: 'Save stats' }).click();

@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { deserialize } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
 	import DicesIcon from '@lucide/svelte/icons/dices';
 	import MoreIcon from '@lucide/svelte/icons/ellipsis';
 	import { gremlinsRating, sheetLimits } from '@chummer/engine';
 	import DiceRoller from '#lib/components/sheet/dice-roller.svelte';
+	import { spendEdge } from '#lib/components/sheet/spend-edge.ts';
 	import { setDiceRoller, type RollRequest } from '#lib/components/sheet/dice-context.ts';
 	import { characterStamp } from '#lib/campaign-dates.ts';
 	import DuesPrompt from '#lib/components/campaigns/dues-prompt.svelte';
@@ -52,21 +52,6 @@
 	setDiceRoller(openRoller);
 	const edge = $derived(s.attributes.find((a) => a.abbrev === 'EDG')?.totalValue ?? 0);
 	const edgeLeft = $derived(Math.max(0, edge - s.condition.edge));
-	/** Spend a point of Edge the way the tracker on the sheet does. */
-	async function spendEdge(): Promise<boolean> {
-		const body = new FormData();
-		body.set('track', 'edge');
-		body.set('from', String(s.condition.edge));
-		body.set('value', String(s.condition.edge + 1));
-		const res = await fetch('?/damage', {
-			method: 'POST',
-			body,
-			headers: { 'x-sveltekit-action': 'true' }
-		}).catch(() => null);
-		if (!res || deserialize(await res.text()).type !== 'success') return false;
-		await refreshAll();
-		return true;
-	}
 </script>
 
 <svelte:head><title>{c.name} · Chummer Web</title></svelte:head>
@@ -177,7 +162,7 @@
 		gremlins={gremlinsRating(s)}
 		{edge}
 		{edgeLeft}
-		onspendedge={spendEdge}
+		onspendedge={() => spendEdge(s.condition.edge)}
 	/>
 	<ChangeNotice editor={actions} />
 

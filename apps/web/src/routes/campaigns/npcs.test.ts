@@ -10,7 +10,6 @@ import {
 	createCampaign,
 	joinCampaign
 } from '#lib/server/campaigns.ts';
-import { weaponLine } from '#lib/rules/npc-stats.ts';
 import { getCharacter, listCharacters, listTags, setTags } from '#lib/server/characters.ts';
 import * as schema from '#lib/server/db/schema.ts';
 import type { GmScreen } from '#lib/server/gm-screen.ts';
@@ -442,13 +441,42 @@ describe('typed-in stats', () => {
 		expect(hurt).toMatchObject({ physical: { filled: 13 }, wounds: -4, initiative: '5 + 1d6' });
 		expect(pools(hurt)).toMatchObject({ Dodge: 4 });
 		expect(other).toMatchObject({ physical: { filled: 0 }, wounds: 0 });
-		expect(weaponLine(hurt.stats!.weapons[0], hurt.wounds)).toBe(
-			'6 dice, accuracy 5, 8P, AP -1, SA'
-		);
+		// The dice to attack with, and why there are fewer. The empty sheet adds no weapons.
+		expect(hurt).toMatchObject({
+			weapons: [],
+			typedWeapons: [
+				{
+					name: 'Ares Predator V',
+					dice: 6,
+					parts: [
+						{ label: 'Typed-in dice', value: 10 },
+						{ label: 'Wounds', value: -4 }
+					],
+					line: '6 dice, accuracy 5, 8P, AP -1, SA'
+				}
+			]
+		});
 		expect(await call(sheet.load, { ...people.gm, params: { id: first.id } })).toMatchObject({
 			character: { typedNumbers: 'quick' },
 			sheet: { derived: { armor: 12 } }
 		});
+	});
+
+	it('leave the weapons of a full sheet beside those typed in, equipped ones first', async () => {
+		const weapon = (n: number, name: string, equipped: string) =>
+			`<weapon><guid>b0000000-0000-0000-0000-00000000000${n}</guid><name>${name}</name><category>Heavy Pistols</category><type>Ranged</type><equipped>${equipped}</equipped></weapon>`;
+		const armed = chum5('Merc').replace(
+			'</character>',
+			`<weapons>${weapon(1, 'Spare', 'False')}${weapon(2, 'Sidearm', 'True')}</weapons></character>`
+		);
+		await act('npcImport', { rulesetId: core, files: file('Merc.chum5', armed) });
+		const [{ id }] = (await screen()).npcs;
+		await act('npcNumbers', { characterId: id, 'weapon:0:name': 'Bat', 'weapon:0:dice': '4' });
+		const [merc] = (await screen()).npcs;
+		expect(merc.typedWeapons).toMatchObject([{ name: 'Bat', dice: 4 }]);
+		const own = merc.weapons.map((w) => w.name).filter((n) => n === 'Spare' || n === 'Sidearm');
+		expect(own).toEqual(['Sidearm', 'Spare']);
+		expect(merc.gremlins).toBe(0);
 	});
 
 	it('can follow from the attributes', async () => {
