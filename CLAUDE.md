@@ -16,6 +16,7 @@ Chummer5a's XML rules data and imports `.chum5` characters. The project plan liv
 | `packages/chum5`       | `.chum5` / `.chum5lz` importer                                            |
 | `tools/fetch-fixtures` | Downloads Chummer data, custom packs, test characters and C# source       |
 | `tools/chummer-oracle` | Differential test against Chummer itself, run by CI (see its README)      |
+| `tools/release`        | Picks the version and writes the notes of a release (run by CI)           |
 | `docs/`                | Guides for self-hosters and players                                       |
 | `docker/`              | Container entrypoint, backup script and Caddy config                      |
 | `.fixtures/` (ignored) | Output of `pnpm fixtures`; tests read real data from here                 |
@@ -75,6 +76,23 @@ Set `TURBO_TELEMETRY_DISABLED=1` in sandboxes without internet access to Vercel.
   `// SPDX-License-Identifier: GPL-3.0-or-later`.
 - **Env vars:** any new one goes in `.env.example`, `apps/web/src/env.ts` and the self-hosting doc.
 - **Docs:** when a button, page or step changes, update `docs/` in the same PR.
+
+## Releases
+
+Merging to `master` releases the app: CI picks the next version from the commit titles since the last
+`v*` tag, publishes the Docker image, and creates the tag and the GitHub release. So the title of a
+pull request, which becomes the commit title, decides the version and is the line people read in the
+release notes. Write it for them.
+
+| Title                                       | Version       |
+| ------------------------------------------- | ------------- |
+| `feat: ...`                                 | 1.4.2 → 1.5.0 |
+| `fix: ...`, `perf: ...` and any other type  | 1.4.2 → 1.4.3 |
+| `feat!: ...`, or `BREAKING CHANGE:` in body | 1.4.2 → 2.0.0 |
+| `ci:`, `docs:`, `test:`, `style:`, `chore:` | no release    |
+
+A change is breaking when a self-hoster has to do something by hand to upgrade, such as setting a new
+required variable. Don't edit versions in `package.json` files; the tags are the only record.
 
 ## Definition of done for a work package
 

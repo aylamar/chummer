@@ -242,11 +242,20 @@ docker compose up -d
 
 `docker image prune` then frees the space of the old version.
 
-Every change to the app that passes its tests is published as `latest` and under a tag with its date
-and commit, such as `20260101-1a2b3c4`. The
-[package page](https://github.com/aylamar/chummer/pkgs/container/chummer) lists them. To stay on one
-version, set it in `.env`, for example `CHUMMER_IMAGE=ghcr.io/aylamar/chummer:20260101-1a2b3c4`. An
-older version does not undo changes that a newer one made to the database, so to go back, also
+The [releases page](https://github.com/aylamar/chummer/releases) says what is new in each version. In
+`1.4.2`, the last number goes up for fixes, the middle one for new features, and the first one when
+an upgrade needs something from you, which its notes explain.
+
+To choose which versions `docker compose pull` gets, set `CHUMMER_IMAGE` in `.env`:
+
+| Image                            | What you get                        |
+| -------------------------------- | ----------------------------------- |
+| `ghcr.io/aylamar/chummer:latest` | Every new version (the default)     |
+| `ghcr.io/aylamar/chummer:1`      | New features and fixes, until 2.0.0 |
+| `ghcr.io/aylamar/chummer:1.4`    | Fixes for 1.4 only                  |
+| `ghcr.io/aylamar/chummer:1.4.2`  | Exactly that version                |
+
+An older version does not undo changes that a newer one made to the database, so to go back, also
 [restore](#restore) the backup you took before the upgrade.
 
 If you upgrade from a version without `BIND_ADDRESS`, port 3000 now answers on this machine only. See
