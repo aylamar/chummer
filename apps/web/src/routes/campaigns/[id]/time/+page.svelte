@@ -9,6 +9,7 @@
 	import { enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
 	import { addDays, longDate, mediumDate } from '#lib/campaign-dates.ts';
+	import AwardsList from '#lib/components/campaigns/awards-list.svelte';
 	import DuesList from '#lib/components/campaigns/dues-list.svelte';
 	import FinishedList from '#lib/components/campaigns/finished-list.svelte';
 	import TrainingList from '#lib/components/campaigns/training-list.svelte';
@@ -26,7 +27,8 @@
 	const leftOut = new SvelteSet<string>();
 	const short = $derived(t.characters.filter((x) => x.waiting?.dues.short && !leftOut.has(x.id)));
 	const learnable = (x: TimeRow) => !!x.waiting?.finished.some((f) => !f.problem);
-	const pending = (x: TimeRow) => !!x.waiting && (anyDue(x.waiting.dues) || learnable(x));
+	const pending = (x: TimeRow) =>
+		!!x.waiting && (!!x.waiting.awards.length || anyDue(x.waiting.dues) || learnable(x));
 	const waiting = $derived(t.characters.filter(pending));
 	const why = { creation: 'Still in creation', ruleset: 'Its ruleset was deleted' };
 
@@ -127,6 +129,9 @@
 										Left out: no pay, no lifestyle costs and no training for this time.
 									</p>
 								{:else}
+									{#if x.waiting.awards.length}
+										<div class="mb-3"><AwardsList awards={x.waiting.awards} /></div>
+									{/if}
 									<DuesList dues={x.waiting.dues}>
 										{#snippet edit(l: LifestyleDue)}
 											{#if !ahead}
@@ -195,7 +200,7 @@
 								<td class="text-right">
 									{#if x.waiting && pending(x)}
 										<div class="flex justify-end gap-2">
-											{#if canSettle(x.waiting.dues) || learnable(x)}
+											{#if x.waiting.awards.length || canSettle(x.waiting.dues) || learnable(x)}
 												<form id="settle-{x.id}" method="POST" action="?/settle" use:enhance={save}>
 													<input type="hidden" name="characterId" value={x.id} />
 													<input type="hidden" name="stamp" value={x.waiting.stamp} />
@@ -204,7 +209,7 @@
 													</Button>
 												</form>
 											{/if}
-											{#if anyDue(x.waiting.dues)}
+											{#if x.waiting.awards.length || anyDue(x.waiting.dues)}
 												<form method="POST" action="?/waive" use:enhance={save}>
 													<input type="hidden" name="characterId" value={x.id} />
 													<Button

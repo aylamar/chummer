@@ -221,6 +221,27 @@ test('a month passes, and the player confirms pay and rent', async ({ browser },
 		await expect(page.getByTestId('karma')).toHaveText(String(owed + 60), { timeout: 15_000 });
 		expect(await amount(page)).toBe(nuyen + 8000);
 	});
+	await test.step('going back takes that away, and the player catches up', async () => {
+		const karma = Number(await page.getByTestId('karma').textContent());
+		await page.goto(sheet);
+		await page.getByRole('tab', { name: 'History' }).click();
+		const entry = page.getByTestId('history').getByRole('listitem').filter({ hasText: 'trained' });
+		// The history is newest first, so the entry below it is from before the training was booked.
+		await entry.locator('xpath=following-sibling::li').first().getByRole('button').first().click();
+		await page.getByRole('button', { name: 'Restore this version' }).click();
+		const dialog = page.getByRole('dialog');
+		await expect(dialog).toContainText('can be caught up on');
+		await dialog.getByRole('button', { name: 'Restore', exact: true }).click();
+		const prompt = page.getByRole('dialog', { name: 'Time has passed' });
+		await expect(prompt.getByTestId('awards')).toContainText('Extraction at the docks');
+		await expect(prompt.getByTestId('finished')).toContainText('Trained Body');
+		await accessible(page);
+		await prompt.getByRole('button', { name: 'Confirm' }).click();
+		await expect(prompt).toHaveCount(0);
+		await page.goto(`${sheet}/career`);
+		await expect(page.getByTestId('karma')).toHaveText(String(karma));
+		await expect(page.getByText('Nothing in training.')).toBeVisible();
+	});
 	gm.once('dialog', (d) => void d.accept());
 	await gm.goto(home);
 	await gm.getByRole('button', { name: 'Settings' }).click();

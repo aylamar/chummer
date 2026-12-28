@@ -99,6 +99,13 @@
       "when": 1798425688678,
       "tag": "0013_campaign_training",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798428923972,
+      "tag": "0014_campaign_catch_up",
+      "breakpoints": true
     }
   ]
 }

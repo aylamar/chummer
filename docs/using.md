@@ -64,6 +64,10 @@ what will change, including damage, notes, karma and nuyen. Restoring adds an en
 removes nothing, so you can return to any later version the same way. Tags, portraits and share links
 stay as they are.
 
+If the character is in a campaign, you can catch up on what you lost by going back. The sheet asks you
+to confirm it again, as when time passes: day job pay, lifestyle costs, finished training, and karma
+or nuyen that the GM gave to everyone. See [Catch up](#catch-up).
+
 The history starts when a character is created, imported or copied. For characters that were already
 on the server when this feature arrived, it starts with their next change. The latest 1,000 versions
 of each character are kept, or fewer if your storage fills up. Deleting a character deletes its
@@ -158,6 +162,23 @@ asks what to do:
 | Specialization  | 30 days                                                                |
 | Everything else | Set by the GM                                                          |
 
+### Catch up
+
+Going back to an earlier version takes back what the campaign has booked on your character since. The
+campaign's date does not go back, so your sheet offers those things again:
+
+- **Confirm** books all of it, in this order: karma and nuyen from the GM, pay, lifestyles, training.
+  Your GM can do it for you on the **Downtime** page.
+- Training that was finished is done and waits in the **Training** list. If you went back because you
+  regret it, choose **Cancel** there, and its karma is free. Training that was still going on is not
+  affected.
+- Pay and lifestyles use the rates of today. Time that the GM left you out of stays that way.
+- What you added to the log by hand, bought or changed since then does not come back by itself.
+- If you then go forward again to the version you came from, everything is as it was and nothing is
+  booked twice.
+
+If you do not want it at all, ask your GM to choose **Clear**.
+
 ### Run one
 
 Anyone with an account can start a campaign with **New campaign**, and is then its GM.
@@ -218,7 +239,8 @@ When the date moves on, day jobs pay and lifestyles cost nuyen.
    Nothing is booked before that.
 
 **Downtime** on the calendar page shows what still waits. **Apply** books it for a player who
-does not answer. **Clear** drops it without paying or charging anything.
+does not answer. **Clear** drops it without paying or charging anything. Characters that went back to
+an earlier version show here with what they can [catch up](#catch-up) on.
 
 - Pay comes first, so it can help cover the lifestyles.
 - A character who cannot afford a lifestyle is marked with how much is missing. What they can pay is

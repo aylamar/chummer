@@ -159,7 +159,7 @@
 		descriptions={data.descriptions}
 		editable
 		editBase="/characters/{c.id}"
-		history={{ characterId: c.id, version: c.version }}
+		history={{ characterId: c.id, version: c.version, inCampaign: !!c.campaign }}
 	/>
 	<DiceRoller
 		bind:open={rolling}

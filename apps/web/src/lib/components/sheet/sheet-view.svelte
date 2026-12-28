@@ -38,7 +38,7 @@
 		/** The character's address, when the viewer may edit it. */
 		editBase?: string;
 		/** The character whose history to show, for its owner and admins. */
-		history?: { characterId: string; version: number };
+		history?: { characterId: string; version: number; inCampaign: boolean };
 	} = $props();
 
 	let openItem = $state<string>();
