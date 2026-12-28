@@ -39,6 +39,11 @@ docker compose up -d
 docker compose ps        # app shows "healthy" after about 30 seconds
 ```
 
+This downloads a ready-made image of the app from
+[GitHub's container registry](https://github.com/aylamar/chummer/pkgs/container/chummer), for 64-bit
+Intel, AMD and ARM machines such as a Raspberry Pi 4 or 5. If the download fails, Compose builds the
+same image from the code, which takes a few minutes.
+
 The app listens on port 3000 (change `PORT` in `.env` for another host port). It applies database
 migrations every time it starts, so upgrades need no extra step.
 
@@ -168,6 +173,7 @@ Set these in `.env`, then run `docker compose up -d` to apply them.
 | `POSTGRES_DB`        | `chummer`         | Name of the bundled database.                                              |
 | `PORT`               | `3000`            | Host port for the app.                                                     |
 | `BIND_ADDRESS`       | `127.0.0.1`       | Host address the port listens on. `0.0.0.0` opens it to your network.      |
+| `CHUMMER_IMAGE`      | latest published  | App image to run. See [Upgrading](#upgrading).                             |
 | `COMPOSE_PROFILES`   | (none)            | `https` starts the bundled Caddy proxy.                                    |
 | `DOMAIN`             | (none)            | Domain name Caddy gets a certificate for.                                  |
 | `ADDRESS_HEADER`     | `x-forwarded-for` | Header with the visitor's address, set by the proxy. Empty without one.    |
@@ -228,13 +234,31 @@ Take a backup first, then update. Database migrations run on start.
 ```sh
 docker compose run --rm backup once
 git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
+
+`docker image prune` then frees the space of the old version.
+
+Every change to the app that passes its tests is published as `latest` and under a tag with its date
+and commit, such as `20260101-1a2b3c4`. The
+[package page](https://github.com/aylamar/chummer/pkgs/container/chummer) lists them. To stay on one
+version, set it in `.env`, for example `CHUMMER_IMAGE=ghcr.io/aylamar/chummer:20260101-1a2b3c4`. An
+older version does not undo changes that a newer one made to the database, so to go back, also
+[restore](#restore) the backup you took before the upgrade.
 
 If you upgrade from a version without `BIND_ADDRESS`, port 3000 now answers on this machine only. See
 [Start the app](#1-start-the-app) to open it to your network or the internet.
 
 ## If you change the code
+
+Give your build its own name in `.env`, so that `docker compose pull` does not replace it with the
+published image, then build it:
+
+```sh
+echo 'CHUMMER_IMAGE=chummer-web:local' >> .env
+docker compose up -d --build
+```
 
 Chummer Web is licensed under the GPL, and its About page links to the source code of this
 repository. If other people use a version you have changed, point `SOURCE_URL` in
