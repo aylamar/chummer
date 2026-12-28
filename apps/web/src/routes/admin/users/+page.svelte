@@ -14,6 +14,8 @@
 		'admin.user.delete': 'User deleted.',
 		'admin.user.role': 'Role changed.',
 		'admin.user.password': 'Password reset. The user has been logged out everywhere.',
+		'admin.user.two-factor.off':
+			'Two-factor login turned off. The user has been logged out everywhere.',
 		'admin.invite.create': 'Invite link created.',
 		'admin.invite.revoke': 'Invite revoked.'
 	};
@@ -60,6 +62,11 @@
 							>
 								disabled
 							</span>{/if}
+						{#if u.twoFactor}<span
+								class="ml-1 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground"
+							>
+								two-factor
+							</span>{/if}
 					</p>
 					<p class="text-xs text-muted-foreground">Joined {u.createdAt.toLocaleDateString()}</p>
 				</div>
@@ -79,6 +86,18 @@
 						>
 							Reset password
 						</Button>
+						{#if u.twoFactor}
+							<form
+								method="POST"
+								action="?/twoFactorOff"
+								use:enhance={({ cancel }) => {
+									if (!confirm(`Turn off two-factor login for ${u.username}?`)) cancel();
+								}}
+							>
+								<input type="hidden" name="userId" value={u.id} />
+								<Button size="sm" variant="outline" type="submit">Turn off two-factor</Button>
+							</form>
+						{/if}
 						<form method="POST" action={u.banned ? '?/unban' : '?/ban'} use:enhance>
 							<input type="hidden" name="userId" value={u.id} />
 							<Button size="sm" variant="outline" type="submit">
