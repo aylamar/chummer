@@ -3,9 +3,10 @@
 import type { BetterAuthPlugin } from 'better-auth';
 import { betterAuth } from 'better-auth/minimal';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { admin, username } from 'better-auth/plugins';
+import { admin, twoFactor, username } from 'better-auth/plugins';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import * as schema from './db/schema.ts';
+import { APP_NAME, newBackupCodes } from './two-factor.ts';
 
 export const USERNAME_MIN = 3;
 export const USERNAME_MAX = 32;
@@ -22,6 +23,7 @@ export interface AuthOptions {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function createAuth(db: PostgresJsDatabase<any>, options: AuthOptions) {
 	return betterAuth({
+		appName: APP_NAME,
 		baseURL: options.baseURL,
 		secret: options.secret,
 		database: drizzleAdapter(db, { provider: 'pg', schema }),
@@ -34,6 +36,9 @@ export function createAuth(db: PostgresJsDatabase<any>, options: AuthOptions) {
 				usernameValidator: (name) => USERNAME_PATTERN.test(name)
 			}),
 			admin({ defaultRole: 'user', adminRoles: ['admin'] }),
+			// Optional for each account. 5 codes per login, and 10 wrong ones in a row lock the code step
+			// for 15 minutes (Better Auth's defaults).
+			twoFactor({ backupCodeOptions: { customBackupCodesGenerate: newBackupCodes } }),
 			...(options.plugins ?? [])
 		]
 	});
