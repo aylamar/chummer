@@ -117,6 +117,8 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 		await gm.getByTestId('back-to-campaign').click();
 		await expect(gm.getByRole('heading', { name: 'GM screen' })).toBeVisible();
 		await accessible(gm);
+		await expect(gm.getByTestId('gm-screen')).toContainText(`· player-${suffix}`);
+		await expect(gm.getByRole('columnheader', { name: 'Dice pools' })).toBeVisible();
 		const count = gm.getByTestId('physical-counter');
 		await expect(count).toContainText('3 /');
 		const column = gm.getByRole('columnheader').filter({ hasText: 'Perception' });

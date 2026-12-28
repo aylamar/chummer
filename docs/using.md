@@ -146,7 +146,8 @@ and most used dice pools. It is laid out for a computer. On a phone the table sc
 
 - **−** and **+** change damage and Edge a point at a time. If a player marks damage at the same
   moment, both count.
-- The dice already include what wounds and sustained spells take off.
+- The dice pools are the full number of dice to roll, not limits. What wounds and sustained spells
+  take off is already included.
 - Tap a name to open the full sheet and change anything else.
 - The screen updates by itself as players change their sheets, and says when someone is waiting to
   join.

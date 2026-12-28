@@ -45,6 +45,16 @@
 		<div class="overflow-x-auto rounded-xl border bg-card">
 			<table class="w-full text-sm" data-testid="gm-screen">
 				<thead class="border-b text-left text-xs text-muted-foreground">
+					<tr>
+						<td colspan="6"></td>
+						<th
+							scope="colgroup"
+							colspan={s.characters[0].pools.length}
+							class="border-b border-l bg-muted/50 px-2 py-1 text-center font-semibold"
+						>
+							Dice pools
+						</th>
+					</tr>
 					<tr class="[&>th]:px-2 [&>th]:py-2 [&>th]:align-bottom [&>th]:font-medium">
 						<th scope="col">Character</th>
 						<th scope="col" class="text-center">Physical</th>
@@ -52,8 +62,8 @@
 						<th scope="col" class="text-center">Edge left</th>
 						<th scope="col" class="text-right">Initiative</th>
 						<th scope="col" class="text-right">Armor</th>
-						{#each s.characters[0].pools as p (p.name)}
-							<th scope="col" class="text-right">{p.name}</th>
+						{#each s.characters[0].pools as p, i (p.name)}
+							<th scope="col" class={['text-right', i === 0 && 'border-l']}>{p.name}</th>
 						{/each}
 					</tr>
 				</thead>
@@ -124,8 +134,10 @@
 								{/if}
 							</td>
 							<td class="text-right font-medium tabular-nums">{c.armor}</td>
-							{#each c.pools as p (p.name)}
-								<td class="text-right font-medium tabular-nums">{p.dice ?? '–'}</td>
+							{#each c.pools as p, i (p.name)}
+								<td class={['text-right font-medium tabular-nums', i === 0 && 'border-l']}>
+									{p.dice ?? '–'}
+								</td>
 							{/each}
 						</tr>
 					{/each}
@@ -133,7 +145,8 @@
 			</table>
 		</div>
 		<p class="text-xs text-muted-foreground">
-			Dice lost to wounds and sustaining are already taken off.
+			Dice pools are the full number of dice to roll. What wounds and sustaining take off is already
+			included.
 		</p>
 	{/if}
 	{#if !s.characters.length}
