@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// A campaign from the GM's and a player's side: asking to join, the GM editing the character, a
+// locked ruleset, and leaving.
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { ADMIN, CHARACTERS_DIR, importFiles, login } from './helpers.ts';
+
+test.skip(!existsSync(CHARACTERS_DIR), 'Run pnpm fixtures to get the sample characters');
+
+const PASSWORD = 'campaign-password';
+
+async function accessible(page: Page) {
+	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+	const { violations } = await new AxeBuilder({ page }).analyze();
+	expect(violations.filter((v) => /serious|critical/.test(v.impact ?? ''))).toEqual([]);
+}
+
+test('a player joins a campaign and the GM edits the character', async ({ browser }, info) => {
+	test.setTimeout(180_000);
+	const suffix = `${info.project.name}${info.retry}${info.repeatEachIndex}`;
+	const campaign = `Seattle ${suffix}`;
+	const ruleset = `Table ${suffix}`;
+	const context = () => browser.newContext(info.project.use);
+	const admin = await (await context()).newPage();
+	await login(admin, ADMIN.username, ADMIN.password);
+
+	await test.step('the admin adds two accounts and a ruleset', async () => {
+		for (const name of [`gm-${suffix}`, `player-${suffix}`]) {
+			const res = await admin.request.post('/admin/users?/create', {
+				headers: { origin: new URL(admin.url()).origin },
+				form: { username: name, password: PASSWORD, role: 'user' }
+			});
+			expect(await res.text()).toContain('admin.user.create');
+		}
+		await admin.goto('/admin/data');
+		await admin.getByRole('button', { name: 'New ruleset' }).click();
+		const editor = admin.getByRole('dialog');
+		await editor.getByLabel('Name', { exact: true }).fill(ruleset);
+		await editor.getByRole('checkbox', { name: /\(SR5\)/ }).check();
+		await editor.getByRole('button', { name: 'Save and compile' }).click();
+		await expect(admin.getByText(`Saved and compiled "${ruleset}"`)).toBeVisible({
+			timeout: 60_000
+		});
+	});
+
+	const gm = await (await context()).newPage();
+	await login(gm, `gm-${suffix}`, PASSWORD);
+	await test.step('the GM starts a public campaign with a locked ruleset', async () => {
+		await gm.getByRole('link', { name: 'Campaigns' }).filter({ visible: true }).click();
+		await gm.getByRole('link', { name: 'New campaign' }).click();
+		await gm.getByLabel('Name', { exact: true }).fill(campaign);
+		await gm.getByLabel('Description').fill('Friday runs.\nBring a commlink.');
+		await gm.getByRole('radio', { name: /^Public/ }).check();
+		await gm.getByLabel('Ruleset').selectOption({ label: `Locked to ${ruleset}` });
+		await accessible(gm);
+		await gm.getByRole('button', { name: 'Start campaign' }).click();
+		await expect(gm.getByRole('heading', { name: campaign })).toBeVisible();
+		await expect(gm.getByTestId('invite-url')).toContainText('/campaigns/invite/');
+	});
+
+	const player = await (await context()).newPage();
+	await login(player, `player-${suffix}`, PASSWORD);
+	await test.step('the player sees what joining changes, and asks', async () => {
+		await player.goto('/characters');
+		await importFiles(player, join(CHARACTERS_DIR, 'Gentle Earthquake.chum5'));
+		await expect(player.getByTestId('import-results')).toContainText('Imported', {
+			timeout: 60_000
+		});
+		await player.goto('/campaigns');
+		await player.getByTestId('open').getByRole('link', { name: campaign }).click();
+		await expect(player.getByTestId('members')).toHaveCount(0);
+		await player.getByRole('link', { name: 'Ask to join' }).click();
+		await player.getByRole('button', { name: 'Continue' }).click();
+		const confirm = player.getByTestId('join-confirm');
+		await expect(confirm).toContainText('including your private notes');
+		await expect(confirm).toContainText('The ruleset will change.');
+		await expect(confirm).toContainText(`From books ${ruleset} does not allow`);
+		await accessible(player);
+		await confirm.getByRole('button', { name: 'Ask to join and switch ruleset' }).click();
+		await expect(player.getByTestId('requests')).toContainText('Withdraw');
+	});
+
+	await test.step('the GM lets them in and edits the sheet', async () => {
+		await gm.goto('/campaigns');
+		await expect(gm.getByTestId('running')).toContainText('1 waiting');
+		await gm.getByRole('link', { name: campaign }).click();
+		await gm.getByRole('button', { name: /^Let .* in$/ }).click();
+		await expect(gm.getByText('Added to the campaign.')).toBeVisible({ timeout: 30_000 });
+		await expect(gm.getByTestId('requests')).toHaveCount(0);
+		await accessible(gm);
+		await gm.getByTestId('members').getByRole('link', { name: 'Gentle Earthquake' }).click();
+		await expect(gm.getByTestId('played-in')).toHaveText(`Played by player-${suffix}`);
+		const saved = gm.waitForResponse((r) => r.url().includes('damage'));
+		await gm.getByRole('button', { name: 'Physical box 3' }).click();
+		await saved;
+		await gm.getByRole('button', { name: 'More', exact: true }).click();
+		const manage = gm.getByRole('dialog');
+		await expect(manage.getByTestId('ruleset')).toContainText(ruleset);
+		await expect(manage.getByText(/Delete|Duplicate|share link|Export/)).toHaveCount(0);
+		await manage.getByRole('link', { name: 'Change ruleset' }).click();
+		await expect(gm.getByText(`only allows the ruleset ${ruleset}`)).toBeVisible();
+	});
+
+	await test.step('the player sees who changed it, then leaves', async () => {
+		await player.goto('/campaigns');
+		await player.getByTestId('playing').getByRole('link', { name: campaign }).click();
+		await player
+			.getByTestId('members')
+			.getByRole('link', { name: /Earthquake/ })
+			.click();
+		await expect(player.getByTestId('physical-filled')).toHaveText(/^3 \//);
+		await player.getByRole('tab', { name: 'History' }).click();
+		await expect(player.getByTestId('history')).toContainText(`gm-${suffix}`);
+		const sheet = player.url();
+		await player.getByTestId('played-in').getByRole('link', { name: campaign }).click();
+		player.once('dialog', (d) => void d.accept());
+		await player.getByRole('button', { name: /^Leave with/ }).click();
+		await expect(player.getByRole('link', { name: 'Ask to join' })).toBeVisible();
+		expect((await gm.goto(sheet))?.status()).toBe(404);
+	});
+
+	await test.step('the GM makes it private and deletes it', async () => {
+		await gm.goto('/campaigns');
+		await gm.getByRole('link', { name: campaign }).click();
+		await gm.getByRole('button', { name: 'Settings' }).click();
+		const dialog = gm.getByRole('dialog');
+		await dialog.getByRole('radio', { name: /^Private/ }).check();
+		await dialog.getByRole('button', { name: 'Save settings' }).click();
+		await expect(dialog.getByText('Settings saved.')).toBeVisible();
+		await accessible(gm);
+		await player.goto('/campaigns');
+		await expect(player.getByText(campaign)).toHaveCount(0);
+		gm.once('dialog', (d) => void d.accept());
+		await dialog.getByRole('button', { name: 'Delete campaign' }).click();
+		await expect(gm).toHaveURL(/\/campaigns$/);
+		await expect(gm.getByText(campaign)).toHaveCount(0);
+	});
+	await Promise.all([admin, gm, player].map((p) => p.context().close()));
+});
+
+test('an invite link survives logging in first', async ({ page, browser }, info) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	const name = `Private ${info.project.name}${info.retry}`;
+	await page.goto('/campaigns/new');
+	await page.getByLabel('Name', { exact: true }).fill(name);
+	await page.getByRole('button', { name: 'Start campaign' }).click();
+	const link = (await page.getByTestId('invite-url').textContent())!.trim();
+	const other = await (await browser.newContext(info.project.use)).newPage();
+	await other.goto(link);
+	await expect(other).toHaveURL(/\/login\?next=/);
+	await other.getByLabel('Username').fill(ADMIN.username);
+	await other.getByLabel('Password').fill(ADMIN.password);
+	await other.getByRole('button', { name: 'Log in' }).click();
+	await expect(other.getByRole('heading', { name: `Join ${name}` })).toBeVisible();
+	await other.context().close();
+});

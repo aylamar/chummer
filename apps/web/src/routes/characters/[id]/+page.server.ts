@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { error, fail, redirect } from '@sveltejs/kit';
 import { STORAGE_QUOTA_MB } from '$app/env/private';
+import { campaignOf } from '#lib/server/campaign-access.ts';
 import {
 	deleteCharacter,
 	duplicateCharacter,
 	getCharacter,
 	getCharacterImport,
+	ownerName,
+	ownsCharacter,
 	setTags
 } from '#lib/server/characters.ts';
 import { db } from '#lib/server/db/index.ts';
@@ -35,14 +38,23 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	const me = requireUser(locals.user);
 	const row = await getCharacter(db, me, params.id);
 	if (!row) error(404, 'Character not found');
-	const [{ sheet, info, descriptions, unmatched }, imp, shares, portraits, ruleset] =
-		await Promise.all([
-			sheetWithInfo(db, packStorage, row),
-			getCharacterImport(db, me, row.id),
-			listShares(db, me, row.id),
-			listPortraits(db, me, row.id),
-			row.rulesetId ? getRuleset(db, row.rulesetId) : undefined
-		]);
+	const [
+		{ sheet, info, descriptions, unmatched },
+		imp,
+		shares,
+		portraits,
+		ruleset,
+		campaign,
+		player
+	] = await Promise.all([
+		sheetWithInfo(db, packStorage, row),
+		getCharacterImport(db, me, row.id),
+		listShares(db, me, row.id),
+		listPortraits(db, me, row.id),
+		row.rulesetId ? getRuleset(db, row.rulesetId) : undefined,
+		campaignOf(db, row.id),
+		row.ownerId === me.id ? null : ownerName(db, row)
+	]);
 	return {
 		character: {
 			id: row.id,
@@ -51,7 +63,11 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 			metatype: row.metatype,
 			buildMethod: row.buildMethod,
 			career: row.career,
-			mine: row.ownerId === me.id,
+			/** Whether the viewer may delete, copy, export, tag and share it. A GM may only edit it. */
+			owns: ownsCharacter(me, row),
+			/** Who plays it, when that is someone else. */
+			player,
+			campaign: campaign ? { id: campaign.id, name: campaign.name } : null,
 			tags: row.tags,
 			/** Null when the ruleset was deleted. */
 			ruleset: ruleset?.name ?? null

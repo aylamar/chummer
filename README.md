@@ -14,6 +14,7 @@ folders and `amend_` files, and imports existing `.chum5` characters.
   item does.
 - **Advance** in career mode, with karma and nuyen logs.
 - **Move characters** in from Chummer, and back out as `.chum5` files.
+- **Run a campaign:** players join with their characters, and the GM can open and edit them.
 - **Share** read-only sheets by link.
 - **Host** it for a group: one account per player, and admins who can see every character.
 

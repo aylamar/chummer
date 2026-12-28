@@ -38,7 +38,14 @@ import {
 	type Command,
 	type Sheet
 } from '@chummer/engine';
-import { getCharacter, listCharacters, type CharacterRow, type Viewer } from './characters.ts';
+import { rulesetLock } from './campaign-access.ts';
+import {
+	getCharacter,
+	getOwnCharacter,
+	listCharacters,
+	type CharacterRow,
+	type Viewer
+} from './characters.ts';
 import { describeChange } from '#lib/rules/describe-change.ts';
 import * as schema from './db/schema.ts';
 import { getRuleset, rulesetSettings } from './rules/rulesets.ts';
@@ -91,20 +98,27 @@ export interface EditResult {
 	linkableCharacters: { id: string; name: string }[];
 }
 
-/** The viewer's own characters other than `self`, for linking contacts and spirits. */
-async function linkableCharacters(db: AppDb, viewer: Viewer, self: string) {
-	return (await listCharacters(db, viewer))
-		.filter((c) => c.id !== self)
+/** Refuse a ruleset other than the one the character's campaign is locked to. */
+export async function requireAllowedRuleset(db: AppDb, characterId: string, rulesetId: string) {
+	const lock = await rulesetLock(db, characterId);
+	if (lock && lock.rulesetId !== rulesetId)
+		throw new EditError(`${lock.campaign} only allows the ruleset ${lock.ruleset}.`, 400);
+}
+
+/** The owner's characters other than this one, for linking contacts and spirits. */
+async function linkableCharacters(db: AppDb, row: CharacterRow) {
+	return (await listCharacters(db, { id: row.ownerId }))
+		.filter((c) => c.id !== row.id)
 		.map((c) => ({ id: c.id, name: c.name }));
 }
 
-/** Refuse links to the character itself or to characters the viewer may not open. */
-async function checkLinks(db: AppDb, viewer: Viewer, self: string, commands: unknown[]) {
+/** Refuse links to the character itself or to characters its owner does not have. */
+async function checkLinks(db: AppDb, row: CharacterRow, commands: unknown[]) {
 	for (const cmd of commands) {
 		const link = (cmd as { linkedCharacter?: unknown } | null)?.linkedCharacter;
 		if (typeof link !== 'string' || link === '') continue;
-		if (link === self || !(await getCharacter(db, viewer, link)))
-			throw new EditError('Link to one of your other characters.', 400);
+		if (link === row.id || !(await getOwnCharacter(db, { id: row.ownerId }, link)))
+			throw new EditError('Link to another character of the same player.', 400);
 	}
 }
 
@@ -280,7 +294,7 @@ export async function loadForEdit(
 		settings: buildSettings(doc, rules),
 		gameplayOptions: gameplayOptions(rules),
 		priorityOptions: (!doc.created && priorityOptions(doc, rules)) || null,
-		linkableCharacters: await linkableCharacters(db, viewer, id)
+		linkableCharacters: await linkableCharacters(db, row)
 	};
 }
 
@@ -337,12 +351,13 @@ export async function editCharacter(
 		throw new EditError('Someone else changed this character. Reload to see their changes.', 409);
 	if (!Array.isArray(opts.commands) || opts.commands.length > 200)
 		throw new EditError('Send up to 200 commands at a time.', 400);
-	await checkLinks(db, viewer, id, opts.commands);
+	await checkLinks(db, row, opts.commands);
 	const before = parseCharacter(row.doc);
 	if (before.created && opts.finish) throw new EditError('The character is already finished.', 400);
 	const back = await earlierVersion(db, row, opts);
 	// An earlier document goes with the ruleset it was made with, unless that has been deleted.
 	const rulesetId = back?.rulesetId ?? row.rulesetId;
+	if (rulesetId && rulesetId !== row.rulesetId) await requireAllowedRuleset(db, id, rulesetId);
 	const rules = await rulesFor(db, storage, { ...row, rulesetId });
 	let doc: Character;
 	try {
@@ -446,6 +461,6 @@ export async function editCharacter(
 		settings: buildSettings(doc, rules),
 		gameplayOptions: gameplayOptions(rules),
 		priorityOptions: (!doc.created && priorityOptions(doc, rules)) || null,
-		linkableCharacters: await linkableCharacters(db, viewer, id)
+		linkableCharacters: await linkableCharacters(db, row)
 	};
 }

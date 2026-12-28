@@ -1,0 +1,477 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Campaigns: starting one, joining with a character, and who may do what. A campaign has one GM,
+// the user who started it. Players are the owners of the characters in it. Admins may do what the
+// GM may.
+import { randomBytes, randomUUID } from 'node:crypto';
+import { and, asc, count, eq } from 'drizzle-orm';
+import { changeRuleset } from './change-ruleset.ts';
+import type { Viewer } from './characters.ts';
+import * as schema from './db/schema.ts';
+import { getRuleset } from './rules/rulesets.ts';
+import type { PackStorage } from './rules/storage.ts';
+import { logAudit, type AppDb } from './users.ts';
+
+const { campaigns, campaignCharacters: members, characters } = schema;
+
+export const MAX_CAMPAIGN_NAME = 100;
+export const MAX_CAMPAIGN_DESCRIPTION = 5000;
+/** Most campaigns one user may run, so an account cannot fill the database with them. */
+export const MAX_CAMPAIGNS = 50;
+
+export class CampaignError extends Error {
+	constructor(
+		message: string,
+		readonly status: 400 | 404 | 409 = 400
+	) {
+		super(message);
+	}
+}
+
+export type CampaignRow = typeof campaigns.$inferSelect;
+
+export interface CampaignInput {
+	name: string;
+	description: string;
+	visibility: string;
+	/** The ruleset to lock the campaign to; empty for none. */
+	rulesetId: string;
+}
+
+const newToken = () => randomBytes(16).toString('base64url');
+const isAdmin = (v: Viewer) => v.role === 'admin';
+const manages = (viewer: Viewer, c: Pick<CampaignRow, 'gmId'>) =>
+	isAdmin(viewer) || c.gmId === viewer.id;
+
+async function clean(db: AppDb, input: CampaignInput) {
+	const name = input.name.trim().replace(/\s+/g, ' ');
+	if (!name) throw new CampaignError('Give the campaign a name.');
+	if (name.length > MAX_CAMPAIGN_NAME)
+		throw new CampaignError(`A name can have ${MAX_CAMPAIGN_NAME} characters at most.`);
+	const description = input.description.trim();
+	if (description.length > MAX_CAMPAIGN_DESCRIPTION)
+		throw new CampaignError(
+			`A description can have ${MAX_CAMPAIGN_DESCRIPTION} characters at most.`
+		);
+	if (input.visibility !== 'public' && input.visibility !== 'private')
+		throw new CampaignError('Pick public or private.');
+	if (input.rulesetId && !(await getRuleset(db, input.rulesetId)))
+		throw new CampaignError('That ruleset no longer exists.');
+	return { name, description, visibility: input.visibility, rulesetId: input.rulesetId || null };
+}
+
+const log = (db: AppDb, actor: Viewer, action: string, campaignId: string, details = {}) =>
+	logAudit(db, {
+		actorId: actor.id,
+		action: `campaign.${action}`,
+		targetType: 'campaign',
+		targetId: campaignId,
+		details
+	});
+
+/** Start a campaign with the user as its GM. Returns its id. */
+export async function createCampaign(db: AppDb, gm: Viewer, input: CampaignInput): Promise<string> {
+	const values = await clean(db, input);
+	const [{ n }] = await db.select({ n: count() }).from(campaigns).where(eq(campaigns.gmId, gm.id));
+	if (n >= MAX_CAMPAIGNS)
+		throw new CampaignError(`You can run ${MAX_CAMPAIGNS} campaigns at most.`);
+	const id = randomUUID();
+	await db.insert(campaigns).values({ id, gmId: gm.id, inviteToken: newToken(), ...values });
+	await log(db, gm, 'create', id, { name: values.name });
+	return id;
+}
+
+const one = async (db: AppDb, id: string): Promise<CampaignRow | undefined> =>
+	(await db.select().from(campaigns).where(eq(campaigns.id, id)))[0];
+
+/** The campaign, if the viewer runs it or is an admin; otherwise as if it did not exist. */
+async function managed(db: AppDb, viewer: Viewer, id: string): Promise<CampaignRow> {
+	const row = await one(db, id);
+	if (!row || !manages(viewer, row)) throw new CampaignError('Campaign not found.', 404);
+	return row;
+}
+
+export async function updateCampaign(db: AppDb, viewer: Viewer, id: string, input: CampaignInput) {
+	await managed(db, viewer, id);
+	const values = await clean(db, input);
+	await db.update(campaigns).set(values).where(eq(campaigns.id, id));
+	await log(db, viewer, 'update', id, values);
+}
+
+/** Delete a campaign. Its characters stay with their players. */
+export async function deleteCampaign(db: AppDb, viewer: Viewer, id: string) {
+	const { name } = await managed(db, viewer, id);
+	await db.delete(campaigns).where(eq(campaigns.id, id));
+	await log(db, viewer, 'delete', id, { name });
+}
+
+/** Replace the invite link, so the old one stops working. */
+export async function resetInvite(db: AppDb, viewer: Viewer, id: string) {
+	await managed(db, viewer, id);
+	await db.update(campaigns).set({ inviteToken: newToken() }).where(eq(campaigns.id, id));
+	await log(db, viewer, 'link', id);
+}
+
+// ---------------------------------------------------------------- reading
+
+export interface CampaignSummary {
+	id: string;
+	name: string;
+	description: string;
+	visibility: string;
+	gmId: string;
+	gmName: string | null;
+	/** The ruleset the campaign is locked to. */
+	ruleset: string | null;
+	characters: number;
+	/** Requests waiting for the GM. */
+	requests: number;
+	/** The viewer's own characters in it or waiting to be. */
+	mine: { id: string; name: string; pending: boolean }[];
+	/** Whether the viewer is its GM or an admin. */
+	manages: boolean;
+}
+
+/** Campaigns the viewer runs, plays in or may ask to join; every campaign for an admin. */
+export async function listCampaigns(db: AppDb, viewer: Viewer): Promise<CampaignSummary[]> {
+	const rows = await db
+		.select({
+			id: campaigns.id,
+			name: campaigns.name,
+			description: campaigns.description,
+			visibility: campaigns.visibility,
+			gmId: campaigns.gmId,
+			gmName: schema.user.username,
+			ruleset: schema.rulesets.name
+		})
+		.from(campaigns)
+		.leftJoin(schema.user, eq(schema.user.id, campaigns.gmId))
+		.leftJoin(schema.rulesets, eq(schema.rulesets.id, campaigns.rulesetId))
+		.orderBy(asc(campaigns.name), asc(campaigns.createdAt));
+	const joined = await db
+		.select({
+			campaignId: members.campaignId,
+			status: members.status,
+			id: characters.id,
+			name: characters.name,
+			ownerId: characters.ownerId
+		})
+		.from(members)
+		.innerJoin(characters, eq(characters.id, members.characterId));
+	return rows
+		.map((c) => {
+			const all = joined.filter((m) => m.campaignId === c.id);
+			return {
+				...c,
+				characters: all.filter((m) => m.status === 'member').length,
+				requests: manages(viewer, c) ? all.filter((m) => m.status === 'pending').length : 0,
+				mine: all
+					.filter((m) => m.ownerId === viewer.id)
+					.map((m) => ({ id: m.id, name: m.name, pending: m.status === 'pending' })),
+				manages: manages(viewer, c)
+			};
+		})
+		.filter((c) => c.manages || c.mine.length || c.visibility === 'public');
+}
+
+export interface CampaignCharacter {
+	id: string;
+	name: string;
+	metatype: string;
+	/** Whether it has a portrait to show. */
+	portrait: boolean;
+	pending: boolean;
+	/** Whether it is the viewer's own. */
+	mine: boolean;
+	/** For the GM: who plays it. */
+	player: string | null;
+	/** Not on the ruleset the campaign is locked to. Shown to the GM and its player. */
+	otherRuleset: boolean;
+}
+
+export interface CampaignView {
+	id: string;
+	name: string;
+	description: string;
+	visibility: string;
+	gmName: string | null;
+	/** Whether the viewer is the GM themselves, and whether they may act as one. */
+	isGm: boolean;
+	manages: boolean;
+	/** Whether the viewer has a character in the campaign. */
+	plays: boolean;
+	/** The ruleset it is locked to. */
+	ruleset: { id: string; name: string } | null;
+	characters: CampaignCharacter[];
+	/** For the GM only. */
+	inviteToken: string | null;
+}
+
+/**
+ * A campaign as the viewer may see it. The GM and admins see everything, players see the other
+ * characters' names, metatypes and portraits, and anyone else sees what a public campaign says
+ * about itself. `token` is the invite link's, which opens a private campaign as if it were public.
+ */
+export async function viewCampaign(
+	db: AppDb,
+	viewer: Viewer,
+	id: string,
+	token?: string
+): Promise<CampaignView | undefined> {
+	const row = await one(db, id);
+	if (!row) return undefined;
+	const list = await db
+		.select({
+			id: characters.id,
+			name: characters.name,
+			metatype: characters.metatype,
+			ownerId: characters.ownerId,
+			rulesetId: characters.rulesetId,
+			player: schema.user.username,
+			status: members.status,
+			portraitId: schema.characterPortraits.id
+		})
+		.from(members)
+		.innerJoin(characters, eq(characters.id, members.characterId))
+		.leftJoin(schema.user, eq(schema.user.id, characters.ownerId))
+		.leftJoin(
+			schema.characterPortraits,
+			and(
+				eq(schema.characterPortraits.characterId, characters.id),
+				eq(schema.characterPortraits.main, true)
+			)
+		)
+		.where(eq(members.campaignId, id))
+		.orderBy(asc(characters.name));
+	const manager = manages(viewer, row);
+	const own = list.filter((c) => c.ownerId === viewer.id);
+	const plays = own.some((c) => c.status === 'member');
+	const invited = token !== undefined && token === row.inviteToken;
+	if (!manager && !own.length && !invited && row.visibility !== 'public') return undefined;
+	const [gm] = await db
+		.select({ name: schema.user.username })
+		.from(schema.user)
+		.where(eq(schema.user.id, row.gmId));
+	const ruleset = row.rulesetId ? await getRuleset(db, row.rulesetId) : undefined;
+	return {
+		id: row.id,
+		name: row.name,
+		description: row.description,
+		visibility: row.visibility,
+		gmName: gm?.name ?? null,
+		isGm: row.gmId === viewer.id,
+		manages: manager,
+		plays,
+		ruleset: ruleset ? { id: ruleset.id, name: ruleset.name } : null,
+		characters: list
+			.filter((c) => manager || c.ownerId === viewer.id || (plays && c.status === 'member'))
+			.map((c) => {
+				const mine = c.ownerId === viewer.id;
+				return {
+					id: c.id,
+					name: c.name,
+					metatype: c.metatype,
+					portrait: !!c.portraitId && (c.status === 'member' || mine || isAdmin(viewer)),
+					pending: c.status === 'pending',
+					mine,
+					player: manager ? c.player : null,
+					otherRuleset: (manager || mine) && !!ruleset && c.rulesetId !== ruleset.id
+				};
+			}),
+		inviteToken: manager ? row.inviteToken : null
+	};
+}
+
+/** The id of the campaign behind an invite link. */
+export async function campaignByToken(db: AppDb, token: string): Promise<string | undefined> {
+	if (!token || token.length > 64) return undefined;
+	const [row] = await db
+		.select({ id: campaigns.id })
+		.from(campaigns)
+		.where(eq(campaigns.inviteToken, token));
+	return row?.id;
+}
+
+/** The main portrait of a character in a campaign, for those who may see it there. */
+export async function campaignPortrait(
+	db: AppDb,
+	viewer: Viewer,
+	campaignId: string,
+	characterId: string
+): Promise<{ mime: string; data: Buffer } | undefined> {
+	const view = await viewCampaign(db, viewer, campaignId);
+	if (!view?.characters.some((c) => c.id === characterId && c.portrait)) return undefined;
+	const [row] = await db
+		.select({ mime: schema.characterPortraits.mime, data: schema.characterPortraits.data })
+		.from(schema.characterPortraits)
+		.where(
+			and(
+				eq(schema.characterPortraits.characterId, characterId),
+				eq(schema.characterPortraits.main, true)
+			)
+		);
+	return row;
+}
+
+/** The viewer's own characters that are free to join a campaign. */
+export async function charactersToJoin(db: AppDb, viewer: Viewer) {
+	const rows = await db
+		.select({
+			id: characters.id,
+			name: characters.name,
+			metatype: characters.metatype,
+			rulesetId: characters.rulesetId,
+			version: characters.version,
+			campaignId: members.campaignId
+		})
+		.from(characters)
+		.leftJoin(members, eq(members.characterId, characters.id))
+		.where(eq(characters.ownerId, viewer.id))
+		.orderBy(asc(characters.name));
+	return rows.filter((c) => !c.campaignId);
+}
+
+// ---------------------------------------------------------------- joining and leaving
+
+/** Whether the viewer gets in at once; otherwise the GM has to say yes. */
+const letIn = (viewer: Viewer, c: CampaignRow, token?: string) =>
+	manages(viewer, c) || (token !== undefined && token === c.inviteToken);
+
+export interface JoinOptions {
+	characterId: string;
+	/** The invite link's token. */
+	token?: string;
+	/** The locked ruleset the player saw and agreed to switch to. */
+	agreedRulesetId?: string;
+	/** The character's version when the player saw what switching changes. */
+	version?: number;
+	quota?: number;
+}
+
+/**
+ * Join a campaign with one of the viewer's own characters. With the invite link it is in at once;
+ * in a public campaign the GM has to let it in. A character that has to change to the campaign's
+ * ruleset does so as it gets in, after the player agreed to it.
+ */
+export async function joinCampaign(
+	db: AppDb,
+	storage: PackStorage,
+	viewer: Viewer,
+	campaignId: string,
+	opts: JoinOptions
+): Promise<'member' | 'pending'> {
+	const campaign = await one(db, campaignId);
+	const view = campaign && (await viewCampaign(db, viewer, campaignId, opts.token));
+	if (!campaign || !view) throw new CampaignError('Campaign not found.', 404);
+	const [character] = await db
+		.select({ name: characters.name, rulesetId: characters.rulesetId })
+		.from(characters)
+		.where(and(eq(characters.id, opts.characterId), eq(characters.ownerId, viewer.id)));
+	if (!character) throw new CampaignError('Pick one of your characters.');
+	const switchTo =
+		campaign.rulesetId && campaign.rulesetId !== character.rulesetId ? campaign.rulesetId : null;
+	if (switchTo && opts.agreedRulesetId !== switchTo)
+		throw new CampaignError('Check what the campaign’s ruleset changes before you join.', 409);
+	const status = letIn(viewer, campaign, opts.token) ? 'member' : 'pending';
+	await db.transaction(async (tx) => {
+		// Pending first: a member's ruleset is locked, which must not stop the switch itself.
+		const added = await tx
+			.insert(members)
+			.values({
+				characterId: opts.characterId,
+				campaignId,
+				status: 'pending',
+				agreedRulesetId: switchTo
+			})
+			.onConflictDoNothing()
+			.returning({ id: members.characterId });
+		if (!added.length)
+			throw new CampaignError(
+				`${character.name} is already in a campaign or waiting to join one. Take it out first.`,
+				409
+			);
+		if (status === 'member')
+			await admit(tx, storage, campaign, opts.characterId, opts.version, opts.quota);
+		await log(tx, viewer, status === 'member' ? 'join' : 'request', campaignId, {
+			character: opts.characterId,
+			name: character.name
+		});
+	});
+	return status;
+}
+
+/**
+ * Turn a request into membership, changing the character's ruleset if the campaign needs it. That
+ * change is saved as the player's, since they agreed to it.
+ */
+async function admit(
+	tx: AppDb,
+	storage: PackStorage,
+	campaign: CampaignRow,
+	characterId: string,
+	version?: number,
+	quota?: number
+) {
+	const [c] = await tx
+		.select({
+			ownerId: characters.ownerId,
+			rulesetId: characters.rulesetId,
+			version: characters.version,
+			agreed: members.agreedRulesetId
+		})
+		.from(members)
+		.innerJoin(characters, eq(characters.id, members.characterId))
+		.where(and(eq(members.characterId, characterId), eq(members.campaignId, campaign.id)))
+		.for('update');
+	if (!c) throw new CampaignError('That request is no longer there.', 404);
+	if (campaign.rulesetId && campaign.rulesetId !== c.rulesetId) {
+		if (c.agreed !== campaign.rulesetId)
+			throw new CampaignError(
+				'The player has not agreed to the campaign’s ruleset yet. Decline the request and ask them to send it again.',
+				409
+			);
+		await changeRuleset(tx, storage, { id: c.ownerId }, characterId, {
+			rulesetId: campaign.rulesetId,
+			version: version ?? c.version,
+			quota
+		});
+	}
+	await tx.update(members).set({ status: 'member' }).where(eq(members.characterId, characterId));
+}
+
+/** The GM lets a waiting character in. */
+export async function approveRequest(
+	db: AppDb,
+	storage: PackStorage,
+	viewer: Viewer,
+	campaignId: string,
+	characterId: string,
+	quota?: number
+) {
+	const campaign = await managed(db, viewer, campaignId);
+	await db.transaction(async (tx) => {
+		await admit(tx, storage, campaign, characterId, undefined, quota);
+		await log(tx, viewer, 'approve', campaignId, { character: characterId });
+	});
+}
+
+/** Take a character out, or withdraw or decline its request: its owner, the GM or an admin may. */
+export async function removeFromCampaign(
+	db: AppDb,
+	viewer: Viewer,
+	campaignId: string,
+	characterId: string
+) {
+	const campaign = await one(db, campaignId);
+	const [c] = await db
+		.select({ ownerId: characters.ownerId, status: members.status })
+		.from(members)
+		.innerJoin(characters, eq(characters.id, members.characterId))
+		.where(and(eq(members.characterId, characterId), eq(members.campaignId, campaignId)));
+	if (!campaign || !c || !(manages(viewer, campaign) || c.ownerId === viewer.id))
+		throw new CampaignError('That character is not in the campaign.', 404);
+	await db
+		.delete(members)
+		.where(and(eq(members.characterId, characterId), eq(members.campaignId, campaignId)));
+	const action = c.ownerId === viewer.id ? 'leave' : c.status === 'pending' ? 'decline' : 'remove';
+	await log(db, viewer, action, campaignId, { character: characterId });
+}

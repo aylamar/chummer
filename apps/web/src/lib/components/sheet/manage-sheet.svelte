@@ -25,49 +25,51 @@
 	}
 </script>
 
-<Sheet bind:open title="Share and manage">
+<Sheet bind:open title={c.owns ? 'Share and manage' : 'Manage'}>
 	<div class="space-y-6">
 		{#if problem}<Alert>{problem}</Alert>{/if}
-		<div class="space-y-2">
-			<p class="text-sm text-muted-foreground">
-				Anyone with a share link can view this sheet without logging in. They cannot change it.
-			</p>
-			<ul class="space-y-2" data-testid="share-links">
-				{#each data.shares as sh (sh.id)}
-					<li>
-						<Card class="flex flex-wrap items-center gap-2 p-2 text-sm">
-							<a class="min-w-0 flex-1 truncate text-primary" href="/share/{sh.token}">
-								{shareUrl(sh.token)}
-							</a>
-							<Button size="sm" variant="outline" type="button" onclick={() => copy(sh.token)}>
-								{copied === sh.token ? 'Copied' : 'Copy'}
-							</Button>
-							<form method="POST" action="?/unshare" use:enhance={save}>
-								<input type="hidden" name="share" value={sh.id} />
-								<Button size="sm" variant="ghost" type="submit">Revoke</Button>
-							</form>
-						</Card>
-					</li>
-				{/each}
-			</ul>
-			<form method="POST" action="?/share" use:enhance={save}>
-				<Button type="submit" variant="outline">Create share link</Button>
-			</form>
-		</div>
-		<form method="POST" action="?/tags" use:enhance={keepFields} class="space-y-1">
-			<label for="tags" class="text-sm font-medium">Tags</label>
-			<div class="flex gap-2">
-				<input
-					id="tags"
-					name="tags"
-					value={c.tags.join(', ')}
-					placeholder="Campaign, team, role…"
-					class="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"
-				/>
-				<Button type="submit" variant="outline">Save tags</Button>
+		{#if c.owns}
+			<div class="space-y-2">
+				<p class="text-sm text-muted-foreground">
+					Anyone with a share link can view this sheet without logging in. They cannot change it.
+				</p>
+				<ul class="space-y-2" data-testid="share-links">
+					{#each data.shares as sh (sh.id)}
+						<li>
+							<Card class="flex flex-wrap items-center gap-2 p-2 text-sm">
+								<a class="min-w-0 flex-1 truncate text-primary" href="/share/{sh.token}">
+									{shareUrl(sh.token)}
+								</a>
+								<Button size="sm" variant="outline" type="button" onclick={() => copy(sh.token)}>
+									{copied === sh.token ? 'Copied' : 'Copy'}
+								</Button>
+								<form method="POST" action="?/unshare" use:enhance={save}>
+									<input type="hidden" name="share" value={sh.id} />
+									<Button size="sm" variant="ghost" type="submit">Revoke</Button>
+								</form>
+							</Card>
+						</li>
+					{/each}
+				</ul>
+				<form method="POST" action="?/share" use:enhance={save}>
+					<Button type="submit" variant="outline">Create share link</Button>
+				</form>
 			</div>
-			<p class="text-xs text-muted-foreground">Separate tags with commas.</p>
-		</form>
+			<form method="POST" action="?/tags" use:enhance={keepFields} class="space-y-1">
+				<label for="tags" class="text-sm font-medium">Tags</label>
+				<div class="flex gap-2">
+					<input
+						id="tags"
+						name="tags"
+						value={c.tags.join(', ')}
+						placeholder="Campaign, team, role…"
+						class="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"
+					/>
+					<Button type="submit" variant="outline">Save tags</Button>
+				</div>
+				<p class="text-xs text-muted-foreground">Separate tags with commas.</p>
+			</form>
+		{/if}
 		<div class="space-y-1" data-testid="ruleset">
 			<p class="text-sm font-medium">Ruleset</p>
 			<div class="flex items-center gap-2">
@@ -76,14 +78,16 @@
 			</div>
 		</div>
 		<div class="flex flex-wrap gap-2">
-			<Button
-				variant="outline"
-				href="/characters/{c.id}/export.chum5"
-				download
-				data-sveltekit-reload
-			>
-				Export .chum5
-			</Button>
+			{#if c.owns}
+				<Button
+					variant="outline"
+					href="/characters/{c.id}/export.chum5"
+					download
+					data-sveltekit-reload
+				>
+					Export .chum5
+				</Button>
+			{/if}
 			{#if data.imported}
 				<Button variant="outline" href="/characters/{c.id}/import">
 					Import report{data.imported.unmatched
@@ -92,9 +96,11 @@
 				</Button>
 			{/if}
 		</div>
-		<form method="POST" action="?/duplicate" use:enhance={save}>
-			<Button type="submit" variant="outline">Duplicate character</Button>
-		</form>
+		{#if c.owns}
+			<form method="POST" action="?/duplicate" use:enhance={save}>
+				<Button type="submit" variant="outline">Duplicate character</Button>
+			</form>
+		{/if}
 		{#if form && 'duplicateError' in form}
 			<p class="text-sm text-destructive" role="alert">{form.duplicateError}</p>
 		{/if}
@@ -152,7 +158,7 @@
 				<p class="text-sm text-destructive" role="alert">{form.portraitError}</p>
 			{/if}
 		</div>
-		{#if c.mine}
+		{#if c.owns}
 			<form method="POST" action="?/delete">
 				<Button
 					type="submit"

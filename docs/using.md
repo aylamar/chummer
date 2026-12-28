@@ -99,6 +99,45 @@ the character uses that file's rules; one still in creation does so only when it
 file's. To go back, change the ruleset again, or restore the version from before the change in the
 [history](#see-the-history-and-go-back). Restoring also takes back any edits you made since.
 
+## Play in a campaign
+
+**Campaigns** lists the campaigns you play in, the ones you run, and public ones you can ask to join.
+
+### Join one
+
+1. Open the invite link your GM sent you, or pick a public campaign and choose **Ask to join**.
+2. Pick one of your characters and choose **Continue**. The page says what the GM will be able to do.
+   If the campaign is locked to another ruleset, it also lists what switching to it changes. Nothing
+   has happened yet, so you can still choose **Cancel**.
+3. Choose **Join**, or **Ask to join** in a public campaign, where the GM has to let you in. A
+   character that needs another ruleset switches to it as it gets in.
+
+While a character is in a campaign:
+
+- The GM can see and change everything on it, including your private notes. The **History** tab shows
+  who made each change, and you can restore an earlier version.
+- The other players see its name, metatype and portrait, and nothing else.
+- Only you and admins can delete, duplicate, export, tag or share it.
+- If the campaign has a locked ruleset, the character cannot change to a different one.
+
+A character can be in one campaign at a time. **Leave** on the campaign's page takes it out, which ends
+the GM's access at once. A character that switched ruleset keeps the new one.
+
+### Run one
+
+Anyone with an account can start a campaign with **New campaign**, and is then its GM.
+
+- **Private** campaigns are only for people with the invite link. **Public** ones are listed for
+  everyone on the server, and you choose **Let in** or **Decline** for each request.
+- Whoever has the invite link and an account joins without asking, in public campaigns too. **New
+  link** replaces it, and the old one stops working.
+- **Ruleset** in the settings can lock the campaign to one of the server's rulesets. If you change it
+  later, characters already in the campaign stay as they are until their player, or you, opens **See
+  what changes** and confirms.
+- Tap a character to open its sheet and edit it like your own. **Remove** takes it out of the
+  campaign.
+- **Delete campaign** is in the settings. The characters stay with their players.
+
 ## Look up rules and write descriptions
 
 **Rules** searches everything in the ruleset, such as qualities, gear and spells. The data says what

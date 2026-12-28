@@ -235,4 +235,45 @@ export const recordDescriptions = pgTable(
 	(t) => [primaryKey({ columns: [t.file, t.recordId] })]
 );
 
+/** A game that characters join. Its GM may open and edit every character in it. */
+export const campaigns = pgTable(
+	'campaigns',
+	{
+		id: text('id').primaryKey(),
+		gmId: text('gm_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		/** Shown to everyone who can see the campaign, before they join too. */
+		description: text('description').notNull().default(''),
+		/** 'public': listed for everyone with an account. 'private': only the invite link leads to it. */
+		visibility: text('visibility').notNull().default('private'),
+		/** The ruleset every character in the campaign has to use; null for any. */
+		rulesetId: text('ruleset_id').references(() => rulesets.id, { onDelete: 'set null' }),
+		/** Whoever has the link may join without asking. */
+		inviteToken: text('invite_token').notNull().unique(),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [index('campaigns_gm_idx').on(t.gmId)]
+);
+
+/** Characters in campaigns, and requests to join. The key keeps a character to one at a time. */
+export const campaignCharacters = pgTable(
+	'campaign_characters',
+	{
+		characterId: text('character_id')
+			.primaryKey()
+			.references(() => characters.id, { onDelete: 'cascade' }),
+		campaignId: text('campaign_id')
+			.notNull()
+			.references(() => campaigns.id, { onDelete: 'cascade' }),
+		/** 'pending' until the GM lets it in, then 'member'. Only members are open to the GM. */
+		status: text('status').notNull(),
+		/** The locked ruleset the player agreed to switch to when they asked to join. */
+		agreedRulesetId: text('agreed_ruleset_id'),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [index('campaign_characters_campaign_idx').on(t.campaignId)]
+);
+
 export * from './auth.schema';
