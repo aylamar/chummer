@@ -7,6 +7,7 @@
 	import CombatTracker from '#lib/components/campaigns/combat-tracker.svelte';
 	import GmTable from '#lib/components/campaigns/gm-table.svelte';
 	import NpcList from '#lib/components/campaigns/npc-list.svelte';
+	import TurnOrder from '#lib/components/campaigns/turn-order.svelte';
 	import type { RollRequest } from '#lib/components/sheet/dice-context.ts';
 	import DiceRoller from '#lib/components/sheet/dice-roller.svelte';
 	import { spendEdge } from '#lib/components/sheet/spend-edge.ts';
@@ -87,7 +88,11 @@
 		</p>
 	{/if}
 
-	<CombatTracker combat={s.combat} characters={s.characters} npcs={s.npcs} />
+	{#if data.turns}
+		<TurnOrder campaignId={s.id} turns={data.turns} />
+	{:else}
+		<CombatTracker combat={s.combat} characters={s.characters} npcs={s.npcs} />
+	{/if}
 
 	{#if s.characters.length}
 		<GmTable campaignId={s.id} characters={s.characters} label="Character" onattack={attack} />
@@ -103,13 +108,22 @@
 		</Card>
 	{/if}
 
-	<NpcList
-		campaignId={s.id}
-		npcs={s.npcs}
-		options={data.npcOptions}
-		onattack={attack}
-		bind:open={npcPanel}
-	/>
+	{#if s.spoilerFree}
+		<p class="text-sm text-muted-foreground" data-testid="spoiler-free">
+			You are not the GM, so NPCs are left out and fights show the way players see them. As an admin
+			you can change that on <a class="underline underline-offset-2" href="/account">
+				your account
+			</a>.
+		</p>
+	{:else}
+		<NpcList
+			campaignId={s.id}
+			npcs={s.npcs}
+			options={data.npcOptions}
+			onattack={attack}
+			bind:open={npcPanel}
+		/>
+	{/if}
 </div>
 
 <Sheet bind:open={awarding} title="Give karma and nuyen">

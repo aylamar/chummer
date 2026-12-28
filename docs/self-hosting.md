@@ -142,6 +142,17 @@ deletes their characters and the campaigns they run; other players' characters a
 After 10 failed logins for one username from the same address, or 50 from the same address in total,
 further attempts are refused. The limits cover the last 15 minutes.
 
+### Campaign spoilers
+
+An admin may also be a player, so by default admins do not see what other GMs hide from their players.
+The GM screen shows them fights the way players see them and leaves out NPCs, and the lists of every
+user's characters leave out the hidden ones. To see everything, choose **Show** under **Campaign
+spoilers** on your account page. It counts for you alone, in every campaign, until you choose **Hide**.
+Campaigns you run yourself always show everything.
+
+This avoids surprises, but it does not lock anything: a link to a hidden NPC still opens for an admin,
+and the campaign's calendar still shows them the GM's private notes.
+
 ### Two-factor login
 
 Anyone, admin or player, can turn on two-factor login on their account page. Nobody has to.

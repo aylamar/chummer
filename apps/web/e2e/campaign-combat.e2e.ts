@@ -95,8 +95,87 @@ test('the GM runs a fight', async ({ browser }, info) => {
 		for (let i = 0; i < 10; i++) await more.click();
 		await expect(gm.getByTestId('fighter').filter({ hasText: 'Guard' })).toContainText('Down');
 	});
+	await test.step('players see the order without hidden NPCs, on its own page and the sheet', async () => {
+		const wait = { timeout: 15_000 };
+		await other.goto(home);
+		const turns = other.getByTestId('turn-order');
+		await expect(turns.getByTestId('turn')).toHaveCount(1);
+		await expect(turns).toContainText(`Your turn: ${name}`);
+		await expect(turns).not.toContainText('Guard');
+		gm.once('dialog', (d) => void d.accept());
+		await gm
+			.getByTestId('fighter')
+			.filter({ hasText: 'Drone' })
+			.getByRole('button', { name: 'Show Drone to players' })
+			.click();
+		await expect(turns.getByTestId('turn')).toHaveCount(2, wait);
+		await accessible(other);
+		await other.goto(`/characters/${character}`);
+		await expect(other.getByTestId('turn-line')).toContainText('It’s your turn');
+		await accessible(other);
+		await gm.getByRole('button', { name: 'Act now: Drone' }).click();
+		await expect(other.getByTestId('turn-line')).toContainText('Drone is acting', wait);
+	});
 	gm.once('dialog', (d) => void d.accept());
 	await gm.getByRole('button', { name: 'End combat' }).click();
 	await expect(gm.getByRole('button', { name: 'Start a combat' })).toBeVisible();
 	await context.close();
+});
+
+test('an admin sees no hidden NPCs until they ask for spoilers', async ({ browser }, info) => {
+	test.setTimeout(90_000);
+	const newPage = async () => {
+		const context = await browser.newContext(info.project.use);
+		context.setDefaultTimeout(15_000);
+		return context.newPage();
+	};
+	const tag = `${info.project.name}${info.retry}${info.repeatEachIndex}`;
+	const password = 'campaign-password';
+	const first = await newPage();
+	await login(first, ADMIN.username, ADMIN.password);
+	// An admin of its own: the setting would get in the way of other tests.
+	for (const [username, role] of [
+		[`fight-gm-${tag}`, 'user'],
+		[`fight-admin-${tag}`, 'admin']
+	]) {
+		const added = await first.request.post('/admin/users?/create', {
+			headers: { origin: new URL(first.url()).origin },
+			form: { username, password, role }
+		});
+		expect(await added.text()).toContain('admin.user.create');
+	}
+	const [gm, admin] = [await newPage(), await newPage()];
+	await login(gm, `fight-gm-${tag}`, password);
+	await gm.goto('/campaigns/new');
+	await gm.getByLabel('Name', { exact: true }).fill(`Ambush ${tag}`);
+	await gm.getByRole('button', { name: 'Start campaign' }).click();
+	await expect(gm.getByTestId('invite-url')).toBeVisible();
+	const screen = `${new URL(gm.url()).pathname}/gm`;
+	await gm.goto(screen);
+	await gm.getByRole('button', { name: 'Start a combat' }).click();
+	await gm.getByRole('dialog').getByLabel('Name').fill('Sniper');
+	await gm.getByRole('dialog').getByLabel('Initiative', { exact: true }).fill('9');
+	await gm.getByRole('button', { name: 'Start combat' }).click();
+	await expect(gm.getByTestId('fighter')).toHaveCount(1);
+
+	await login(admin, `fight-admin-${tag}`, password);
+	await admin.goto(screen);
+	await expect(admin.getByTestId('spoiler-free')).toBeVisible();
+	await expect(admin.getByText('Sniper')).toHaveCount(0);
+	await expect(admin.getByTestId('npcs')).toHaveCount(0);
+	await accessible(admin);
+	await admin.goto('/admin/characters');
+	await expect(admin.getByTestId('spoiler-free')).toBeVisible();
+	await admin.getByTestId('spoiler-free').getByRole('link').click();
+	await admin.getByRole('button', { name: 'Show spoilers' }).click();
+	await expect(admin.getByTestId('spoilers')).toContainText('Shown');
+	await accessible(admin);
+	await admin.goto(screen);
+	await expect(admin.getByTestId('fighter')).toContainText('Sniper');
+	await expect(admin.getByTestId('npcs')).toBeVisible();
+	await expect(admin.getByTestId('spoiler-free')).toHaveCount(0);
+	await admin.goto('/account');
+	await admin.getByRole('button', { name: 'Hide spoilers' }).click();
+	await expect(admin.getByTestId('spoilers')).toContainText('Off');
+	for (const p of [first, gm, admin]) await p.context().close();
 });

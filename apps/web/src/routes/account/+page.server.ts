@@ -3,7 +3,8 @@
 import { fail } from '@sveltejs/kit';
 import { auth } from '#lib/server/auth.ts';
 import { db } from '#lib/server/db/index.ts';
-import { requireUser } from '#lib/server/guards.ts';
+import { isAdmin, requireAdmin, requireUser } from '#lib/server/guards.ts';
+import { setSpoilers, wantsSpoilers } from '#lib/server/spoilers.ts';
 import { twoFactorOn, withPassword } from '#lib/server/two-factor.ts';
 import { logAudit, validatePassword } from '#lib/server/users.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -12,10 +13,19 @@ const field = (v: FormDataEntryValue | null) => (typeof v === 'string' ? v : '')
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const me = requireUser(locals.user);
-	return { twoFactor: await twoFactorOn(db, me.id) };
+	return {
+		twoFactor: await twoFactorOn(db, me.id),
+		/** For admins: whether they see what GMs hide from players. */
+		spoilers: isAdmin(me) ? await wantsSpoilers(db, me) : null
+	};
 };
 
 export const actions: Actions = {
+	spoilers: async ({ request, locals }) => {
+		const me = requireAdmin(locals.user);
+		await setSpoilers(db, me, field((await request.formData()).get('show')) === 'yes');
+		return { saved: true };
+	},
 	password: async ({ request, locals }) => {
 		const me = requireUser(locals.user);
 		const form = await request.formData();

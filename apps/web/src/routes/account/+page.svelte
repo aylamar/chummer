@@ -32,6 +32,28 @@
 			{data.twoFactor ? 'Manage' : 'Set up'}
 		</Button>
 	</Card>
+	{#if data.spoilers !== null}
+		<Card class="flex items-center justify-between gap-3">
+			<div>
+				<h2 class="font-semibold">Campaign spoilers</h2>
+				<p class="text-sm text-muted-foreground" data-testid="spoilers">
+					{data.spoilers
+						? 'Shown. You see hidden NPCs and the full initiative tracker in every campaign.'
+						: 'Off. In campaigns of other GMs you see no hidden NPCs, and fights the way players do.'}
+				</p>
+			</div>
+			<form method="POST" action="?/spoilers" use:enhance>
+				<input type="hidden" name="show" value={data.spoilers ? 'no' : 'yes'} />
+				<Button
+					type="submit"
+					variant="outline"
+					aria-label="{data.spoilers ? 'Hide' : 'Show'} spoilers"
+				>
+					{data.spoilers ? 'Hide' : 'Show'}
+				</Button>
+			</form>
+		</Card>
+	{/if}
 	<Card>
 		<form method="POST" action="?/password" class="space-y-4" use:enhance>
 			<h2 class="font-semibold">Change password</h2>

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { fail } from '@sveltejs/kit';
 import { STORAGE_QUOTA_MB } from '$app/env/private';
+import { wantsSpoilers } from '#lib/server/spoilers.ts';
 import { npcCampaigns } from '#lib/server/campaign-npcs.ts';
 import {
 	importCharacters,
@@ -24,6 +25,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		search,
 		allUsers,
 		isAdmin: me.role === 'admin',
+		/** Whether everyone's list leaves out hidden NPCs. */
+		spoilerFree: allUsers && !(await wantsSpoilers(db, me)),
 		tag,
 		tags: await listTags(db, me),
 		/** Their NPCs, which the list leaves out. */

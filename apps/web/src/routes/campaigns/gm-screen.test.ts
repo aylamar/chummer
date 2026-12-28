@@ -11,6 +11,7 @@ import {
 import { getCharacter } from '#lib/server/characters.ts';
 import * as schema from '#lib/server/db/schema.ts';
 import type { GmScreen } from '#lib/server/gm-screen.ts';
+import { setSpoilers } from '#lib/server/spoilers.ts';
 import { PackStorage } from '#lib/server/rules/storage.ts';
 import {
 	call,
@@ -97,6 +98,7 @@ it('shows everyone in the campaign, with penalties taken off', async () => {
 	expect(pool(hurt, 'Damage resistance')).toBe(pool(ace, 'Damage resistance'));
 	// The test ruleset has no Perception skill.
 	expect(pool(ace, 'Perception')).toBeNull();
+	await setSpoilers(db, admin.user, true);
 	expect(await screen(admin)).toEqual(s);
 });
 

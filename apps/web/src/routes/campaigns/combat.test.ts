@@ -386,6 +386,7 @@ it('is changed by the GM and admins only', async () => {
 		'score',
 		'adjust',
 		'seize',
+		'showFighter',
 		'mode'
 	] as const)
 		expect(await act(action, { id, fighter: ace }, player), action).toEqual(gone);

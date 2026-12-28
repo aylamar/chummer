@@ -14,6 +14,7 @@ import {
 	setMode,
 	setScore,
 	setSeized,
+	showFighter,
 	startCombat,
 	undoStep
 } from '#lib/server/campaign-combat.ts';
@@ -29,6 +30,7 @@ import {
 	setNpcNumbers,
 	showNpc
 } from '#lib/server/campaign-npcs.ts';
+import { turnOrder } from '#lib/server/campaign-turns.ts';
 import { db } from '#lib/server/db/index.ts';
 import { gmScreen, gmStamp } from '#lib/server/gm-screen.ts';
 import type { Viewer } from '#lib/server/characters.ts';
@@ -56,6 +58,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	const { rulesets, usual } = await rulesetsFor(campaign);
 	return {
 		screen,
+		/** The turn order as players see it, for an admin who has not asked for spoilers. */
+		turns: screen.spoilerFree ? ((await turnOrder(db, packStorage, me, params.id)) ?? null) : null,
 		/** What an NPC can be made from. */
 		npcOptions: {
 			sources: await npcSources(db, me, params.id),
@@ -110,6 +114,10 @@ export const actions: Actions = {
 	),
 	seize: fight((me, id, form) =>
 		setSeized(db, me, id, text(form, 'id'), text(form, 'seized') === 'true')
+	),
+	/** For those without a character. NPCs are shown with `npcShow`. */
+	showFighter: fight((me, id, form) =>
+		showFighter(db, me, id, text(form, 'id'), text(form, 'shown') === 'yes')
 	),
 	mode: fight(async (me, id, form) => {
 		const mode = text(form, 'mode');

@@ -15,7 +15,7 @@ import {
 	uniqueIndex
 } from 'drizzle-orm/pg-core';
 import type { WaitingAward } from '../../rules/awards.ts';
-import type { CombatUndo, Mode } from '../../rules/initiative.ts';
+import type { CombatUndo, Mode, Seen } from '../../rules/initiative.ts';
 import type { NpcStats } from '../../rules/npc-stats.ts';
 import type { TrainingItem } from '../../rules/training.ts';
 import { user } from './auth.schema';
@@ -366,6 +366,11 @@ export const campaignCombats = pgTable('campaign_combats', {
 	pass: integer('pass').notNull().default(0),
 	/** The id of the fighter whose go it is. It may be gone. */
 	acting: text('acting'),
+	/**
+	 * The latest moment that players could see, for while a fighter they do not know of acts. Null
+	 * before the first.
+	 */
+	seen: jsonb('seen').$type<Seen>(),
 	/** What the latest steps changed, to go back. */
 	undo: jsonb('undo').$type<CombatUndo[]>().notNull().default([]),
 	/** Counts changes to the fight, for pages that watch for changes. */
@@ -389,6 +394,8 @@ export const campaignFighters = pgTable(
 		name: text('name'),
 		value: integer('value').notNull().default(0),
 		dice: integer('dice').notNull().default(1),
+		/** Whether players see them. For an NPC of the campaign, `shown` there counts. */
+		shown: boolean('shown').notNull().default(false),
 		/** Which initiative they use (Mode). */
 		mode: text('mode').$type<Mode>().notNull().default('physical'),
 		/** Null until it is rolled for this turn. */
@@ -405,5 +412,14 @@ export const campaignFighters = pgTable(
 	},
 	(t) => [index('campaign_fighters_combat_idx').on(t.combatId)]
 );
+
+/** What a user has set for themselves. Without a row, everything is at its default. */
+export const userSettings = pgTable('user_settings', {
+	userId: text('user_id')
+		.primaryKey()
+		.references(() => user.id, { onDelete: 'cascade' }),
+	/** For an admin: see what other GMs hide from their players, instead of what players see. */
+	spoilers: boolean('spoilers').notNull().default(false)
+});
 
 export * from './auth.schema';

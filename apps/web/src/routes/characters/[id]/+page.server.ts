@@ -2,6 +2,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { STORAGE_QUOTA_MB } from '$app/env/private';
 import { campaignOf } from '#lib/server/campaign-access.ts';
+import { turnOrder } from '#lib/server/campaign-turns.ts';
 import { refused, text } from '#lib/server/campaign-form.ts';
 import { characterTime, settleDues, updateTraining } from '#lib/server/campaign-time.ts';
 import {
@@ -57,7 +58,10 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		row.ownerId === me.id ? null : ownerName(db, row),
 		characterTime(db, packStorage, me, row)
 	]);
+	const fighting = campaign && !campaign.npc;
 	return {
+		/** The fight in its campaign, as players see it. */
+		turns: fighting ? ((await turnOrder(db, packStorage, me, campaign.id)) ?? null) : null,
 		character: {
 			id: row.id,
 			version: row.version,

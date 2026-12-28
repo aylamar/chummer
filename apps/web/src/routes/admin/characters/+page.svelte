@@ -40,6 +40,12 @@
 		<Button type="submit" variant="secondary">Filter</Button>
 	</form>
 
+	{#if data.spoilerFree}
+		<p class="text-sm text-muted-foreground" data-testid="spoiler-free">
+			NPCs that other GMs hide from their players are left out. You can change that on
+			<a class="underline underline-offset-2" href="/account">your account</a>.
+		</p>
+	{/if}
 	<ul class="divide-y rounded-xl border bg-card" data-testid="admin-characters">
 		{#each data.characters as c (c.id)}
 			<li>

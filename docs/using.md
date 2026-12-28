@@ -265,8 +265,9 @@ A campaign can have 50 NPCs. They count toward your storage like your other char
 
 #### Running a fight
 
-**Start a combat** on the GM screen keeps the turn order. Only you and admins see it. The fight is
-kept on the server, so it survives a reload and shows the same on every device.
+**Start a combat** on the GM screen keeps the turn order. Players follow it on their own
+screens, without the NPCs you have not shown them. The fight is kept on the server, so it survives a
+reload and shows the same on every device.
 
 1. Tick the characters and NPCs in the fight. For someone who needs no damage tracked, type a name, an
    initiative and the dice instead. **Add fighters** adds more at any time.
@@ -290,6 +291,22 @@ kept on the server, so it survives a reload and shows the same on every device.
 - Ties go to the higher Edge, then Reaction, then Intuition, then to chance.
 - For someone who joins later in a turn, enter the full roll. The passes that are over are taken off.
 - **End combat** clears the turn order. Damage stays on the sheets.
+
+**What players see.** During a fight, the campaign's page shows its players the turn order, whose go it
+is and who is next. The sheet of a character in the campaign has a line with the same. Both update by
+themselves.
+
+- The players' characters are shown with their score. For an NPC there is only the name, portrait and
+  place in the order.
+- NPCs start out hidden, and so do fighters you typed in by name. **Show** and **Hide** in the tracker
+  change that. For an NPC they do the same as in the list of NPCs, so it also shows on the campaign's
+  page.
+- While someone hidden acts, players keep seeing the last fighter they know of as acting, and a pass
+  in which only hidden fighters act does not show. If everyone in the fight is hidden, players see no
+  fight at all.
+
+**Admins** who are not the GM see the turn order as players do, also on the GM screen, which leaves out
+all NPCs for them. See [Campaign spoilers](self-hosting.md#campaign-spoilers) to change that.
 
 #### The calendar and notes
 

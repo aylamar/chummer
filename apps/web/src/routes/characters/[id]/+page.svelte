@@ -9,6 +9,7 @@
 	import { setDiceRoller, type RollRequest } from '#lib/components/sheet/dice-context.ts';
 	import { characterStamp } from '#lib/campaign-dates.ts';
 	import DuesPrompt from '#lib/components/campaigns/dues-prompt.svelte';
+	import TurnOrder from '#lib/components/campaigns/turn-order.svelte';
 	import ChangeNotice from '#lib/components/build/change-notice.svelte';
 	import { watchChanges } from '#lib/components/live.ts';
 	import BalanceLinks from '#lib/components/sheet/balance-links.svelte';
@@ -131,6 +132,16 @@
 			</p>
 		{/if}
 	</div>
+	{#if data.turns && c.campaign}
+		{#key c.campaign.id}
+			<TurnOrder
+				campaignId={c.campaign.id}
+				turns={data.turns}
+				characterId={c.id}
+				busy={() => actions.busy}
+			/>
+		{/key}
+	{/if}
 	{#if c.typedNumbers}
 		<Alert variant="info">
 			{c.typedNumbers === 'quick'

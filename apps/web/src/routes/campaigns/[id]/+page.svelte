@@ -5,6 +5,7 @@
 	import { enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
 	import CampaignForm from '#lib/components/campaigns/campaign-form.svelte';
+	import TurnOrder from '#lib/components/campaigns/turn-order.svelte';
 	import { Alert, Button, Card, Sheet } from '#lib/components/ui/index.ts';
 	import { longDate } from '#lib/campaign-dates.ts';
 	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
@@ -91,6 +92,14 @@
 	{#if problem || form?.message}<Alert>{problem || form?.message}</Alert>{/if}
 	{#if !problem && form && 'done' in form}<Alert variant="success">{form.done}</Alert>{/if}
 	{#if c.description}<p class="wrap-anywhere whitespace-pre-line">{c.description}</p>{/if}
+
+	{#if data.turns}
+		<TurnOrder
+			campaignId={c.id}
+			turns={data.turns}
+			note={c.isGm ? 'This is what the players see. Run the fight on the GM screen.' : undefined}
+		/>
+	{/if}
 
 	{#if c.today}
 		<Card class="flex flex-wrap items-center justify-between gap-3">
