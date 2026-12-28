@@ -14,9 +14,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		const state = await loadForEdit(db, packStorage, me, params.id);
 		if (!state.doc.created) redirect(303, `/characters/${params.id}/build`);
 		const row = await getCharacter(db, me, params.id);
-		const time = row ? await characterTime(db, packStorage, row) : null;
-		// Its player confirms what waits; the GM has a page for that.
-		return { state, time: time && { ...time, dues: row!.ownerId === me.id ? time.dues : null } };
+		const time = row ? await characterTime(db, packStorage, me, row) : null;
+		return { state, time };
 	} catch (e) {
 		if (e instanceof EditError) error(e.status, e.message);
 		throw e;

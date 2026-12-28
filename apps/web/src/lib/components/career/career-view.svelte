@@ -8,6 +8,9 @@
 	import { Alert, Button, TabList } from '#lib/components/ui/index.ts';
 	import { Editor, type EditorState, type PickedRecord } from '../build/editor.svelte.ts';
 	import type { CharacterTime } from '#lib/server/campaign-time.ts';
+	import { karmaSetAside } from '#lib/rules/training.ts';
+	import TrainingList from '../campaigns/training-list.svelte';
+	import TrainingOffer from '../campaigns/training-offer.svelte';
 	import DuesPrompt from '../campaigns/dues-prompt.svelte';
 	import { watchEditor } from '../build/watch-editor.ts';
 	import BuyPanel from './buy-panel.svelte';
@@ -65,6 +68,8 @@
 	let lastMore = $state('Profile');
 	const label = (t: string) => (t === 'Log' ? 'Karma and nuyen' : t);
 	// Links open a tab by name; `karma` and `nuyen` open that log.
+	const training = $derived(time?.training ?? []);
+	const setAside = $derived(karmaSetAside(training));
 	const wantsLog = (t: string | null) => t === 'karma' || t === 'nuyen';
 	// svelte-ignore state_referenced_locally
 	let tab = $state<string>(wantsLog(startTab) ? 'Log' : (tabFrom(startTab, tabs) ?? 'Advance'));
@@ -107,6 +112,7 @@
 <div class="space-y-4" aria-busy={editor.busy}>
 	<EditorHeader {editor} fallback="Runner" {tab} {from} />
 	<DuesPrompt characterId={editor.id} {time} />
+	<TrainingOffer {editor} {time} />
 	<!-- The balances, the tabs and any error stay in view on long pages. -->
 	<div
 		class="sticky top-[3.625rem] z-20 -mx-4 space-y-2 border-b bg-background/95 px-4 py-2 backdrop-blur"
@@ -134,7 +140,7 @@
 						</span>
 					</button>
 					<span class="self-center text-xs text-muted-foreground">
-						{career.balances.karmaEarned} karma earned
+						{career.balances.karmaEarned} karma earned{setAside ? `, ${setAside} set aside` : ''}
 					</span>
 				</div>
 			{/if}
@@ -172,6 +178,20 @@
 				</div>
 			{/if}
 			{#if tab === 'Advance' && costs}
+				{#if time && (training.length || time.mode !== 'off')}
+					<section class="mb-6 space-y-2" aria-labelledby="training-heading">
+						<h3 id="training-heading" class="font-semibold">Training</h3>
+						<TrainingList
+							characterId={editor.id}
+							{training}
+							finished={time.waiting?.finished}
+							busy={time.busy}
+							mode={time.mode}
+							manages={time.manages}
+							karma={career!.balances.karma}
+						/>
+					</section>
+				{/if}
 				<AdvanceSection {editor} onlog={() => void openLog('karma')} />
 			{:else if tab === 'Magic' && costs}
 				<div class="space-y-6">

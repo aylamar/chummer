@@ -12,6 +12,7 @@
 		visibility: string;
 		rulesetId: string;
 		startDate: string;
+		training: string;
 	}
 	let {
 		action = '',
@@ -22,7 +23,8 @@
 			description: '',
 			visibility: 'private',
 			rulesetId: '',
-			startDate: DEFAULT_START
+			startDate: DEFAULT_START,
+			training: 'one'
 		},
 		message = ''
 	}: {
@@ -122,6 +124,22 @@
 			bind:value={v.startDate}
 		/>
 		<p class="text-xs text-muted-foreground">The day it is in the game when the campaign begins.</p>
+	</div>
+	<div class="space-y-1.5">
+		<Label for="training">Training</Label>
+		<select
+			id="training"
+			name="training"
+			class="block h-10 w-full rounded-md border bg-background px-3 text-sm"
+			bind:value={v.training}
+		>
+			<option value="one">Takes time, one thing at a time</option>
+			<option value="several">Takes time, several things at once</option>
+			<option value="off">Takes no time</option>
+		</select>
+		<p class="text-xs text-muted-foreground">
+			Whether raising attributes and skills, learning spells and so on takes in-game days.
+		</p>
 	</div>
 	<Button type="submit" disabled={saving}>{submit}</Button>
 </form>

@@ -38,7 +38,7 @@ import {
 	type Command,
 	type Sheet
 } from '@chummer/engine';
-import { rulesetLock } from './campaign-access.ts';
+import { karmaForTraining, rulesetLock } from './campaign-access.ts';
 import {
 	getCharacter,
 	getOwnCharacter,
@@ -298,6 +298,18 @@ export async function loadForEdit(
 	};
 }
 
+/** Refuse to spend karma that is set aside for training. */
+async function checkSetAside(db: AppDb, id: string, before: Character, after: Character) {
+	const left = balances(after).karma;
+	if (left >= balances(before).karma) return;
+	const aside = await karmaForTraining(db, id);
+	if (left < aside)
+		throw new EditError(
+			`${aside} karma is set aside for training, which would leave ${left}. Cancel a training to free its karma.`,
+			400
+		);
+}
+
 const moment = (doc: Character) => ({ doc, balances: doc.created ? balances(doc) : undefined });
 
 /** The document that undo or restore puts back, and how the history names that. */
@@ -343,6 +355,8 @@ export async function editCharacter(
 		undo?: boolean;
 		restore?: number;
 		quota?: number;
+		/** What ends a training: it may use the karma set aside, and put the character in debt. */
+		training?: boolean;
 		/** The date of new log entries, instead of the real one. */
 		now?: string;
 		/** How the history names the change, instead of describing the commands. */
@@ -367,8 +381,8 @@ export async function editCharacter(
 	const rules = await rulesFor(db, storage, { ...row, rulesetId });
 	let doc: Character;
 	try {
-		const { now } = opts;
-		const ctx = { rules, newId: randomUUID, ...(now ? { now: () => now } : {}) };
+		const { now, training: debt } = opts;
+		const ctx = { rules, newId: randomUUID, debt, ...(now ? { now: () => now } : {}) };
 		if (back) doc = back.doc;
 		else
 			doc = before.created
@@ -378,6 +392,9 @@ export async function editCharacter(
 		if (e instanceof CommandError) throw new EditError(e.message, 400);
 		throw e;
 	}
+	// Correcting the log is not spending.
+	const spends = opts.commands.some((c) => c.type !== 'editExpense' && c.type !== 'undoExpense');
+	if (before.created && spends && !back && !opts.training) await checkSetAside(db, id, before, doc);
 	const improvements = await improvementsFor(db, row.id, doc, rules);
 	const sheet = buildSheet(doc, { rules, improvements });
 	// The document that undo or restore puts back was saved before, whatever the check says of it now.

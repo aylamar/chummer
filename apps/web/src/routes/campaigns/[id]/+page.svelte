@@ -92,8 +92,8 @@
 
 	{#each data.waiting as x (x.id)}
 		<Alert variant="info">
-			<a class="underline underline-offset-2" href="/characters/{x.id}">{x.name}</a> has pay or lifestyle
-			costs to confirm.
+			<a class="underline underline-offset-2" href="/characters/{x.id}">{x.name}</a> has something to
+			confirm since time passed.
 		</Alert>
 	{/each}
 
@@ -229,7 +229,8 @@
 					description: c.description,
 					visibility: c.visibility,
 					rulesetId: c.ruleset?.id ?? '',
-					startDate: c.startDate ?? ''
+					startDate: c.startDate ?? '',
+					training: c.training ?? 'one'
 				}}
 				message={form?.message}
 			/>

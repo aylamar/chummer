@@ -2,9 +2,8 @@
 // The GM screen: what a GM needs of every character in a campaign during play, on one page.
 import { and, asc, eq } from 'drizzle-orm';
 import { parseCharacter, type Sheet } from '@chummer/engine';
-import { anyDue, duesOf } from '#lib/rules/dues.ts';
 import { campaignFor } from './campaign-access.ts';
-import { ratesOf } from './campaign-time.ts';
+import { needsGm } from './campaign-time.ts';
 import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import type { PackStorage } from './rules/storage.ts';
@@ -45,7 +44,7 @@ export interface GmScreen {
 	today: string;
 	/** Requests to join waiting for an answer. */
 	waiting: number;
-	/** Characters with pay or lifestyle costs that nobody has confirmed yet. */
+	/** Characters with pay, costs or training that nobody has dealt with yet. */
 	dues: number;
 	stamp: string;
 	characters: GmCharacter[];
@@ -96,6 +95,9 @@ export async function gmScreen(
 			revision: members.revision,
 			owedPay: members.owedPay,
 			lifestyles: members.lifestyles,
+			settled: members.settled,
+			training: members.training,
+			busy: members.busy,
 			player: schema.user.username,
 			portraitId: schema.characterPortraits.id
 		})
@@ -122,7 +124,7 @@ export async function gmScreen(
 		if (row.career && row.rulesetId) {
 			const rules = await rulesFor(db, storage, row);
 			const doc = parseCharacter(row.doc);
-			if (anyDue(duesOf(doc, rules, m, campaign.today, ratesOf(campaign.pay)))) dues++;
+			if (needsGm(doc, rules, m, campaign)) dues++;
 		}
 		list.push({
 			id: row.id,

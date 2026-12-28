@@ -3,7 +3,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { STORAGE_QUOTA_MB } from '$app/env/private';
 import { campaignOf } from '#lib/server/campaign-access.ts';
 import { refused, text } from '#lib/server/campaign-form.ts';
-import { characterTime, settleDues } from '#lib/server/campaign-time.ts';
+import { characterTime, settleDues, updateTraining } from '#lib/server/campaign-time.ts';
 import {
 	deleteCharacter,
 	duplicateCharacter,
@@ -55,7 +55,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		row.rulesetId ? getRuleset(db, row.rulesetId) : undefined,
 		campaignOf(db, row.id),
 		row.ownerId === me.id ? null : ownerName(db, row),
-		characterTime(db, packStorage, row)
+		characterTime(db, packStorage, me, row)
 	]);
 	return {
 		character: {
@@ -74,8 +74,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 			/** Null when the ruleset was deleted. */
 			ruleset: ruleset?.name ?? null
 		},
-		/** In a campaign: its date, and for the player what waits to be confirmed. */
-		time: time && { ...time, dues: row.ownerId === me.id ? time.dues : null },
+		/** In a campaign: its date, what waits to be confirmed and what is in training. */
+		time,
 		sheet,
 		info,
 		descriptions,
@@ -107,10 +107,26 @@ export const actions: Actions = {
 	},
 	settle: async ({ locals, params, request }) => {
 		const me = requireUser(locals.user);
+		const form = await request.formData();
 		try {
 			await settleDues(db, packStorage, me, params.id, {
-				stamp: text(await request.formData(), 'stamp'),
+				stamp: text(form, 'stamp'),
+				take: form.getAll('take').map(String),
 				quota: STORAGE_QUOTA_MB * 1024 * 1024
+			});
+		} catch (e) {
+			return refused(e);
+		}
+		return { ok: true };
+	},
+	training: async ({ locals, params, request }) => {
+		const me = requireUser(locals.user);
+		const form = await request.formData();
+		try {
+			await updateTraining(db, packStorage, me, params.id, {
+				id: text(form, 'trainingId'),
+				op: text(form, 'op'),
+				days: text(form, 'days')
 			});
 		} catch (e) {
 			return refused(e);

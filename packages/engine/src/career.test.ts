@@ -689,6 +689,32 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 		).toThrow(CommandError);
 	});
 
+	it('lets karma go below zero when told to, and nuyen never', () => {
+		const doc = mage();
+		const { karma } = balances(doc);
+		const raise = { type: 'improveAttribute', abbrev: 'BOD' } as const;
+		const broke = applyCareerCommand(
+			doc,
+			{ type: 'addExpense', kind: 'Karma', amount: -karma, reason: 'Gone' },
+			ctx
+		);
+		expect(() => applyCareerCommand(broke, raise, ctx)).toThrow('Not enough karma');
+		const owing = applyCareerCommand(broke, raise, { ...ctx, debt: true });
+		expect(balances(owing).karma).toBeLessThan(0);
+		// What is free can still be had.
+		expect(
+			applyCareerCommand(owing, { type: 'takeQuality', name: 'Bad Luck' }, ctx).qualities.length
+		).toBe(owing.qualities.length + 1);
+		const poor = { ...ctx, debt: true };
+		expect(() =>
+			applyCareerCommand(
+				{ ...owing, expenses: owing.expenses.filter((e) => e.type === 'Karma') },
+				{ type: 'buy', item: { type: 'addItem', kind: 'gear', name: 'Medkit', rating: 6 } },
+				poor
+			)
+		).toThrow('Not enough nuyen');
+	});
+
 	it('pays lifestyle months and refuses edits that would cost nuyen', () => {
 		let doc = applyCareerCommand(
 			mage(),

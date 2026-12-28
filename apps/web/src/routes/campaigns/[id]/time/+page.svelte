@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
-	Pay and lifestyle costs, for the GM: with a later day in the address, what moving there would do;
+	Pay, lifestyle costs and training, for the GM: with a later day in the address, what moving there would do;
 	otherwise what still waits for the players to confirm. Laid out for a computer.
 -->
 <script lang="ts">
@@ -10,10 +10,13 @@
 	import { refreshAll } from '$app/navigation';
 	import { addDays, longDate, mediumDate } from '#lib/campaign-dates.ts';
 	import DuesList from '#lib/components/campaigns/dues-list.svelte';
+	import FinishedList from '#lib/components/campaigns/finished-list.svelte';
+	import TrainingList from '#lib/components/campaigns/training-list.svelte';
 	import { keepPage, NOT_SAVED } from '#lib/components/keep-page.ts';
 	import { watchChanges } from '#lib/components/live.ts';
-	import { Alert, Button, Card, Field, Input } from '#lib/components/ui/index.ts';
+	import { Alert, Button, Card, Field, Input, Label } from '#lib/components/ui/index.ts';
 	import { anyDue, canSettle, FAME, JOBS, type LifestyleDue } from '#lib/rules/dues.ts';
+	import type { TimeRow } from '#lib/server/campaign-time.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -21,8 +24,10 @@
 	const ahead = $derived(t.to > t.today);
 	/** Characters the GM leaves out of the time that passes. */
 	const leftOut = new SvelteSet<string>();
-	const short = $derived(t.characters.filter((x) => x.dues?.short && !leftOut.has(x.id)));
-	const waiting = $derived(t.characters.filter((x) => x.dues && anyDue(x.dues)));
+	const short = $derived(t.characters.filter((x) => x.waiting?.dues.short && !leftOut.has(x.id)));
+	const learnable = (x: TimeRow) => !!x.waiting?.finished.some((f) => !f.problem);
+	const pending = (x: TimeRow) => !!x.waiting && (anyDue(x.waiting.dues) || learnable(x));
+	const waiting = $derived(t.characters.filter(pending));
 	const why = { creation: 'Still in creation', ruleset: 'Its ruleset was deleted' };
 
 	onMount(() =>
@@ -41,7 +46,7 @@
 	const nuyen = (n: number) => `${n.toLocaleString('en-US')}¥`;
 </script>
 
-<svelte:head><title>Pay and lifestyles · {t.name} · Chummer Web</title></svelte:head>
+<svelte:head><title>Downtime · {t.name} · Chummer Web</title></svelte:head>
 
 <div class="space-y-4">
 	<div>
@@ -49,7 +54,7 @@
 			← Calendar and notes
 		</a>
 		<h1 class="mt-1 text-2xl font-semibold">
-			{ahead ? `Move on to ${longDate(t.to)}` : 'Pay and lifestyles'}
+			{ahead ? `Move on to ${longDate(t.to)}` : 'Downtime'}
 		</h1>
 		<p class="text-sm text-muted-foreground">
 			{#if ahead}
@@ -65,8 +70,9 @@
 	{#if !problem && form && 'done' in form}<Alert variant="success">{form.done}</Alert>{/if}
 	{#if short.length}
 		<Alert>
-			Not enough nuyen: {short.map((x) => `${x.name} is ${nuyen(x.dues!.short)} short`).join(', ')}.
-			What they cannot pay keeps waiting until you decide what happens.
+			Not enough nuyen: {short
+				.map((x) => `${x.name} is ${nuyen(x.waiting!.dues.short)} short`)
+				.join(', ')}. What they cannot pay keeps waiting until you decide what happens.
 		</Alert>
 	{/if}
 
@@ -78,7 +84,7 @@
 					<tr class="[&>th]:px-3 [&>th]:py-2 [&>th]:font-medium">
 						{#if ahead}<th scope="col">Include</th>{/if}
 						<th scope="col">Character</th>
-						<th scope="col">Pay and lifestyles</th>
+						<th scope="col">What time brings</th>
 						<th scope="col" class="text-right">Nuyen</th>
 						{#if !ahead}<th scope="col"><span class="sr-only">Actions</span></th>{/if}
 					</tr>
@@ -89,7 +95,7 @@
 						<tr class="align-top [&>*]:px-3 [&>*]:py-3">
 							{#if ahead}
 								<td>
-									{#if x.dues}
+									{#if x.waiting}
 										<input type="hidden" name="shown" value={x.id} form="pass" />
 										<input
 											type="checkbox"
@@ -112,16 +118,16 @@
 								{#if x.player}<p class="text-xs text-muted-foreground">{x.player}</p>{/if}
 							</th>
 							<td class="min-w-80">
-								{#if !x.dues}
+								{#if !x.waiting}
 									<p class="text-muted-foreground">
 										{why[x.skipped!]}, so time does nothing for this character.
 									</p>
 								{:else if out}
 									<p class="text-muted-foreground">
-										Left out: no pay, and no lifestyle costs for this time.
+										Left out: no pay, no lifestyle costs and no training for this time.
 									</p>
 								{:else}
-									<DuesList dues={x.dues}>
+									<DuesList dues={x.waiting.dues}>
 										{#snippet edit(l: LifestyleDue)}
 											{#if !ahead}
 												<details class="text-xs">
@@ -151,50 +157,74 @@
 											{/if}
 										{/snippet}
 									</DuesList>
+									{#if x.waiting.finished.length}
+										<div class="mt-3">
+											<FinishedList
+												finished={x.waiting.finished}
+												form={ahead ? undefined : `settle-${x.id}`}
+											/>
+										</div>
+									{/if}
+									{#if x.training.length || x.busy.length}
+										<h2 class="mt-3 text-xs font-medium text-muted-foreground">Training</h2>
+										<TrainingList
+											characterId={x.id}
+											training={x.training}
+											finished={x.waiting.finished}
+											busy={x.busy}
+											mode={t.mode}
+											manages
+											karma={x.karma}
+											readonly={ahead}
+										/>
+									{/if}
 								{/if}
 							</td>
 							<td class="text-right whitespace-nowrap tabular-nums">
-								{#if x.dues}
-									{nuyen(x.dues.balance)}
-									{#if !out && x.dues.after !== x.dues.balance}
+								{#if x.waiting}
+									{@const { dues } = x.waiting}
+									{nuyen(dues.balance)}
+									{#if !out && dues.after !== dues.balance}
 										<span class="block text-xs text-muted-foreground">
-											then {nuyen(x.dues.after)}
+											then {nuyen(dues.after)}
 										</span>
 									{/if}
 								{/if}
 							</td>
 							{#if !ahead}
 								<td class="text-right">
-									{#if x.dues && anyDue(x.dues)}
+									{#if x.waiting && pending(x)}
 										<div class="flex justify-end gap-2">
-											{#if canSettle(x.dues)}
-												<form method="POST" action="?/settle" use:enhance={save}>
+											{#if canSettle(x.waiting.dues) || learnable(x)}
+												<form id="settle-{x.id}" method="POST" action="?/settle" use:enhance={save}>
 													<input type="hidden" name="characterId" value={x.id} />
-													<input type="hidden" name="stamp" value={x.stamp} />
+													<input type="hidden" name="stamp" value={x.waiting.stamp} />
 													<Button size="sm" type="submit" aria-label="Apply for {x.name}">
 														Apply
 													</Button>
 												</form>
 											{/if}
-											<form method="POST" action="?/waive" use:enhance={save}>
-												<input type="hidden" name="characterId" value={x.id} />
-												<Button
-													size="sm"
-													variant="outline"
-													type="submit"
-													aria-label="Clear for {x.name}"
-													onclick={(e: MouseEvent) => {
-														if (
-															!confirm(
-																`Clear what waits for ${x.name}? Nothing is paid or charged, and the lifestyles count as paid.`
+											{#if anyDue(x.waiting.dues)}
+												<form method="POST" action="?/waive" use:enhance={save}>
+													<input type="hidden" name="characterId" value={x.id} />
+													<Button
+														size="sm"
+														variant="outline"
+														type="submit"
+														aria-label="Clear for {x.name}"
+														onclick={(e: MouseEvent) => {
+															if (
+																!confirm(
+																	`Clear what waits for ${x.name}? Nothing is paid or charged, and the lifestyles count as paid.`
+																)
 															)
-														)
-															e.preventDefault();
-													}}
-												>
-													Clear
-												</Button>
-											</form>
+																e.preventDefault();
+														}}
+													>
+														Clear
+													</Button>
+												</form>
+											{/if}
 										</div>
 									{/if}
 								</td>
@@ -220,6 +250,47 @@
 	{:else}
 		{#if t.characters.length && !waiting.length}
 			<p class="text-sm text-muted-foreground">Nothing is waiting.</p>
+		{/if}
+		{#if t.mode !== 'off' && t.characters.some((x) => x.waiting)}
+			<details class="rounded-xl border bg-card p-4">
+				<summary class="cursor-pointer font-semibold">Days without training</summary>
+				<form
+					method="POST"
+					action="?/busy"
+					class="mt-4 flex flex-wrap items-end gap-3"
+					use:enhance={save}
+				>
+					<div class="space-y-1.5">
+						<Label for="busy-who">Who</Label>
+						<select
+							id="busy-who"
+							name="characterId"
+							class="block h-10 rounded-md border bg-background px-3 text-sm"
+						>
+							<option value="">Everyone</option>
+							{#each t.characters.filter((x) => x.waiting) as x (x.id)}
+								<option value={x.id}>{x.name}</option>
+							{/each}
+						</select>
+					</div>
+					<Field
+						label="First day"
+						name="from"
+						type="date"
+						min={addDays(t.today, 1)}
+						value={addDays(t.today, 1)}
+						required
+					/>
+					<Field label="Last day" name="to" type="date" min={addDays(t.today, 1)} />
+					<Button type="submit" name="busy" value="yes">No training then</Button>
+					<Button type="submit" name="busy" value="no" variant="outline">
+						Train then after all
+					</Button>
+				</form>
+				<p class="mt-2 text-xs text-muted-foreground">
+					For example while they are on a job. Leave the last day empty for a single day.
+				</p>
+			</details>
 		{/if}
 		<details class="rounded-xl border bg-card p-4">
 			<summary class="cursor-pointer font-semibold">Day job pay</summary>

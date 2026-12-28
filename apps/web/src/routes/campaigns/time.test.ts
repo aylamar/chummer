@@ -122,7 +122,7 @@ const confirm = async (id = grit, stamp?: string) =>
 	call(sheetPage.actions.settle, {
 		...people.player,
 		params: { id },
-		form: { stamp: stamp ?? (await mine(id))!.duesStamp }
+		form: { stamp: stamp ?? (await mine(id))!.waiting!.stamp }
 	});
 const nuyen = async (id = grit) => balances(await docOf(id)).nuyen;
 const ok = { ok: true };
@@ -140,25 +140,27 @@ it('shows the GM the costs before time passes, then waits for the player', async
 	expect(await today()).toBe('2077-05-02');
 	expect(await row('2077-06-02')).toMatchObject({
 		skipped: null,
-		dues: {
-			// 2,500 for 20 hours, doubled by local fame.
-			pay: { months: ['2077-05'], monthly: 5000, total: 5000 },
-			// Paid from May 1 for the month on the sheet.
-			lifestyles: [
-				{ paidUntil: '2077-06-01', due: 1, affordable: 1, cost: 2000, next: '2077-07-01' }
-			],
-			balance: 3000,
-			after: 6000,
-			short: 0
+		waiting: {
+			dues: {
+				// 2,500 for 20 hours, doubled by local fame.
+				pay: { months: ['2077-05'], monthly: 5000, total: 5000 },
+				// Paid from May 1 for the month on the sheet.
+				lifestyles: [
+					{ paidUntil: '2077-06-01', due: 1, affordable: 1, cost: 2000, next: '2077-07-01' }
+				],
+				balance: 3000,
+				after: 6000,
+				short: 0
+			}
 		}
 	});
 	expect(await pass('2077-06-02')).toEqual({ redirect: timePage() });
 	expect(await today()).toBe('2077-06-02');
 	expect(await nuyen()).toBe(3000);
 
-	expect((await mine())!.dues).toMatchObject({ after: 6000 });
+	expect((await mine())!.waiting!.dues).toMatchObject({ after: 6000 });
 	// Only the player is asked. The GM sees it on their own pages.
-	expect((await mine(grit, 'gm'))!.dues).toBeNull();
+	expect((await mine(grit, 'gm'))!.mine).toBe(false);
 	const at = { ...people.gm, params: { id: campaign } };
 	expect(await call(gmPage.load, at)).toMatchObject({ screen: { dues: 1 } });
 	expect(await call(campaignPage.load, at)).toMatchObject({ waiting: [] });
@@ -177,8 +179,8 @@ it('shows the GM the costs before time passes, then waits for the player', async
 		{ date: '2077-06-02T00:00:00', amount: -2000, reason: 'Lifestyle Low', balance: 6000 }
 	]);
 	expect(doc.lifestyles[0].months).toBe(2);
-	expect((await mine())!.dues).toBeNull();
-	expect((await row()).dues).toMatchObject({
+	expect((await mine())!.waiting!.asks).toBe(false);
+	expect((await row()).waiting!.dues).toMatchObject({
 		pay: null,
 		lifestyles: [{ due: 0, paidUntil: '2077-07-01' }]
 	});
@@ -205,19 +207,19 @@ it('uses months paid ahead first, and takes back what is undone', async () => {
 	};
 	await pass('2077-05-10');
 	await send([{ type: 'payLifestyle', id: 'low' }]);
-	expect((await row()).dues!.lifestyles[0].paidUntil).toBe('2077-07-01');
+	expect((await row()).waiting!.dues.lifestyles[0].paidUntil).toBe('2077-07-01');
 	await pass('2077-06-10');
-	expect((await row()).dues!.lifestyles[0].due).toBe(0);
+	expect((await row()).waiting!.dues.lifestyles[0].due).toBe(0);
 	const index = (await docOf()).expenses.findIndex((e) => e.undo?.kind === 'IncreaseLifestyle');
 	await send([{ type: 'undoExpense', index }]);
-	expect((await row()).dues!.lifestyles[0].due).toBe(1);
+	expect((await row()).waiting!.dues.lifestyles[0].due).toBe(1);
 });
 
 it('flags what cannot be paid, books the rest, and lets the GM decide', async () => {
 	const poor = await add('Poor', { nuyen: 2500, lifestyles: [lifestyle('low', 'Low')] });
 	const broke = await add('Broke', { nuyen: 5, lifestyles: [lifestyle('low', 'Low')] });
 	await pass('2077-07-15');
-	expect((await row('', poor)).dues).toMatchObject({
+	expect((await row('', poor)).waiting!.dues).toMatchObject({
 		pay: null,
 		lifestyles: [{ due: 2, affordable: 1 }],
 		after: 500,
@@ -225,20 +227,22 @@ it('flags what cannot be paid, books the rest, and lets the GM decide', async ()
 	});
 	expect(await confirm(poor)).toEqual(ok);
 	expect(await nuyen(poor)).toBe(500);
-	expect((await row('', poor)).dues).toMatchObject({ lifestyles: [{ due: 1, affordable: 0 }] });
+	expect((await row('', poor)).waiting!.dues).toMatchObject({
+		lifestyles: [{ due: 1, affordable: 0 }]
+	});
 	expect(await confirm(broke)).toMatchObject(says(/not enough nuyen for any/));
 
 	expect(await act('waive', { characterId: broke })).toEqual({
 		done: 'Cleared without booking anything.'
 	});
-	expect((await row('', broke)).dues).toMatchObject({
+	expect((await row('', broke)).waiting!.dues).toMatchObject({
 		short: 0,
 		lifestyles: [{ due: 0, paidUntil: '2077-08-01' }]
 	});
 	expect(await nuyen(broke)).toBe(5);
 
 	// The GM books it for a player who does not answer.
-	const { stamp } = await row();
+	const { stamp } = (await row()).waiting!;
 	expect(await act('settle', { characterId: grit, stamp })).toEqual({
 		done: 'Booked on the character.'
 	});
@@ -256,22 +260,22 @@ it('leaves out whom the GM leaves out, and those still in creation', async () =>
 	await change(draft, (d) => void (d.created = false), false);
 	const lost = await add('Lost', {});
 	await db.update(schema.characters).set({ rulesetId: null }).where(eq(schema.characters.id, lost));
-	expect(await row('2077-06-01', draft)).toMatchObject({ skipped: 'creation', dues: null });
-	expect(await row('2077-06-01', lost)).toMatchObject({ skipped: 'ruleset', dues: null });
+	expect(await row('2077-06-01', draft)).toMatchObject({ skipped: 'creation', waiting: null });
+	expect(await row('2077-06-01', lost)).toMatchObject({ skipped: 'ruleset', waiting: null });
 	await pass('2077-06-15', [grit]);
-	expect((await row()).dues).toMatchObject({ pay: { total: 5000 } });
-	expect((await row('', away)).dues).toMatchObject({
+	expect((await row()).waiting!.dues).toMatchObject({ pay: { total: 5000 } });
+	expect((await row('', away)).waiting!.dues).toMatchObject({
 		pay: null,
 		lifestyles: [{ due: 0, paidUntil: '2077-07-01' }]
 	});
-	expect((await mine(draft))!.dues).toBeNull();
+	expect((await mine(draft))!.waiting).toBeNull();
 	expect(await act('waive', { characterId: draft })).toMatchObject(says(/no longer in/));
 	expect(await call(build.load, { ...people.player, params: { id: draft } })).toMatchObject({
 		timeStamp: '2077-06-15:0'
 	});
 	// The next month counts for them again.
 	await pass('2077-07-15');
-	expect((await row('', away)).dues).toMatchObject({
+	expect((await row('', away)).waiting!.dues).toMatchObject({
 		pay: { months: ['2077-06'] },
 		lifestyles: [{ due: 1 }]
 	});
@@ -281,12 +285,12 @@ it('counts no day twice when the date is set back', async () => {
 	await pass('2077-06-15');
 	expect(await move('today', { date: '2077-05-20' })).toEqual(ok);
 	// The rent is not due yet on this day, the pay still waits.
-	expect((await row()).dues).toMatchObject({
+	expect((await row()).waiting!.dues).toMatchObject({
 		pay: { months: ['2077-05'] },
 		lifestyles: [{ due: 0 }]
 	});
 	await pass('2077-06-20');
-	expect((await row()).dues).toMatchObject({
+	expect((await row()).waiting!.dues).toMatchObject({
 		pay: { months: ['2077-05'] },
 		lifestyles: [{ due: 1 }]
 	});
@@ -305,7 +309,7 @@ it('charges a hospital by the day, and nothing for what is free or owned', async
 		]
 	});
 	await pass('2077-05-10');
-	expect((await row('', hurt)).dues!.lifestyles).toMatchObject([
+	expect((await row('', hurt)).waiting!.dues.lifestyles).toMatchObject([
 		// Paid until May 4, so May 4 to 10 are due.
 		{ unit: 'day', cost: 500, due: 7, next: '2077-05-11' },
 		{ due: 0 },
@@ -320,7 +324,7 @@ it('lets the GM correct the date paid until, the pay and the fame bonus', async 
 	const until = (date: string, lifestyleId = 'low') =>
 		act('until', { characterId: grit, lifestyleId, date });
 	expect(await until('2077-09-01')).toEqual({ done: 'Date changed.' });
-	expect((await row()).dues!.lifestyles[0].paidUntil).toBe('2077-09-01');
+	expect((await row()).waiting!.dues.lifestyles[0].paidUntil).toBe('2077-09-01');
 	expect(await until('soon')).toMatchObject(says(/Pick a date/));
 	expect(await until('2077-09-01', 'gone')).toMatchObject(says(/no longer on/));
 
@@ -339,10 +343,10 @@ it('lets the GM correct the date paid until, the pay and the fame bonus', async 
 	expect(await act('pay', { ...pay, job10: '' })).toMatchObject(says(/Enter numbers/));
 	expect(await act('pay', { ...pay, fameLocal: '-1' })).toMatchObject(says(/Enter numbers/));
 	const now = (await mine())!;
-	expect(now.dues!.pay).toMatchObject({ total: 4500 });
+	expect(now.waiting!.dues.pay).toMatchObject({ total: 4500 });
 	expect(now.stamp).not.toBe(old.stamp);
 	// What the player saw is not what would be booked now.
-	expect(await confirm(grit, old.duesStamp)).toMatchObject(says(/changed since/, 409));
+	expect(await confirm(grit, old.waiting!.stamp)).toMatchObject(says(/changed since/, 409));
 	expect(await nuyen()).toBe(3000);
 });
 
@@ -358,7 +362,7 @@ it('refuses to move on from costs that are out of date, and moves once for each 
 
 it('books what waits once when it is confirmed twice at the same time', async () => {
 	await pass('2077-06-15');
-	const { stamp } = await row();
+	const { stamp } = (await row()).waiting!;
 	await Promise.all([confirm(grit, stamp), act('settle', { characterId: grit, stamp })]);
 	expect(await nuyen()).toBe(6000);
 });
@@ -383,14 +387,14 @@ it('gives open pages a new stamp, the same as the one they were loaded with', as
 		time: CharacterTime;
 	};
 	expect(`${open.state.version} ${open.time.stamp}`).toBe(after[0]);
-	expect(open.time.dues).not.toBeNull();
+	expect(open.time.waiting!.asks).toBe(true);
 	await act('until', { characterId: grit, lifestyleId: 'low', date: '2077-08-01' });
 	expect(await player()).not.toBe(after[0]);
 });
 
 it('is for the GM, and each character for its player', async () => {
 	await pass('2077-06-15');
-	const { stamp } = await row();
+	const { stamp } = (await row()).waiting!;
 	const other = await createCampaign(db, people.outsider.user, settings);
 	for (const who of ['player', 'outsider'] as const) {
 		expect(await load('', who)).toMatchObject({ error: 404 });

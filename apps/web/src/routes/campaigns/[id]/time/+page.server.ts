@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Where the GM looks at pay and lifestyle costs before time passes, and sees what still waits.
+// Where the GM looks at pay, lifestyle costs and training before time passes, and sees what still
+// waits.
 import { error, redirect } from '@sveltejs/kit';
 import { STORAGE_QUOTA_MB } from '$app/env/private';
 import { refused, text } from '#lib/server/campaign-form.ts';
 import {
 	campaignTime,
 	passTime,
+	setBusy,
 	setPaidUntil,
 	setPay,
 	settleDues,
@@ -60,6 +62,7 @@ export const actions: Actions = {
 		if ((await gmStamp(db, me, id)) === undefined) error(404, 'Campaign not found.');
 		await settleDues(db, packStorage, me, text(form, 'characterId'), {
 			stamp: text(form, 'stamp'),
+			take: form.getAll('take').map(String),
 			campaignId: id,
 			quota: STORAGE_QUOTA_MB * 1024 * 1024
 		});
@@ -72,6 +75,14 @@ export const actions: Actions = {
 			characterId: text(form, 'characterId'),
 			lifestyleId: text(form, 'lifestyleId'),
 			date: text(form, 'date')
+		})
+	),
+	busy: act('Days changed.', (me, id, form) =>
+		setBusy(db, me, id, {
+			characterId: text(form, 'characterId'),
+			from: text(form, 'from'),
+			to: text(form, 'to'),
+			busy: text(form, 'busy') === 'yes'
 		})
 	),
 	pay: act('Pay changed.', (me, id, form) => setPay(db, me, id, (name) => text(form, name)))

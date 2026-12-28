@@ -114,7 +114,8 @@
 		]);
 	}
 	const raiseText = (cost: number) => (cost < 0 ? 'Max' : `+1 for ${cost}`);
-	const short = (cost: number) => (cost > karma ? `Needs ${cost - karma} more karma` : undefined);
+	const short = (cost: number) =>
+		!editor.canStart(cost) ? `Needs ${cost - karma} more karma` : undefined;
 </script>
 
 {#snippet raise(name: string, cost: number, act: () => unknown, text = raiseText(cost))}
@@ -125,7 +126,7 @@
 		class="h-9 tabular-nums"
 		aria-label="Raise {name}: {text}"
 		title={short(cost)}
-		disabled={cost < 0 || cost > karma || editor.busy}
+		disabled={cost < 0 || !editor.canStart(cost) || editor.busy}
 		onclick={() => void act()}
 	>
 		{text}
@@ -185,7 +186,7 @@
 					class="h-9"
 					type="submit"
 					title={short(specCost)}
-					disabled={!specName[s.id]?.trim() || specCost > karma || editor.busy}
+					disabled={!specName[s.id]?.trim() || !editor.canStart(specCost) || editor.busy}
 				>
 					Learn for {specCost}
 				</Button>
@@ -304,7 +305,9 @@
 						size="sm"
 						class="h-9"
 						type="submit"
-						disabled={!newGroup || (costs.skillGroups[newGroup] ?? 0) > karma || editor.busy}
+						disabled={!newGroup ||
+							!editor.canStart(costs.skillGroups[newGroup] ?? 0) ||
+							editor.busy}
 					>
 						Learn group
 					</Button>
