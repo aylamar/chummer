@@ -231,11 +231,11 @@ jobs:
               )
           ' <<< "$NEEDS"
 
-  # Releases what was merged once everything passed on master: the image on ghcr.io under its version,
-  # then the tag and the GitHub release. tools/release picks the version. The docker job's cache has
-  # the build, so this only assembles and uploads it.
+  # Once everything passed on master, puts the image on ghcr.io as edge and updates the draft of the
+  # next release. Publishing that draft runs release.yml. The docker job's cache has the build, so
+  # this only assembles and uploads it.
   publish:
-    name: Publish a release
+    name: Publish edge and draft the release
     needs: [changes, success]
     # Without a status function GitHub adds success(), which is false when a job further up was skipped,
     # as the Chummer comparison usually is.
@@ -256,50 +256,48 @@ jobs:
           git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
           git fetch -q --tags origin master
           git checkout -q "${{ github.sha }}"
-      - name: Choose the version
-        id: release
-        run: |
-          set -o pipefail
-          node tools/release/release.mjs | tee -a "$GITHUB_STEP_SUMMARY"
-          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v3
-        if: steps.release.outputs.version != ''
       - uses: docker/login-action@v3
-        if: steps.release.outputs.version != ''
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
+      # Runs can finish out of order.
+      - name: Check that no newer commit was published
+        id: check
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          published="$(docker buildx imagetools inspect "$image:edge" \
+            --format '{{(index .Image "linux/amd64").Config.Labels | json}}' |
+            jq -r '."org.opencontainers.image.revision"')" || published=
+          if [ -n "$published" ] && [ "$published" != "$GITHUB_SHA" ] &&
+            git merge-base --is-ancestor "$GITHUB_SHA" "$published"; then
+            echo "edge is already at $published"
+          else
+            echo "newest=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: docker/build-push-action@v6
-        if: steps.release.outputs.version != ''
+        if: steps.check.outputs.newest == 'true'
         with:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: |
-            ${{ steps.release.outputs.image }}:${{ steps.release.outputs.version }}
-            ${{ steps.release.outputs.image }}:${{ steps.release.outputs.minor }}
-            ${{ steps.release.outputs.image }}:${{ steps.release.outputs.major }}
-            ${{ steps.release.outputs.image }}:latest
+          tags: ${{ steps.check.outputs.image }}:edge
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.version=${{ steps.release.outputs.version }}
+            org.opencontainers.image.version=edge
             org.opencontainers.image.licenses=GPL-3.0-or-later
           annotations: |
             index:org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             index:org.opencontainers.image.description=Self-hosted Shadowrun 5e character manager
             index:org.opencontainers.image.licenses=GPL-3.0-or-later
           cache-from: type=gha
-      # Last, so that running a failed job again picks the same version.
-      - name: Tag the commit and create the GitHub release
-        if: steps.release.outputs.version != ''
+      - name: Update the draft of the next release
+        if: steps.check.outputs.newest == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: v${{ steps.release.outputs.version }}
         run: |
-          git tag "$TAG"
-          git push -q origin "$TAG"
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "$TAG" --notes-file "$RUNNER_TEMP/release-notes.md" ||
-            { git push -q origin ":refs/tags/$TAG"; exit 1; }
+          set -o pipefail
+          node tools/release/release.mjs draft "$GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"

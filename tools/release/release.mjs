@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Works out the next release from the commits on master since the last version tag. The publish job
-// in .github/workflows/ci.yml runs it; see "Releases" in CLAUDE.md for the rules.
-// Try it with: node tools/release/release.mjs [commit]
+// Keeps a draft release on GitHub with what was merged since the last version tag, and names the
+// images of a published one. .github/workflows/ci.yml and release.yml run it; see "Releases" in
+// CLAUDE.md for the rules. To see the next draft without saving it:
+//   node tools/release/release.mjs draft
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const FIRST_VERSION = '1.0.0';
+const FIRST_VERSION = '0.1.0';
+/** Ends the notes of the draft, to find it again and to see whether someone changed its version. */
+const MARKER = /<!-- suggested version: (\S+) -->/;
 /** Commit types that change nothing for someone who runs the app. */
 const NO_RELEASE = new Set(['ci', 'docs', 'test', 'style', 'chore']);
 
@@ -32,8 +34,9 @@ export function bumpFor(commits) {
 
 export function nextVersion(previous, bump) {
 	const [major, minor, patch] = previous.split('.').map(Number);
-	if (bump === 'major') return `${major + 1}.0.0`;
-	if (bump === 'minor') return `${major}.${minor + 1}.0`;
+	// Going to 1.0.0 is a decision for a person, so before it a breaking change raises the minor part.
+	if (bump === 'major' && major > 0) return `${major + 1}.0.0`;
+	if (bump !== 'patch') return `${major}.${minor + 1}.0`;
 	return `${major}.${minor}.${patch + 1}`;
 }
 
@@ -68,28 +71,77 @@ export function releaseNotes(commits) {
 	].join('\n\n');
 }
 
-function plan(commit) {
-	const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
-	const previous = latestVersion(git('tag', '--list', 'v*').split('\n'));
-	if (!previous) return { version: FIRST_VERSION, notes: 'The first numbered release.' };
-	// Empty for a commit that is already in the last release, as when runs finish out of order.
-	const commits = git('log', '--no-merges', '--format=%B%x00', `v${previous}..${commit}`)
-		.split('\0')
-		.filter((message) => message.trim())
-		.map(parseCommit);
-	const bump = bumpFor(commits);
-	return bump && { version: nextVersion(previous, bump), notes: releaseNotes(commits) };
+/**
+ * The draft to save, given the current one. Someone can set another version by editing the draft's tag,
+ * so a tag that is not the one suggested last time stays. The notes are written anew each time.
+ */
+export function nextDraft(previous, commits, draft) {
+	const bump = previous ? bumpFor(commits) : 'minor';
+	if (!bump) return null;
+	const suggested = previous ? nextVersion(previous, bump) : FIRST_VERSION;
+	const chosen = latestVersion([draft?.tag_name ?? '']);
+	const lastSuggested = MARKER.exec(draft?.body ?? '')?.[1];
+	const keep =
+		chosen &&
+		chosen !== lastSuggested &&
+		latestVersion([`v${previous}`, `v${chosen}`]) !== previous;
+	const version = keep ? chosen : suggested;
+	const notes = previous ? releaseNotes(commits) : 'The first numbered release.';
+	return {
+		tag_name: `v${version}`,
+		name: `v${version}`,
+		body: `${notes}\n\n<!-- suggested version: ${suggested} -->\n`
+	};
+}
+
+/** The image tags of a published release. An older or a test version does not move the shared ones. */
+export function imageTags(tag, prerelease, allTags) {
+	const version = latestVersion([tag]);
+	if (!version) throw new Error(`${tag} is not a version such as v1.4.2`);
+	const [major, minor] = version.split('.');
+	const highest = (prefix) =>
+		latestVersion([tag, ...allTags.filter((t) => t.startsWith(prefix))]) === version;
+	if (prerelease) return [version];
+	return [
+		version,
+		...(highest(`v${major}.${minor}.`) ? [`${major}.${minor}`] : []),
+		// Before 1.0.0 any version may need steps, so there is no tag 0 to follow.
+		...(major !== '0' && highest(`v${major}.`) ? [major] : []),
+		...(highest('v') ? ['latest'] : [])
+	];
+}
+
+const run = (command, args, input) =>
+	execFileSync(command, args, { encoding: 'utf8', input }).trim();
+const versionTags = () => run('git', ['tag', '--list', 'v*']).split('\n');
+
+function saveDraft(commit) {
+	const previous = latestVersion(versionTags());
+	// Up to the last release, history is not worth listing.
+	const commits = previous
+		? run('git', ['log', '--no-merges', '--format=%B%x00', `v${previous}..${commit}`])
+				.split('\0')
+				.filter((message) => message.trim())
+				.map(parseCommit)
+		: [];
+	const repo = process.env.GITHUB_REPOSITORY;
+	const releases = repo
+		? JSON.parse(run('gh', ['api', `repos/${repo}/releases?per_page=100`]))
+		: [];
+	const draft = releases.find((r) => r.draft && MARKER.test(r.body ?? ''));
+	const next = nextDraft(previous, commits, draft);
+	console.log(next ? `${next.tag_name}\n\n${next.body}` : 'Nothing to release.');
+	if (!next || !repo) return;
+	const path = `repos/${repo}/releases${draft ? `/${draft.id}` : ''}`;
+	// The tag goes on this commit, which passed every check, whatever is merged before publishing.
+	const body = JSON.stringify({ ...next, target_commitish: commit, draft: true });
+	run('gh', ['api', '-X', draft ? 'PATCH' : 'POST', path, '--input', '-'], body);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-	const release = plan(process.argv[2] ?? 'HEAD');
-	console.log(release ? `v${release.version}\n\n${release.notes}` : 'Nothing to release.');
-	if (release && process.env.GITHUB_OUTPUT) {
-		const [major, minor] = release.version.split('.');
-		appendFileSync(
-			process.env.GITHUB_OUTPUT,
-			`version=${release.version}\nmajor=${major}\nminor=${major}.${minor}\n`
-		);
-		writeFileSync(`${process.env.RUNNER_TEMP}/release-notes.md`, release.notes);
-	}
+	const [command, arg] = process.argv.slice(2);
+	if (command === 'draft') saveDraft(run('git', ['rev-parse', arg ?? 'HEAD']));
+	else if (command === 'image-tags')
+		console.log(imageTags(arg, process.env.PRERELEASE === 'true', versionTags()).join('\n'));
+	else throw new Error('Usage: release.mjs draft [commit] | image-tags <tag>');
 }

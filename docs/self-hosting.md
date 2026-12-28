@@ -242,18 +242,19 @@ docker compose up -d
 
 `docker image prune` then frees the space of the old version.
 
-The [releases page](https://github.com/aylamar/chummer/releases) says what is new in each version. In
-`1.4.2`, the last number goes up for fixes, the middle one for new features, and the first one when
-an upgrade needs something from you, which its notes explain.
+The [releases page](https://github.com/aylamar/chummer/releases) says what is new in each version, and
+which ones need something from you to upgrade. In `1.4.2`, the last number goes up for fixes, the
+middle one for new features, and the first one when an upgrade needs a step from you. Before `1.0.0`,
+the middle number goes up for both.
 
 To choose which versions `docker compose pull` gets, set `CHUMMER_IMAGE` in `.env`:
 
-| Image                            | What you get                        |
-| -------------------------------- | ----------------------------------- |
-| `ghcr.io/aylamar/chummer:latest` | Every new version (the default)     |
-| `ghcr.io/aylamar/chummer:1`      | New features and fixes, until 2.0.0 |
-| `ghcr.io/aylamar/chummer:1.4`    | Fixes for 1.4 only                  |
-| `ghcr.io/aylamar/chummer:1.4.2`  | Exactly that version                |
+| Image                            | What you get                                           |
+| -------------------------------- | ------------------------------------------------------ |
+| `ghcr.io/aylamar/chummer:latest` | Every release (the default)                            |
+| `ghcr.io/aylamar/chummer:1.4`    | Fixes for 1.4 only                                     |
+| `ghcr.io/aylamar/chummer:1.4.2`  | Exactly that release                                   |
+| `ghcr.io/aylamar/chummer:edge`   | Every change that passed its tests, before its release |
 
 An older version does not undo changes that a newer one made to the database, so to go back, also
 [restore](#restore) the backup you took before the upgrade.
