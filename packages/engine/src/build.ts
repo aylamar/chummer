@@ -5,13 +5,7 @@
 // friends) and the costs in Chummer/Backend/Character Settings/CharacterSettings.cs.
 import { drugStats } from './drugs.ts';
 import { applyHouseRules } from './house-rules.ts';
-import {
-	evaluate,
-	needsEvaluation,
-	parseAvailability,
-	processFixedValues,
-	standardRound
-} from '@chummer/expr';
+import { evaluate, needsEvaluation, processFixedValues, standardRound } from '@chummer/expr';
 import {
 	childNode,
 	childNodes,
@@ -22,7 +16,7 @@ import {
 	type XmlNodeJson
 } from '@chummer/data';
 import type { Character, Cyberware, Gear, Weapon } from './character.ts';
-import { visitEquipment } from './items.ts';
+import { tooRareItems } from './availability.ts';
 import { valueOf, type Improvement } from './improvement.ts';
 import { lifeModuleNode } from './lifemodules.ts';
 import { overCapacity } from './capacity.ts';
@@ -40,7 +34,6 @@ import {
 	armorTotalCost,
 	itemPrices,
 	gearTotalCost,
-	itemRecord,
 	vehicleTotalCost,
 	wareTotalCost,
 	weaponTotalCost,
@@ -1041,22 +1034,6 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 		Math.min(doc.nuyenBP, nuyenMaxKarma) * k.nuyenPerKarma +
 		valueOf(ctx.improvements, 'Nuyen').value -
 		valueOf(ctx.improvements, 'Nuyen', { improvedName: 'Stolen' }).value;
-	// Port of CheckRestrictedGear in Gear.cs, Armor.cs, ArmorMod.cs, Weapon.cs, WeaponAccessory.cs,
-	// Cyberware.cs, Vehicle.cs, VehicleMod.cs and WeaponMount.cs. What came with an item is not
-	// checked, nor is a part whose availability is added to its parent's ("+2").
-	// CHUMMER: WeaponMount.cs checks the mount's weapons and options, but not its mods.
-	const tooRare: string[] = [];
-	visitEquipment(doc, (kind, it, parent) => {
-		if (it.includedInParent || (kind === 'vehicleMod' && parent?.kind === 'weaponMount')) return;
-		const avail = textOf(itemRecord(rules, kind, it), 'avail');
-		if (!avail) return;
-		try {
-			const { value, addToParent } = parseAvailability(avail, it.rating ?? 0);
-			if (!addToParent && value > settings.availability) tooRare.push(it.name);
-		} catch {
-			/* unreadable availability: not checked */
-		}
-	});
 	// Port of Cyberware.cs: CheckBannedGrades, for the character's own ware and its parts.
 	const checkGrades = (list: readonly Cyberware[]) => {
 		for (const w of list) {
@@ -1083,9 +1060,15 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 		attributeMaximum
 	});
 	checkGrades(doc.cyberware);
+	const tooRare = tooRareItems(doc, settings.availability, {
+		rules,
+		improvements: ctx.improvements,
+		attributeTotal,
+		attributeMaximum
+	});
 	if (tooRare.length)
 		problems.push(
-			`Availability above ${settings.availability} at creation: ${[...new Set(tooRare)].join(', ')}.`
+			`Availability above ${settings.availability} at creation: ${tooRare.join(', ')}.`
 		);
 
 	const karmaUsed = karmaSpent.reduce((n, s) => n + s.karma, 0);

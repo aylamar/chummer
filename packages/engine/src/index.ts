@@ -19,6 +19,7 @@ export * from './collect.ts';
 export * from './lifemodules.ts';
 export * from './career.ts';
 export * from './expenses.ts';
+export * from './availability.ts';
 export * from './build.ts';
 export * from './priority-options.ts';
 export * from './commands.ts';
