@@ -1,42 +1,43 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- One note: its title and text, to read or to write. It saves by itself. Give it a key per note. -->
+<!--
+	One note: its title and text, to read or to write. It saves by itself, and shows what others with
+	the note open type and where they are. Give it a key per note.
+-->
 <script lang="ts">
 	import HistoryIcon from '@lucide/svelte/icons/history';
-	import { onMount, untrack, type Snippet } from 'svelte';
+	import ShareIcon from '@lucide/svelte/icons/share-2';
+	import { onMount, untrack } from 'svelte';
 	import { browser } from '$app/env';
-	import { Alert, Button, Input } from '#lib/components/ui/index.ts';
-	import { MAX_NOTE_TITLE, type NoteContent } from '#lib/notes.ts';
+	import { Alert, Button, Input, type FieldEvent } from '#lib/components/ui/index.ts';
+	import { MAX_NOTE_TITLE, noteTitle, type NoteContent } from '#lib/notes.ts';
 	import MarkdownEditor from './markdown-editor.svelte';
 	import MarkdownView from './markdown-view.svelte';
 	import NoteHistory from './note-history.svelte';
-	import { anyUnsaved, NoteSaver, openNote } from './note-saver.svelte.ts';
+	import { anyUnsaved, NoteSession, openNote } from './note-session.svelte.ts';
+	import ShareSheet from './share-sheet.svelte';
 
-	let {
-		note: loaded,
-		onrenamed = undefined,
-		actions = undefined
-	}: { note: NoteContent; onrenamed?: () => void; actions?: Snippet } = $props();
+	let { note: loaded, onrenamed = undefined }: { note: NoteContent; onrenamed?: () => void } =
+		$props();
 
-	const note = untrack(() => (browser ? openNote(loaded) : new NoteSaver(loaded)));
-	let writing = $state(untrack(() => !note.body.trim()));
+	const note = untrack(() => (browser ? openNote(loaded) : new NoteSession(loaded)));
+	let wantsToWrite = $state(untrack(() => !note.body.trim()));
+	const writing = $derived(wantsToWrite && note.canWrite);
 	let history = $state(false);
+	let sharing = $state(false);
 
 	onMount(() => {
 		note.onrenamed = () => onrenamed?.();
+		note.connect();
 		return () => {
 			note.onrenamed = undefined;
+			note.disconnect();
 			void note.save();
 		};
 	});
 	const status = $derived(
-		note.problem || note.conflict
-			? ''
-			: note.busy
-				? 'Saving…'
-				: note.dirty
-					? 'Not saved yet'
-					: 'Saved'
+		note.problem ? '' : note.busy ? 'Saving…' : note.dirty ? 'Not saved yet' : 'Saved'
 	);
+	const others = $derived([...new Set(note.peers.map((p) => p.name))]);
 </script>
 
 <svelte:window
@@ -46,90 +47,107 @@
 		e.preventDefault();
 	}}
 />
-<svelte:document onvisibilitychange={() => void (document.hidden ? note.save() : note.refresh())} />
+<svelte:document
+	onvisibilitychange={() => {
+		if (!document.hidden) note.connect();
+		else {
+			void note.save();
+			note.disconnect();
+		}
+	}}
+/>
 
 <div class="space-y-3" data-testid="note-editor">
-	<Input
-		aria-label="Title"
-		class="h-11 font-semibold md:text-base"
-		maxlength={MAX_NOTE_TITLE}
-		bind:value={note.title}
-		oninput={() => note.changed()}
-	/>
-	<div class="flex flex-wrap items-center gap-2">
-		<div class="flex rounded-md border p-0.5" role="group" aria-label="View">
-			{#each [['Read', false], ['Write', true]] as const as [name, value] (name)}
-				<Button
-					size="sm"
-					type="button"
-					variant={writing === value ? 'default' : 'ghost'}
-					aria-pressed={writing === value}
-					onclick={() => (writing = value)}
-				>
-					{name}
-				</Button>
-			{/each}
-		</div>
-		<Button
-			size="sm"
-			variant="outline"
-			type="button"
-			disabled={note.busy || !!note.conflict}
-			onclick={() => void note.save({ keep: true })}
-		>
-			Save
-		</Button>
-		<span class="text-sm text-muted-foreground" role="status" data-testid="note-status">
-			{status}
-		</span>
-		<div class="ml-auto flex gap-1">
-			<Button
-				size="sm"
-				variant="ghost"
-				type="button"
-				aria-label="Note history"
-				title="Note history"
-				onclick={() => (history = true)}
-			>
-				<HistoryIcon class="size-4" aria-hidden="true" />
-			</Button>
-			{@render actions?.()}
-		</div>
-	</div>
-	{#if note.problem}<Alert>{note.problem}</Alert>{/if}
-	{#if note.conflict}
+	{#if note.closed}
 		<Alert>
-			<p>
-				This note was changed somewhere else, such as on another device. If you keep what is here,
-				the other text stays in the note's history. If you load the other text, what you wrote here
-				since then is lost.
-			</p>
-			<div class="mt-2 flex flex-wrap gap-2">
-				<Button size="sm" type="button" onclick={() => void note.choose('mine')}>
-					Keep what is here
-				</Button>
-				<Button
-					size="sm"
-					variant="outline"
-					type="button"
-					onclick={() => void note.choose('theirs')}
-				>
-					Load the other text
-				</Button>
-			</div>
+			This note was deleted, or it is not shared with you any more. What you see is no longer saved.
 		</Alert>
 	{/if}
-	{#if writing}
-		<MarkdownEditor
-			bind:value={note.body}
-			label="Text"
-			onchange={() => note.changed()}
-			onsave={() => void note.save({ keep: true })}
+	{#if note.owner}
+		<p class="text-sm text-muted-foreground" data-testid="note-owner">
+			Shared by {note.owner}{note.access === 'read' ? '. You can read it.' : ''}
+		</p>
+	{/if}
+	{#if note.canWrite}
+		<Input
+			aria-label="Title"
+			class="h-11 font-semibold md:text-base"
+			maxlength={MAX_NOTE_TITLE}
+			value={note.title}
+			oninput={(e: FieldEvent<HTMLInputElement>) => note.rename(e.currentTarget.value)}
 		/>
+	{:else}
+		<h2 class="text-xl font-semibold wrap-anywhere">{noteTitle(note.title)}</h2>
+	{/if}
+	<div class="flex flex-wrap items-center gap-2">
+		{#if note.canWrite}
+			<div class="flex rounded-md border p-0.5" role="group" aria-label="View">
+				{#each [['Read', false], ['Write', true]] as const as [name, value] (name)}
+					<Button
+						size="sm"
+						type="button"
+						variant={writing === value ? 'default' : 'ghost'}
+						aria-pressed={writing === value}
+						onclick={() => (wantsToWrite = value)}
+					>
+						{name}
+					</Button>
+				{/each}
+			</div>
+			<Button
+				size="sm"
+				variant="outline"
+				type="button"
+				disabled={note.busy}
+				onclick={() => void note.save({ keep: true })}
+			>
+				Save
+			</Button>
+			<span class="text-sm text-muted-foreground" role="status" data-testid="note-status">
+				{status}
+			</span>
+		{/if}
+		{#if note.access === 'owner' && !note.closed}
+			<div class="ml-auto flex gap-1">
+				<Button
+					size="sm"
+					variant="ghost"
+					type="button"
+					aria-label="Share"
+					title="Share"
+					onclick={() => (sharing = true)}
+				>
+					<ShareIcon class="size-4" aria-hidden="true" />
+				</Button>
+				<Button
+					size="sm"
+					variant="ghost"
+					type="button"
+					aria-label="Note history"
+					title="Note history"
+					onclick={() => (history = true)}
+				>
+					<HistoryIcon class="size-4" aria-hidden="true" />
+				</Button>
+			</div>
+		{/if}
+	</div>
+	{#if others.length}
+		<p class="text-sm text-muted-foreground" data-testid="note-peers">
+			<span class="mr-1 inline-block size-2 rounded-full bg-success" aria-hidden="true"></span>
+			Also here: {others.join(', ')}
+		</p>
+	{/if}
+	{#if note.problem}<Alert>{note.problem}</Alert>{/if}
+	{#if writing}
+		<MarkdownEditor {note} label="Text" onsave={() => void note.save({ keep: true })} />
 	{:else if note.body.trim()}
 		<MarkdownView text={note.body} />
 	{:else}
 		<p class="text-sm text-muted-foreground">Nothing written yet.</p>
 	{/if}
 </div>
-<NoteHistory bind:open={history} {note} />
+{#if note.access === 'owner'}
+	<NoteHistory bind:open={history} {note} />
+	<ShareSheet bind:open={sharing} kind="note" id={note.id} name={noteTitle(note.title)} />
+{/if}

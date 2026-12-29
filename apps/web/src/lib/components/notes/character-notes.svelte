@@ -63,7 +63,9 @@
 			</form>
 			<Button size="sm" variant="ghost" href="/notes">All notes</Button>
 		</div>
-		<p class="text-xs text-muted-foreground">Only you can see these.</p>
+		<p class="text-xs text-muted-foreground">
+			Only you see these, and whoever you share them with.
+		</p>
 	</div>
 </Section>
 

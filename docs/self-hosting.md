@@ -74,7 +74,9 @@ limits; a tunnel avoids that.
 
 **Your own proxy** (nginx, Traefik). Point it at `http://127.0.0.1:3000`. It must set
 `X-Forwarded-For`, and allow uploads of 100 MB. With several proxies in a row, set `XFF_DEPTH` to how
-many there are.
+many there are. An open note keeps a connection open to show what others type, so the proxy must not
+hold responses back (nginx and Traefik do not here) and should allow a connection to be quiet for at
+least 30 seconds.
 
 Before you open it up, check that:
 

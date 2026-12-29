@@ -11,15 +11,11 @@
 	import StrikeIcon from '@lucide/svelte/icons/strikethrough';
 	import QuoteIcon from '@lucide/svelte/icons/text-quote';
 	import { untrack } from 'svelte';
-	import { Textarea } from '#lib/components/ui/index.ts';
+	import { Textarea, type FieldEvent } from '#lib/components/ui/index.ts';
 	import type { CommandName } from './codemirror.ts';
+	import type { NoteSession } from './note-session.svelte.ts';
 
-	let {
-		value = $bindable(),
-		label,
-		onchange,
-		onsave
-	}: { value: string; label: string; onchange: () => void; onsave: () => void } = $props();
+	let { note, label, onsave }: { note: NoteSession; label: string; onsave: () => void } = $props();
 
 	const loading = import('./codemirror.ts');
 	let editor = $state.raw<{ view: EditorView; module: typeof import('./codemirror.ts') }>();
@@ -39,14 +35,8 @@
 		untrack(() => {
 			const view = module.createEditor({
 				parent,
-				text: value,
+				note,
 				label,
-				onchange: (text) => {
-					// Text put in from outside is not something the reader typed.
-					if (text === value) return;
-					value = text;
-					onchange();
-				},
 				onsave: () => onsave()
 			});
 			editor = { view, module };
@@ -55,10 +45,6 @@
 				editor = undefined;
 			};
 		});
-
-	$effect(() => {
-		if (editor) editor.module.replaceText(editor.view, value);
-	});
 </script>
 
 {#await loading}
@@ -93,7 +79,7 @@
 	<Textarea
 		class="field-sizing-content min-h-64"
 		aria-label={label}
-		bind:value
-		oninput={onchange}
+		value={note.body}
+		oninput={(e: FieldEvent<HTMLTextAreaElement>) => note.rewrite(e.currentTarget.value)}
 	/>
 {/await}

@@ -5,9 +5,9 @@
 	import { shortDateTime } from '#lib/format-date.ts';
 	import type { NoteVersionItem } from '#lib/notes.ts';
 	import MarkdownView from './markdown-view.svelte';
-	import type { NoteSaver } from './note-saver.svelte.ts';
+	import type { NoteSession } from './note-session.svelte.ts';
 
-	let { open = $bindable(), note }: { open: boolean; note: NoteSaver } = $props();
+	let { open = $bindable(), note }: { open: boolean; note: NoteSession } = $props();
 
 	let versions = $state.raw<NoteVersionItem[]>();
 	let shown = $state.raw<{ version: number; title: string; body: string }>();
@@ -80,6 +80,9 @@
 							{shortDateTime(new Date(v.savedAt))}{i === 0 ? ' (now)' : ''}
 						</span>
 						<span class="block truncate text-sm text-muted-foreground">{v.title}</span>
+						{#if v.by.length}
+							<span class="block text-sm text-muted-foreground">By {v.by.join(', ')}</span>
+						{/if}
 					</button>
 				</li>
 			{/each}

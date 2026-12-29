@@ -56,8 +56,8 @@
 			{#if !c.isGm}
 				<Alert variant="info">
 					The GM can see and change everything on this character, except your notes, which stay
-					private. The other players see its name, metatype and portrait. You can take it out at any
-					time.
+					private unless you share them. The other players see its name, metatype and portrait. You
+					can take it out at any time.
 				</Alert>
 			{/if}
 			{#if data.preview && c.ruleset}

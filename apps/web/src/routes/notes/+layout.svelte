@@ -1,14 +1,25 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- The list beside the open note; on a phone, one or the other. -->
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { onMount } from 'svelte';
+	import { goto, refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
+	import { watchChanges } from '#lib/components/live.ts';
 	import NoteList from '#lib/components/notes/note-list.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
 	const current = $derived(page.params.id);
 	const atList = $derived(page.url.pathname === '/notes');
+
+	// Someone may share a note, or take one back, while the list is open.
+	onMount(() =>
+		watchChanges({
+			url: () => '/api/notes/version',
+			shown: () => data.stamp,
+			refresh: refreshAll
+		})
+	);
 
 	// The open note was put in the trash, with its folder or by itself.
 	const there = $derived(

@@ -5,6 +5,7 @@
 	import MoreIcon from '@lucide/svelte/icons/ellipsis-vertical';
 	import FolderIcon from '@lucide/svelte/icons/folder';
 	import PlusIcon from '@lucide/svelte/icons/plus';
+	import ShareIcon from '@lucide/svelte/icons/share-2';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import { tick, untrack } from 'svelte';
 	import { enhance } from '$app/forms';
@@ -19,15 +20,22 @@
 		Select,
 		Sheet
 	} from '#lib/components/ui/index.ts';
-	import { MAX_NOTE_TITLE, type NoteFolder, type NoteItem } from '#lib/notes.ts';
+	import { MAX_NOTE_TITLE, type NoteFolder, type NoteItem, type SharedNotes } from '#lib/notes.ts';
 	import { cn } from '#lib/utils.ts';
 	import { createsNote, neighbour } from './note-actions.ts';
+	import ShareSheet from './share-sheet.svelte';
 
 	let {
 		folders,
 		loose,
+		shared,
 		current
-	}: { folders: NoteFolder[]; loose: NoteItem[]; current: string | undefined } = $props();
+	}: {
+		folders: NoteFolder[];
+		loose: NoteItem[];
+		shared: SharedNotes[];
+		current: string | undefined;
+	} = $props();
 
 	/** Folders the reader opened or closed. The others are open when there are few. */
 	let toggled = $state<Record<string, boolean>>({});
@@ -46,6 +54,12 @@
 	const folder = $derived(
 		organizing?.kind === 'folder' ? folders.find((f) => f.id === organizing?.id) : undefined
 	);
+	let sharing = $state(false);
+	/** Sharing opens in place of the panel. */
+	const share = () => {
+		panel = false;
+		sharing = true;
+	};
 	const siblings = $derived(
 		note
 			? (folders.find((f) => f.id === note.folderId)?.notes ?? loose).map((n) => n.id)
@@ -110,6 +124,29 @@
 	});
 </script>
 
+{#snippet addTo(folderId: string, name: string)}
+	<form method="POST" action="/notes?/create" use:enhance={create}>
+		<input type="hidden" name="folderId" value={folderId} />
+		<button
+			type="submit"
+			class="grid size-10 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+			aria-label="New note in {name}"
+		>
+			<PlusIcon class="size-4" aria-hidden="true" />
+		</button>
+	</form>
+{/snippet}
+
+{#snippet sharedMark()}
+	<ShareIcon class="ml-2 size-3.5 shrink-0 text-muted-foreground" aria-label="Shared" />
+{/snippet}
+
+{#snippet shareButton()}
+	<Button variant="outline" type="button" onclick={share}>
+		<ShareIcon class="size-4" aria-hidden="true" /> Share
+	</Button>
+{/snippet}
+
 {#snippet dots(kind: 'note' | 'folder', id: string, name: string)}
 	<button
 		type="button"
@@ -142,6 +179,7 @@
 					draggable="false"
 				>
 					<span class="truncate">{n.title}</span>
+					{#if n.shared}{@render sharedMark()}{/if}
 				</a>
 				{@render dots('note', n.id, n.title)}
 			</li>
@@ -194,17 +232,9 @@
 					<FolderIcon class="size-4 shrink-0 text-primary" aria-hidden="true" />
 					<span class="truncate">{f.name}</span>
 					<span class="font-normal text-muted-foreground">{f.notes.length}</span>
+					{#if f.shared}{@render sharedMark()}{/if}
 				</button>
-				<form method="POST" action="/notes?/create" use:enhance={create}>
-					<input type="hidden" name="folderId" value={f.id} />
-					<button
-						type="submit"
-						class="grid size-10 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-						aria-label="New note in {f.name}"
-					>
-						<PlusIcon class="size-4" aria-hidden="true" />
-					</button>
-				</form>
+				{@render addTo(f.id, f.name)}
 				{@render dots('folder', f.id, f.name)}
 			</div>
 			{#if open}
@@ -233,6 +263,40 @@
 		<p class="text-sm text-muted-foreground">
 			No notes yet. Your characters get a folder here when you make or import them.
 		</p>
+	{/if}
+
+	{#if shared.length}
+		<section class="border-t pt-3" data-testid="shared-with-me">
+			<h2 class="mb-1 px-1 font-semibold">Shared with me</h2>
+			{#each shared as group (group.folder?.id ?? group.notes[0].id)}
+				<div class="flex min-h-10 items-center pl-1">
+					<h3 class="flex min-w-0 flex-1 items-center gap-2 text-sm text-muted-foreground">
+						{#if group.folder}
+							<FolderIcon class="size-4 shrink-0" aria-hidden="true" />
+							<span class="truncate"><b>{group.folder.name}</b> from {group.owner}</span>
+						{:else}
+							<span class="truncate">From {group.owner}</span>
+						{/if}
+					</h3>
+					{#if group.folder?.canWrite}{@render addTo(group.folder.id, group.folder.name)}{/if}
+				</div>
+				<ul class="ml-3 border-l pl-2">
+					{#each group.notes as n (n.id)}
+						<li class={cn('rounded-md', n.id === current && 'bg-accent text-accent-foreground')}>
+							<a
+								href="/notes/{n.id}"
+								class="flex min-h-10 items-center px-3 py-1.5 text-sm"
+								aria-current={n.id === current ? 'page' : undefined}
+							>
+								<span class="truncate">{n.title}</span>
+							</a>
+						</li>
+					{:else}
+						<li class="px-3 py-2 text-sm text-muted-foreground">No notes in here.</li>
+					{/each}
+				</ul>
+			{/each}
+		</section>
 	{/if}
 </div>
 
@@ -284,6 +348,7 @@
 					</Select>
 				</form>
 			{/if}
+			{@render shareButton()}
 			{@render steps('move', note.id, note.folderId ?? '')}
 			<form method="POST" action="/notes?/trash" use:enhance={closing.submit}>
 				<input type="hidden" name="id" value={note.id} />
@@ -300,6 +365,7 @@
 				<Field label="Name" name="name" value={folder.name} maxlength={MAX_NOTE_TITLE} required />
 				<Button type="submit" disabled={closing.busy}>Rename</Button>
 			</form>
+			{@render shareButton()}
 			{@render steps('moveFolder', folder.id, '')}
 			{#if folder.characterId}
 				<Button variant="outline" href="/characters/{folder.characterId}?tab=notes">
@@ -324,3 +390,7 @@
 		{/if}
 	</div>
 </Sheet>
+
+{#if organizing}
+	<ShareSheet bind:open={sharing} {...organizing} name={note?.title ?? folder?.name ?? ''} />
+{/if}
