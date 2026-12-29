@@ -17,6 +17,7 @@ export const load: PageServerLoad = ({ locals, url, request }) => {
 const START_AGAIN: Record<string, string> = {
 	INVALID_TWO_FACTOR_COOKIE: 'This login took too long.',
 	TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: 'Too many wrong codes.',
+	CODE_USED: 'That code was used before. Wait for the app to show the next one.',
 	// Turned off by an admin since the password step.
 	TOTP_NOT_ENABLED: 'Two-factor login was turned off.',
 	BACKUP_CODES_NOT_ENABLED: 'Two-factor login was turned off.'

@@ -139,7 +139,8 @@ These guides are for your players too:
 
 - `REGISTRATION=invite` (the default): admins create sign-up links on **Admin**, **Users**. Each link
   works once and expires after 14 days.
-- `REGISTRATION=open`: anyone who can reach the site can sign up.
+- `REGISTRATION=open`: anyone who can reach the site can sign up, up to 10 accounts an hour from one
+  address.
 - `REGISTRATION=closed`: only admins create accounts.
 
 On **Admin**, **Users**, admins can also create accounts, reset passwords, make other people admins,

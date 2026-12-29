@@ -315,19 +315,30 @@ describe('what the GM and players may do', () => {
 		});
 	});
 
-	it('links contacts to the player’s characters, not the GM’s', async () => {
+	it('links contacts to the player’s characters, which the GM gets no list of', async () => {
 		const npc = await seedCharacter(gm.user, core, 'Villain');
 		const own = await seedCharacter(alice.user, core, 'Backup');
+		for (const as of [alice, admin]) {
+			const { linkableCharacters } = await loadForEdit(db, storage, as.user, grit);
+			const ids = linkableCharacters!.map((c) => c.id);
+			expect(ids).toContain(own);
+			expect(ids).not.toContain(npc);
+		}
 		const state = await loadForEdit(db, storage, gm.user, grit);
-		const ids = state.linkableCharacters.map((c) => c.id);
-		expect(ids).toContain(own);
-		expect(ids).not.toContain(npc);
+		expect(state.linkableCharacters).toBeNull();
+		expect(JSON.stringify(state)).not.toContain('Backup');
 		const link = (linkedCharacter: string) =>
 			editCharacter(db, storage, gm.user, grit, {
 				version: state.version,
 				commands: [{ type: 'addContact', name: 'X', linkedCharacter } as never]
 			});
 		await expect(link(npc)).rejects.toThrow(/same player/);
+		// Saving answers the GM with no list either.
+		const saved = await editCharacter(db, storage, gm.user, grit, {
+			version: state.version,
+			commands: [{ type: 'setIdentity', field: 'eyes', value: 'Green' }]
+		});
+		expect(saved.linkableCharacters).toBeNull();
 	});
 
 	it('shows players the others’ names, metatypes and portraits only', async () => {

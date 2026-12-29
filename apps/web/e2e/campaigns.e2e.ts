@@ -143,6 +143,19 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 		await expect(player.getByTestId('save-state')).toBeVisible();
 		await gm.getByRole('button', { name: /^Add stun damage/ }).click();
 		await expect(notice).toBeVisible({ timeout: 15_000 });
+		// Only the owner gets the list of their other characters, for linking a contact to one.
+		for (const [page, lists] of [
+			[player, true],
+			[gm, false]
+		] as const) {
+			await page.goto(`${sheet}/build`);
+			await page.getByRole('tab', { name: 'Contacts' }).click();
+			await page.getByRole('button', { name: /^Umlag/ }).click();
+			await expect(page.getByRole('button', { name: 'Remove Umlag' })).toBeVisible();
+			const links = page.getByLabel(/linked character$/);
+			if (lists) await expect(links).toBeVisible();
+			else await expect(links).toHaveCount(0);
+		}
 	});
 
 	await test.step('the GM keeps a calendar, and the player sees what is shared', async () => {

@@ -193,6 +193,29 @@ describe('sign-up', () => {
 		env.REGISTRATION = 'open';
 		expect(await post('dave')).toEqual({ redirect: '/characters' });
 	});
+
+	it('limits the accounts that one address makes where anyone can sign up', async () => {
+		env.REGISTRATION = 'open';
+		const from = (username: string, address: string) =>
+			call(signup.actions.default, {
+				address,
+				form: { username, password: PASSWORD, confirm: PASSWORD }
+			});
+		// A sign-up that fails does not count.
+		expect(await from('dave', '198.51.100.7')).toMatchObject({ status: 400 });
+		const all = await Promise.all(
+			Array.from({ length: 11 }, (_, i) => from(`crowd${i}`, '198.51.100.7'))
+		);
+		expect(all.filter((r) => (r as { redirect?: string }).redirect)).toHaveLength(10);
+		expect(all.find((r) => (r as { status?: number }).status)).toMatchObject({
+			status: 429,
+			data: { message: expect.stringContaining('Too many new accounts') as unknown }
+		});
+		expect(await from('neighbour', '198.51.100.8')).toHaveProperty('redirect');
+		env.REGISTRATION = 'invite';
+		const invite = await invited();
+		expect(await post('guest', invite)).toHaveProperty('redirect');
+	});
 });
 
 describe('account', () => {

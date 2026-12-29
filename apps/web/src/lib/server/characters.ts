@@ -43,6 +43,9 @@ export const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
 /** Most files in one import. */
 export const MAX_IMPORT_FILES = 30;
 
+/** Why nothing could be imported, in words for the user. */
+export class ImportRefused extends Error {}
+
 export interface ImportFile {
 	name: string;
 	bytes: Uint8Array;
@@ -72,12 +75,12 @@ export async function importCharacters(
 	}
 ): Promise<ImportOutcome[]> {
 	if (opts.files.length > MAX_IMPORT_FILES)
-		throw new Error(`Import up to ${MAX_IMPORT_FILES} files at a time.`);
+		throw new ImportRefused(`Import up to ${MAX_IMPORT_FILES} files at a time.`);
 	const ruleset = await getRuleset(db, opts.rulesetId);
-	if (!ruleset) throw new Error('Pick a ruleset.');
+	if (!ruleset) throw new ImportRefused('Pick a ruleset.');
 	const compiled = await compileRulesetById(db, storage, ruleset.id);
 	const bundle = await loadBundle(db, compiled.hash);
-	if (!bundle) throw new Error('The ruleset could not be loaded.');
+	if (!bundle) throw new ImportRefused('The ruleset could not be loaded.');
 	const rules = new RulesIndex(bundle);
 
 	const out: ImportOutcome[] = [];
@@ -114,53 +117,61 @@ export async function importCharacters(
 		const c = withoutNotes(result.character);
 		const id = randomUUID();
 		const name = displayName(c, file.name);
-		await db.transaction(async (tx) => {
-			await tx.insert(schema.characters).values({
-				id,
-				ownerId: opts.owner.id,
-				rulesetId: ruleset.id,
-				name,
-				metatype: c.metatype.metavariant?.name ?? c.metatype.name,
-				buildMethod: c.buildMethod,
-				career: c.created,
-				doc: c,
-				schemaVersion: c.schemaVersion
-			});
-			await recordVersion(tx, {
-				characterId: id,
-				version: 1,
-				doc: c,
-				rulesetId: ruleset.id,
-				actorId: opts.owner.id,
-				kind: 'import',
-				summary: `Imported from ${file.name}.`
-			});
-			await tx.insert(schema.characterImports).values({
-				id: randomUUID(),
-				characterId: id,
-				fileName: file.name,
-				file: Buffer.from(file.bytes),
-				appVersion: result.report.appVersion || null,
-				// The item ids at import tell later edits which items are new (see improvementsFor).
-				report: { ...result.report, itemIds: [...itemIds(c)] },
-				savedImprovements: result.savedImprovements
-			});
-			if (!opts.npcs || notes.trim() || gameNotes.trim())
-				await addCharacterNotes(tx, {
+		try {
+			await db.transaction(async (tx) => {
+				await tx.insert(schema.characters).values({
+					id,
 					ownerId: opts.owner.id,
-					characterId: id,
+					rulesetId: ruleset.id,
 					name,
-					notes,
-					gameNotes
+					metatype: c.metatype.metavariant?.name ?? c.metatype.name,
+					buildMethod: c.buildMethod,
+					career: c.created,
+					doc: c,
+					schemaVersion: c.schemaVersion
 				});
-			await tx.insert(schema.auditLog).values({
-				actorId: opts.owner.id,
-				action: 'character.import',
-				targetType: 'character',
-				targetId: id,
-				details: { fileName: file.name, unmatched: result.report.unmatched.length }
+				await recordVersion(tx, {
+					characterId: id,
+					version: 1,
+					doc: c,
+					rulesetId: ruleset.id,
+					actorId: opts.owner.id,
+					kind: 'import',
+					summary: `Imported from ${file.name}.`
+				});
+				await tx.insert(schema.characterImports).values({
+					id: randomUUID(),
+					characterId: id,
+					fileName: file.name,
+					file: Buffer.from(file.bytes),
+					appVersion: result.report.appVersion || null,
+					// The item ids at import tell later edits which items are new (see improvementsFor).
+					report: { ...result.report, itemIds: [...itemIds(c)] },
+					savedImprovements: result.savedImprovements
+				});
+				if (!opts.npcs || notes.trim() || gameNotes.trim())
+					await addCharacterNotes(tx, {
+						ownerId: opts.owner.id,
+						characterId: id,
+						name,
+						notes,
+						gameNotes
+					});
+				await tx.insert(schema.auditLog).values({
+					actorId: opts.owner.id,
+					action: 'character.import',
+					targetType: 'character',
+					targetId: id,
+					details: { fileName: file.name, unmatched: result.report.unmatched.length }
+				});
 			});
-		});
+		} catch (e) {
+			// Such as characters that the database does not take. Its own message has the whole file in it.
+			console.error('An imported character could not be saved', (e as Error).cause ?? e);
+			const error = 'The character could not be saved. The file may be damaged.';
+			out.push({ ok: false, fileName: file.name, error });
+			continue;
+		}
 		const { images, main } = result.mugshots;
 		if (images.length)
 			await storePortraits(

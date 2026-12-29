@@ -59,6 +59,8 @@ async function enterPassword(username: string, url = '/login') {
 }
 const enterCode = (headers: Record<string, string>, value: string, url = '/login/two-factor') =>
 	call(code.actions.default, { headers, url, form: { code: value } });
+/** The app's next code, which counts already. The one that turned it on is used up. */
+const later = (secret: string) => totp(secret, Date.now() + 30_000);
 const wrong = (secret: string) => (totp(secret) === '000000' ? '111111' : '000000');
 
 let boss: Session;
@@ -133,12 +135,26 @@ describe('logging in', () => {
 			data: { message: expect.stringContaining('That code is not right') as unknown, again: false }
 		});
 		expect(cookies.get(SESSION)).toBeFalsy();
-		expect(await enterCode(headers, totp(secret), '/login/two-factor?next=//evil.example')).toEqual(
-			{ redirect: '/characters' }
-		);
+		expect(
+			await enterCode(headers, later(secret), '/login/two-factor?next=//evil.example')
+		).toEqual({ redirect: '/characters' });
 		expect(await isSignedIn(browser())).toBe(true);
 		// The password step is spent.
 		expect(await enterCode(headers, totp(secret))).toMatchObject({ data: { again: true } });
+	});
+
+	it('takes each code from the app once', async () => {
+		const { secret } = await withTwoFactor('amy');
+		const used = { data: { message: expect.stringContaining('used before') as unknown } };
+		// The one that turned it on.
+		expect(await enterCode((await enterPassword('amy')).headers, totp(secret))).toMatchObject(used);
+		expect(cookies.get(SESSION)).toBeFalsy();
+		const value = later(secret);
+		const logins = [(await enterPassword('amy')).headers, (await enterPassword('amy')).headers];
+		// Sent at once, only one of them gets in.
+		const results = await Promise.all(logins.map((headers) => enterCode(headers, value)));
+		expect(results.filter((r) => (r as { redirect?: string }).redirect)).toHaveLength(1);
+		expect(results.find((r) => (r as { status?: number }).status)).toMatchObject(used);
 	});
 
 	it('needs the password step first', async () => {
@@ -184,7 +200,7 @@ describe('logging in', () => {
 		const { secret, who } = await withTwoFactor('eli');
 		const { headers } = await enterPassword('eli');
 		await call(users.actions.ban, { ...boss, form: { userId: who.user.id } });
-		expect(await enterCode(headers, totp(secret))).toMatchObject({
+		expect(await enterCode(headers, later(secret))).toMatchObject({
 			status: 400,
 			data: { message: 'This account has been disabled.' }
 		});

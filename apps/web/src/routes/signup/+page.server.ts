@@ -4,6 +4,7 @@ import { APIError } from 'better-auth/api';
 import { REGISTRATION } from '$app/env/private';
 import { auth } from '#lib/server/auth.ts';
 import { db } from '#lib/server/db/index.ts';
+import { signupLimiter, visitorAddress } from '#lib/server/rate-limit.ts';
 import {
 	claimInvite,
 	countAdmins,
@@ -27,7 +28,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ request }) => {
+	default: async ({ request, getClientAddress }) => {
 		const form = await request.formData();
 		const username = field(form.get('username')).trim();
 		const password = field(form.get('password'));
@@ -46,6 +47,17 @@ export const actions: Actions = {
 		if (needsInvite && !(await claimInvite(db, invite)))
 			return fail(403, { username, message: 'This invite link is invalid, used or expired.' });
 
+		// An invite is a limit of its own.
+		const address = REGISTRATION === 'open' ? visitorAddress(getClientAddress) : undefined;
+		const wait = address ? signupLimiter.retryAfter(address) : 0;
+		if (wait > 0)
+			return fail(429, {
+				username,
+				message: `Too many new accounts from your address. Try again in ${Math.ceil(wait / 60_000)} minutes.`
+			});
+		// Counted before it is made, so sign-ups sent at once cannot pass the limit together.
+		if (address) signupLimiter.fail(address);
+
 		let userId: string;
 		try {
 			const res = await auth.api.signUpEmail({
@@ -60,6 +72,7 @@ export const actions: Actions = {
 			});
 			userId = res.user.id;
 		} catch (e) {
+			if (address) signupLimiter.forgive(address);
 			if (needsInvite) await settleInvite(db, invite, null);
 			if (e instanceof APIError) {
 				const taken = /already|exists|taken/i.test(e.message);

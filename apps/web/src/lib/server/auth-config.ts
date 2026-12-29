@@ -6,7 +6,7 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { admin, twoFactor, username } from 'better-auth/plugins';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import * as schema from './db/schema.ts';
-import { APP_NAME, newBackupCodes } from './two-factor.ts';
+import { APP_NAME, newBackupCodes, spendCode } from './two-factor.ts';
 
 export const USERNAME_MIN = 3;
 export const USERNAME_MAX = 32;
@@ -27,6 +27,18 @@ export function createAuth(db: PostgresJsDatabase<any>, options: AuthOptions) {
 		baseURL: options.baseURL,
 		secret: options.secret,
 		database: drizzleAdapter(db, { provider: 'pg', schema }),
+		databaseHooks: {
+			session: {
+				create: {
+					// The code is right by now, and nobody is logged in yet.
+					before: (session, ctx) => {
+						if (ctx?.path === '/two-factor/verify-totp')
+							spendCode(session.userId, String((ctx.body as { code?: unknown }).code));
+						return Promise.resolve();
+					}
+				}
+			}
+		},
 		emailAndPassword: { enabled: true, minPasswordLength: PASSWORD_MIN },
 		plugins: [
 			username({

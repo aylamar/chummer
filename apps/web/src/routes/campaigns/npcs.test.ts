@@ -386,6 +386,8 @@ describe('the GM', () => {
 		});
 		expect(await act('npcImport', { rulesetId: core, files: bad })).toMatchObject({ status: 400 });
 		expect(await act('npcImport', { rulesetId: core })).toMatchObject({ status: 400 });
+		// A failure of the database itself is not shown: its message has the query in it.
+		await expect(act('npcImport', { rulesetId: 'a\0b', files: bad })).rejects.toThrow();
 		expect(await act('npcImport', { rulesetId: 'x', files: bad })).toMatchObject({
 			data: { message: 'Pick a ruleset.' }
 		});

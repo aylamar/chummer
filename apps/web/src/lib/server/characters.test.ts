@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
 	characterStats,
 	cleanTags,
@@ -145,6 +145,21 @@ describe('importCharacters', () => {
 			{ ok: false, error: expect.stringContaining('too large') as unknown },
 			{ ok: false, error: expect.stringContaining('too large') as unknown }
 		]);
+	});
+
+	it('says so in plain words when the database refuses a character', async () => {
+		const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const files = [
+			{ name: 'bad.chum5', bytes: character('Bad\0name') },
+			{ name: 'good.chum5', bytes: character('Good') }
+		];
+		const out = await importCharacters(t.db, storage, { owner: bob, rulesetId, files });
+		log.mockRestore();
+		expect(out).toMatchObject([
+			{ ok: false, error: 'The character could not be saved. The file may be damaged.' },
+			{ ok: true }
+		]);
+		if (out[1].ok) await deleteCharacter(t.db, bob, out[1].id);
 	});
 
 	it('limits the files in one import and the storage they take', async () => {
