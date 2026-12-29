@@ -5,6 +5,7 @@
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import { Button, TabList } from '#lib/components/ui/index.ts';
 	import { page } from '$app/state';
+	import type { NoteItem } from '#lib/notes.ts';
 	import type { Description } from '#lib/rules/descriptions.ts';
 	import { editLink, tabFrom } from '../edit-links.ts';
 	import { onTabChange } from '../tab-memory.ts';
@@ -27,7 +28,8 @@
 		descriptions = {},
 		editable = false,
 		editBase = undefined,
-		history = undefined
+		history = undefined,
+		notes = undefined
 	}: {
 		sheet: Sheet;
 		/** What each item does, by item id. */
@@ -39,6 +41,8 @@
 		editBase?: string;
 		/** The character whose history to show, for its owner and admins. */
 		history?: { characterId: string; version: number; inCampaign: boolean };
+		/** The player's notes about the character, for the player. */
+		notes?: { characterId: string; items: NoteItem[] };
 	} = $props();
 
 	let openItem = $state<string>();
@@ -133,7 +137,7 @@
 			{:else if tab === 'history' && history}
 				<HistoryTab {...history} />
 			{:else}
-				<NotesTab {sheet} />
+				<NotesTab {sheet} {notes} />
 			{/if}
 		</div>
 		{#if tab !== 'overview'}

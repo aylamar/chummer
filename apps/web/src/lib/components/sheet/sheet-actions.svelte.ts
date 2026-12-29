@@ -7,12 +7,15 @@ import { describeChange, type Moment } from '#lib/rules/describe-change.ts';
 
 const KEY = Symbol('sheet-actions');
 
+/** The character's own texts, written on the sheet's Notes tab. */
+export type StoryField = Exclude<keyof Sheet['notes'], 'notes' | 'gameNotes'>;
+
 export class SheetActions {
 	busy = $state(false);
 	notice = $state<{ text: string; undo: boolean } | null>(null);
 
-	/** Notes being written, by field: they outlive the tab they are written on. */
-	drafts = $state<Partial<Record<keyof Sheet['notes'], string>>>({});
+	/** Texts being written, by field: they outlive the tab they are written on. */
+	drafts = $state<Partial<Record<StoryField, string>>>({});
 
 	constructor(
 		private readonly options: {

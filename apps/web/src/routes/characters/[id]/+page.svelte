@@ -171,6 +171,7 @@
 		descriptions={data.descriptions}
 		editable
 		editBase="/characters/{c.id}"
+		notes={data.notes ? { characterId: c.id, items: data.notes } : undefined}
 		history={{ characterId: c.id, version: c.version, inCampaign: !!c.campaign && !c.campaign.npc }}
 	/>
 	<DiceRoller

@@ -74,7 +74,7 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 		await player.getByRole('link', { name: 'Ask to join' }).click();
 		await player.getByRole('button', { name: 'Continue' }).click();
 		const confirm = player.getByTestId('join-confirm');
-		await expect(confirm).toContainText('including your private notes');
+		await expect(confirm).toContainText('except your notes, which stay private');
 		await expect(confirm).toContainText('The ruleset will change.');
 		await expect(confirm).toContainText(`From books ${ruleset} does not allow`);
 		await accessible(player);

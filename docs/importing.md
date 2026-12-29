@@ -40,6 +40,16 @@ in career mode stays in career mode, with its karma and nuyen balances taken fro
 
 Open **More** on the sheet and choose **Export .chum5**.
 
+## Notes
+
+**Notes** and **Game Notes** in the file become two notes in the character's folder; see
+[Take notes](using.md#take-notes). Exporting puts them back, under whatever name you gave them and in
+whatever folder they are. If you deleted one, it is blank in the file. Your other notes are not
+exported, because the file has no place for them.
+
+Headings, bold, italics, strikethrough, lists and links are converted both ways, between Chummer's
+rich text and Markdown. Chummer's other formatting, such as colors and fonts, is left out.
+
 ## Limits
 
 - Shadowrun 4th and 6th edition files are not supported.

@@ -15,6 +15,7 @@ import {
 } from '#lib/server/characters.ts';
 import { db } from '#lib/server/db/index.ts';
 import { requireUser } from '#lib/server/guards.ts';
+import { characterNotes } from '#lib/server/notes.ts';
 import {
 	addPortrait,
 	listPortraits,
@@ -47,7 +48,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		ruleset,
 		campaign,
 		player,
-		time
+		time,
+		notes
 	] = await Promise.all([
 		sheetWithInfo(db, packStorage, row),
 		getCharacterImport(db, me, row.id),
@@ -56,7 +58,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		row.rulesetId ? getRuleset(db, row.rulesetId) : undefined,
 		campaignOf(db, row.id),
 		row.ownerId === me.id ? null : ownerName(db, row),
-		characterTime(db, packStorage, me, row)
+		characterTime(db, packStorage, me, row),
+		characterNotes(db, me, row)
 	]);
 	const fighting = campaign && !campaign.npc;
 	return {
@@ -82,6 +85,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		},
 		/** In a campaign: its date, what waits to be confirmed and what is in training. */
 		time,
+		/** The notes in its folder, for its player alone. */
+		notes: notes ?? null,
 		sheet,
 		info,
 		descriptions,

@@ -5,6 +5,7 @@ import { exportChum5 } from '@chummer/chum5';
 import { buildSheet, parseCharacter } from '@chummer/engine';
 import { getOwnCharacter } from '#lib/server/characters.ts';
 import { db } from '#lib/server/db/index.ts';
+import { notesForExport } from '#lib/server/notes.ts';
 import { portraitsForExport } from '#lib/server/portraits.ts';
 import { requireUser } from '#lib/server/guards.ts';
 import { packStorage } from '#lib/server/rules/index.ts';
@@ -17,6 +18,7 @@ export const GET: RequestHandler = async ({ locals, params }) => {
 	if (!row) error(404, 'Character not found');
 	const rules = await rulesFor(db, packStorage, row);
 	const doc = parseCharacter(row.doc);
+	Object.assign(doc.identity, await notesForExport(db, me, row.id));
 	const improvements = await improvementsFor(db, row.id, doc, rules);
 	const sheet = buildSheet(doc, { rules, improvements });
 	const { mugshots: images, main } = await portraitsForExport(db, row.id);

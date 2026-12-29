@@ -10,6 +10,7 @@ import { isNpc, runBy } from './campaign-access.ts';
 import { notHiddenFrom, wantsSpoilers } from './spoilers.ts';
 import * as schema from './db/schema.ts';
 import { recordVersion } from './history.ts';
+import { addCharacterNotes, copyCharacterNotes, withoutNotes } from './notes.ts';
 import { storePortraits } from './portraits.ts';
 import { characterSize, QuotaError, requireRoom } from './quota.ts';
 import { compileRulesetById, getRuleset, loadBundle } from './rules/rulesets.ts';
@@ -50,7 +51,14 @@ const displayName = (c: Character, fallback: string) =>
 export async function importCharacters(
 	db: AppDb,
 	storage: PackStorage,
-	opts: { owner: Viewer; rulesetId: string; files: ImportFile[]; quota?: number }
+	opts: {
+		owner: Viewer;
+		rulesetId: string;
+		files: ImportFile[];
+		quota?: number;
+		/** They become NPCs, which get a folder of notes only when the file has some. */
+		npcs?: boolean;
+	}
 ): Promise<ImportOutcome[]> {
 	if (opts.files.length > MAX_IMPORT_FILES)
 		throw new Error(`Import up to ${MAX_IMPORT_FILES} files at a time.`);
@@ -87,7 +95,8 @@ export async function importCharacters(
 			out.push({ ok: false, fileName: file.name, error: e.message });
 			continue;
 		}
-		const c = result.character;
+		const { notes, gameNotes } = result.character.identity;
+		const c = withoutNotes(result.character);
 		const id = randomUUID();
 		const name = displayName(c, file.name);
 		await db.transaction(async (tx) => {
@@ -121,6 +130,14 @@ export async function importCharacters(
 				report: { ...result.report, itemIds: [...itemIds(c)] },
 				savedImprovements: result.savedImprovements
 			});
+			if (!opts.npcs || notes.trim() || gameNotes.trim())
+				await addCharacterNotes(tx, {
+					ownerId: opts.owner.id,
+					characterId: id,
+					name,
+					notes,
+					gameNotes
+				});
 			await tx.insert(schema.auditLog).values({
 				actorId: opts.owner.id,
 				action: 'character.import',
@@ -324,6 +341,9 @@ export async function duplicateCharacter(
 			await tx
 				.insert(schema.characterPortraits)
 				.values({ ...p, id: randomUUID(), characterId: newId, createdAt: new Date() });
+		// Notes are their owner's alone, so an admin's copy of someone else's character has none.
+		if (row.ownerId === viewer.id && ownerId === viewer.id)
+			await copyCharacterNotes(tx, { ownerId, from: id, to: newId, name });
 		await tx.insert(schema.auditLog).values({
 			actorId: viewer.id,
 			action: 'character.duplicate',

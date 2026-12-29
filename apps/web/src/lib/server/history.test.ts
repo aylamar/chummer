@@ -90,7 +90,7 @@ describe('the history', () => {
 		expect(await look(id, 1)).toEqual({
 			changes: null,
 			restore: [
-				{ title: 'Profile and notes', changes: ['Name: Razor → Draft'] },
+				{ title: 'Profile', changes: ['Name: Razor → Draft'] },
 				{ title: 'Attributes', changes: ['Agility −2'] }
 			]
 		});
@@ -228,7 +228,7 @@ describe('undo and restore', () => {
 		expect(await versions(id)).toEqual([2, 1]);
 		const { name } = await saved(id);
 		expect((await look(id, 2)).changes).toEqual([
-			{ title: 'Profile and notes', changes: [`Name: Draft → ${name}`] }
+			{ title: 'Profile', changes: [`Name: Draft → ${name}`] }
 		]);
 	});
 

@@ -1,14 +1,20 @@
 <!--
-	Notes and personal details. The owner writes notes in place, saved when the box loses focus, like
-	in the editor. A note that could not be saved stays in its box, also after a look at another tab.
+	The player's notes, personal details and the character's story. The story is written in place,
+	saved when the box loses focus, like in the editor. A text that could not be saved stays in its
+	box, also after a look at another tab.
 -->
 <script lang="ts">
 	import type { Sheet } from '@chummer/engine';
+	import CharacterNotes from '#lib/components/notes/character-notes.svelte';
 	import { Button, Textarea } from '#lib/components/ui/index.ts';
+	import type { NoteItem } from '#lib/notes.ts';
 	import Section from './section.svelte';
-	import { getSheetActions } from './sheet-actions.svelte.ts';
+	import { getSheetActions, type StoryField } from './sheet-actions.svelte.ts';
 
-	let { sheet }: { sheet: Sheet } = $props();
+	let {
+		sheet,
+		notes = undefined
+	}: { sheet: Sheet; notes?: { characterId: string; items: NoteItem[] } } = $props();
 	const getActions = getSheetActions();
 	const actions = $derived(getActions?.());
 	const id = $derived(sheet.identity);
@@ -26,30 +32,23 @@
 			] as const
 		).filter(([, v]) => v)
 	);
-	type Field = keyof Sheet['notes'];
-	/** Notes change every session, so they come before the texts written once. */
-	const NOTES: [Field, string][] = [
-		['notes', 'Notes'],
-		['gameNotes', 'Game notes']
-	];
-	const STORY: [Field, string][] = [
+	const STORY: [StoryField, string][] = [
 		['concept', 'Concept'],
 		['description', 'Description'],
 		['background', 'Background']
 	];
 	const drafts = $derived(actions?.drafts ?? {});
-	const shown = ([f]: [Field, string]) => !!sheet.notes[f].trim() || drafts[f] !== undefined;
-	const notes = $derived(actions ? NOTES : NOTES.filter(shown));
+	const shown = ([f]: [StoryField, string]) => !!sheet.notes[f].trim() || drafts[f] !== undefined;
 	const story = $derived(STORY.filter(shown));
 	const missing = $derived(actions ? STORY.filter((t) => !shown(t)) : []);
 
-	const edit = (f: Field) => (drafts[f] = sheet.notes[f]);
+	const edit = (f: StoryField) => (drafts[f] = sheet.notes[f]);
 	/** Put the caret at the end of the text, ready to add to it. */
 	function focusEnd(box: HTMLTextAreaElement) {
 		box.focus();
 		box.setSelectionRange(box.value.length, box.value.length);
 	}
-	async function save(f: Field) {
+	async function save(f: StoryField) {
 		const value = drafts[f];
 		if (value === undefined || !actions) return;
 		if (value !== sheet.notes[f]) {
@@ -61,44 +60,8 @@
 	}
 </script>
 
-{#snippet text([field, label]: [Field, string])}
-	<Section title={label}>
-		{#if drafts[field] !== undefined}
-			<div class="space-y-2">
-				<Textarea
-					class="field-sizing-content min-h-32"
-					aria-label={label}
-					bind:value={drafts[field]}
-					onchange={() => void save(field)}
-					{@attach focusEnd}
-				/>
-				<Button size="sm" type="button" disabled={actions?.busy} onclick={() => void save(field)}>
-					Save
-				</Button>
-			</div>
-		{:else}
-			<div class="space-y-2">
-				{#if sheet.notes[field].trim()}
-					<p class="text-sm whitespace-pre-line">{sheet.notes[field]}</p>
-				{/if}
-				{#if actions}
-					<Button
-						size="sm"
-						variant="outline"
-						type="button"
-						aria-label="{sheet.notes[field].trim() ? 'Edit' : 'Write'} {label.toLowerCase()}"
-						onclick={() => edit(field)}
-					>
-						{sheet.notes[field].trim() ? 'Edit' : 'Write'}
-					</Button>
-				{/if}
-			</div>
-		{/if}
-	</Section>
-{/snippet}
-
 <div class="grid gap-4 md:grid-cols-2">
-	{#each notes as t (t[0])}{@render text(t)}{/each}
+	{#if notes}<CharacterNotes {...notes} />{/if}
 
 	{#if facts.length}
 		<Section title="Personal details">
@@ -111,7 +74,37 @@
 		</Section>
 	{/if}
 
-	{#each story as t (t[0])}{@render text(t)}{/each}
+	{#each story as [field, label] (field)}
+		<Section title={label}>
+			<div class="space-y-2">
+				{#if drafts[field] !== undefined}
+					<Textarea
+						class="field-sizing-content min-h-32"
+						aria-label={label}
+						bind:value={drafts[field]}
+						onchange={() => void save(field)}
+						{@attach focusEnd}
+					/>
+					<Button size="sm" type="button" disabled={actions?.busy} onclick={() => void save(field)}>
+						Save
+					</Button>
+				{:else}
+					<p class="text-sm whitespace-pre-line">{sheet.notes[field]}</p>
+					{#if actions}
+						<Button
+							size="sm"
+							variant="outline"
+							type="button"
+							aria-label="Edit {label.toLowerCase()}"
+							onclick={() => edit(field)}
+						>
+							Edit
+						</Button>
+					{/if}
+				{/if}
+			</div>
+		</Section>
+	{/each}
 
 	{#if missing.length}
 		<div class="flex flex-wrap items-start gap-2">
@@ -123,7 +116,7 @@
 		</div>
 	{/if}
 
-	{#if !actions && !facts.length && !notes.length && !story.length}
-		<p class="text-sm text-muted-foreground">No notes or personal details yet.</p>
+	{#if !actions && !notes && !facts.length && !story.length}
+		<p class="text-sm text-muted-foreground">No personal details yet.</p>
 	{/if}
 </div>
