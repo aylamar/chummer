@@ -58,7 +58,7 @@
 	bind:open
 	title="Share {name}"
 	description={kind === 'folder'
-		? 'Every note in this folder is shared, also those you add later.'
+		? 'Every note in this folder is shared, also those added later. Those who can edit can add notes too, which are then yours.'
 		: undefined}
 >
 	<div class="space-y-6" data-testid="share-options">
@@ -98,7 +98,7 @@
 			{#if options.campaigns.length}
 				<p class="text-sm text-muted-foreground">
 					Someone who leaves the campaign can no longer open it. Only you can move, delete or share
-					it.
+					it, or see its history.
 				</p>
 			{/if}
 		{:else if !problem}

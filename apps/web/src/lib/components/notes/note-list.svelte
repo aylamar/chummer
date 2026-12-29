@@ -124,6 +124,19 @@
 	});
 </script>
 
+{#snippet addTo(folderId: string, name: string)}
+	<form method="POST" action="/notes?/create" use:enhance={create}>
+		<input type="hidden" name="folderId" value={folderId} />
+		<button
+			type="submit"
+			class="grid size-10 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+			aria-label="New note in {name}"
+		>
+			<PlusIcon class="size-4" aria-hidden="true" />
+		</button>
+	</form>
+{/snippet}
+
 {#snippet sharedMark()}
 	<ShareIcon class="ml-2 size-3.5 shrink-0 text-muted-foreground" aria-label="Shared" />
 {/snippet}
@@ -221,16 +234,7 @@
 					<span class="font-normal text-muted-foreground">{f.notes.length}</span>
 					{#if f.shared}{@render sharedMark()}{/if}
 				</button>
-				<form method="POST" action="/notes?/create" use:enhance={create}>
-					<input type="hidden" name="folderId" value={f.id} />
-					<button
-						type="submit"
-						class="grid size-10 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-						aria-label="New note in {f.name}"
-					>
-						<PlusIcon class="size-4" aria-hidden="true" />
-					</button>
-				</form>
+				{@render addTo(f.id, f.name)}
 				{@render dots('folder', f.id, f.name)}
 			</div>
 			{#if open}
@@ -264,15 +268,18 @@
 	{#if shared.length}
 		<section class="border-t pt-3" data-testid="shared-with-me">
 			<h2 class="mb-1 px-1 font-semibold">Shared with me</h2>
-			{#each shared as group (`${group.owner} ${group.folder} ${group.notes[0].id}`)}
-				<h3 class="flex items-center gap-2 px-1 pt-2 text-sm text-muted-foreground">
-					{#if group.folder}
-						<FolderIcon class="size-4 shrink-0" aria-hidden="true" />
-						<span class="truncate"><b>{group.folder}</b> from {group.owner}</span>
-					{:else}
-						<span class="truncate">From {group.owner}</span>
-					{/if}
-				</h3>
+			{#each shared as group (group.folder?.id ?? group.notes[0].id)}
+				<div class="flex min-h-10 items-center pl-1">
+					<h3 class="flex min-w-0 flex-1 items-center gap-2 text-sm text-muted-foreground">
+						{#if group.folder}
+							<FolderIcon class="size-4 shrink-0" aria-hidden="true" />
+							<span class="truncate"><b>{group.folder.name}</b> from {group.owner}</span>
+						{:else}
+							<span class="truncate">From {group.owner}</span>
+						{/if}
+					</h3>
+					{#if group.folder?.canWrite}{@render addTo(group.folder.id, group.folder.name)}{/if}
+				</div>
 				<ul class="ml-3 border-l pl-2">
 					{#each group.notes as n (n.id)}
 						<li class={cn('rounded-md', n.id === current && 'bg-accent text-accent-foreground')}>
@@ -284,6 +291,8 @@
 								<span class="truncate">{n.title}</span>
 							</a>
 						</li>
+					{:else}
+						<li class="px-3 py-2 text-sm text-muted-foreground">No notes in here.</li>
 					{/each}
 				</ul>
 			{/each}

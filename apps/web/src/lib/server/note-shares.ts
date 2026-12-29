@@ -48,8 +48,7 @@ const sharedWith = (db: AppDb, viewer: Viewer, noteId?: string) =>
 			canWrite: shares.canWrite,
 			ownerId: notes.ownerId,
 			owner: schema.user.username,
-			folderId: shares.folderId,
-			folder: folders.name
+			folderId: shares.folderId
 		})
 		.from(notes)
 		.innerJoin(shares, or(eq(shares.noteId, notes.id), eq(shares.folderId, notes.folderId)))
@@ -90,19 +89,61 @@ export async function noteAccess(
 	return { access: rows.some((r) => r.canWrite) ? 'write' : 'read', ownerId, owner };
 }
 
+/** Folders of others that are shared as a whole with the viewer, one row for each way they are. */
+const sharedFolders = (db: AppDb, viewer: Viewer, folderId?: string) =>
+	db
+		.select({
+			id: folders.id,
+			name: folders.name,
+			canWrite: shares.canWrite,
+			ownerId: folders.ownerId,
+			owner: schema.user.username
+		})
+		.from(folders)
+		.innerJoin(shares, eq(shares.folderId, folders.id))
+		.innerJoin(schema.user, eq(schema.user.id, folders.ownerId))
+		.where(
+			and(
+				folderId === undefined ? undefined : eq(folders.id, folderId),
+				sql`${folders.ownerId} <> ${viewer.id}`,
+				or(isNull(shares.userId), eq(shares.userId, viewer.id)),
+				takesPart(db, viewer.id, shares.campaignId),
+				takesPart(db, folders.ownerId, shares.campaignId)
+			)
+		)
+		.orderBy(asc(folders.position), asc(folders.id));
+
+/** Whose folder it is, when someone shares it with the viewer. */
+export async function folderAccess(
+	db: AppDb,
+	viewer: Viewer,
+	id: string
+): Promise<{ access: NoteAccess; ownerId: string } | undefined> {
+	const rows = await sharedFolders(db, viewer, id);
+	if (!rows.length) return undefined;
+	return { access: rows.some((r) => r.canWrite) ? 'write' : 'read', ownerId: rows[0].ownerId };
+}
+
 /** Everything others share with the viewer. A note in a shared folder is listed there only. */
 export async function listShared(db: AppDb, viewer: Viewer): Promise<SharedNotes[]> {
-	const rows = await sharedWith(db, viewer);
-	const inFolder = new Set(rows.filter((r) => r.folderId).map((r) => r.id));
+	const [groupRows, rows] = await Promise.all([sharedFolders(db, viewer), sharedWith(db, viewer)]);
 	const groups = new Map<string, SharedNotes>();
+	for (const { id, name, canWrite, owner } of groupRows) {
+		const known = groups.get(id)?.folder;
+		if (known) known.canWrite ||= canWrite;
+		else groups.set(id, { owner: owner ?? '', folder: { id, name, canWrite }, notes: [] });
+	}
+	const inFolder = new Set(rows.filter((r) => r.folderId).map((r) => r.id));
 	for (const r of rows) {
 		if (!r.folderId && inFolder.has(r.id)) continue;
-		const key = `${r.ownerId} ${r.folderId ?? ''}`;
-		const group = groups.get(key) ?? { owner: r.owner ?? '', folder: r.folder, notes: [] };
+		const key = r.folderId ?? `of ${r.ownerId}`;
+		const group = groups.get(key) ?? { owner: r.owner ?? '', folder: null, notes: [] };
+		// Shared between the two queries: the folder is there the next time.
+		if (r.folderId && !group.folder) continue;
 		groups.set(key, group);
 		if (!group.notes.some((n) => n.id === r.id)) group.notes.push({ id: r.id, title: r.title });
 	}
-	return [...groups.values()];
+	return [...groups.values()].sort((a, b) => a.owner.localeCompare(b.owner));
 }
 
 /** What is shared: one of the viewer's own notes or folders. */

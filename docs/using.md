@@ -119,8 +119,9 @@ You can share notes with the people in your campaigns, as a GM or as a player:
 - Pick **Can read** or **Can edit** for everyone in the campaign, or for one person. Someone who gets
   both can do the more generous of the two. Sharing with a campaign includes people who join later.
 - What others share is under **Shared with me** in **Notes**.
-- Those who can edit can change the title and the text. Only you can move, delete or share the note,
-  and see its history, which says who wrote each version.
+- Those who can edit can change the title and the text. In a shared folder they can also add notes with
+  **+**. Such a note belongs to the owner of the folder, like the others in it.
+- Only you can move, delete or share the note, and see its history, which says who wrote each version.
 - Choose **Not shared** to stop. Sharing also ends when either of you leaves the campaign.
 - People you can share with see your username, and you see theirs.
 

@@ -456,7 +456,11 @@ describe('sharing', () => {
 		act('share', { kind, id, campaignId, userId: to?.user.id ?? '', level }, who);
 	const access = async (id: string, who: Who) => (await api(read, id, {}, who)).access;
 	const shared = async (who: Who) =>
-		(await list(who)).shared.map((g) => [g.owner, g.folder, ...g.notes.map((n) => n.title)]);
+		(await list(who)).shared.map((g) => [
+			g.owner,
+			g.folder?.name ?? null,
+			...g.notes.map((n) => n.title)
+		]);
 
 	beforeAll(async () => {
 		[gm, ann, ben, cat] = [
@@ -526,6 +530,7 @@ describe('sharing', () => {
 
 		// The rest stays the owner's.
 		expect((await api(history, id, {}, ben)).status).toBe(404);
+		expect(await save(id, 'old', { apart: true }, ben)).toMatchObject({ status: 403 });
 		for (const name of ['trash', 'move'] as const)
 			expect((await act(name, { id }, ben)).status).toBe(404);
 		expect((await share('note', id, 'write', gm, ben)).status).toBe(404);
@@ -576,6 +581,34 @@ describe('sharing', () => {
 		await leave(ben);
 		expect((await api(read, mine, {}, ann)).status).toBe(404);
 		await join(ben);
+	});
+
+	it('lets those who can edit a shared folder add notes to it, for its owner', async () => {
+		await act('createFolder', { name: 'Open' }, ann);
+		const folder = (await list(ann)).folders.find((f) => f.name === 'Open')!.id;
+		const add = (who: Who) => act('create', { title: 'New', folderId: folder }, who);
+		expect((await add(ben)).status).toBe(404);
+		await share('folder', folder, 'read');
+		expect((await add(ben)).status).toBe(403);
+		await share('folder', folder, 'write', ben);
+		const group = async (who: Who) => (await list(who)).shared.find((g) => g.folder?.id === folder);
+		// Empty as it is, it is there to add to.
+		expect(await group(ben)).toEqual({
+			owner: 'ann',
+			folder: { id: folder, name: 'Open', canWrite: true },
+			notes: []
+		});
+		expect((await group(gm))?.folder?.canWrite).toBe(false);
+
+		const id = await create({ title: 'By ben', folderId: folder }, ben);
+		expect([await access(id, ben), await access(id, ann)]).toEqual(['write', 'owner']);
+		expect((await group(gm))?.notes).toEqual([{ id, title: 'By ben' }]);
+		await save(id, 'x', {}, ben);
+		expect((await api(history, id, {}, ann)).versions).toMatchObject([{ by: ['ben'] }]);
+		await share('folder', folder, 'none', ben);
+		expect((await add(ben)).status).toBe(403);
+		await share('folder', folder, 'none');
+		expect((await api(read, id, {}, ben)).status).toBe(404);
 	});
 
 	it('changes the stamp of the list when something is shared', async () => {

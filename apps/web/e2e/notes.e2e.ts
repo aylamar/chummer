@@ -136,6 +136,7 @@ test('share a note with a campaign, and write in it together', async ({ browser 
 	await expect(player.getByTestId('note-owner')).toContainText('You can read it');
 	await expect(player.getByTestId('note-text')).toHaveText('Knock twice.');
 	await expect(player.getByRole('button', { name: 'Write' })).toHaveCount(0);
+	await expect(player.getByRole('button', { name: 'Note history' })).toHaveCount(0);
 
 	await sheet.getByLabel(name, { exact: true }).selectOption({ label: 'Can edit' });
 	await player.getByRole('button', { name: 'Write' }).click();
@@ -173,6 +174,25 @@ test('share a note with a campaign, and write in it together', async ({ browser 
 	await expect(shared).toHaveCount(0);
 	await player.goto(gm.url());
 	await expect(player.getByText('This note is not here')).toBeVisible();
+
+	// A note the player adds to a shared folder is there for the GM too.
+	const folder = `Team ${suffix}`;
+	await gm.goto('/notes');
+	await gm.getByRole('button', { name: 'New folder' }).click();
+	await gm.getByLabel('Name of the folder').fill(folder);
+	await gm.getByRole('button', { name: 'Add', exact: true }).click();
+	const section = gm.getByTestId('note-folder').filter({ hasText: folder });
+	await section.getByRole('button', { name: `Organize ${folder}` }).click();
+	await gm.getByRole('dialog').getByRole('button', { name: 'Share' }).click();
+	await gm.getByLabel(`Everyone in ${campaign}`).selectOption({ label: 'Can edit' });
+	await player.goto('/notes');
+	await shared.getByRole('button', { name: `New note in ${folder}` }).click({ timeout: 20_000 });
+	await player.getByLabel('Title', { exact: true }).fill('Loot');
+	await expect(status(player)).toHaveText('Saved');
+	await gm.goto('/notes');
+	const toggle = section.getByRole('button', { name: new RegExp(`^${folder}`) });
+	if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+	await expect(section.getByRole('link', { name: 'Loot' })).toBeVisible();
 });
 
 test('sort notes into folders, and delete and restore them', async ({ page, isMobile }) => {

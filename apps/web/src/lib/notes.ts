@@ -38,8 +38,8 @@ export interface NoteFolder {
 /** Notes that someone else shares, from one of their folders or by themselves. */
 export interface SharedNotes {
 	owner: string;
-	/** The folder's name, when the whole folder is shared. */
-	folder: string | null;
+	/** The folder, when the whole folder is shared. Those who can write may add notes to it. */
+	folder: { id: string; name: string; canWrite: boolean } | null;
 	notes: { id: string; title: string }[];
 }
 

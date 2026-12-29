@@ -39,7 +39,7 @@ import {
 import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import { NoteError } from './note-error.ts';
-import { listShared, noteAccess } from './note-shares.ts';
+import { folderAccess, listShared, noteAccess } from './note-shares.ts';
 import { requireRoom } from './quota.ts';
 import type { AppDb } from './users.ts';
 
@@ -273,14 +273,14 @@ export async function listTrash(db: AppDb, viewer: Viewer) {
 
 const mine = (viewer: Viewer, id: string) => and(eq(notes.ownerId, viewer.id), eq(notes.id, id));
 
-/** The user's own note, outside the trash. In a transaction, `lock` makes other changes to it wait. */
-async function rowOf(db: AppDb, viewer: Viewer, id: string, lock = false) {
-	const found = db
-		.select()
+/** Whether it is the user's own note, outside the trash. Other changes to it then wait. */
+async function lockOwn(tx: AppDb, viewer: Viewer, id: string) {
+	const [row] = await tx
+		.select({ id: notes.id })
 		.from(notes)
-		.where(and(mine(viewer, id), isNull(notes.deletedAt)));
-	const [row] = await (lock ? found.for('update') : found);
-	return row as NoteRow | undefined;
+		.where(and(mine(viewer, id), isNull(notes.deletedAt)))
+		.for('update');
+	return row !== undefined;
 }
 
 /** Most bytes a shared document may take. It also remembers where text was deleted. */
@@ -346,7 +346,7 @@ export async function getNote(
 	});
 }
 
-const requireFolder = async (db: AppDb, viewer: Viewer, id: string) => {
+const requireFolder = async (db: AppDb, viewer: Pick<Viewer, 'id'>, id: string) => {
 	const [row] = await db
 		.select()
 		.from(folders)
@@ -356,7 +356,11 @@ const requireFolder = async (db: AppDb, viewer: Viewer, id: string) => {
 	return row;
 };
 
-/** Start a note at the end of a folder, of a character's folder, or of the notes in none. */
+/**
+ * Start a note at the end of a folder, of a character's folder, or of the notes in none. In a folder
+ * that someone shares, the note is theirs like the rest of it: whoever adds it can write in it for as
+ * long as they can in the folder.
+ */
 export async function createNote(
 	db: AppDb,
 	viewer: Viewer,
@@ -364,6 +368,7 @@ export async function createNote(
 ): Promise<string> {
 	return db.transaction(async (tx) => {
 		let folderId: string | null = null;
+		let owner: Pick<Viewer, 'id'> = viewer;
 		if (input.characterId) {
 			const [character] = await tx
 				.select({ name: schema.characters.name })
@@ -373,18 +378,28 @@ export async function createNote(
 				);
 			if (!character) throw new NoteError('Character not found', 404);
 			folderId = await characterFolder(tx, viewer.id, input.characterId, character.name);
-		} else if (input.folderId) folderId = (await requireFolder(tx, viewer, input.folderId)).id;
-		const [{ n }] = await tx.select({ n: count() }).from(notes).where(eq(notes.ownerId, viewer.id));
+		} else if (input.folderId) {
+			const shared = await folderAccess(tx, viewer, input.folderId);
+			if (shared?.access === 'read')
+				throw new NoteError('You can read the notes in this folder, not add to them.', 403);
+			if (shared) owner = { id: shared.ownerId };
+			folderId = (await requireFolder(tx, owner, input.folderId)).id;
+		}
+		const [{ n }] = await tx.select({ n: count() }).from(notes).where(eq(notes.ownerId, owner.id));
 		if (n >= MAX_NOTES)
-			throw new NoteError(`You can have ${MAX_NOTES} notes. Delete some, also from the trash.`);
+			throw new NoteError(
+				owner === viewer
+					? `You can have ${MAX_NOTES} notes. Delete some, also from the trash.`
+					: `The owner of this folder has ${MAX_NOTES} notes, which is the most possible.`
+			);
 		const [{ last }] = await tx
 			.select({ last: max(notes.position) })
 			.from(notes)
-			.where(inFolder(viewer, folderId));
+			.where(inFolder(owner, folderId));
 		const id = randomUUID();
 		await tx.insert(notes).values({
 			id,
-			ownerId: viewer.id,
+			ownerId: owner.id,
 			folderId,
 			title: noteTitle(clean(input.title ?? '')),
 			position: (last ?? 0) + 1
@@ -416,6 +431,8 @@ export async function saveNote(
 		if (!row || !allowed) throw gone();
 		if (allowed.access === 'read')
 			throw new NoteError('You can read this note, not change it.', 403);
+		if (input.apart && allowed.access !== 'owner')
+			throw new NoteError('Only the owner of a note can restore an earlier version.', 403);
 		const before = await stateOf(tx, row);
 		const was = { title: row.title, body: bodyOf(row) };
 		let now = was;
@@ -510,7 +527,7 @@ export async function noteHistory(
 	viewer: Viewer,
 	id: string
 ): Promise<NoteVersionItem[]> {
-	if (!(await rowOf(db, viewer, id))) throw gone();
+	if ((await noteAccess(db, viewer, id))?.access !== 'owner') throw gone();
 	const rows = await db
 		.select({
 			version: versions.version,
@@ -548,7 +565,7 @@ export async function noteVersion(
 	id: string,
 	version: number
 ): Promise<{ title: string; body: string }> {
-	if (!(await rowOf(db, viewer, id))) throw gone();
+	if ((await noteAccess(db, viewer, id))?.access !== 'owner') throw gone();
 	const [row] = Number.isSafeInteger(version)
 		? await db
 				.select({ title: versions.title, body: versions.body })
@@ -561,7 +578,7 @@ export async function noteVersion(
 
 // ---------------------------------------------------------------- order, folders and trash
 
-const inFolder = (viewer: Viewer, folderId: string | null) =>
+const inFolder = (viewer: Pick<Viewer, 'id'>, folderId: string | null) =>
 	and(
 		eq(notes.ownerId, viewer.id),
 		folderId === null ? isNull(notes.folderId) : eq(notes.folderId, folderId),
@@ -585,7 +602,7 @@ export async function moveNote(
 ) {
 	await db.transaction(async (tx) => {
 		if (to.folderId !== null) await requireFolder(tx, viewer, to.folderId);
-		if (!(await rowOf(tx, viewer, id, true))) throw gone();
+		if (!(await lockOwn(tx, viewer, id))) throw gone();
 		const there = await tx
 			.select({ id: notes.id })
 			.from(notes)
