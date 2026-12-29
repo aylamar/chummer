@@ -144,6 +144,13 @@
 				roll >= nuyenRoll.dice &&
 				roll <= nuyenRoll.dice * 6)
 	);
+	const finishReason = $derived(
+		editor.build?.problems.length && !ignoreProblems
+			? 'Fix what the build check found, or choose to ignore it above'
+			: !rollOk
+				? 'Enter or roll the starting nuyen dice first'
+				: undefined
+	);
 	function rollDice() {
 		if (nuyenRoll) roll = sumDice(nuyenRoll.dice, d6).total;
 	}
@@ -301,7 +308,8 @@
 								variant="outline"
 								type="button"
 								aria-label="Fewer power points"
-								disabled={doc.magSplitAdept <= 0 || editor.busy}
+								blocked={doc.magSplitAdept <= 0 && 'None are bought'}
+								disabled={editor.busy}
 								onclick={() =>
 									void editor.send([{ type: 'setPowerPoints', value: doc.magSplitAdept - 1 }])}
 							>
@@ -538,9 +546,9 @@
 						<p>The build is legal.</p>
 					{/if}
 					<p class="text-sm text-muted-foreground">
-						Career mode starts the karma and nuyen logs, and advancement is paid for from them. A
-						character cannot go back to creation, so duplicate it first if you want to keep this
-						version.
+						Career mode starts the karma and nuyen logs, and advancement is paid for from them. To
+						go back to creation later, restore an earlier version on the sheet's History tab. To
+						keep both versions, duplicate the character first.
 					</p>
 					{#if nuyenRoll}
 						<fieldset class="space-y-2 rounded-md border p-3" data-testid="starting-nuyen">
@@ -589,13 +597,7 @@
 							{/if}
 						</fieldset>
 					{/if}
-					<Button
-						type="button"
-						disabled={(!!editor.build?.problems.length && !ignoreProblems) ||
-							editor.busy ||
-							!rollOk}
-						onclick={finish}
-					>
+					<Button type="button" blocked={finishReason} disabled={editor.busy} onclick={finish}>
 						Move to career mode
 					</Button>
 				</div>

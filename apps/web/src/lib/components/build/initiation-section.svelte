@@ -4,6 +4,7 @@
 <script lang="ts">
 	import { Button } from '#lib/components/ui/index.ts';
 	import type { Editor, PickedRecord } from './editor.svelte.ts';
+	import LearnPicker from '../career/learn-picker.svelte';
 	import RecordPicker from './record-picker.svelte';
 
 	let { editor }: { editor: Editor } = $props();
@@ -23,28 +24,15 @@
 		mode === 'metamagic' ? (technomancer ? 'echo' : 'metamagic') : mode;
 	let picking = $state(false);
 
-	function pick(r: PickedRecord) {
-		const grade = pickFor;
-		if (!grade) return;
-		void editor.send([
-			doc.created
-				? {
-						type: 'learnMetamagic',
-						name: r.name,
-						sourceId: r.id,
-						parentId: grade.id,
-						...(grade.mode === 'art' ? { art: true } : {}),
-						...(grade.mode === 'enhancement' ? { enhancement: true } : {})
-					}
-				: {
-						type: 'addItem',
-						kind: kindOf(grade.mode),
-						name: r.name,
-						sourceId: r.id,
-						parentId: grade.id
-					}
-		]);
-	}
+	const title = $derived(
+		pickFor?.mode === 'art'
+			? 'Art'
+			: pickFor?.mode === 'enhancement'
+				? 'Enhancement'
+				: technomancer
+					? 'Echo'
+					: 'Metamagic'
+	);
 </script>
 
 <section class="space-y-2" data-testid="initiation">
@@ -180,18 +168,34 @@
 </section>
 
 {#if pickFor}
-	<RecordPicker
-		bind:open={picking}
-		title="{pickFor.mode === 'art'
-			? 'Art'
-			: pickFor.mode === 'enhancement'
-				? 'Enhancement'
-				: thing === 'echo'
-					? 'Echo'
-					: 'Metamagic'} for grade {pickFor.grade}"
-		characterId={editor.id}
-		kind={kindOf(pickFor.mode)}
-		parentId={pickFor.id}
-		onpick={pick}
-	/>
+	{@const { id, grade, mode } = pickFor}
+	{#if doc.created}
+		<LearnPicker
+			{editor}
+			bind:open={picking}
+			title="{title} for grade {grade}"
+			kind={kindOf(mode)}
+			parentId={id}
+			command={(r: Pick<PickedRecord, 'id' | 'name'>) => ({
+				type: 'learnMetamagic',
+				name: r.name,
+				sourceId: r.id,
+				parentId: id,
+				...(mode === 'art' ? { art: true } : {}),
+				...(mode === 'enhancement' ? { enhancement: true } : {})
+			})}
+		/>
+	{:else}
+		<RecordPicker
+			bind:open={picking}
+			title="{title} for grade {grade}"
+			characterId={editor.id}
+			kind={kindOf(mode)}
+			parentId={id}
+			onpick={(r: PickedRecord) =>
+				void editor.send([
+					{ type: 'addItem', kind: kindOf(mode), name: r.name, sourceId: r.id, parentId: id }
+				])}
+		/>
+	{/if}
 {/if}

@@ -26,6 +26,7 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 		category: url.searchParams.get('category') ?? undefined,
 		limit: 300,
 		doc,
+		improvements,
 		view: requirementView(doc, rules, { improvements }),
 		parentId: url.searchParams.get('parentId') ?? undefined
 	});

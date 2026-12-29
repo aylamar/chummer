@@ -75,7 +75,12 @@
 					max={30}
 					onchange={(v: number) => (sustainForce = v)}
 				/>
-				<Button type="submit" variant="outline" disabled={!sustainPick || editor.busy}>
+				<Button
+					type="submit"
+					variant="outline"
+					blocked={!sustainPick && 'Choose what to sustain first'}
+					disabled={editor.busy}
+				>
 					Sustain
 				</Button>
 			</form>
@@ -168,7 +173,12 @@
 				aria-label="Limit modifier condition"
 				class="min-w-32 flex-1"
 			/>
-			<Button type="submit" variant="outline" disabled={!limitName.trim() || editor.busy}>
+			<Button
+				type="submit"
+				variant="outline"
+				blocked={!limitName.trim() && 'Give the modifier a name first'}
+				disabled={editor.busy}
+			>
 				Add modifier
 			</Button>
 		</form>
@@ -301,7 +311,10 @@
 				<Button
 					type="submit"
 					variant="outline"
-					disabled={!impType || !impName.trim() || editor.busy}
+					blocked={!impType
+						? 'Choose a bonus first'
+						: !impName.trim() && 'Give the improvement a name first'}
+					disabled={editor.busy}
 				>
 					Add improvement
 				</Button>

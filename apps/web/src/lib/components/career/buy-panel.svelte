@@ -9,6 +9,8 @@
 	import type { AnyCommand, CareerCommand, ListKind } from '@chummer/engine';
 	import { Button, Input, Select } from '#lib/components/ui/index.ts';
 	import type { Editor, PickedRecord } from '../build/editor.svelte.ts';
+	import { firstAnswer } from '../build/first-answer.ts';
+	import PromptField from '../build/prompt-field.svelte';
 	import Stepper from '../build/stepper.svelte';
 
 	type Buy = Extract<CareerCommand, { type: 'buy' }>;
@@ -47,7 +49,7 @@
 	const grades = $derived(
 		(kind === 'cyberware' || kind === 'bioware') && !parentId ? editor.wareGrades[kind] : []
 	);
-	let answer = $derived(prompt?.kind === 'choice' ? (prompt.options[0] ?? '') : '');
+	let answer = $derived(firstAnswer(prompt));
 	let rating = $state<number>();
 	let qty = $state<number | null>();
 	let grade = $derived(grades.includes(startGrade) ? startGrade : (grades[0] ?? 'Standard'));
@@ -114,14 +116,16 @@
 		editor.career?.balances.nuyen ?? (pool ? Number((pool.available - pool.used).toFixed(2)) : 0)
 	);
 	const short = $derived(quote ? quote.cost - have : 0);
-	const ready = $derived(
-		!!quote &&
-			!pricing &&
-			!problem &&
-			(creating || short <= 0) &&
-			(!prompt || !!answer.trim()) &&
-			!editor.busy
+	const reason = $derived(
+		problem
+			? problem
+			: !creating && short > 0
+				? `Needs ${nuyen(short)} more`
+				: prompt && !answer.trim()
+					? 'Fill in the choice first'
+					: undefined
 	);
+	const ready = $derived(!!quote && !pricing && !reason && !editor.busy);
 	let failed = $state(false);
 	async function submit() {
 		if (!ready) return;
@@ -164,21 +168,7 @@
 		{/if}
 	</div>
 
-	{#if prompt}
-		<label class="block space-y-1 text-sm">
-			<span class="font-medium">{prompt.label}</span>
-			{#if prompt.kind === 'choice'}
-				<Select bind:value={answer} class="w-full">
-					{#each prompt.options as o (o)}<option value={o}>{o}</option>{/each}
-				</Select>
-			{:else}
-				<Input bind:value={answer} maxlength={200} list="buy-suggestions" required />
-				<datalist id="buy-suggestions">
-					{#each prompt.suggestions as o (o)}<option value={o}></option>{/each}
-				</datalist>
-			{/if}
-		</label>
-	{/if}
+	{#if prompt}<PromptField {prompt} bind:answer />{/if}
 
 	{#if ratings.length > 8}
 		<div class="flex items-center justify-between gap-2 text-sm">
@@ -292,7 +282,7 @@
 				{creating ? `This is ${nuyen(short)} over your nuyen.` : `You need ${nuyen(short)} more.`}
 			</p>
 		{/if}
-		<Button type="submit" class="w-full" disabled={!ready}>
+		<Button type="submit" class="w-full" blocked={reason} disabled={!ready}>
 			{creating ? 'Add' : 'Buy'}
 			{record.name}
 		</Button>

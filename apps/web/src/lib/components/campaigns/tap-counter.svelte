@@ -6,6 +6,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { cn } from '#lib/utils.ts';
+	import { blocked, forget } from '../ui/blocked.svelte.ts';
 	import NotSaved from '../sheet/not-saved.svelte';
 	import { Taps } from '../sheet/taps.svelte.ts';
 
@@ -42,14 +43,24 @@
 </script>
 
 {#snippet step(b: { sign: string; name: string; to: number })}
+	{@const reason =
+		b.to < 0
+			? edge
+				? 'No Edge has been spent'
+				: 'No damage to heal'
+			: b.to > max
+				? edge
+					? 'No Edge left'
+					: 'The track is full'
+				: undefined}
 	<button
 		type="submit"
 		name="value"
 		value={b.to}
-		disabled={b.to < 0 || b.to > max}
 		aria-label="{b.name}, {character.name}"
-		title={b.name}
-		class="size-8 shrink-0 rounded-md border text-base leading-none hover:bg-accent disabled:opacity-40"
+		class="size-8 shrink-0 rounded-md border text-base leading-none hover:bg-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-40"
+		{...reason ? blocked(reason) : { title: b.name }}
+		{@attach reason ? forget : undefined}
 	>
 		{b.sign}
 	</button>

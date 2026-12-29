@@ -1145,7 +1145,10 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
  * Programs an item or the metatype grants (no karma) are free.
  */
 export function aiProgramKarma(
-	p: Character['aiPrograms'][number],
+	p: Pick<Character['aiPrograms'][number], 'sourceId' | 'name' | 'category'> & {
+		id?: string;
+		free?: boolean;
+	},
 	rules: RulesIndex,
 	k: Pick<BuildSettings['karma'], 'newAIProgram' | 'newAIAdvancedProgram'>,
 	improvements: readonly Improvement[] = []

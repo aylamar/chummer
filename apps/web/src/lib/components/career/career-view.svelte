@@ -15,6 +15,8 @@
 	import DuesPrompt from '../campaigns/dues-prompt.svelte';
 	import { watchEditor } from '../build/watch-editor.ts';
 	import BuyPanel from './buy-panel.svelte';
+	import LearnPicker from './learn-picker.svelte';
+	import { needsKarma } from './needs-karma.ts';
 	import RecordPicker from '../build/record-picker.svelte';
 	import FociSection from '../build/foci-section.svelte';
 	import ExpenseLog from './expense-log.svelte';
@@ -230,7 +232,8 @@
 								size="sm"
 								variant="outline"
 								type="button"
-								disabled={costs.powerPoint > (career?.balances.karma ?? 0) || editor.busy}
+								blocked={needsKarma(costs.powerPoint, career?.balances.karma)}
+								disabled={editor.busy}
 								onclick={() => void editor.send([{ type: 'buyPowerPoint' }])}
 							>
 								+1 for {costs.powerPoint}
@@ -267,18 +270,17 @@
 	</div>
 </div>
 
-<RecordPicker
+<LearnPicker
+	{editor}
 	bind:open={pickSpell}
 	title={doc.magician ? 'Spell' : 'Complex form'}
-	characterId={editor.id}
 	kind={doc.magician ? 'spell' : 'complexForm'}
-	description={career ? `${career.balances.karma} karma left` : undefined}
 	several
-	error={editor.error}
-	onpick={(r: PickedRecord) =>
-		editor.send([
-			{ type: doc.magician ? 'learnSpell' : 'learnComplexForm', name: r.name, sourceId: r.id }
-		])}
+	command={(r: Pick<PickedRecord, 'id' | 'name'>) => ({
+		type: doc.magician ? 'learnSpell' : 'learnComplexForm',
+		name: r.name,
+		sourceId: r.id
+	})}
 />
 {#if buyKind}
 	<RecordPicker

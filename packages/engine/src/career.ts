@@ -4,7 +4,7 @@
 // Attributes/Attribute.Core.cs, Skills/Skill.cs, Skills/KnowledgeSkill.cs and Skills/SkillGroup.cs,
 // Uniques/InitiationGrade.cs: KarmaCost, and the ExpenseLogEntry undo records.
 import { allGear, focusBindingKarma, stackedFocusBindingKarma } from './foci.ts';
-import type { RulesIndex } from '@chummer/data';
+import type { DataRecord, RulesIndex } from '@chummer/data';
 import { childNode, numberOf, textOf } from '@chummer/data';
 import {
 	aiProgramKarma,
@@ -20,7 +20,7 @@ export { initiationCost } from './build.ts';
 import type { AttributeName, Character } from './character.ts';
 import { collectImprovements } from './collect.ts';
 import { earned, expenseDate, isManualExpense, nextExpenseDate } from './expenses.ts';
-import { valueOf } from './improvement.ts';
+import { valueOf, type Improvement } from './improvement.ts';
 import { lifestyleMonthlyCost } from './lifestyles.ts';
 import {
 	attributeUpgradeKarmaCost,
@@ -35,6 +35,7 @@ import {
 	applyCommand,
 	CommandError,
 	findItem,
+	gradeTaken,
 	type Command,
 	type CommandContext
 } from './commands.ts';
@@ -298,6 +299,103 @@ export function upgradeCosts(doc: Character, sheet: Sheet, rules: RulesIndex): U
 	};
 }
 
+/** What a character learns in play from the rules lists. */
+export type LearnKind =
+	| 'skill'
+	| 'spell'
+	| 'complexForm'
+	| 'martialArt'
+	| 'technique'
+	| 'quality'
+	| 'metamagic'
+	| 'echo'
+	| 'art'
+	| 'enhancement'
+	| 'aiProgram'
+	| 'critterPower';
+
+/**
+ * Karma to learn a record in play, for the commands that charge it and the lists that show it.
+ * -1 for a skill at its maximum. `parentId` is the martial art of a technique, or the grade of a
+ * metamagic or echo.
+ */
+export function learningKarma(
+	doc: Character,
+	rules: RulesIndex,
+	ctx: { improvements?: readonly Improvement[]; view?: RequirementView } = {}
+): (kind: LearnKind, rec: DataRecord | undefined, parentId?: string) => number {
+	const k = buildSettings(doc, rules).karma;
+	const improvements = ctx.improvements ?? collectImprovements(doc, rules).improvements;
+	let { view } = ctx;
+	const viewed = () => (view ??= requirementView(doc, rules, { improvements }));
+	let sheet: Sheet | undefined;
+	const o = { created: true };
+	const metagenicFree = valueOf(improvements, 'MetageneticLimit').value > 0;
+	return (kind, rec, parentId) => {
+		const node = rec?.node;
+		switch (kind) {
+			case 'skill': {
+				sheet ??= buildSheet(doc, { rules, improvements });
+				const own = sheet.skills.find((s) => s.name === rec?.name);
+				return own ? skillUpgradeKarmaCost(own, k, improvements, o) : k.newActiveSkill;
+			}
+			// Port of CharacterCareer.cs: tsbAddSpell_Click (SpellKarmaCost of the spell's kind) and
+			// the complex form equivalent (ComplexFormKarmaCost).
+			case 'spell':
+				return spellKarmaCost(
+					rec?.category === 'Rituals' ? 'Rituals' : 'Spells',
+					k,
+					improvements,
+					o
+				);
+			case 'complexForm':
+				return complexFormKarmaCost(k, improvements, o);
+			// Port of Uniques/MartialArt.cs: Purchase (the style's Cost, 7 by default) and
+			// CharacterCareer.tsMartialArtsAddTechnique_Click (KarmaTechnique, but the first
+			// technique of a style is free).
+			case 'martialArt':
+				return node && textOf(node, 'cost') ? numberOf(node, 'cost') : 7;
+			case 'technique':
+				return doc.martialArts.find((m) => m.id === parentId)?.techniques.length ? k.technique : 0;
+			case 'quality': {
+				// Positive metagenic qualities are free for changelings, and the Mentor Spirit for those on
+				// the Beast's Way or the Spiritual Way.
+				const free =
+					(metagenicFree && textOf(node, 'metagenic') === 'True') ||
+					(rec?.name === 'Mentor Spirit' &&
+						doc.qualities.some(
+							(x) => x.name === "The Beast's Way" || x.name === 'The Spiritual Way'
+						));
+				return rec?.category === 'Positive' && !free && textOf(node, 'contributetobp') !== 'False'
+					? careerQualityKarma(node, k, viewed)
+					: 0;
+			}
+			// The first of a grade is free.
+			case 'metamagic':
+			case 'echo': {
+				const grade = doc.initiationGrades.find((g) => g.id === parentId);
+				return grade && gradeTaken(doc, grade.grade) ? k.metamagic : 0;
+			}
+			case 'art':
+				return 0;
+			// Port of CharacterCareer.tsMetamagicAddEnhancement_Click: KarmaEnhancement each.
+			case 'enhancement':
+				return k.enhancement;
+			// Port of CharacterCareer's A.I. program and critter power buttons: KarmaNewAIProgram (or
+			// the advanced one), or the power's own karma.
+			case 'aiProgram':
+				return aiProgramKarma(
+					{ sourceId: rec?.id ?? '', name: rec?.name ?? '', category: rec?.category },
+					rules,
+					k,
+					improvements
+				);
+			case 'critterPower':
+				return numberOf(node, 'karma');
+		}
+	};
+}
+
 /** The character's sheet, from scratch. */
 function sheetOf(doc: Character, rules: RulesIndex): Sheet {
 	return buildSheet(doc, { rules, improvements: collectImprovements(doc, rules).improvements });
@@ -499,11 +597,7 @@ export function applyCareerCommand(
 		case 'improveSkill': {
 			const rec = rules.find('skill', '', career.name);
 			if (!rec) throw new CommandError(`Unknown skill ${career.name}.`);
-			const sheet = sheetOf(doc, rules);
-			const unlisted = !sheet.skills.some((s) => s.name === rec.name);
-			const costs = upgradeCosts(doc, sheet, rules);
-			const k = buildSettings(doc, rules).karma;
-			const cost = unlisted ? k.newActiveSkill : costs.skills[rec.name]!;
+			const cost = learningKarma(doc, rules)('skill', rec);
 			if (cost < 0) throw new CommandError(`${rec.name} is at its maximum.`);
 			spend(doc, ctx, {
 				type: 'Karma',
@@ -602,46 +696,29 @@ export function applyCareerCommand(
 				},
 				{ ...ctx, newId: () => (ids[ids.length] = ctx.newId()) }
 			);
-			// Port of CharacterCareer.cs: tsbAddSpell_Click (SpellKarmaCost of the spell's kind) and
-			// the complex form equivalent (ComplexFormKarmaCost).
-			const k = buildSettings(doc, rules).karma;
-			const { improvements } = collectImprovements(doc, rules);
-			const added = spell ? next.spells.find((s) => s.id === ids[0]) : undefined;
-			const kind = added?.alchemical
-				? 'Preparations'
-				: added?.category === 'Rituals'
-					? 'Rituals'
-					: 'Spells';
+			const kind = spell ? 'spell' : 'complexForm';
+			const rec = rules.find(kind, career.sourceId ?? '', career.name);
 			spend(next, ctx, {
 				type: 'Karma',
-				cost: spell
-					? spellKarmaCost(kind, k, improvements, { created: true })
-					: complexFormKarmaCost(k, improvements, { created: true }),
+				cost: learningKarma(doc, rules)(kind, rec),
 				reason: `Learn ${career.name}`,
 				undo: { kind: spell ? 'AddSpell' : 'AddComplexForm', objectId: ids[0]! }
 			});
 			return next;
 		}
 		case 'learnMartialArt': {
-			// Port of Uniques/MartialArt.cs: Purchase (the style's Cost, 7 by default) and
-			// CharacterCareer.tsMartialArtsAddTechnique_Click (KarmaTechnique, but the first
-			// technique of a style is free).
-			const technique = !!career.parentId;
-			const art = technique ? doc.martialArts.find((m) => m.id === career.parentId) : undefined;
-			let cost: number;
-			if (technique) {
-				cost = art?.techniques.length ? buildSettings(doc, rules).karma.technique : 0;
-			} else {
-				const node = rules.find('martialArt', career.sourceId ?? '', career.name)?.node;
-				const text = node ? textOf(node, 'cost') : '';
-				cost = text ? numberOf(node, 'cost') : 7;
-			}
+			const kind = career.parentId ? 'technique' : 'martialArt';
+			const cost = learningKarma(doc, rules)(
+				kind,
+				rules.find(kind, career.sourceId ?? '', career.name),
+				career.parentId
+			);
 			const ids: string[] = [];
 			const next = applyCommand(
 				doc,
 				{
 					type: 'addItem',
-					kind: technique ? 'technique' : 'martialArt',
+					kind,
 					name: career.name,
 					sourceId: career.sourceId,
 					parentId: career.parentId
@@ -652,14 +729,15 @@ export function applyCareerCommand(
 				type: 'Karma',
 				cost,
 				reason: `Learn ${career.name}`,
-				undo: { kind: technique ? 'AddMartialArtTechnique' : 'AddMartialArt', objectId: ids[0]! }
+				undo: {
+					kind: kind === 'technique' ? 'AddMartialArtTechnique' : 'AddMartialArt',
+					objectId: ids[0]!
+				}
 			});
 			return next;
 		}
 		case 'learnAIProgram':
 		case 'learnCritterPower': {
-			// Port of CharacterCareer's A.I. program and critter power buttons: KarmaNewAIProgram (or
-			// the advanced one), or the power's own karma.
 			const ai = career.type === 'learnAIProgram';
 			const ids: string[] = [];
 			const next = applyCommand(
@@ -674,13 +752,13 @@ export function applyCareerCommand(
 				},
 				{ ...ctx, newId: () => (ids[ids.length] = ctx.newId()) }
 			);
-			const k = buildSettings(doc, rules).karma;
+			const karma = learningKarma(doc, rules);
 			if (ai) {
 				const p = next.aiPrograms.find((x) => x.id === ids[0])!;
 				const advanced = p.category === 'Advanced Programs';
 				spend(next, ctx, {
 					type: 'Karma',
-					cost: aiProgramKarma(p, rules, k, collectImprovements(doc, rules).improvements),
+					cost: karma('aiProgram', rules.find('aiProgram', p.sourceId, p.name)),
 					reason: `${advanced ? 'Advanced program' : 'A.I. program'} ${p.name}`,
 					undo: { kind: advanced ? 'AddAIAdvancedProgram' : 'AddAIProgram', objectId: p.id }
 				});
@@ -688,7 +766,7 @@ export function applyCareerCommand(
 				const c = next.critterPowers.find((x) => x.id === ids[0])!;
 				spend(next, ctx, {
 					type: 'Karma',
-					cost: numberOf(rules.find('critterPower', c.sourceId, c.name)?.node, 'karma'),
+					cost: karma('critterPower', rules.find('critterPower', c.sourceId, c.name)),
 					reason: `Critter power ${c.name}`,
 					undo: { kind: 'AddCritterPower', objectId: c.id }
 				});
@@ -697,7 +775,6 @@ export function applyCareerCommand(
 		}
 		case 'takeQuality': {
 			const rec = rules.find('quality', career.sourceId ?? '', career.name);
-			const node = rec?.node;
 			const ids: string[] = [];
 			const next = applyCommand(
 				doc,
@@ -711,25 +788,10 @@ export function applyCareerCommand(
 				{ ...ctx, newId: () => (ids[ids.length] = ctx.newId()) }
 			);
 			const q = next.qualities.find((x) => x.id === ids[0])!;
-			// Positive metagenic qualities are free for changelings, and the Mentor Spirit for those on
-			// the Beast's Way or the Spiritual Way.
-			const improvements = collectImprovements(doc, rules).improvements;
-			const free =
-				(valueOf(improvements, 'MetageneticLimit').value > 0 &&
-					textOf(node, 'metagenic') === 'True') ||
-				(q.name === 'Mentor Spirit' &&
-					doc.qualities.some(
-						(x) => x.name === "The Beast's Way" || x.name === 'The Spiritual Way'
-					));
 			const positive = q.type === 'Positive';
 			spend(next, ctx, {
 				type: 'Karma',
-				cost:
-					positive && !free && textOf(node, 'contributetobp') !== 'False'
-						? careerQualityKarma(node, buildSettings(doc, rules).karma, () =>
-								requirementView(doc, rules)
-							)
-						: 0,
+				cost: learningKarma(doc, rules)('quality', rec),
 				reason: `Add ${positive ? 'positive' : 'negative'} quality ${q.name}`,
 				undo: { kind: 'AddQuality', objectId: q.id }
 			});
@@ -783,7 +845,6 @@ export function applyCareerCommand(
 				},
 				{ ...ctx, newId: () => (ids[ids.length] = ctx.newId()) }
 			);
-			// Port of CharacterCareer.tsMetamagicAddEnhancement_Click: KarmaEnhancement each.
 			const e = next.enhancements.find((x) => x.id === ids[0]);
 			if (e)
 				spend(next, ctx, {

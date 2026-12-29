@@ -3,7 +3,9 @@
 	it is added. Calls onanswer with the answer; closing the sheet cancels.
 -->
 <script lang="ts">
-	import { Button, Input, Sheet, Select } from '#lib/components/ui/index.ts';
+	import { Button, Sheet } from '#lib/components/ui/index.ts';
+	import { firstAnswer } from './first-answer.ts';
+	import PromptField from './prompt-field.svelte';
 	import type { PickedRecord } from './editor.svelte.ts';
 
 	let {
@@ -15,11 +17,7 @@
 		verb?: string;
 		onanswer: (r: PickedRecord, answer: string) => void;
 	} = $props();
-	let answer = $state('');
-	$effect(() => {
-		const p = record?.prompt;
-		answer = p?.kind === 'choice' ? (p.options[0] ?? '') : '';
-	});
+	let answer = $derived(firstAnswer(record?.prompt));
 </script>
 
 <Sheet
@@ -38,20 +36,11 @@
 				record = null;
 			}}
 		>
-			<label class="block space-y-1 text-sm">
-				<span>{p.label}</span>
-				{#if p.kind === 'choice'}
-					<Select bind:value={answer} class="w-full">
-						{#each p.options as o (o)}<option value={o}>{o}</option>{/each}
-					</Select>
-				{:else}
-					<Input bind:value={answer} maxlength={200} list="prompt-suggestions" required />
-					<datalist id="prompt-suggestions">
-						{#each p.suggestions as o (o)}<option value={o}></option>{/each}
-					</datalist>
-				{/if}
-			</label>
-			<Button type="submit" class="w-full" disabled={!answer.trim()}>{verb} {record.name}</Button>
+			<PromptField prompt={p} bind:answer />
+			<Button type="submit" class="w-full" blocked={!answer.trim() && 'Fill in the choice first'}>
+				{verb}
+				{record.name}
+			</Button>
 		</form>
 	{/if}
 </Sheet>

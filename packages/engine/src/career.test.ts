@@ -8,12 +8,14 @@ import {
 	applyCareerCommands,
 	balances,
 	initiationCost,
+	learningKarma,
 	purchase,
 	startCareer,
 	startingNuyenDice,
 	startingNuyenOptions,
 	upgradeCosts,
-	type AnyCommand
+	type AnyCommand,
+	type LearnKind
 } from './career.ts';
 import { collectImprovements } from './collect.ts';
 import { expenseLog } from './expenses.ts';
@@ -237,6 +239,61 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 		expect(() =>
 			applyCareerCommand(doc, { type: 'improveSkillGroup', name: 'Conjuring' }, ctx)
 		).toThrow(/broken/);
+	});
+
+	it('says what a record will cost before it is learned', () => {
+		let doc = mage();
+		const gain = (amount: number): AnyCommand => ({
+			type: 'addExpense',
+			kind: 'Karma',
+			amount,
+			reason: 'Run'
+		});
+		doc = applyCareerCommands(
+			doc,
+			[gain(200), { type: 'initiate' }, { type: 'learnMartialArt', name: 'Aikido' }],
+			ctx
+		);
+		const art = doc.martialArts[0]!.id;
+		const grade = doc.initiationGrades[0]!.id;
+		/** The cost listed, after checking that it is what learning it takes off the karma. */
+		const listed = (kind: LearnKind, name: string, cmd: AnyCommand, parentId?: string) => {
+			const cost = learningKarma(doc, rules)(kind, rules.find(kind, '', name), parentId);
+			const next = applyCareerCommand(doc, cmd, ctx);
+			expect(balances(doc).karma - balances(next).karma, name).toBe(cost);
+			return { cost, next };
+		};
+		expect(listed('skill', 'Archery', { type: 'improveSkill', name: 'Archery' }).cost).toBe(2);
+		expect(
+			listed('skill', 'Spellcasting', { type: 'improveSkill', name: 'Spellcasting' }).cost
+		).toBe(12);
+		expect(listed('spell', 'Manabolt', { type: 'learnSpell', name: 'Manabolt' }).cost).toBe(5);
+		expect(listed('martialArt', 'Karate', { type: 'learnMartialArt', name: 'Karate' }).cost).toBe(
+			7
+		);
+		// Qualities cost twice their karma in play, and negative ones give none.
+		expect(
+			listed('quality', 'Ambidextrous', { type: 'takeQuality', name: 'Ambidextrous' }).cost
+		).toBe(8);
+		expect(listed('quality', 'Bad Luck', { type: 'takeQuality', name: 'Bad Luck' }).cost).toBe(0);
+		// The first technique of a style and the first metamagic of a grade are free.
+		const technique = (name: string) =>
+			listed('technique', name, { type: 'learnMartialArt', name, parentId: art }, art);
+		const first = technique('Counterstrike');
+		expect(first.cost).toBe(0);
+		doc = first.next;
+		expect(technique('Called Shot (Disarm)').cost).toBe(5);
+		const metamagic = (name: string) =>
+			listed('metamagic', name, { type: 'learnMetamagic', name, parentId: grade }, grade);
+		for (const name of ['Centering', 'Masking']) {
+			const art = listed('art', name, { type: 'learnMetamagic', name, parentId: grade, art: true });
+			expect(art.cost).toBe(0);
+			doc = art.next;
+		}
+		const centering = metamagic('Centering');
+		expect(centering.cost).toBe(0);
+		doc = centering.next;
+		expect(metamagic('Masking').cost).toBe(15);
 	});
 
 	it('spends karma on attributes and skills at Chummer costs, and undoes it', () => {

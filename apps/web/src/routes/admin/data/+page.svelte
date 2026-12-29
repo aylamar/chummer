@@ -167,7 +167,11 @@
 	<div class="space-y-2">
 		<div class="flex items-center justify-between">
 			<h2 class="text-lg font-semibold">Rulesets</h2>
-			<Button size="sm" onclick={() => openEditor('new')} disabled={!basePacks.length}>
+			<Button
+				size="sm"
+				onclick={() => openEditor('new')}
+				blocked={!basePacks.length && 'Upload the Chummer data first'}
+			>
 				New ruleset
 			</Button>
 		</div>

@@ -71,6 +71,9 @@ returns to the sheet. For a character in creation, that page is the builder. In 
 - **Gear** and **Contacts**: buy and manage items, and keep your contacts.
 - **More**: the profile, effects and calendar.
 
+What you pick from a list is not bought or learned yet. The next step shows what it costs and what
+you have left after it. A greyed-out button says why when you point at it, or tap it on a phone.
+
 ## See the history and go back
 
 The **History** tab of the sheet lists every change with its date and time, and who made it when that

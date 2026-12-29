@@ -116,7 +116,11 @@
 			</div>
 		{/if}
 	{/if}
-	<Button type="submit" disabled={sending.busy || (way === 'npcCopy' && !options.sources.length)}>
+	<Button
+		type="submit"
+		blocked={way === 'npcCopy' && !options.sources.length && 'There is nobody to copy yet'}
+		disabled={sending.busy}
+	>
 		{way === 'npcNew' ? 'Start building' : way === 'npcImport' ? 'Import' : 'Add'}
 	</Button>
 </form>

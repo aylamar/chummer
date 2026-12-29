@@ -7,7 +7,14 @@
 	import { refreshAll } from '$app/navigation';
 	import CampaignForm from '#lib/components/campaigns/campaign-form.svelte';
 	import TurnOrder from '#lib/components/campaigns/turn-order.svelte';
-	import { Alert, Button, Card, Sheet, confirmFirst } from '#lib/components/ui/index.ts';
+	import {
+		Alert,
+		Button,
+		Card,
+		CopyButton,
+		Sheet,
+		confirmFirst
+	} from '#lib/components/ui/index.ts';
 	import { longDate } from '#lib/campaign-dates.ts';
 	import { FormState } from '#lib/components/form-state.svelte.ts';
 	import { watchChanges } from '#lib/components/live.ts';
@@ -26,14 +33,7 @@
 		})
 	);
 	let settings = $state(false);
-	/** The link that was copied. A new link is not. */
-	let copied = $state<string | null>(null);
 	const sending = new FormState({ pageShowsRefusal: true, reset: true });
-	async function copy() {
-		const url = data.inviteUrl ?? '';
-		await navigator.clipboard?.writeText(url);
-		copied = url;
-	}
 </script>
 
 <svelte:head><title>{c.name} · Chummer Web</title></svelte:head>
@@ -220,9 +220,7 @@
 					<code class="min-w-0 flex-1 basis-60 truncate" data-testid="invite-url">
 						{data.inviteUrl}
 					</code>
-					<Button size="sm" variant="outline" onclick={copy}>
-						{copied === data.inviteUrl ? 'Copied' : 'Copy'}
-					</Button>
+					<CopyButton text={data.inviteUrl ?? ''} />
 					<form method="POST" action="?/resetLink" use:enhance={sending.submit}>
 						<Button
 							size="sm"

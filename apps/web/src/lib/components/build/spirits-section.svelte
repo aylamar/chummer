@@ -92,7 +92,8 @@
 			<Button
 				type="button"
 				variant="outline"
-				disabled={!chosen || editor.busy}
+				blocked={!chosen && `Choose a ${sprite ? 'sprite' : 'spirit'} type first`}
+				disabled={editor.busy}
 				onclick={() =>
 					void editor.send([{ type: 'addSpirit', name: chosen, force: 1, services: 1 }])}
 			>

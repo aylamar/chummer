@@ -73,9 +73,13 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	const picker = page.getByRole('dialog');
 	await picker.getByRole('textbox').fill('Aikido');
 	await picker
-		.getByRole('button', { name: /^Aikido/ })
+		.getByRole('button', { name: /^Aikido.*7 karma/ })
 		.first()
 		.click();
+	// Nothing is spent until the last step, which says what it costs.
+	await expect(picker.getByTestId('learn-total')).toHaveText('7 karma');
+	await expect(karma).toHaveText('51');
+	await picker.getByRole('button', { name: 'Learn Aikido' }).click();
 	await expect(karma).toHaveText('44');
 	await page.getByRole('button', { name: 'Learn technique for Aikido' }).click();
 	await picker.getByRole('textbox').fill('Counterstrike');
@@ -83,6 +87,8 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 		.getByRole('button', { name: /^Counterstrike/ })
 		.first()
 		.click();
+	await expect(picker.getByTestId('learn-total')).toHaveText('0 karma');
+	await picker.getByRole('button', { name: 'Learn Counterstrike' }).click();
 	await expect(page.getByRole('list', { name: 'Techniques of Aikido' })).toContainText(
 		'Counterstrike'
 	);
@@ -99,11 +105,15 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	// Qualities cost twice their karma in play, and negative ones are bought off.
 	await page.getByRole('tab', { name: 'Advance' }).click();
 	await page.getByRole('button', { name: 'Take quality' }).click();
+	await picker.getByRole('textbox').fill('Ambidextrous');
+	// The list has the price in play, not the 4 karma it costs at creation.
+	await expect(picker.getByRole('button', { name: /^Ambidextrous.* 8 karma/ })).toBeVisible();
 	await picker.getByRole('textbox').fill('Bad Luck');
 	await picker
 		.getByRole('button', { name: /^Bad Luck/ })
 		.first()
 		.click();
+	await picker.getByRole('button', { name: 'Take Bad Luck' }).click();
 	await expect(karma).toHaveText('51');
 	await page.getByRole('button', { name: 'Buy off Bad Luck for 24' }).click();
 	await expect(karma).toHaveText('27');
@@ -191,6 +201,20 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	await expect(
 		page.getByTestId('inventory-gear').getByText('Fake SIN (Jane Roe) R2')
 	).toBeVisible();
+
+	// A greyed-out button says why when it is tapped, and does nothing else.
+	await page.getByRole('tab', { name: 'Advance' }).click();
+	const hint = page.getByTestId('blocked-hint');
+	const learnFirst = skills.getByRole('button', { name: /^Learn for \d+$/ });
+	await skills
+		.getByRole('button', { name: /Rating \d/ })
+		.first()
+		.click();
+	await learnFirst.dispatchEvent('click');
+	await expect(hint).toHaveText('Type or choose a specialization first');
+	await page.keyboard.press('Escape');
+	await expect(hint).toHaveCount(0);
+	await expect(karma).toHaveText('51');
 
 	// Spirits bind for free in play.
 	await page.getByRole('tab', { name: 'Magic' }).click();

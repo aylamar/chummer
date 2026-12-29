@@ -104,5 +104,11 @@
 			{/each}
 		</ul>
 	</fieldset>
-	<Button type="submit" disabled={sending.busy || leftOut.size >= characters.length}>Give</Button>
+	<Button
+		type="submit"
+		blocked={leftOut.size >= characters.length && 'Choose who gets it first'}
+		disabled={sending.busy}
+	>
+		Give
+	</Button>
 </form>

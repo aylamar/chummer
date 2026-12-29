@@ -125,7 +125,7 @@
 		[
 			r.category,
 			r.stats,
-			r.karma ? `${r.karma} karma` : '',
+			r.cost !== undefined ? `${r.cost} karma` : r.karma ? `${r.karma} karma` : '',
 			r.price ?? '',
 			r.points ? `${r.points} PP` : '',
 			r.avail ? `Avail ${r.avail}` : '',

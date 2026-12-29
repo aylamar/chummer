@@ -102,7 +102,8 @@
 			<Button
 				size="sm"
 				type="button"
-				disabled={toStack.length < 2 || editor.busy}
+				blocked={toStack.length < 2 && 'Choose two or more foci first'}
+				disabled={editor.busy}
 				onclick={async () => {
 					if (await editor.send([{ type: 'createStackedFocus', gearIds: toStack }])) toStack = [];
 				}}

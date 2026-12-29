@@ -49,7 +49,9 @@
 				variant="outline"
 				type="button"
 				aria-label="Fire {s.label.toLowerCase()} ({s.n}) with {weapon.name}"
-				disabled={(clip?.rounds ?? 0) < s.n || busy}
+				blocked={(clip?.rounds ?? 0) < s.n &&
+					(clip?.rounds ? `Only ${clip.rounds} loaded` : 'Nothing is loaded')}
+				disabled={busy}
 				onclick={() => send({ type: 'fireWeapon', id: weapon.id, rounds: s.n })}
 			>
 				{s.label} ({s.n})

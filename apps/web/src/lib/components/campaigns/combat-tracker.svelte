@@ -56,6 +56,11 @@
 		if (kind === 'turn') return `New turn: roll again`;
 		return name ? `Next: ${name}` : 'Next';
 	});
+	const nextReason = $derived(
+		combat?.next.kind === 'rolls'
+			? 'Roll initiative for everyone first'
+			: combat?.next.kind === 'none' && 'Nobody can act'
+	);
 	const sending = new FormState();
 	/** Send a field's form once it is changed. */
 	const submit = (e: Event) => (e.currentTarget as HTMLSelectElement).form?.requestSubmit();
@@ -65,7 +70,13 @@
 	action: string,
 	label: string,
 	fields: Record<string, string>,
-	o: { name?: string; title?: string; disabled?: boolean; main?: boolean; ask?: Question } = {}
+	o: {
+		name?: string;
+		title?: string;
+		blocked?: string | false;
+		main?: boolean;
+		ask?: Question;
+	} = {}
 )}
 	<form method="POST" action="?/{action}" use:enhance={sending.submit}>
 		{#each Object.entries(fields) as [name, value] (name)}
@@ -78,8 +89,8 @@
 			class="max-w-64"
 			aria-label={o.name}
 			title={o.title}
-			disabled={o.disabled}
 			{...confirmFirst(o.ask)}
+			blocked={o.blocked}
 		>
 			<span class="truncate">{label}</span>
 		</Button>
@@ -251,13 +262,13 @@
 				{#if combat.unrolled}
 					{@render act('roll', 'Roll for the rest', {}, { main: combat.pass === 0 })}
 				{/if}
-				{@render act('undo', 'Back', { at: combat.at }, { disabled: !combat.canUndo })}
 				{@render act(
-					'next',
-					nextLabel,
+					'undo',
+					'Back',
 					{ at: combat.at },
-					{ main: true, disabled: ['rolls', 'none'].includes(combat.next.kind) }
+					{ blocked: !combat.canUndo && 'There is no step to take back' }
 				)}
+				{@render act('next', nextLabel, { at: combat.at }, { main: true, blocked: nextReason })}
 			</div>
 		</header>
 		{#if sending.problem}<div class="p-3"><Alert>{sending.problem}</Alert></div>{/if}

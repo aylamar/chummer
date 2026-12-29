@@ -63,6 +63,30 @@ describe.skipIf(!existsSync(dir))('listRecords', () => {
 		);
 	});
 
+	it('says what learning costs in play, and only then', () => {
+		const doc = make(add('martialArt', 'Aikido'), {
+			type: 'setSkill',
+			name: 'Archery',
+			karma: 12
+		});
+		const row = (d: typeof doc, kind: PickerKind, q: string, parentId?: string) =>
+			listRecords(rules, kind, { doc: d, q, parentId })[0];
+		expect(row(doc, 'quality', 'Ambidextrous')).toMatchObject({ karma: '4', cost: undefined });
+		const played = { ...doc, created: true };
+		// Twice its karma, as CharacterCareer.AddQuality charges.
+		expect(row(played, 'quality', 'Ambidextrous').cost).toBe(8);
+		expect(row(played, 'quality', 'Bad Luck').cost).toBe(0);
+		expect(row(played, 'skill', 'Blades').cost).toBe(2);
+		expect(row(played, 'technique', 'Counterstrike', doc.martialArts[0].id).cost).toBe(0);
+		// What is not learned for karma has no such cost.
+		expect(row(played, 'weapon', 'Katana').cost).toBeUndefined();
+		// A skill that can go no higher cannot be picked.
+		expect(row(played, 'skill', 'Archery')).toMatchObject({
+			cost: undefined,
+			unmet: ['already at its maximum']
+		});
+	});
+
 	it('offers metamagics for the kind of magic the character has', () => {
 		const offered = (quality: string) => names('metamagic', { doc: make(add('quality', quality)) });
 		expect(offered('Magician')).toContain('Quickening');

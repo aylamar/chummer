@@ -2,7 +2,7 @@
 	import { tv, type VariantProps } from 'tailwind-variants';
 
 	export const buttonVariants = tv({
-		base: 'inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50',
+		base: 'inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
 		variants: {
 			variant: {
 				default: 'bg-primary text-primary-foreground hover:bg-primary/90',
@@ -29,10 +29,13 @@
 <script lang="ts">
 	import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
 	import { cn } from '#lib/utils.ts';
+	import { blocked as blockedProps, forget, type Reason } from './blocked.svelte.ts';
 
 	type Props = (HTMLButtonAttributes & HTMLAnchorAttributes) & {
 		variant?: ButtonVariant;
 		size?: ButtonSize;
+		/** Why it cannot be pressed now, which greys it out and is said on hover or tap. */
+		blocked?: Reason;
 	};
 
 	let {
@@ -41,6 +44,7 @@
 		size = 'default',
 		href = undefined,
 		type = 'button',
+		blocked = undefined,
 		children,
 		...rest
 	}: Props = $props();
@@ -51,7 +55,13 @@
 		{@render children?.()}
 	</a>
 {:else}
-	<button {type} class={cn(buttonVariants({ variant, size }), className)} {...rest}>
+	<button
+		{type}
+		class={cn(buttonVariants({ variant, size }), className)}
+		{...rest}
+		{...blocked ? blockedProps(blocked) : {}}
+		{@attach blocked ? forget : undefined}
+	>
 		{@render children?.()}
 	</button>
 {/if}

@@ -4,8 +4,8 @@
 	import { Button, DisclosureRow, FilterBar, Input, Select } from '#lib/components/ui/index.ts';
 	import type { Editor, PickedRecord } from '../build/editor.svelte.ts';
 	import PowersProgramsSection from '../build/powers-programs-section.svelte';
-	import PromptSheet from '../build/prompt-sheet.svelte';
-	import RecordPicker from '../build/record-picker.svelte';
+	import LearnPicker from './learn-picker.svelte';
+	import { needsKarma } from './needs-karma.ts';
 	import { ATTRIBUTE_NAMES } from '../attribute-names.ts';
 	import { matches } from '../search.ts';
 
@@ -106,27 +106,26 @@
 	let techniqueFor = $state<{ id: string; name: string } | null>(null);
 	let pickTechnique = $state(false);
 	let pickQuality = $state(false);
-	// A picked quality whose bonus asks for a choice before it is taken.
-	let askingQuality = $state<PickedRecord | null>(null);
-	function takeQuality(r: PickedRecord, extra?: string) {
-		void editor.send([
-			{ type: 'takeQuality', name: r.name, sourceId: r.id, ...(extra ? { extra } : {}) }
-		]);
-	}
 	const raiseText = (cost: number) => (cost < 0 ? 'Max' : `+1 for ${cost}`);
-	const short = (cost: number) =>
-		!editor.canStart(cost) ? `Needs ${cost - karma} more karma` : undefined;
+	const short = (cost: number) => (editor.canStart(cost) ? undefined : needsKarma(cost, karma));
+	type Learned = Pick<PickedRecord, 'id' | 'name'>;
 </script>
 
-{#snippet raise(name: string, cost: number, act: () => unknown, text = raiseText(cost))}
+{#snippet raise(
+	name: string,
+	cost: number,
+	act: () => unknown,
+	text = raiseText(cost),
+	reason = ''
+)}
 	<Button
 		size="sm"
 		variant="outline"
 		type="button"
 		class="h-9 tabular-nums"
 		aria-label="Raise {name}: {text}"
-		title={short(cost)}
-		disabled={cost < 0 || !editor.canStart(cost) || editor.busy}
+		blocked={reason || (cost < 0 ? 'Already at its maximum' : short(cost))}
+		disabled={editor.busy}
 		onclick={() => void act()}
 	>
 		{text}
@@ -185,8 +184,9 @@
 					size="sm"
 					class="h-9"
 					type="submit"
-					title={short(specCost)}
-					disabled={!specName[s.id]?.trim() || !editor.canStart(specCost) || editor.busy}
+					blocked={short(specCost) ??
+						(!specName[s.id]?.trim() && 'Type or choose a specialization first')}
+					disabled={editor.busy}
 				>
 					Learn for {specCost}
 				</Button>
@@ -271,7 +271,8 @@
 							`${g.name} group`,
 							g.cost,
 							() => editor.send([{ type: 'improveSkillGroup', name: g.name }]),
-							g.broken ? 'Broken' : raiseText(g.cost)
+							g.broken ? 'Broken' : raiseText(g.cost),
+							g.broken ? 'Raise its skills one at a time until they match again' : ''
 						)}
 					</li>
 				{:else}
@@ -305,9 +306,8 @@
 						size="sm"
 						class="h-9"
 						type="submit"
-						disabled={!newGroup ||
-							!editor.canStart(costs.skillGroups[newGroup] ?? 0) ||
-							editor.busy}
+						blocked={newGroup ? short(costs.skillGroups[newGroup] ?? 0) : 'Choose a group first'}
+						disabled={editor.busy}
 					>
 						Learn group
 					</Button>
@@ -410,8 +410,8 @@
 								variant="outline"
 								type="button"
 								aria-label="Buy off {label} for {cost}"
-								title={short(cost)}
-								disabled={cost > karma || editor.busy}
+								blocked={needsKarma(cost, karma)}
+								disabled={editor.busy}
 								onclick={() => void editor.send([{ type: 'removeQuality', id: q.id }])}
 							>
 								Buy off ({cost})
@@ -438,47 +438,48 @@
 	{#if section === 'all' && !filtering}<PowersProgramsSection {editor} />{/if}
 </div>
 
-<RecordPicker
+<LearnPicker
+	{editor}
 	bind:open={pickSkill}
 	title="Skill"
-	characterId={editor.id}
 	kind="skill"
-	onpick={(r: PickedRecord) => void editor.send([{ type: 'improveSkill', name: r.name }])}
+	verb={(r: PickedRecord) => (active.some((s) => s.name === r.name) ? 'Raise' : 'Learn')}
+	command={(r: Learned) => ({ type: 'improveSkill', name: r.name })}
 />
-<RecordPicker
+<LearnPicker
+	{editor}
 	bind:open={pickArt}
 	title="Martial art"
-	characterId={editor.id}
 	kind="martialArt"
-	onpick={(r: PickedRecord) =>
-		void editor.send([{ type: 'learnMartialArt', name: r.name, sourceId: r.id }])}
+	command={(r: Learned) => ({ type: 'learnMartialArt', name: r.name, sourceId: r.id })}
 />
-<RecordPicker
+<LearnPicker
+	{editor}
 	bind:open={pickQuality}
 	title="Quality"
-	characterId={editor.id}
 	kind="quality"
-	onpick={(r: PickedRecord) => {
-		const p = r.prompt;
-		if (p && !(p.kind === 'choice' && p.options.length === 1)) askingQuality = r;
-		else takeQuality(r);
-	}}
-/>
-<PromptSheet
-	bind:record={askingQuality}
-	verb="Take"
-	onanswer={(r: PickedRecord, a: string) => takeQuality(r, a)}
+	verb={() => 'Take'}
+	asks
+	command={(r: Learned, extra?: string) => ({
+		type: 'takeQuality',
+		name: r.name,
+		sourceId: r.id,
+		...(extra ? { extra } : {})
+	})}
 />
 {#if techniqueFor}
-	<RecordPicker
+	{@const art = techniqueFor}
+	<LearnPicker
+		{editor}
 		bind:open={pickTechnique}
-		title="Technique for {techniqueFor.name}"
-		characterId={editor.id}
+		title="Technique for {art.name}"
 		kind="technique"
-		parentId={techniqueFor.id}
-		onpick={(r: PickedRecord) =>
-			void editor.send([
-				{ type: 'learnMartialArt', name: r.name, sourceId: r.id, parentId: techniqueFor!.id }
-			])}
+		parentId={art.id}
+		command={(r: Learned) => ({
+			type: 'learnMartialArt',
+			name: r.name,
+			sourceId: r.id,
+			parentId: art.id
+		})}
 	/>
 {/if}
