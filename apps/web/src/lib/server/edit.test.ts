@@ -219,7 +219,11 @@ describe('creating and editing characters', () => {
 		const row = (await getCharacter(t.db, alice, id))!;
 		const save = (commands: Command[], version = 1) =>
 			editCharacter(t.db, storage, alice, id, { version, commands });
-		const note = (text: string): Command => ({ type: 'setIdentity', field: 'notes', value: text });
+		const note = (text: string): Command => ({
+			type: 'setIdentity',
+			field: 'concept',
+			value: text
+		});
 
 		const clock = vi.spyOn(performance, 'now');
 		let now = 0;

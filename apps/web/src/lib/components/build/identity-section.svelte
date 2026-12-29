@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Identity details and the character's notes, saved as each field loses focus. -->
+<!-- Identity details and the character's story, saved as each field loses focus. -->
 <script lang="ts">
 	import type { IdentityField } from '@chummer/engine';
 	import { Button, Label } from '#lib/components/ui/index.ts';
@@ -28,9 +28,7 @@
 	const LONG: [IdentityField, string][] = [
 		['concept', 'Concept'],
 		['description', 'Description'],
-		['background', 'Background'],
-		['notes', 'Notes'],
-		['gameNotes', 'Game notes']
+		['background', 'Background']
 	];
 	const value = (f: IdentityField) => editor.doc.identity[f] ?? '';
 	const save = (field: IdentityField, text: string) =>
@@ -52,7 +50,7 @@
 </script>
 
 <section class="space-y-3" data-testid="identity">
-	<h3 class="font-semibold">Identity and notes</h3>
+	<h3 class="font-semibold">Identity</h3>
 	{#if names}<NameFields {editor} />{/if}
 	<div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
 		{#each SHORT as [field, label] (field)}

@@ -64,9 +64,7 @@ export const IDENTITY_FIELDS = [
 	'weight',
 	'description',
 	'background',
-	'concept',
-	'notes',
-	'gameNotes'
+	'concept'
 ] as const;
 export type IdentityField = (typeof IDENTITY_FIELDS)[number];
 

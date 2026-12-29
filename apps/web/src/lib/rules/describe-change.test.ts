@@ -92,7 +92,7 @@ describe('describeChange', () => {
 		[{ ...item, location: '' }, 'Took Medkit out of its location'],
 		[{ ...item, notes: 'x' }, 'Changed the notes on Medkit'],
 		[item, 'Changed Medkit'],
-		[{ type: 'setIdentity', field: 'gameNotes', value: 'x' }, 'Changed the game notes'],
+		[{ type: 'setIdentity', field: 'background', value: 'x' }, 'Changed the background'],
 		[{ type: 'setIdentity', field: 'alias', value: 'x' }, 'Changed the alias'],
 		[{ type: 'addContact', name: ' ' }, 'Added a contact'],
 		[{ type: 'setNuyenKarma', karma: 1200 }, 'Set 1,200 karma aside for nuyen'],

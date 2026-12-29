@@ -7,7 +7,9 @@ import type { AppDb } from './users.ts';
 
 export class QuotaError extends Error {
 	constructor() {
-		super('Your storage is full. Delete some characters or portraits, or ask an admin for more.');
+		super(
+			'Your storage is full. Delete some characters, portraits or notes, or ask an admin for more.'
+		);
 	}
 }
 
@@ -34,9 +36,29 @@ async function bytesOf(db: AppDb, where: SQL): Promise<number> {
 	return row.bytes;
 }
 
-/** Bytes a user's characters take: documents, imported files and portraits, without history. */
-export const storageUsed = (db: AppDb, ownerId: string) =>
-	bytesOf(db, eq(schema.characters.ownerId, ownerId));
+/** Bytes a user's notes take, with their history and those in the trash. */
+async function notesUsed(db: AppDb, ownerId: string): Promise<number> {
+	const { notes: n, noteVersions: v } = schema;
+	const [row] = await db
+		.select({
+			bytes: sql<number>`coalesce(sum(
+				pg_column_size(${full(n, n.body)})
+				+ coalesce((
+					select sum(pg_column_size(${full(v, v.body)}))
+					from ${v} where ${full(v, v.noteId)} = ${full(n, n.id)}), 0)
+			), 0)`.mapWith(Number)
+		})
+		.from(n)
+		.where(eq(n.ownerId, ownerId));
+	return row.bytes;
+}
+
+/**
+ * Bytes a user's characters and notes take: documents, imported files and portraits, without the
+ * characters' history.
+ */
+export const storageUsed = async (db: AppDb, ownerId: string) =>
+	(await bytesOf(db, eq(schema.characters.ownerId, ownerId))) + (await notesUsed(db, ownerId));
 
 /** Bytes one character takes. */
 export const characterSize = (db: AppDb, id: string) => bytesOf(db, eq(schema.characters.id, id));

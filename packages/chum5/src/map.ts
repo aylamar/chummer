@@ -11,6 +11,7 @@ import {
 	type Weapon,
 	type WeaponClip
 } from '@chummer/engine';
+import { rtfToMarkdown, rtfToPlainText } from './rich-text.ts';
 import {
 	bool,
 	child,
@@ -122,6 +123,9 @@ const IDENTITY: Record<string, string> = {
 function identity(ch: Node): NonNullable<Input['identity']> {
 	const out: Record<string, string> = {};
 	for (const [key, tag] of Object.entries(IDENTITY)) out[key] = text(ch, tag) ?? '';
+	// Chummer edits these as rich text (CharacterCareer.Designer.cs: RtfEditor).
+	for (const key of ['concept', 'description', 'background']) out[key] = rtfToPlainText(out[key]!);
+	for (const key of ['notes', 'gameNotes']) out[key] = rtfToMarkdown(out[key]!);
 	if (!out.primaryArm) out.primaryArm = 'Right';
 	return out as NonNullable<Input['identity']>;
 }

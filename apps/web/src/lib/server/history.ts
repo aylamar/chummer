@@ -8,6 +8,7 @@ import { diffCharacters, type ChangeGroup } from '#lib/rules/diff-characters.ts'
 import type { HistoryDetail, HistoryPage } from '#lib/rules/history.ts';
 import { getCharacter, type CharacterRow, type Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
+import { withoutNotes } from './notes.ts';
 import type { AppDb } from './users.ts';
 
 export type VersionKind =
@@ -38,8 +39,9 @@ const v = schema.characterVersions;
 type VersionRow = typeof v.$inferSelect;
 
 const pack = (doc: unknown) => gzipSync(JSON.stringify(doc));
+/** Versions from before notes had a place of their own (notes.ts) still hold the owner's: left out. */
 const unpack = (row: Pick<VersionRow, 'docGz'>): Character =>
-	parseCharacter(JSON.parse(gunzipSync(row.docGz).toString('utf8')));
+	withoutNotes(parseCharacter(JSON.parse(gunzipSync(row.docGz).toString('utf8'))));
 
 /** The latest version saved at or before number `version`. */
 async function versionAt(
