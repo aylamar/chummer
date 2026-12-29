@@ -2,8 +2,6 @@
 <script lang="ts">
 	import { nuyen } from '#lib/rules/numbers.ts';
 	import { spellName, sumDice } from '@chummer/engine';
-	import DrugsSection from './drugs-section.svelte';
-	import LifestylePoints from './lifestyle-points.svelte';
 	import EffectsSection from './effects-section.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -24,6 +22,7 @@
 	import LifeModulesSection from './life-modules-section.svelte';
 	import MentorSection from './mentor-section.svelte';
 	import FociSection from './foci-section.svelte';
+	import GearSection from './gear-section.svelte';
 	import PowersProgramsSection from './powers-programs-section.svelte';
 	import InitiationSection from './initiation-section.svelte';
 	import SpiritsSection from './spirits-section.svelte';
@@ -60,15 +59,6 @@
 		[...doc.qualities, ...flatWare(doc.cyberware)].find((x) => x.id === id)?.name ?? 'an item';
 	const flatWare = (list: typeof doc.cyberware): typeof doc.cyberware =>
 		list.flatMap((w) => [w, ...flatWare(w.children)]);
-	// Prototype transhuman ware costs no essence, up to the quality's limit.
-	const prototypeToggle = (w: { prototypeTranshuman: boolean }) =>
-		sheet.prototypeTranshuman
-			? {
-					label: 'Prototype',
-					on: w.prototypeTranshuman,
-					set: (on: boolean) => ({ prototypeTranshuman: on })
-				}
-			: undefined;
 	const magic = $derived(doc.magEnabled || doc.resEnabled);
 	const tabs = $derived([
 		'Basics',
@@ -96,28 +86,7 @@
 			onTabChange(tab, panel);
 		});
 	});
-	let grade = $state('Standard');
 	let pickTradition = $state(false);
-	const GRADES = $derived(
-		editor.wareGrades.cyberware.length ? editor.wareGrades.cyberware : ['Standard']
-	);
-	const bioGrade = $derived(editor.wareGrades.bioware.includes(grade) ? grade : 'Standard');
-
-	const essence = (id: string) => {
-		const find = (list: typeof sheet.cyberware): number | undefined => {
-			for (const w of list) {
-				if (w.id === id) return w.essence;
-				const c = find(w.children);
-				if (c !== undefined) return c;
-			}
-		};
-		return find(sheet.cyberware);
-	};
-	/** What an item cost, with what is fitted to it. Nothing for what came free with something else. */
-	const price = (id: string) => {
-		const n = editor.build?.prices[id];
-		return !n ? undefined : nuyen(n);
-	};
 	const karma = (id: string) => {
 		const n = editor.build?.karmaPrices[id];
 		if (!n) return undefined;
@@ -348,185 +317,7 @@
 					{/if}
 				</div>
 			{:else if tab === 'Gear'}
-				<div class="space-y-6">
-					{#if sheet.purchase.blackMarketDiscount || sheet.purchase.stolenAllowance}
-						<div class="flex flex-wrap gap-4 text-sm" data-testid="purchase-options">
-							{#if sheet.purchase.blackMarketDiscount}
-								<label class="flex items-center gap-2">
-									<input type="checkbox" bind:checked={editor.purchase.discounted} />
-									Buy with the black market discount (10%)
-								</label>
-							{/if}
-							{#if sheet.purchase.stolenAllowance}
-								<label class="flex items-center gap-2">
-									<input type="checkbox" bind:checked={editor.purchase.stolen} />
-									Pay from stolen gear ({editor.build?.pools.stolen?.used ?? 0} of
-									{nuyen(sheet.purchase.stolenAllowance)} used)
-								</label>
-							{/if}
-						</div>
-					{/if}
-					<ItemListSection
-						{editor}
-						title="Weapons"
-						kind="weapon"
-						addLabel="Add weapon"
-						child={{ kind: 'accessory', label: 'Accessory' }}
-						rows={sheet.weapons.map((w) => ({
-							id: w.id,
-							name: w.name,
-							detail: `DV ${w.damage} · AP ${w.ap} · pool ${w.pool}`,
-							cost: price(w.id),
-							children: doc.weapons
-								.find((x) => x.id === w.id)
-								?.accessories.filter((a) => !a.includedInParent)
-								.map((a) => ({
-									id: a.id,
-									name: a.name,
-									detail: a.mount === 'None' ? undefined : a.mount,
-									cost: price(a.id)
-								}))
-						}))}
-					/>
-					<ItemListSection
-						{editor}
-						title="Armor"
-						kind="armor"
-						addLabel="Add armor"
-						child={{ kind: 'armorMod', label: 'Mod' }}
-						rows={sheet.armor.map((a) => ({
-							id: a.id,
-							name: a.name,
-							cost: price(a.id),
-							detail:
-								a.capacityLeft === undefined
-									? `Armor ${a.rating}`
-									: `Armor ${a.rating} · capacity left ${a.capacityLeft}`,
-							children: doc.armor
-								.find((x) => x.id === a.id)
-								?.mods.filter((m) => !m.includedInParent)
-								.map((m) => ({
-									id: m.id,
-									name: m.name,
-									cost: price(m.id),
-									detail: m.rating ? `Rating ${m.rating}` : undefined
-								}))
-						}))}
-					/>
-					<div class="flex items-center justify-end gap-2 text-sm">
-						<label for="grade">Grade for new ware</label>
-						<Select id="grade" bind:value={grade} class="h-9">
-							{#each GRADES as g (g)}<option value={g}>{g}</option>{/each}
-						</Select>
-					</div>
-					<ItemListSection
-						{editor}
-						title="Cyberware"
-						kind="cyberware"
-						addLabel="Add cyberware"
-						grade={GRADES.includes(grade) ? grade : GRADES[0]}
-						child={{ kind: 'cyberware', label: 'Part' }}
-						rows={doc.cyberware
-							.filter((w) => w.kind === 'Cyberware')
-							.map((w) => ({
-								id: w.id,
-								name: w.name,
-								cost: price(w.id),
-								detail: [w.location, w.grade, `${essence(w.id) ?? 0} essence`]
-									.filter(Boolean)
-									.join(' · '),
-								rating: w.rating || undefined,
-								maxRating: w.rating ? 6 : undefined,
-								toggle: prototypeToggle(w),
-								children: w.children
-									.filter((c) => !c.includedInParent)
-									.map((c) => ({
-										id: c.id,
-										name: c.name,
-										cost: price(c.id),
-										detail: c.rating ? `Rating ${c.rating}` : undefined
-									}))
-							}))}
-					/>
-					<ItemListSection
-						{editor}
-						title="Bioware"
-						kind="bioware"
-						addLabel="Add bioware"
-						grade={bioGrade}
-						rows={doc.cyberware
-							.filter((w) => w.kind === 'Bioware')
-							.map((w) => ({
-								id: w.id,
-								name: w.name,
-								cost: price(w.id),
-								detail: `${w.grade} · ${essence(w.id) ?? 0} essence`,
-								rating: w.rating || undefined,
-								maxRating: w.rating ? 6 : undefined,
-								toggle: prototypeToggle(w)
-							}))}
-					/>
-					<ItemListSection
-						{editor}
-						title="Gear"
-						kind="gear"
-						addLabel="Add gear"
-						child={{ kind: 'gear', label: 'Item' }}
-						rows={doc.gear.map((g) => ({
-							id: g.id,
-							name: g.extra ? `${g.name} (${g.extra})` : g.name,
-							cost: price(g.id),
-							rating: g.rating || undefined,
-							maxRating: g.rating ? 12 : undefined,
-							qty: g.qty,
-							children: g.children
-								.filter((c) => !c.includedInParent)
-								.map((c) => ({
-									id: c.id,
-									name: c.name,
-									cost: price(c.id),
-									detail:
-										[c.rating && `Rating ${c.rating}`, c.qty > 1 && `Quantity ${c.qty}`]
-											.filter(Boolean)
-											.join(' · ') || undefined
-								}))
-						}))}
-					/>
-					<ItemListSection
-						{editor}
-						title="Vehicles and drones"
-						kind="vehicle"
-						addLabel="Add vehicle"
-						child={{ kind: 'vehicleMod', label: 'Mod' }}
-						rows={doc.vehicles.map((v) => ({
-							id: v.id,
-							name: v.name,
-							cost: price(v.id),
-							children: v.mods
-								.filter((m) => !m.includedInParent)
-								.map((m) => ({ id: m.id, name: m.name, cost: price(m.id) }))
-						}))}
-					/>
-					<ItemListSection
-						{editor}
-						title="Lifestyles"
-						kind="lifestyle"
-						addLabel="Add lifestyle"
-						child={{ kind: 'lifestyleQuality', label: 'Quality' }}
-						rows={sheet.lifestyles.map((l) => ({
-							id: l.id,
-							name: l.name,
-							detail: `${nuyen(l.cost)} a ${l.increment}`,
-							children: (doc.lifestyles.find((d) => d.id === l.id)?.qualities ?? []).map((q) => ({
-								id: q.id,
-								name: q.extra ? `${q.name} (${q.extra})` : q.name
-							}))
-						}))}
-					/>
-					<LifestylePoints {editor} />
-					<DrugsSection {editor} />
-					<p class="text-sm text-muted-foreground">Essence {Number(sheet.essence.toFixed(2))}</p>
-				</div>
+				<GearSection {editor} />
 			{:else if tab === 'Contacts'}
 				<ContactsSection {editor} />
 			{:else if tab === 'Effects'}

@@ -62,7 +62,10 @@ target resists, roll that from its own sheet.
 ## Change and advance a character
 
 **Edit** beside the sheet's tabs opens the page that changes what you are looking at, and **Done**
-returns to the sheet. For a character in creation, that page is the builder. In career mode it has:
+returns to the sheet. For a character in creation, that page is the builder. Its
+**Gear** tab has the same search and section buttons as in play. Tap an item to change or remove it.
+
+In career mode the page has:
 
 - **Advance**: raise attributes and skills with karma.
 - **Karma and nuyen**: add what was gained or spent, change an entry's date or reason, and undo
