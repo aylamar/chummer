@@ -61,7 +61,7 @@
 				])}
 		>
 			{technomancer ? 'Submerge' : 'Initiate'} to grade {grades.length + 1}{editor.career
-				? ` (${editor.career.costs.initiation} karma before discounts)`
+				? ` · ${editor.career.costs.initiation} karma before discounts`
 				: ''}
 		</Button>
 		{#if grades.length && !doc.created}
@@ -108,7 +108,7 @@
 							picking = true;
 						}}
 					>
-						+ {thing}{paid ? ` (${editor.career?.costs.metamagic ?? 15})` : ''}
+						+ {thing}{paid ? ` · ${editor.career?.costs.metamagic ?? 15} karma` : ''}
 					</Button>
 					{#if !technomancer}
 						<Button

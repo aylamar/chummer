@@ -62,11 +62,11 @@
     - listitem:
       - paragraph: Renraku Sensei (active)
       - paragraph: DR 3 · A 0 · S 0 · DP 3 · F 3 · Programs 0/3
-      - paragraph: /Matrix monitor 0\/\d+/
+      - paragraph: /Matrix damage 0\/\d+/
     - listitem:
       - paragraph: Meta Link
       - paragraph: DR 1 · A 0 · S 0 · DP 1 · F 1 · Programs 0/1
-      - paragraph: Matrix monitor 0/9
+      - paragraph: Matrix damage 0/9
   - heading /Gear\(\d+\)/ [level=3]
   - list:
     - listitem:

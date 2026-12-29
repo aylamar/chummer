@@ -33,6 +33,11 @@
 		return at ? `${t} (${at.gives})` : `${t} (not at priority ${letterOf('special')})`;
 	}
 	const TALENTS = ['', 'Magician', 'Mystic Adept', 'Adept', 'Aspected Magician', 'Technomancer'];
+	// Chummer's files say "Mundane", or a type that cannot be picked here, such as Explorer.
+	const talent = $derived(
+		doc.priorities?.talent === 'Mundane' ? '' : (doc.priorities?.talent ?? '')
+	);
+	const talents = $derived(TALENTS.includes(talent) ? TALENTS : [...TALENTS, talent]);
 	let pickMetatype = $state(false);
 	const save = (cmd: Command) => void editor.send([cmd]);
 </script>
@@ -106,11 +111,11 @@
 				<Select
 					id="talent"
 					class="w-full min-w-0 sm:w-3/5"
-					value={doc.priorities?.talent ?? ''}
+					value={talent}
 					onchange={(e: FieldEvent<HTMLSelectElement>) =>
 						save({ type: 'setTalent', talent: e.currentTarget.value })}
 				>
-					{#each TALENTS as t (t)}<option value={t}>{talentLabel(t)}</option>{/each}
+					{#each talents as t (t)}<option value={t}>{talentLabel(t)}</option>{/each}
 				</Select>
 			{:else}
 				<span class="text-sm text-muted-foreground">

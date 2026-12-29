@@ -209,8 +209,8 @@
 									onclick={() => (pickSpell = true)}
 								>
 									{doc.magician
-										? `Learn spell (${costs.spell})`
-										: `Learn form (${costs.complexForm})`}
+										? `Learn spell · ${costs.spell} karma`
+										: `Learn form · ${costs.complexForm} karma`}
 								</Button>
 							</div>
 							<ul class="gap-x-8 text-sm md:columns-2" data-testid="known-spells">
@@ -236,7 +236,7 @@
 								disabled={editor.busy}
 								onclick={() => void editor.send([{ type: 'buyPowerPoint' }])}
 							>
-								+1 for {costs.powerPoint}
+								Buy one · {costs.powerPoint} karma
 							</Button>
 						</section>
 					{/if}

@@ -57,7 +57,7 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 		.first()
 		.click();
 	await skills.getByRole('combobox', { name: /^New specialization of / }).fill('Testing');
-	const learnSpec = page.getByRole('button', { name: /^Learn for \d+$/ });
+	const learnSpec = page.getByRole('button', { name: /^Learn · \d+ karma$/ });
 	const specCost = Number((await learnSpec.textContent())!.match(/(\d+)/)![1]);
 	expect(specCost).toBe(7);
 	await learnSpec.click();
@@ -115,7 +115,7 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 		.click();
 	await picker.getByRole('button', { name: 'Take Bad Luck' }).click();
 	await expect(karma).toHaveText('51');
-	await page.getByRole('button', { name: 'Buy off Bad Luck for 24' }).click();
+	await page.getByRole('button', { name: 'Buy off · 24 karma: Bad Luck' }).click();
 	await expect(karma).toHaveText('27');
 	await expect(page.getByTestId('career-qualities')).not.toContainText('Bad Luck');
 	await page.getByRole('tab', { name: 'Karma and nuyen' }).click();
@@ -205,7 +205,7 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	// A greyed-out button says why when it is tapped, and does nothing else.
 	await page.getByRole('tab', { name: 'Advance' }).click();
 	const hint = page.getByTestId('blocked-hint');
-	const learnFirst = skills.getByRole('button', { name: /^Learn for \d+$/ });
+	const learnFirst = skills.getByRole('button', { name: /^Learn · \d+ karma$/ });
 	await skills
 		.getByRole('button', { name: /Rating \d/ })
 		.first()
@@ -295,7 +295,7 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	// Glessner already carries a Meta Link; the new one is listed last.
 	const metaLink = page.getByTestId('matrix-devices').locator('li').last();
 	await metaLink.getByRole('button', { name: /^Meta Link/ }).click();
-	await expect(metaLink.getByTestId('matrix-stats')).toContainText('Data P. 1');
+	await expect(metaLink.getByTestId('matrix-stats')).toContainText('DP 1');
 	await metaLink.getByRole('button', { name: 'Use Meta Link for matrix initiative' }).click();
 	await expect(page.getByTestId('matrix-devices').getByText('Active', { exact: true })).toHaveCount(
 		1
@@ -407,9 +407,10 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 
 	// Contacts can be met in play.
 	await page.getByRole('tab', { name: 'Contacts' }).click();
+	await page.getByRole('button', { name: 'Add contact' }).click();
 	await page.getByLabel('Contact name').fill('Sly');
 	await page.getByLabel('Contact role').fill('Fixer');
-	await page.getByRole('button', { name: 'Add contact' }).click();
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page.getByTestId('contact-editor')).toContainText('Sly');
 	// Link Sly to another of the user's characters, then unlink.
 	const link = page.getByLabel('Sly linked character');
@@ -464,7 +465,7 @@ test('buy a cyberdeck and swap two of its attributes', async ({ page }) => {
 	const deck = page.getByTestId('matrix-devices').locator('li', { hasText: 'Erika MCD-1' });
 	await deck.getByRole('button', { name: /^Erika MCD-1/ }).click();
 	const stats = deck.getByTestId('matrix-stats');
-	await expect(stats).toContainText(/Attack\s*4\s*Sleaze\s*3\s*Data P\.\s*2\s*Firewall\s*1/);
+	await expect(stats).toContainText(/Attack\s*4\s*Sleaze\s*3\s*DP\s*2\s*Firewall\s*1/);
 	await deck
 		.getByRole('combobox', { name: 'First attribute to swap on Erika MCD-1' })
 		.selectOption('Sleaze');
@@ -472,5 +473,5 @@ test('buy a cyberdeck and swap two of its attributes', async ({ page }) => {
 		.getByRole('combobox', { name: 'Second attribute to swap on Erika MCD-1' })
 		.selectOption('Firewall');
 	await deck.getByRole('button', { name: 'Swap attributes on Erika MCD-1' }).click();
-	await expect(stats).toContainText(/Attack\s*4\s*Sleaze\s*1\s*Data P\.\s*2\s*Firewall\s*3/);
+	await expect(stats).toContainText(/Attack\s*4\s*Sleaze\s*1\s*DP\s*2\s*Firewall\s*3/);
 });

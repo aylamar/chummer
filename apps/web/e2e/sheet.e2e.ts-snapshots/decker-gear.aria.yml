@@ -64,7 +64,7 @@
     - listitem:
       - paragraph: Essy Motors DroneMaster
       - paragraph: DR 3 · A 0 · S 0 · DP 4 · F 4 · Programs 3/3
-      - paragraph: /Matrix monitor 0\/\d+/
+      - paragraph: /Matrix damage 0\/\d+/
   - heading "Vehicles and drones(4)" [level=3]
   - paragraph:
     - button "Harley-Davidson Nightmare"

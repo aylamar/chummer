@@ -244,7 +244,7 @@
 					{a.name}{a.mods.length ? ` (${a.mods.join(', ')})` : ''}
 				</ItemName>
 			</span>
-			<span class="tabular-nums">{a.rating}{a.equipped ? '' : ' (off)'}</span>
+			<span class="tabular-nums">{a.equipped ? '' : 'Not equipped · '}{a.rating}</span>
 		</li>
 	{/each}
 {/snippet}
@@ -380,7 +380,7 @@
 							DR {d.deviceRating} · A {d.attack} · S {d.sleaze} · DP {d.dataProcessing} · F {d.firewall}
 							· Programs {d.programs}/{d.programLimit}{d.overclocked ? ' · Overclocked' : ''}
 						</p>
-						<p class="text-xs tabular-nums">Matrix monitor {d.matrixCMFilled}/{d.matrixCM}</p>
+						<p class="text-xs tabular-nums">Matrix damage {d.matrixCMFilled}/{d.matrixCM}</p>
 					</li>
 				{/each}
 			</ul>
