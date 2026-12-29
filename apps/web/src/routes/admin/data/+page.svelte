@@ -11,6 +11,7 @@
 	} from '#lib/components/ui/index.ts';
 	import { FormState } from '#lib/components/form-state.svelte.ts';
 	import type { SettingsDraft } from '#lib/server/rules/settings-import.ts';
+	import { shortDate } from '#lib/format-date.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -138,7 +139,9 @@
 						</p>
 						{#if p.description}<p class="text-sm text-muted-foreground">{p.description}</p>{/if}
 						<p class="text-xs text-muted-foreground">
-							{p.fileCount} files{p.version ? ` · version ${p.version}` : ''} · uploaded {p.uploadedAt.toLocaleDateString()}
+							{p.fileCount} files{p.version ? ` · version ${p.version}` : ''} · uploaded {shortDate(
+								p.uploadedAt
+							)}
 						</p>
 					</div>
 					<form method="POST" action="?/deletePack" use:enhance>

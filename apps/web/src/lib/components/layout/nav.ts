@@ -9,6 +9,8 @@ import type { Component } from 'svelte';
 export interface NavItem {
 	href: string;
 	label: string;
+	/** The pages it stands for, when they are more than those below `href`. */
+	section?: string;
 	icon: Component;
 }
 
@@ -19,15 +21,24 @@ export const mainNav: NavItem[] = [
 	{ href: '/rules', label: 'Rules', icon: BookIcon }
 ];
 
-export const adminNav: NavItem = { href: '/admin/users', label: 'Admin', icon: ShieldIcon };
+export const adminNav: NavItem = {
+	href: '/admin/users',
+	section: '/admin',
+	label: 'Admin',
+	icon: ShieldIcon
+};
 
 /** Navigation for the current user: admins get an extra Admin tab. */
 export function navFor(user: { role: string } | null): NavItem[] {
 	return user?.role === 'admin' ? [...mainNav, adminNav] : mainNav;
 }
 
-/** True when `pathname` is inside the section that `href` links to. */
-export function isActive(pathname: string, href: string): boolean {
+/** True when `pathname` is inside the section that the item links to. */
+export function isActive(
+	pathname: string,
+	{ href: link, section }: Pick<NavItem, 'href' | 'section'>
+): boolean {
+	const href = section ?? link;
 	if (href === '/') return pathname === '/';
 	return pathname === href || pathname.startsWith(href + '/');
 }

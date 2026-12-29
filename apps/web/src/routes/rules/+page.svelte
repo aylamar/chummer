@@ -160,7 +160,7 @@
 
 <section class="space-y-4">
 	<div class="flex flex-wrap items-center gap-3">
-		<h1 class="flex-1 text-2xl font-semibold">Rules data</h1>
+		<h1 class="flex-1 text-2xl font-semibold">Rules</h1>
 		{#if data.rulesets.length > 1}
 			<Select aria-label="Ruleset" bind:value={rulesetId} onchange={() => load(rulesetId)}>
 				{#each data.rulesets as r (r.id)}<option value={r.id}>{r.name}</option>{/each}

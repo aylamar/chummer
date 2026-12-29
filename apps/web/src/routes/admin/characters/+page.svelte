@@ -1,15 +1,18 @@
 <script lang="ts">
-	import { Button, Card, Input, Select } from '#lib/components/ui/index.ts';
+	import { untrack } from 'svelte';
+	import { Card, Input, Select, type FieldEvent } from '#lib/components/ui/index.ts';
+	import { LiveSearch } from '#lib/components/live-search.svelte.ts';
+	import { shortDateTime } from '#lib/format-date.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
-	const when = (d: Date) =>
-		d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+	const search = new LiveSearch(untrack(() => data.search));
 </script>
 
 <svelte:head><title>All characters · Admin · Chummer Web</title></svelte:head>
 
 <div class="space-y-4">
+	<h1 class="text-2xl font-semibold">Characters</h1>
 	<dl class="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="admin-stats">
 		{#each [['Characters', data.stats.characters], ['In career', data.stats.career], ['Users', data.stats.users], ['Users with characters', data.stats.owners]] as [label, value] (label)}
 			<Card class="p-3">
@@ -24,15 +27,20 @@
 			name="q"
 			type="search"
 			placeholder="Search by name or metatype"
-			value={data.search}
+			bind:value={search.query}
+			oninput={search.soon}
 			aria-label="Search characters"
 			class="min-w-40 flex-1"
 		/>
-		<Select name="owner" aria-label="Owner" value={data.ownerId}>
+		<Select
+			name="owner"
+			aria-label="Owner"
+			value={data.ownerId}
+			onchange={(e: FieldEvent<HTMLSelectElement>) => search.show('owner', e.currentTarget.value)}
+		>
 			<option value="">Every owner</option>
 			{#each data.owners as o (o.id)}<option value={o.id}>{o.username}</option>{/each}
 		</Select>
-		<Button type="submit" variant="secondary">Filter</Button>
 	</form>
 
 	{#if data.spoilerFree}
@@ -53,7 +61,7 @@
 								: 'Creation'}
 						</p>
 					</div>
-					<span class="shrink-0 text-xs text-muted-foreground">{when(c.updatedAt)}</span>
+					<span class="shrink-0 text-xs text-muted-foreground">{shortDateTime(c.updatedAt)}</span>
 				</a>
 			</li>
 		{:else}

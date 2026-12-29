@@ -63,10 +63,10 @@
 		]}
 		data-testid="turn-line"
 	>
-		<div class="min-w-0">
-			<p class="text-xs text-muted-foreground">{title}</p>
-			<p class="font-medium wrap-anywhere" aria-live="polite">{status}</p>
-		</div>
+		<p class="min-w-0 truncate" aria-live="polite">
+			<span class="font-medium">{status}</span>
+			<span class="text-muted-foreground max-sm:sr-only">· {title}</span>
+		</p>
 		<a class="shrink-0 underline underline-offset-2" href="/campaigns/{campaignId}">Turn order</a>
 	</div>
 {:else if order}

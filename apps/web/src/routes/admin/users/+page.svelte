@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import {
 		Alert,
@@ -9,9 +10,12 @@
 		Sheet,
 		confirmFirst
 	} from '#lib/components/ui/index.ts';
+	import { LiveSearch } from '#lib/components/live-search.svelte.ts';
+	import { shortDate } from '#lib/format-date.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+	const search = new LiveSearch(untrack(() => data.q));
 	let createOpen = $state(false);
 	let passwordFor = $state<{ id: string; username: string } | null>(null);
 
@@ -48,10 +52,10 @@
 			name="q"
 			type="search"
 			placeholder="Search users"
-			value={data.q}
+			bind:value={search.query}
+			oninput={search.soon}
 			aria-label="Search users"
 		/>
-		<Button type="submit" variant="secondary">Search</Button>
 	</form>
 
 	<ul class="divide-y rounded-xl border bg-card" data-testid="user-list">
@@ -76,7 +80,7 @@
 								two-factor
 							</span>{/if}
 					</p>
-					<p class="text-xs text-muted-foreground">Joined {u.createdAt.toLocaleDateString()}</p>
+					<p class="text-xs text-muted-foreground">Joined {shortDate(u.createdAt)}</p>
 				</div>
 				{#if u.id !== data.me}
 					<div class="flex flex-wrap gap-1">

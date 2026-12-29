@@ -162,7 +162,9 @@
 				{/if}
 			</li>
 		{:else}
-			<li class="py-1.5 text-muted-foreground">Not yet.</li>
+			<li class="py-1.5 text-muted-foreground">
+				{technomancer ? 'Not submerged yet.' : 'Not initiated yet.'}
+			</li>
 		{/each}
 	</ul>
 </section>

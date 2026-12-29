@@ -56,9 +56,9 @@
 						href={item.href}
 						class={cn(
 							'rounded-md px-3 py-2 text-sm text-muted-foreground hover:text-foreground',
-							isActive(page.url.pathname, item.href) && 'bg-accent text-accent-foreground'
+							isActive(page.url.pathname, item) && 'bg-accent text-accent-foreground'
 						)}
-						aria-current={isActive(page.url.pathname, item.href) ? 'page' : undefined}
+						aria-current={isActive(page.url.pathname, item) ? 'page' : undefined}
 					>
 						{item.label}
 					</a>
@@ -106,7 +106,7 @@
 	>
 		<ul class="flex">
 			{#each nav as item (item.href)}
-				{@const active = isActive(page.url.pathname, item.href)}
+				{@const active = isActive(page.url.pathname, item)}
 				<li class="flex-1">
 					<a
 						href={item.href}

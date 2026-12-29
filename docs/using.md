@@ -35,7 +35,7 @@ To go back to creation, restore a version from before the move: see
 
 - **Damage and Edge** are on the **Overview** tab. On the other tabs they are in the line under the
   tabs, or beside the sheet on wide screens. Wounds lower your dice pools automatically.
-- **Dice:** tap a dice pool to roll it, or **Roll dice** for any number of dice. The roller handles
+- **Dice:** tap a dice pool to roll it, or **Roll dice** (the dice at the top on a phone) for any number of dice. The roller handles
   limits and thresholds, and can spend Edge to push the limit or reroll misses. **Add a bonus or
   deduction** changes the dice and keeps a note of what for.
 - **Attacks:** on the **Gear** tab, tap a weapon's dice pool. See [attack with a weapon](#attack-with-a-weapon).
@@ -99,7 +99,7 @@ history.
 
 ## Share and manage
 
-**More** beside the character's name opens **Share and manage**:
+**More** beside the character's name (three dots on a phone) opens **Share and manage**:
 
 - **Create share link** makes a link that shows the sheet to anyone who has it, without an account.
   They cannot change anything. Your notes, game notes, your own name and the notes on your contacts
