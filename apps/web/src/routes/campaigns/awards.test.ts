@@ -105,6 +105,7 @@ it('refuses what makes no sense, and then gives nobody anything', async () => {
 	const before = await logs();
 	expect(await give({ [grit]: ['5', ''] }, ' ')).toMatchObject(says(/what it is for/));
 	expect(await give({})).toMatchObject(says(/at least one/));
+	expect(await give({ [grit]: ['5', ''] }, 'x'.repeat(201))).toMatchObject(says(/200 characters/));
 	expect(await give({ [grit]: ['', '0'] })).toMatchObject(says(/at least one/));
 	for (const karma of ['1.5', '-1', '1001', 'x'])
 		expect(await give({ [grit]: [karma, ''] })).toMatchObject(says(/whole karma from 0 to 1,000/));

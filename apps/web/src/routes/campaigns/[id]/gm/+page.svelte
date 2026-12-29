@@ -2,6 +2,7 @@
 <!-- The GM screen: every character in the campaign at a glance, kept up to date by itself. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
 	import AwardForm from '#lib/components/campaigns/award-form.svelte';
 	import CampaignNav from '#lib/components/campaigns/campaign-nav.svelte';
@@ -85,6 +86,27 @@
 		</p>
 	{/if}
 
+	{#each s.broken as c (c.id)}
+		<Alert>
+			<p>
+				{c.name} cannot be shown, because something on the character cannot be worked out. The server
+				log says what.
+			</p>
+			{#if c.npc}
+				<form method="POST" action="?/npcRemove" class="mt-2" use:enhance>
+					<input type="hidden" name="characterId" value={c.id} />
+					<input type="hidden" name="keep" value="yes" />
+					<Button size="sm" variant="outline" type="submit">Move to the GM’s characters</Button>
+				</form>
+			{:else}
+				<p>
+					You can remove it on the
+					<a class="underline underline-offset-2" href="/campaigns/{s.id}">campaign page</a>.
+				</p>
+			{/if}
+		</Alert>
+	{/each}
+
 	{#if data.turns}
 		<TurnOrder campaignId={s.id} turns={data.turns} />
 	{:else}
@@ -98,7 +120,7 @@
 			included.
 		</p>
 	{/if}
-	{#if !s.characters.length}
+	{#if !s.characters.length && !s.broken.some((c) => !c.npc)}
 		<Card class="space-y-3 text-sm">
 			<p class="text-muted-foreground">Characters show here once they join the campaign.</p>
 			<Button size="sm" variant="outline" href="/campaigns/{s.id}">Get the invite link</Button>

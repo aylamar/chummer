@@ -4,7 +4,7 @@
 // GM may.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { and, asc, count, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
-import { CampaignError, runs } from './campaign-access.ts';
+import { campaignFor, CampaignError, runs } from './campaign-access.ts';
 import { changeRuleset } from './change-ruleset.ts';
 import type { Viewer } from './characters.ts';
 import { DEFAULT_START, isDate, mediumDate } from '#lib/campaign-dates.ts';
@@ -12,6 +12,7 @@ import { TRAINING_MODES, type TrainingMode } from '#lib/rules/training.ts';
 import * as schema from './db/schema.ts';
 import { getRuleset } from './rules/rulesets.ts';
 import type { PackStorage } from './rules/storage.ts';
+import { seesHidden } from './spoilers.ts';
 import { logAudit, type AppDb } from './users.ts';
 
 const { campaigns, campaignCharacters: members, characters } = schema;
@@ -402,7 +403,11 @@ export async function campaignPortrait(
 	if (!view) return undefined;
 	const seen = [...view.characters, ...view.npcs].some((c) => c.id === characterId && c.portrait);
 	// The GM screen also shows the NPCs that players do not know of.
-	if (!seen && !(view.manages && (await isNpcOf(db, campaignId, characterId)))) return undefined;
+	if (!seen) {
+		const campaign = await campaignFor(db, viewer, campaignId);
+		if (!campaign?.manages || !(await seesHidden(db, viewer, campaign))) return undefined;
+		if (!(await isNpcOf(db, campaignId, characterId))) return undefined;
+	}
 	const [row] = await db
 		.select({ mime: schema.characterPortraits.mime, data: schema.characterPortraits.data })
 		.from(schema.characterPortraits)

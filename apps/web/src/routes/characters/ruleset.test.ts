@@ -397,6 +397,25 @@ describe('deleting a ruleset that is in use', () => {
 		expect(await row()).toMatchObject({ rulesetId: old });
 	});
 
+	it('moves an NPC the admin does not know of, and does not name it when that fails', async () => {
+		const c = { id: 'hush', gmId: bob.user.id, name: 'Hush', inviteToken: 'hush' };
+		await db.insert(schema.campaigns).values(c);
+		const npc = { characterId: id, campaignId: c.id, status: 'npc' };
+		await db.insert(schema.campaignCharacters).values(npc);
+		const here = eq(schema.characters.id, id);
+		const [{ doc }] = await db.select().from(schema.characters).where(here);
+		await db.update(schema.characters).set({ doc: {} }).where(here);
+		const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const failed = JSON.stringify(await remove(table));
+		log.mockRestore();
+		expect(failed).toContain('An NPC its GM keeps hidden could not be moved');
+		expect(failed).not.toContain('Grit');
+		await db.update(schema.characters).set({ doc }).where(here);
+		expect(await remove(table)).toMatchObject({ ok: true });
+		await db.delete(schema.campaigns).where(eq(schema.campaigns.id, c.id));
+		expect(await row()).toMatchObject({ rulesetId: table });
+	});
+
 	it('tries again when a character was saved meanwhile, but not for ever', async () => {
 		let conflicts = 3;
 		const busy = new Proxy(db, {

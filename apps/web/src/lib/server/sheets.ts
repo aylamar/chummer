@@ -130,17 +130,36 @@ export async function sheetWithInfo(
 /**
  * A copy of a sheet safe to hand to anyone holding a share link. Share links are read-only but
  * need no account, so the owner's private notes (including the GM-facing game notes), the player's
- * real name and each contact's private notes are removed. The character's own fiction (concept,
+ * real name, and the notes and links to other characters on everything else are removed. The character's own fiction (concept,
  * description, background) stays, since that is what sharing a sheet is for.
  */
 export function redactSharedSheet(sheet: Sheet): Sheet {
 	return {
-		...sheet,
+		...withoutPrivate(sheet),
 		notes: { ...sheet.notes, notes: '', gameNotes: '' },
-		identity: { ...sheet.identity, playerName: '', notes: '', gameNotes: '' },
-		contacts: sheet.contacts.map((c) => ({ ...c, notes: undefined }))
+		identity: { ...sheet.identity, playerName: '', notes: '', gameNotes: '' }
 	};
 }
+
+/** Every item can have notes, at any depth, and so can kinds that are added later. */
+function withoutPrivate<T>(value: T): T {
+	if (Array.isArray(value)) return value.map(withoutPrivate) as T;
+	if (!value || typeof value !== 'object') return value;
+	return Object.fromEntries(
+		Object.entries(value)
+			.filter(([key]) => key !== 'notes' && key !== 'gameNotes' && key !== 'linkedCharacter')
+			.map(([key, v]) => [key, withoutPrivate(v)])
+	) as T;
+}
+
+/**
+ * The same for what the items do. For one the ruleset lacks, the text comes from the owner's own
+ * file, with their notes in it.
+ */
+export const redactSharedInfo = (info: Record<string, ItemInfo>): Record<string, ItemInfo> =>
+	Object.fromEntries(
+		Object.entries(info).map(([id, i]) => [id, i.record ? i : { ...i, texts: [] }])
+	);
 
 export type DamageTrack = 'physical' | 'stun' | 'edge';
 

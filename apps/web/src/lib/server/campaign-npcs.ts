@@ -17,6 +17,7 @@ import * as schema from './db/schema.ts';
 import { createCharacter } from './edit.ts';
 import { QuotaError } from './quota.ts';
 import type { PackStorage } from './rules/storage.ts';
+import { seesHidden } from './spoilers.ts';
 import { logAudit, type AppDb } from './users.ts';
 
 const { campaigns, campaignCharacters: members, characters } = schema;
@@ -26,9 +27,20 @@ export const MAX_NPCS = 50;
 /** Most copies made at a time. */
 export const MAX_COPIES = 10;
 
+/**
+ * The campaign, if the viewer runs it. An admin who has not asked for spoilers gets no further: any
+ * answer would say something about its NPCs.
+ */
+async function managedNpcs(db: AppDb, viewer: Viewer, campaignId: string) {
+	const campaign = await managedCampaign(db, viewer, campaignId);
+	if (!(await seesHidden(db, viewer, campaign)))
+		throw new CampaignError('Show campaign spoilers on your account page to change NPCs.');
+	return campaign;
+}
+
 /** The same for one of its NPCs. */
 async function npcOf(db: AppDb, viewer: Viewer, campaignId: string, id: string) {
-	await managedCampaign(db, viewer, campaignId);
+	await managedNpcs(db, viewer, campaignId);
 	if (!(await isNpcOf(db, campaignId, id)))
 		throw new CampaignError('That NPC is no longer in the campaign.', 409);
 }
@@ -72,7 +84,7 @@ export async function createNpc(
 	campaignId: string,
 	input: { name: string; rulesetId: string; buildMethod: string; quota?: number }
 ): Promise<string> {
-	const { gmId } = await managedCampaign(db, viewer, campaignId);
+	const { gmId } = await managedNpcs(db, viewer, campaignId);
 	const name = input.name.trim();
 	if (!name) throw new CampaignError('Give the NPC a name.');
 	return db.transaction(async (tx) => {
@@ -91,7 +103,7 @@ export async function importNpcs(
 	campaignId: string,
 	input: { rulesetId: string; files: ImportFile[]; quota?: number }
 ): Promise<{ added: number; problems: string[] }> {
-	const { gmId } = await managedCampaign(db, viewer, campaignId);
+	const { gmId } = await managedNpcs(db, viewer, campaignId);
 	if (!input.files.length) throw new CampaignError('Choose one or more .chum5 files.');
 	await requireSpace(db, campaignId, input.files.length);
 	let results;
@@ -165,7 +177,7 @@ export async function quickNpcs(
 		quota?: number;
 	}
 ): Promise<string[]> {
-	const { gmId } = await managedCampaign(db, viewer, campaignId);
+	const { gmId } = await managedNpcs(db, viewer, campaignId);
 	const name = input.name.trim().replace(/\s+/g, ' ').slice(0, 200);
 	if (!name) throw new CampaignError('Give the NPC a name.');
 	requireCopies(input.copies);
@@ -220,7 +232,7 @@ export async function copyNpc(
 	campaignId: string,
 	input: { characterId: string; copies: number; quota?: number }
 ): Promise<string[]> {
-	const { gmId } = await managedCampaign(db, viewer, campaignId);
+	const { gmId } = await managedNpcs(db, viewer, campaignId);
 	const { copies } = input;
 	requireCopies(copies);
 	const source = await getOwnCharacter(db, viewer, input.characterId);

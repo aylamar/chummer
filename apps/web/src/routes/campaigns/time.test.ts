@@ -4,7 +4,8 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { balances, expenseLog, parseCharacter, type Character } from '@chummer/engine';
 import { approveRequest, createCampaign, joinCampaign } from '#lib/server/campaigns.ts';
-import type { CampaignTime, CharacterTime } from '#lib/server/campaign-time.ts';
+import { passTime, type CampaignTime, type CharacterTime } from '#lib/server/campaign-time.ts';
+import type { GmScreen } from '#lib/server/gm-screen.ts';
 import * as schema from '#lib/server/db/schema.ts';
 import { PackStorage } from '#lib/server/rules/storage.ts';
 import {
@@ -45,6 +46,59 @@ beforeAll(async () => {
 	core = await seedRules();
 });
 afterAll(cleanup);
+
+it('goes on for the others when a character cannot be worked out', async () => {
+	const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+	const ace = await add('Ace', { nuyen: 100, lifestyles: [lifestyle('low', 'Low', 1)] });
+	await call(gmPage.actions.startCombat, {
+		...people.gm,
+		params: { id: campaign },
+		form: { fighter: [grit, ace] }
+	});
+	await db.update(schema.characters).set({ doc: {} }).where(eq(schema.characters.id, grit));
+	const load = async (handler: unknown, who: Who = 'gm') =>
+		await call(handler, { ...people[who], params: { id: campaign } });
+
+	const { screen } = (await load(gmPage.load)) as { screen: GmScreen };
+	expect(screen.broken).toEqual([{ id: grit, name: 'Grit', npc: false }]);
+	expect(screen.characters.map((c) => c.name)).toEqual(['Ace']);
+	expect(screen.combat!.fighters.map((f) => f.name).sort()).toEqual(['Ace', 'Grit']);
+	const order = (await load(campaignPage.load, 'player')) as {
+		turns: { order: { fighters: unknown[] } };
+	};
+	expect(order.turns.order.fighters).toHaveLength(2);
+	const roll = { ...people.gm, params: { id: campaign }, form: {} };
+	expect(await call(gmPage.actions.roll, roll)).not.toHaveProperty('error');
+
+	const { time } = (await load(page.load)) as { time: CampaignTime };
+	expect(time.characters).toMatchObject([
+		{ name: 'Ace', skipped: null },
+		{ name: 'Grit', skipped: 'broken', waiting: null }
+	]);
+	await passTime(db, storage, people.gm.user, campaign, { from: time.today, to: '2077-07-01' });
+	const after = (await load(page.load)) as { time: CampaignTime };
+	expect(after.time.characters[0].waiting!.dues.lifestyles[0].due).toBeGreaterThan(0);
+	expect(log).toHaveBeenCalled();
+	log.mockRestore();
+});
+
+it('shows a campaign where someone is paid for longer than there are dates', async () => {
+	await change(grit, (doc) => {
+		doc.lifestyles = [{ ...doc.lifestyles[0], ...lifestyle('s', 'Street', 100_000_000) }];
+	});
+	const kept = { s: { until: '+085410-05-01', months: 1_000_000 } };
+	for (const lifestyles of [{} as typeof kept, kept]) {
+		await db.update(schema.campaignCharacters).set({ lifestyles });
+		const at = { ...people.gm, params: { id: campaign } };
+		expect(await call(gmPage.load, at)).toMatchObject({ screen: { broken: [] } });
+		for (const url of ['/', '/?to=2078-01-01'])
+			expect(await call(page.load, { ...at, url })).toMatchObject({
+				time: {
+					characters: [{ waiting: { dues: { lifestyles: [{ paidUntil: '8999-12-31', due: 0 }] } } }]
+				}
+			});
+	}
+});
 
 const docOf = async (id = grit) => {
 	const [row] = await db.select().from(schema.characters).where(eq(schema.characters.id, id));

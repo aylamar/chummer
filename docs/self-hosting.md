@@ -121,7 +121,8 @@ with the same name again updates the ruleset.
 
 The rules data says what an item changes but has no rulebook text, so anyone with an account can
 write a description. Everyone on the server sees it, and so does anyone with a share link to a
-character that has the item. Descriptions are kept in the database, so uploading new rules data does
+character that has the item. A description can be up to 4,000 characters, and a person can save 200 a
+day; admins have no limit. Descriptions are kept in the database, so uploading new rules data does
 not remove them.
 
 ## 3. Add characters
@@ -157,7 +158,9 @@ It counts for you alone, in every campaign, until you choose **Hide**. Campaigns
 
 Calendar events that a player has not shared with you stay hidden, also with **Show**.
 
-This avoids surprises, but it does not lock anything: a link to a hidden NPC still opens for an admin.
+Until then a direct link to a hidden NPC says that there is no such character, and you cannot add or
+change NPCs in other GMs' campaigns. This avoids surprises, but it does not lock anything: any admin can
+choose **Show**.
 
 ### Two-factor login
 
