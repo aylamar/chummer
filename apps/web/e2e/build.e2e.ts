@@ -149,9 +149,10 @@ for (const { method, label } of METHODS) {
 		await expect(first).toHaveCount(0);
 
 		await tab(page, 'Contacts');
+		await page.getByRole('button', { name: 'Add contact' }).click();
 		await page.getByLabel('Contact name').fill('Mister Johnson');
 		await page.getByLabel('Contact role').fill('Fixer');
-		await page.getByRole('button', { name: 'Add contact' }).click();
+		await page.getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(page.getByTestId('contact-editor')).toContainText('Mister Johnson');
 		await page.getByLabel('Mister Johnson Family').check();
 		await expect(page.getByLabel('Mister Johnson Family')).toBeChecked();

@@ -17,8 +17,14 @@
 	{#each rows as a (a.abbrev)}
 		{@const c = choice(a.abbrev)}
 		{@const room = a.totalMaximum - a.value}
-		<li class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b py-2">
-			<span class="w-24 lg:min-w-24 lg:flex-1">
+		<!-- On a phone, points and karma share a line of their own below the name. -->
+		<li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b py-2">
+			<span
+				class={[
+					'lg:min-w-24 lg:flex-1 lg:basis-0',
+					priority ? 'basis-full sm:basis-24' : 'min-w-24 flex-1'
+				]}
+			>
 				<span class="block font-medium">
 					<abbr title={ATTRIBUTE_NAMES[a.abbrev] ?? a.abbrev} class="no-underline">{a.abbrev}</abbr>
 					<span class="text-xs font-normal text-muted-foreground" aria-hidden="true">

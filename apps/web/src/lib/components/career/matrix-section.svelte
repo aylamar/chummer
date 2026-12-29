@@ -80,7 +80,7 @@
 						class="grid grid-cols-3 gap-2 text-center text-sm sm:grid-cols-6"
 						data-testid="matrix-stats"
 					>
-						{#each [['DR', d.deviceRating], ['Attack', d.attack], ['Sleaze', d.sleaze], ['Data P.', d.dataProcessing], ['Firewall', d.firewall], ['Programs', `${d.programs}/${d.programLimit}`]] as [k, v] (k)}
+						{#each [['DR', d.deviceRating], ['Attack', d.attack], ['Sleaze', d.sleaze], ['DP', d.dataProcessing], ['Firewall', d.firewall], ['Programs', `${d.programs}/${d.programLimit}`]] as [k, v] (k)}
 							<div class="rounded-md bg-muted/50 py-1">
 								<dt class="text-xs text-muted-foreground">{k}</dt>
 								<dd class="font-semibold tabular-nums">{v}</dd>

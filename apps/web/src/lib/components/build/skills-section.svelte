@@ -80,7 +80,9 @@
 					<p class="text-xs text-muted-foreground">
 						{memberText(state?.skills ?? [])}
 					</p>
-					<div class="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+					<div
+						class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted-foreground sm:justify-start"
+					>
 						{#if priority}
 							<span class="flex items-center gap-2">
 								Points <Stepper
@@ -158,10 +160,21 @@
 					class="space-y-2 py-2 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:space-y-0 lg:gap-x-4 lg:py-1.5"
 				>
 					<div class="flex items-center justify-between gap-2">
-						<span class="font-medium">{s.name}</span>
+						<span class="min-w-0 flex-1 font-medium">{s.name}</span>
+						<Button
+							size="sm"
+							variant="ghost"
+							type="button"
+							aria-label="Specialize {s.name}"
+							onclick={() => (specFor = s.name)}
+						>
+							Specialize
+						</Button>
 						<span class="text-sm text-muted-foreground tabular-nums">Pool {pool(s.name)}</span>
 					</div>
-					<div class="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+					<div
+						class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted-foreground sm:justify-start"
+					>
 						{#if priority}
 							<span class="flex items-center gap-2">
 								Points <Stepper
@@ -180,9 +193,6 @@
 								onchange={(v: number) => send({ type: 'setSkill', name: s.name, karma: v })}
 							/>
 						</span>
-						<Button size="sm" variant="ghost" type="button" onclick={() => (specFor = s.name)}>
-							Specialize
-						</Button>
 					</div>
 					{#if s.specializations.length || free.length}
 						<ul class="flex flex-wrap gap-2 text-xs lg:col-span-2 lg:pt-1">

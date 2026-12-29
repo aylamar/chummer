@@ -9,6 +9,11 @@
 	let { editor }: { editor: Editor } = $props();
 	let name = $state('');
 	let role = $state('');
+	let adding = $state(false);
+	function close() {
+		adding = false;
+		name = role = '';
+	}
 	let query = $state('');
 	let opened = $state<Record<string, boolean>>({});
 	const contacts = $derived(editor.doc.contacts);
@@ -42,28 +47,49 @@
 </script>
 
 <div class="space-y-3">
-	<form
-		class="flex flex-wrap gap-2"
-		onsubmit={(e) => {
-			e.preventDefault();
-			// A new contact opens, ready for its connection and loyalty.
-			void editor.send([{ type: 'addContact', name, role }]).then((ok) => {
+	<div class="flex items-center justify-between gap-2">
+		<h3 class="font-semibold">
+			Contacts <span class="font-normal text-muted-foreground">({contacts.length})</span>
+		</h3>
+		{#if !adding}
+			<Button size="sm" variant="outline" onclick={() => (adding = true)}>Add contact</Button>
+		{/if}
+	</div>
+	{#if adding}
+		<form
+			class="space-y-3 rounded-lg border p-3"
+			aria-label="New contact"
+			onsubmit={async (e) => {
+				e.preventDefault();
+				if (!name.trim() || !(await editor.send([{ type: 'addContact', name, role }]))) return;
+				// A new contact opens, ready for its connection and loyalty.
 				const added = editor.doc.contacts.at(-1);
-				if (ok && added) opened[added.id] = true;
-			});
-			name = '';
-			role = '';
-		}}
-	>
-		<Input bind:value={name} placeholder="Name" aria-label="Contact name" class="min-w-32 flex-1" />
-		<Input
-			bind:value={role}
-			placeholder="Role, e.g. Fixer"
-			aria-label="Contact role"
-			class="min-w-32 flex-1"
-		/>
-		<Button type="submit" variant="outline">Add contact</Button>
-	</form>
+				if (added) opened[added.id] = true;
+				close();
+			}}
+		>
+			<div class="grid gap-3 sm:grid-cols-2">
+				<label class="space-y-1 text-sm">
+					<span class="block font-medium">Contact name</span>
+					<Input bind:value={name} maxlength={200} required autofocus />
+				</label>
+				<label class="space-y-1 text-sm">
+					<span class="block font-medium">Contact role</span>
+					<Input bind:value={role} maxlength={200} placeholder="e.g. Fixer" />
+				</label>
+			</div>
+			<div class="flex gap-2">
+				<Button
+					type="submit"
+					blocked={!name.trim() && 'Give the contact a name first'}
+					disabled={editor.busy}
+				>
+					Add
+				</Button>
+				<Button variant="ghost" onclick={close}>Cancel</Button>
+			</div>
+		</form>
+	{/if}
 	{#if contacts.length > 8}<FilterBar bind:query label="Search contacts" />{/if}
 	<ul class="divide-y" data-testid="contact-editor">
 		{#each shown as c (c.id)}

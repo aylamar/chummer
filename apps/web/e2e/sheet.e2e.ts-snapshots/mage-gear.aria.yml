@@ -31,11 +31,11 @@
     - listitem:
       - paragraph: Hermes Ikon (active)
       - paragraph: DR 5 · A 0 · S 0 · DP 5 · F 5 · Programs 0/5
-      - paragraph: /Matrix monitor 0\/\d+/
+      - paragraph: /Matrix damage 0\/\d+/
     - listitem:
       - paragraph: Meta Link
       - paragraph: DR 1 · A 0 · S 0 · DP 1 · F 1 · Programs 0/1
-      - paragraph: Matrix monitor 0/9
+      - paragraph: Matrix damage 0/9
   - heading "Vehicles and drones(1)" [level=3]
   - paragraph:
     - button "Festo Pigeon 2.0 (Minidrone)"

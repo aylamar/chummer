@@ -188,7 +188,7 @@
 						(!specName[s.id]?.trim() && 'Type or choose a specialization first')}
 					disabled={editor.busy}
 				>
-					Learn for {specCost}
+					Learn · {specCost} karma
 				</Button>
 			</form>
 		</DisclosureRow>
@@ -298,7 +298,7 @@
 						<option value="">Choose a group to learn</option>
 						{#each newGroups as g (g.name)}
 							<option value={g.name}>
-								{g.name} ({costs.skillGroups[g.name]} karma)
+								{g.name} · {costs.skillGroups[g.name]} karma
 							</option>
 						{/each}
 					</Select>
@@ -365,7 +365,7 @@
 									pickTechnique = true;
 								}}
 							>
-								+ technique{m.techniques.length ? ` (${costs.technique})` : ''}
+								+ technique{m.techniques.length ? ` · ${costs.technique} karma` : ''}
 							</Button>
 						</div>
 						{#if m.techniques.length}
@@ -409,12 +409,12 @@
 								size="sm"
 								variant="outline"
 								type="button"
-								aria-label="Buy off {label} for {cost}"
+								aria-label="Buy off · {cost} karma: {label}"
 								blocked={needsKarma(cost, karma)}
 								disabled={editor.busy}
 								onclick={() => void editor.send([{ type: 'removeQuality', id: q.id }])}
 							>
-								Buy off ({cost})
+								Buy off · {cost} karma
 							</Button>
 						{:else if !fixed && q.type === 'Positive'}
 							<Button

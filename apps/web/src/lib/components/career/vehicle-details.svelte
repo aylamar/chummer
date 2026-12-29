@@ -31,7 +31,7 @@
 		</span>
 	</span>
 	<span class="flex items-center gap-2">
-		<span class="text-muted-foreground">Matrix</span>
+		<span class="text-muted-foreground">Matrix damage</span>
 		<Stepper
 			label="Matrix damage on {v.name}"
 			value={v.matrixCMFilled}

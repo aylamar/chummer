@@ -245,9 +245,6 @@
 						/>
 					{/if}
 					<MentorSection {editor} paragon={doc.resEnabled && !doc.magEnabled} />
-					{#if doc.magician || (doc.resEnabled && !doc.magEnabled)}<SpiritsSection {editor} />{/if}
-					{#if doc.magEnabled}<FociSection {editor} />{/if}
-					{#if doc.magEnabled || doc.resEnabled}<InitiationSection {editor} />{/if}
 					{#if doc.resEnabled}
 						<ItemListSection
 							{editor}
@@ -310,6 +307,9 @@
 							}))}
 						/>
 					{/if}
+					{#if doc.magician || (doc.resEnabled && !doc.magEnabled)}<SpiritsSection {editor} />{/if}
+					{#if doc.magEnabled}<FociSection {editor} />{/if}
+					{#if doc.magEnabled || doc.resEnabled}<InitiationSection {editor} />{/if}
 					{#if sheet.magic}
 						<p class="text-sm text-muted-foreground">
 							Drain or fading resistance: {sheet.magic.drainPool ?? '—'}
