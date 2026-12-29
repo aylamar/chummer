@@ -12,7 +12,8 @@ import {
 	serial,
 	text,
 	timestamp,
-	uniqueIndex
+	uniqueIndex,
+	type AnyPgColumn
 } from 'drizzle-orm/pg-core';
 import type { WaitingAward } from '../../rules/awards.ts';
 import type { CombatUndo, Mode, Seen } from '../../rules/initiative.ts';
@@ -477,10 +478,18 @@ export const noteFolders = pgTable(
 		characterId: text('character_id')
 			.unique()
 			.references(() => characters.id, { onDelete: 'set null' }),
+		/** The folder it is in, of the same owner. Null at the top. */
+		parentId: text('parent_id').references((): AnyPgColumn => noteFolders.id, {
+			onDelete: 'cascade'
+		}),
+		/** Its place among the folders beside it. */
 		position: integer('position').notNull().default(0),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 	},
-	(t) => [index('note_folders_owner_idx').on(t.ownerId, t.position)]
+	(t) => [
+		index('note_folders_owner_idx').on(t.ownerId, t.position),
+		index('note_folders_parent_idx').on(t.parentId)
+	]
 );
 
 /** Notes, in Markdown. They belong to a user, and others see them only when they are shared. */

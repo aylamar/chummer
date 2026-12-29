@@ -1,11 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Who may see whose notes. A note or folder is shared with a campaign, or with one person in it, and
+// Who may see whose notes. A note, or a folder with all that is in it, is shared with a campaign or
+// with one person in it, and
 // that counts for as long as both the owner and that person are in the campaign: as its GM, or with
 // a character that was let in. Being an admin gives no access.
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, exists, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
-import type { NoteAccess, SharedNotes, ShareLevel, ShareOptions } from '#lib/notes.ts';
+import {
+	folderAndInside,
+	MAX_FOLDER_DEPTH,
+	type NoteAccess,
+	type SharedNotes,
+	type ShareLevel,
+	type ShareOptions
+} from '#lib/notes.ts';
 import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import { NoteError } from './note-error.ts';
@@ -39,38 +47,28 @@ function takesPart(db: AppDb, user: string | PgColumn, campaign: PgColumn): SQL 
 	)!;
 }
 
-/** Notes of others that the viewer may see, one row for each way it is shared with them. */
-const sharedWith = (db: AppDb, viewer: Viewer, noteId?: string) =>
-	db
-		.select({
-			id: notes.id,
-			title: notes.title,
-			canWrite: shares.canWrite,
-			ownerId: notes.ownerId,
-			owner: schema.user.username,
-			folderId: shares.folderId
-		})
-		.from(notes)
-		.innerJoin(shares, or(eq(shares.noteId, notes.id), eq(shares.folderId, notes.folderId)))
-		.innerJoin(schema.user, eq(schema.user.id, notes.ownerId))
-		.leftJoin(folders, eq(folders.id, shares.folderId))
-		.where(
-			and(
-				noteId === undefined ? undefined : eq(notes.id, noteId),
-				isNull(notes.deletedAt),
-				sql`${notes.ownerId} <> ${viewer.id}`,
-				or(isNull(shares.userId), eq(shares.userId, viewer.id)),
-				takesPart(db, viewer.id, shares.campaignId),
-				takesPart(db, notes.ownerId, shares.campaignId)
-			)
+/** A condition on a share of something of `owner`: it counts for the viewer. */
+const counts = (db: AppDb, viewer: Viewer, owner: PgColumn) =>
+	and(
+		sql`${owner} <> ${viewer.id}`,
+		or(isNull(shares.userId), eq(shares.userId, viewer.id)),
+		takesPart(db, viewer.id, shares.campaignId),
+		takesPart(db, owner, shares.campaignId)
+	);
+
+/** The id of a folder and of those it is in, the closest first. Sharing any of them shares it. */
+async function lineage(db: AppDb, folderId: string | null): Promise<string[]> {
+	if (folderId === null) return [];
+	const rows = await db.execute<{ id: string }>(sql`
+		with recursive up (id, parent_id, depth) as (
+			select id, parent_id, 0 from ${folders} where id = ${folderId}
+			union all
+			select f.id, f.parent_id, up.depth + 1 from ${folders} f join up on f.id = up.parent_id
+			where up.depth < ${MAX_FOLDER_DEPTH}
 		)
-		.orderBy(
-			asc(schema.user.username),
-			asc(folders.position),
-			asc(folders.id),
-			asc(notes.position),
-			asc(notes.id)
-		);
+		select id from up order by depth`);
+	return rows.map((r) => r.id);
+}
 
 /** What the viewer may do with a note outside the trash; undefined when it is not there for them. */
 export async function noteAccess(
@@ -78,70 +76,108 @@ export async function noteAccess(
 	viewer: Viewer,
 	id: string
 ): Promise<{ access: NoteAccess; ownerId: string; owner: string | null } | undefined> {
-	const [own] = await db
-		.select({ id: notes.id })
+	const [note] = await db
+		.select({ ownerId: notes.ownerId, folderId: notes.folderId, owner: schema.user.username })
 		.from(notes)
-		.where(and(eq(notes.id, id), eq(notes.ownerId, viewer.id), isNull(notes.deletedAt)));
-	if (own) return { access: 'owner', ownerId: viewer.id, owner: null };
-	const rows = await sharedWith(db, viewer, id);
+		.innerJoin(schema.user, eq(schema.user.id, notes.ownerId))
+		.where(and(eq(notes.id, id), isNull(notes.deletedAt)));
+	if (!note) return undefined;
+	const { ownerId, owner } = note;
+	if (ownerId === viewer.id) return { access: 'owner', ownerId, owner: null };
+	const rows = await db
+		.select({ canWrite: shares.canWrite })
+		.from(shares)
+		.innerJoin(notes, eq(notes.id, id))
+		.where(
+			and(
+				or(eq(shares.noteId, id), inArray(shares.folderId, await lineage(db, note.folderId))),
+				counts(db, viewer, notes.ownerId)
+			)
+		);
 	if (!rows.length) return undefined;
-	const [{ ownerId, owner }] = rows;
 	return { access: rows.some((r) => r.canWrite) ? 'write' : 'read', ownerId, owner };
 }
 
-/** Folders of others that are shared as a whole with the viewer, one row for each way they are. */
-const sharedFolders = (db: AppDb, viewer: Viewer, folderId?: string) =>
-	db
-		.select({
-			id: folders.id,
-			name: folders.name,
-			canWrite: shares.canWrite,
-			ownerId: folders.ownerId,
-			owner: schema.user.username
-		})
-		.from(folders)
-		.innerJoin(shares, eq(shares.folderId, folders.id))
-		.innerJoin(schema.user, eq(schema.user.id, folders.ownerId))
-		.where(
-			and(
-				folderId === undefined ? undefined : eq(folders.id, folderId),
-				sql`${folders.ownerId} <> ${viewer.id}`,
-				or(isNull(shares.userId), eq(shares.userId, viewer.id)),
-				takesPart(db, viewer.id, shares.campaignId),
-				takesPart(db, folders.ownerId, shares.campaignId)
-			)
-		)
-		.orderBy(asc(folders.position), asc(folders.id));
-
-/** Whose folder it is, when someone shares it with the viewer. */
+/** Whose folder it is, when someone shares it or a folder around it with the viewer. */
 export async function folderAccess(
 	db: AppDb,
 	viewer: Viewer,
 	id: string
 ): Promise<{ access: NoteAccess; ownerId: string } | undefined> {
-	const rows = await sharedFolders(db, viewer, id);
+	const rows = await db
+		.select({ canWrite: shares.canWrite, ownerId: folders.ownerId })
+		.from(shares)
+		.innerJoin(folders, eq(folders.id, shares.folderId))
+		.where(and(inArray(folders.id, await lineage(db, id)), counts(db, viewer, folders.ownerId)));
 	if (!rows.length) return undefined;
 	return { access: rows.some((r) => r.canWrite) ? 'write' : 'read', ownerId: rows[0].ownerId };
 }
 
-/** Everything others share with the viewer. A note in a shared folder is listed there only. */
+/**
+ * Everything others share with the viewer. Folders inside a shared one are listed after it. A note in
+ * any of them is listed there only.
+ */
 export async function listShared(db: AppDb, viewer: Viewer): Promise<SharedNotes[]> {
-	const [groupRows, rows] = await Promise.all([sharedFolders(db, viewer), sharedWith(db, viewer)]);
+	const [direct, single] = await Promise.all([
+		db
+			.select({ id: folders.id, canWrite: shares.canWrite, ownerId: folders.ownerId })
+			.from(folders)
+			.innerJoin(shares, eq(shares.folderId, folders.id))
+			.where(counts(db, viewer, folders.ownerId)),
+		db
+			.select({
+				id: notes.id,
+				title: notes.title,
+				ownerId: notes.ownerId,
+				owner: schema.user.username
+			})
+			.from(notes)
+			.innerJoin(shares, eq(shares.noteId, notes.id))
+			.innerJoin(schema.user, eq(schema.user.id, notes.ownerId))
+			.where(and(isNull(notes.deletedAt), counts(db, viewer, notes.ownerId)))
+			.orderBy(asc(notes.position), asc(notes.id))
+	]);
 	const groups = new Map<string, SharedNotes>();
-	for (const { id, name, canWrite, owner } of groupRows) {
-		const known = groups.get(id)?.folder;
-		if (known) known.canWrite ||= canWrite;
-		else groups.set(id, { owner: owner ?? '', folder: { id, name, canWrite }, notes: [] });
+	if (direct.length) {
+		const all = await db
+			.select({
+				id: folders.id,
+				name: folders.name,
+				parentId: folders.parentId,
+				owner: schema.user.username
+			})
+			.from(folders)
+			.innerJoin(schema.user, eq(schema.user.id, folders.ownerId))
+			.where(inArray(folders.ownerId, [...new Set(direct.map((f) => f.ownerId))]))
+			.orderBy(asc(folders.position), asc(folders.createdAt), asc(folders.id));
+		const reach = (rows: typeof direct) =>
+			new Set(rows.flatMap((f) => [...folderAndInside(all, f.id)]));
+		const [seen, writable] = [reach(direct), reach(direct.filter((f) => f.canWrite))];
+		for (const { id, name, parentId, owner } of all.filter((f) => seen.has(f.id)))
+			groups.set(id, {
+				owner: owner ?? '',
+				folder: {
+					id,
+					name,
+					canWrite: writable.has(id),
+					parentId: parentId !== null && seen.has(parentId) ? parentId : null
+				},
+				notes: []
+			});
+		const inside = await db
+			.select({ id: notes.id, title: notes.title, folderId: notes.folderId })
+			.from(notes)
+			.where(and(inArray(notes.folderId, [...seen]), isNull(notes.deletedAt)))
+			.orderBy(asc(notes.position), asc(notes.createdAt), asc(notes.id));
+		for (const { id, title, folderId } of inside) groups.get(folderId!)?.notes.push({ id, title });
 	}
-	const inFolder = new Set(rows.filter((r) => r.folderId).map((r) => r.id));
-	for (const r of rows) {
-		if (!r.folderId && inFolder.has(r.id)) continue;
-		const key = r.folderId ?? `of ${r.ownerId}`;
-		const group = groups.get(key) ?? { owner: r.owner ?? '', folder: null, notes: [] };
-		// Shared between the two queries: the folder is there the next time.
-		if (r.folderId && !group.folder) continue;
-		groups.set(key, group);
-		if (!group.notes.some((n) => n.id === r.id)) group.notes.push({ id: r.id, title: r.title });
+	const listed = new Set([...groups.values()].flatMap((g) => g.notes.map((n) => n.id)));
+	for (const { id, title, ownerId, owner } of single) {
+		if (listed.has(id)) continue;
+		listed.add(id);
+		const key = `of ${ownerId}`;
+		if (!groups.has(key)) groups.set(key, { owner: owner ?? '', folder: null, notes: [] });
+		groups.get(key)!.notes.push({ id, title });
 	}
 	return [...groups.values()].sort((a, b) => a.owner.localeCompare(b.owner));
 }
@@ -163,7 +199,7 @@ async function requireOwn(db: AppDb, viewer: Viewer, { kind, id }: ShareTarget) 
 					.from(notes)
 					.where(and(eq(notes.id, id), eq(notes.ownerId, viewer.id), isNull(notes.deletedAt)))
 			: await db
-					.select({ folderId: folders.id })
+					.select({ folderId: folders.parentId })
 					.from(folders)
 					.where(and(eq(folders.id, id), eq(folders.ownerId, viewer.id)));
 	if (!row) throw new NoteError(`That ${kind} is no longer there.`, 404);
@@ -227,18 +263,17 @@ export async function shareOptions(
 	target: ShareTarget
 ): Promise<ShareOptions> {
 	const { folderId } = await requireOwn(db, viewer, target);
-	const [groups, now, folder] = await Promise.all([
+	const around = await lineage(db, folderId);
+	const [groups, now, sharing] = await Promise.all([
 		circles(db, viewer),
 		db.select().from(shares).where(onTarget(target)),
-		target.kind === 'note' && folderId
-			? db
-					.select({ name: folders.name })
-					.from(folders)
-					.innerJoin(shares, eq(shares.folderId, folders.id))
-					.where(eq(folders.id, folderId))
-					.limit(1)
-			: []
+		db
+			.select({ id: folders.id, name: folders.name })
+			.from(folders)
+			.innerJoin(shares, eq(shares.folderId, folders.id))
+			.where(inArray(folders.id, around))
 	]);
+	const closest = around.find((id) => sharing.some((f) => f.id === id));
 	const level = (campaignId: string, userId: string | null) =>
 		levelOf(now.find((s) => s.campaignId === campaignId && s.userId === userId));
 	return {
@@ -248,7 +283,7 @@ export async function shareOptions(
 			everyone: level(c.id, null),
 			people: c.people.map((p) => ({ ...p, level: level(c.id, p.id) }))
 		})),
-		folder: folder.at(0)?.name ?? null
+		folder: sharing.find((f) => f.id === closest)?.name ?? null
 	};
 }
 

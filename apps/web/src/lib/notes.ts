@@ -5,6 +5,8 @@
 export const MAX_NOTE_TITLE = 200;
 /** Most characters in a note. */
 export const MAX_NOTE_LENGTH = 200_000;
+/** Most folders inside one another. */
+export const MAX_FOLDER_DEPTH = 10;
 /** How long the trash keeps a note. */
 export const TRASH_DAYS = 30;
 
@@ -31,15 +33,39 @@ export interface NoteFolder {
 	name: string;
 	/** The character whose sheet shows it. */
 	characterId: string | null;
+	/** The folder it is in; null at the top. */
+	parentId: string | null;
+	/** Whether it is shared by itself, not with the folder it is in. */
 	shared: boolean;
 	notes: NoteItem[];
+}
+
+type InTree = { id: string; parentId: string | null };
+
+/** The ids of a folder and all folders inside it. */
+export function folderAndInside(folders: readonly InTree[], id: string): Set<string> {
+	const ids = new Set([id]);
+	// Going through a set visits what is added on the way too.
+	for (const at of ids) for (const f of folders) if (f.parentId === at) ids.add(f.id);
+	return ids;
+}
+
+/** A folder and those it is in, from the top down. */
+export function folderPath<T extends InTree>(folders: readonly T[], id: string | null): T[] {
+	const path: T[] = [];
+	const find = (x: string | null) => folders.find((f) => f.id === x);
+	for (let at = find(id); at; at = find(at.parentId)) path.unshift(at);
+	return path;
 }
 
 /** Notes that someone else shares, from one of their folders or by themselves. */
 export interface SharedNotes {
 	owner: string;
-	/** The folder, when the whole folder is shared. Those who can write may add notes to it. */
-	folder: { id: string; name: string; canWrite: boolean } | null;
+	/**
+	 * The folder, when it is shared or a folder around it is. Those who can write may add notes to it.
+	 * The parent is null when that is not shared.
+	 */
+	folder: { id: string; name: string; canWrite: boolean; parentId: string | null } | null;
 	notes: { id: string; title: string }[];
 }
 
@@ -71,7 +97,7 @@ export interface ShareOptions {
 		everyone: ShareLevel;
 		people: { id: string; name: string; gm: boolean; characters: string[]; level: ShareLevel }[];
 	}[];
-	/** For a note: the name of its folder, when that is shared. */
+	/** The name of the closest folder it is in that is shared, and it with it. */
 	folder: string | null;
 }
 

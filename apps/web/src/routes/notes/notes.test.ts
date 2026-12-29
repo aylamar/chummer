@@ -20,6 +20,7 @@ import {
 	signedIn
 } from '#lib/server/test-app.ts';
 import {
+	folderPath,
 	fromBase64,
 	toBase64,
 	type NoteEvent,
@@ -172,6 +173,72 @@ it('keeps notes in folders, in the order the user gives them', async () => {
 	expect(await titles()).toEqual({ '': ['Untitled'], Jobs: [] });
 	await act('restore', { id: c });
 	expect((await titles())['']).toEqual(['Untitled', 'c']);
+});
+
+it('keeps folders inside folders', async () => {
+	const who = await signedIn('nina');
+	const add = (name: string, folderId = '') => act('createFolder', { name, folderId }, who);
+	const find = async (name: string) => (await list(who)).folders.find((f) => f.name === name)!;
+	const tree = async () => {
+		const { folders } = await list(who);
+		return folders
+			.map((f) =>
+				folderPath(folders, f.id)
+					.map((x) => x.name)
+					.join('/')
+			)
+			.sort();
+	};
+	await add('A');
+	const a = (await find('A')).id;
+	await add('B', a);
+	await add('C', a);
+	const [b, c] = [(await find('B')).id, (await find('C')).id];
+	await add('D', b);
+	const d = (await find('D')).id;
+	expect(await tree()).toEqual(['A', 'A/B', 'A/B/D', 'A/C']);
+	expect((await add('x', 'no')).status).toBe(404);
+	expect((await act('createFolder', { name: 'x', folderId: a }, bob)).status).toBe(404);
+
+	const move = (id: string, folderId: string, before = '') =>
+		act('moveFolder', { id, folderId, before }, who);
+	await move(c, a, b);
+	expect((await list(who)).folders.filter((f) => f.parentId === a).map((f) => f.name)).toEqual([
+		'C',
+		'B'
+	]);
+	for (const to of [a, b, d]) expect((await move(a, to)).status).toBe(400);
+	expect((await move(a, 'no')).status).toBe(404);
+	await move(b, '');
+	expect(await tree()).toEqual(['A', 'A/C', 'B', 'B/D']);
+	// Two moves at once that would put each in the other: one of them is refused.
+	const both = await Promise.all([move(a, b), move(b, a)]);
+	expect(both.map((r) => r.status ?? 200).sort()).toEqual([200, 400]);
+	await move(a, '');
+	await move(b, a);
+
+	// Ten deep is the most, also when a folder moves with those in it.
+	let last = d;
+	for (let i = 4; i <= 10; i++) {
+		await add(`L${i}`, last);
+		last = (await find(`L${i}`)).id;
+	}
+	expect((await add('L11', last)).status).toBe(400);
+	expect((await move(b, c)).status).toBe(400);
+	expect((await move(b, a, c)).ok).toBe(true);
+	expect((await move(b, '')).ok).toBe(true);
+	expect((await move(b, a)).ok).toBe(true);
+
+	const [deep, top] = [
+		await create({ title: 'deep', folderId: last }, who),
+		await create({ title: 'top', folderId: a }, who)
+	];
+	await act('deleteFolder', { id: b }, who);
+	expect(await tree()).toEqual(['A', 'A/C']);
+	expect((await api(read, deep, {}, who)).status).toBe(404);
+	expect((await api(read, top, {}, who)).status).toBe(200);
+	await act('restore', { id: deep }, who);
+	expect((await list(who)).loose.map((n) => n.title)).toEqual(['deep']);
 });
 
 it('shows a note to nobody but its owner', async () => {
@@ -595,7 +662,7 @@ describe('sharing', () => {
 		// Empty as it is, it is there to add to.
 		expect(await group(ben)).toEqual({
 			owner: 'ann',
-			folder: { id: folder, name: 'Open', canWrite: true },
+			folder: { id: folder, name: 'Open', canWrite: true, parentId: null },
 			notes: []
 		});
 		expect((await group(gm))?.folder?.canWrite).toBe(false);
@@ -609,6 +676,53 @@ describe('sharing', () => {
 		expect((await add(ben)).status).toBe(403);
 		await share('folder', folder, 'none');
 		expect((await api(read, id, {}, ben)).status).toBe(404);
+	});
+
+	it('shares a folder with the folders inside it', async () => {
+		const add = async (name: string, folderId = '') => {
+			await act('createFolder', { name, folderId }, ann);
+			return (await list(ann)).folders.find((f) => f.name === name)!.id;
+		};
+		const top = await add('Top');
+		const mid = await add('Mid', top);
+		const low = await add('Low', mid);
+		const id = await create({ title: 'Deep', folderId: low }, ann);
+		const above = await create({ title: 'Above', folderId: top }, ann);
+		const seen = async (who: Who) =>
+			(await list(who)).shared
+				.filter((g) => g.owner === 'ann')
+				.map((g) => [g.folder?.name, g.folder?.parentId, g.folder?.canWrite, g.notes.length]);
+		await share('folder', mid, 'read');
+		await share('folder', low, 'write', ben);
+		expect(await seen(gm)).toEqual([
+			['Mid', null, false, 0],
+			['Low', mid, false, 1]
+		]);
+		expect(await seen(ben)).toEqual([
+			['Mid', null, false, 0],
+			['Low', mid, true, 1]
+		]);
+		expect([await access(id, gm), await access(id, ben)]).toEqual(['read', 'write']);
+		expect((await api(read, above, {}, ben)).status).toBe(404);
+		const add2 = (folderId: string) => act('create', { title: 'x', folderId }, ben);
+		expect([(await add2(low)).ok, (await add2(mid)).status]).toEqual([true, 403]);
+		const sharedBy = async (kind: string, of: string) =>
+			(await (
+				(await call(shareList, { ...ann, url: `/?kind=${kind}&id=${of}` })) as Response
+			).json()) as ShareOptions;
+		expect((await sharedBy('note', id)).folder).toBe('Low');
+		expect((await sharedBy('folder', low)).folder).toBe('Mid');
+		expect((await sharedBy('folder', mid)).folder).toBeNull();
+
+		// Taken out of the shared folder, only its own share is left.
+		await act('moveFolder', { id: low, folderId: top }, ann);
+		expect((await api(read, id, {}, gm)).status).toBe(404);
+		expect(await seen(ben)).toEqual([
+			['Mid', null, false, 0],
+			['Low', null, true, 2]
+		]);
+		await act('deleteFolder', { id: top }, ann);
+		expect(await seen(ben)).toEqual([]);
 	});
 
 	it('changes the stamp of the list when something is shared', async () => {

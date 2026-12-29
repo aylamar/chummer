@@ -58,7 +58,7 @@
 	bind:open
 	title="Share {name}"
 	description={kind === 'folder'
-		? 'Every note in this folder is shared, also those added later. Those who can edit can add notes too, which are then yours.'
+		? 'Everything in this folder is shared, folders and notes added later too. Those who can edit can add notes too, which are then yours.'
 		: undefined}
 >
 	<div class="space-y-6" data-testid="share-options">
@@ -66,7 +66,8 @@
 		{#if options}
 			{#if options.folder}
 				<Alert variant="info">
-					The folder {options.folder} is shared, and this note with it. What you pick here comes on top.
+					The folder {options.folder} is shared, and this {kind} with it. What you pick here comes on
+					top.
 				</Alert>
 			{/if}
 			{#each options.campaigns as c (c.id)}

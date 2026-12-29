@@ -100,12 +100,16 @@ until you [share](#share-notes) one.
   | `[text](https://example.com)` | A link          |
   | `> text`                      | A quote         |
 
-- The three dots beside a note or folder move it up or down, put a note in another folder, and
-  rename or delete. With a mouse you can also drag notes and folders into place.
+- The three dots beside a note or folder move it up or down, put it in another folder, and rename or
+  delete. With a mouse you can also drag notes and folders into place. A folder dropped on the lower
+  half of another one goes into it, and on the upper half before it.
+- Folders can hold folders, up to ten deep. Choose **New folder in here** behind a folder's three dots.
+  A character's sheet shows the notes in its folder, but not those in folders inside it.
 - The clock above the text opens the **note history**. Pick an earlier version to read it, and choose
   **Restore this version** to go back to it.
 - Deleted notes go to the **Trash** for 30 days. **Restore** brings one back, and **Delete** removes it
-  for good. Deleting a folder puts its notes in the trash.
+  for good. Deleting a folder also deletes the folders inside it, and puts all
+  their notes in the trash.
 
 [Exporting a character](importing.md#exporting-back-to-chummer) puts its **Notes** and **Game Notes** in
 the file. Your other notes are not part of it.
@@ -115,7 +119,7 @@ the file. Your other notes are not part of it.
 You can share notes with the people in your campaigns, as a GM or as a player:
 
 - The share button above a note's text shares that note. To share a folder, open its three dots and
-  choose **Share**. That covers every note in it, also those you add later.
+  choose **Share**. That covers all notes and folders in it, also those you add later.
 - Pick **Can read** or **Can edit** for everyone in the campaign, or for one person. Someone who gets
   both can do the more generous of the two. Sharing with a campaign includes people who join later.
 - What others share is under **Shared with me** in **Notes**.

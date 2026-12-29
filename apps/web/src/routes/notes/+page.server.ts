@@ -74,9 +74,14 @@ export const actions: Actions = {
 	purge: action((me, form) => emptyTrash(db, me, text(form, 'id'))),
 	emptyTrash: action((me) => emptyTrash(db, me)),
 	createFolder: action(async (me, form) => {
-		await createFolder(db, me, text(form, 'name'));
+		await createFolder(db, me, text(form, 'name'), orNull(form, 'folderId'));
 	}),
 	renameFolder: action((me, form) => renameFolder(db, me, text(form, 'id'), text(form, 'name'))),
-	moveFolder: action((me, form) => moveFolder(db, me, text(form, 'id'), orNull(form, 'before'))),
+	moveFolder: action((me, form) =>
+		moveFolder(db, me, text(form, 'id'), {
+			parentId: orNull(form, 'folderId'),
+			before: orNull(form, 'before')
+		})
+	),
 	deleteFolder: action((me, form) => deleteFolder(db, me, text(form, 'id')))
 };
