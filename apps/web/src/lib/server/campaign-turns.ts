@@ -6,11 +6,10 @@ import { createHash } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import { inOrder, nextStep, playersMoment, spent, type Seen } from '#lib/rules/initiative.ts';
 import { campaignFor } from './campaign-access.ts';
-import { asFighter, fightNumbers, knownFighters, plain } from './campaign-combat.ts';
+import { asFighter, characterNumbers, knownFighters, plain } from './campaign-combat.ts';
 import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import type { PackStorage } from './rules/storage.ts';
-import { sheetFor } from './sheets.ts';
 import type { AppDb } from './users.ts';
 
 const { campaignCombats: combats, characterPortraits: portraits } = schema;
@@ -136,7 +135,7 @@ export async function turnOrder(
 				.where(eq(schema.characters.id, f.row.characterId));
 			// Deleted just now. The stamp makes the page look again.
 			if (!character) continue;
-			numbers = fightNumbers(await sheetFor(db, storage, character));
+			numbers = await characterNumbers(db, storage, f.row, character);
 		}
 		list.push({ ...f, ...asFighter(f.row, numbers) });
 	}

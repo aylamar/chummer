@@ -8,6 +8,7 @@
 	import { enhance } from '$app/forms';
 	import { FormState } from '#lib/components/form-state.svelte.ts';
 	import { Alert, Button, Field, Input } from '#lib/components/ui/index.ts';
+	import { MAX_REASON } from '#lib/rules/awards.ts';
 
 	type Kind = 'karma' | 'nuyen';
 	let {
@@ -36,7 +37,7 @@
 		label="What for"
 		name="reason"
 		bind:value={reason}
-		maxlength={200}
+		maxlength={MAX_REASON}
 		required
 		placeholder="Extraction at the docks"
 		hint="Shows in each character's log, with today's date in the campaign."

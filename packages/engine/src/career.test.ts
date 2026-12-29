@@ -818,6 +818,9 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 		const pay = doc.expenses.findIndex((e) => e.undo?.kind === 'IncreaseLifestyle');
 		doc = applyCareerCommand(doc, { type: 'undoExpense', index: pay }, ctx);
 		expect(doc.lifestyles.at(-1)!.months).toBe(1);
+		expect(() =>
+			applyCareerCommand(doc, { type: 'payLifestyle', id: low.id, count: 100_000 }, ctx)
+		).toThrow('further ahead');
 		// Several at once are one entry, and undone together.
 		const once = applyCareerCommand(doc, { type: 'payLifestyle', id: low.id, count: 3 }, ctx);
 		expect(once.lifestyles.at(-1)!.months).toBe(4);

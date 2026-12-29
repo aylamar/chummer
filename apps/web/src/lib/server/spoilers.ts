@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // An admin may also be a player, so what a GM hides from the players is kept from admins too until
-// they ask for it on their account page. This is about surprises, not access: an admin may still
-// open and change everything.
+// they ask for it on their account page. Until then a hidden NPC is as good as not there for them, also
+// by its address. This is about surprises, not access: any admin can ask.
 import { and, eq, exists, ne, not, sql } from 'drizzle-orm';
 import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';

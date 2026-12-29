@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
 import { parseCharacter, type Command } from '@chummer/engine';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as schema from './db/schema.ts';
 import { createTestDb, type TestDb } from './db/test-db.ts';
 import { createCharacter, editCharacter, EditError, loadForEdit, quotePurchase } from './edit.ts';
@@ -13,7 +14,7 @@ import { importPackUpload } from './rules/packs.ts';
 import { createRuleset } from './rules/rulesets.ts';
 import { PackStorage } from './rules/storage.ts';
 import { rulesFor } from './sheets.ts';
-import { getCharacter } from './characters.ts';
+import { getCharacter, MAX_CHARACTER_BYTES } from './characters.ts';
 
 const limits = (min: number, max: number) =>
 	['bod', 'agi', 'rea', 'str', 'cha', 'int', 'log', 'wil', 'edg']
@@ -210,6 +211,29 @@ describe('creating and editing characters', () => {
 		await fails(link(id), 400);
 		await fails(link(bobs), 400);
 		expect((await link(other)).doc.contacts[0].linkedCharacter).toBe(other);
+	});
+
+	it('refuses more than one request may do, and a character that gets too large', async () => {
+		const input = { name: 'Big', rulesetId, buildMethod: 'Karma' };
+		const id = await createCharacter(t.db, alice, input);
+		const row = (await getCharacter(t.db, alice, id))!;
+		const save = (commands: Command[], version = 1) =>
+			editCharacter(t.db, storage, alice, id, { version, commands });
+		const note = (text: string): Command => ({ type: 'setIdentity', field: 'notes', value: text });
+
+		const clock = vi.spyOn(performance, 'now');
+		let now = 0;
+		clock.mockImplementation(() => (now += 900));
+		await fails(save([note('a'), note('b'), note('c'), note('d')]), 400);
+		clock.mockRestore();
+
+		const doc = parseCharacter(row.doc);
+		doc.identity.background = 'x'.repeat(MAX_CHARACTER_BYTES);
+		await t.db.update(schema.characters).set({ doc }).where(eq(schema.characters.id, id));
+		await fails(save([note('longer')]), 400);
+		// One that was too large before can still be made smaller.
+		const cut: Command = { type: 'setIdentity', field: 'background', value: '' };
+		expect((await save([cut])).version).toBe(2);
 	});
 
 	it('refuses a tampered save that breaks the rules', async () => {

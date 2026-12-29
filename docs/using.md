@@ -136,9 +136,9 @@ history.
 **More** beside the character's name (three dots on a phone) opens **Share and manage**:
 
 - **Create share link** makes a link that shows the sheet to anyone who has it, without an account.
-  They cannot change anything. Your notes, your own name and the notes on your contacts
-  are left out; the character's concept, description and background are shown. **Revoke** turns a
-  link off.
+  They cannot change anything. Your notes, your own name, and the notes on items, contacts
+  and custom improvements are left out; the character's concept, description and background are shown.
+  **Revoke** turns a link off.
 - **Tags** sort your characters, for example by campaign. The **Characters** page filters by them.
 - **Change ruleset** moves the character to another ruleset; see [below](#change-the-ruleset).
 - **Export .chum5** saves a file that desktop Chummer can open.

@@ -21,7 +21,7 @@ import type { AttributeName, Character } from './character.ts';
 import { collectImprovements } from './collect.ts';
 import { earned, expenseDate, isManualExpense, nextExpenseDate } from './expenses.ts';
 import { valueOf, type Improvement } from './improvement.ts';
-import { lifestyleMonthlyCost } from './lifestyles.ts';
+import { lifestyleMonthlyCost, MAX_LIFESTYLE_PAID } from './lifestyles.ts';
 import {
 	attributeUpgradeKarmaCost,
 	complexFormKarmaCost,
@@ -917,6 +917,9 @@ export function applyCareerCommand(
 			// all; Chummer's own undo of it takes back one.
 			const count = career.count ?? 1;
 			if (!Number.isInteger(count) || count < 1) throw new CommandError('Pay for 1 or more.');
+			// CHUMMER: Chummer has no limit. Here a free lifestyle could be paid past the last date there is.
+			if (l.months + count > MAX_LIFESTYLE_PAID)
+				throw new CommandError('That is further ahead than a lifestyle can be paid.');
 			const cost =
 				Math.round(
 					lifestyleMonthlyCost(doc, l, rules, collectImprovements(doc, rules).improvements) * 100
