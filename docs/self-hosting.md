@@ -9,7 +9,8 @@ does not ship any sourcebook data.
 2. [Upload rules data](#2-upload-rules-data)
 3. [Add characters](#3-add-characters)
 
-For later: [accounts](#accounts), [configuration](#configuration), [backups](#backups),
+For later: [accounts](#accounts), [configuration](#configuration),
+[your own Postgres server](#use-your-own-postgres-server), [backups](#backups),
 [upgrading](#upgrading), [changing the code](#if-you-change-the-code), [capacity](#capacity) and [health checks](#health-checks).
 
 ## 1. Start the app
@@ -31,6 +32,9 @@ Edit `.env`:
 - `ADMIN_USERNAME` and `ADMIN_PASSWORD`: the first admin account, created on the first start. Set the
   password before that start. If you leave it empty, you create the admin in the browser at `/setup`
   instead, and until you do, anyone who can open the app can make themselves the admin.
+
+If you already run a Postgres server and want to use it,
+[set it up](#use-your-own-postgres-server) before you go on.
 
 Then start it:
 
@@ -192,7 +196,8 @@ Set these in `.env`, then run `docker compose up -d` to apply them.
 | -------------------- | ----------------- | --------------------------------------------------------------------------- |
 | `ORIGIN`             | (required)        | Public URL of the app. Needed for login cookies and CSRF checks.            |
 | `BETTER_AUTH_SECRET` | (required)        | Secret for logins and two-factor codes, 32 or more random characters.       |
-| `DATABASE_URL`       | set by compose    | Postgres connection string. Compose builds it from the `POSTGRES_` values.  |
+| `DATABASE_URL`       | set by compose    | Your own Postgres server, with the `COMPOSE_FILE` below. Otherwise ignored. |
+| `COMPOSE_FILE`       | (none)            | Turns the bundled database off. See the next section.                       |
 | `POSTGRES_USER`      | `chummer`         | User of the bundled database.                                               |
 | `POSTGRES_PASSWORD`  | `chummer`         | Password of the bundled database. Set your own before the first start.      |
 | `POSTGRES_DB`        | `chummer`         | Name of the bundled database.                                               |
@@ -213,9 +218,72 @@ Set these in `.env`, then run `docker compose up -d` to apply them.
 | `BACKUP_DIR`         | `./backups`       | Host folder the backup service writes to.                                   |
 | `BACKUP_INTERVAL`    | `86400`           | Seconds between backups.                                                    |
 | `BACKUP_KEEP_DAYS`   | `14`              | Backups older than this many days are deleted.                              |
+| `BACKUP_PG_VERSION`  | `18`              | Version of `pg_dump` for your own Postgres server.                          |
+| `BACKUP_DATABASE`    | `true`            | `false` leaves your own Postgres server out of the backups.                 |
 
 A character's [history](using.md#see-the-history-and-go-back) uses about 15 KB for each saved change.
 When it takes a user over `STORAGE_QUOTA_MB`, their oldest history is deleted to make room.
+
+## Use your own Postgres server
+
+Chummer Web can use a Postgres server that you already run, or a managed one. The bundled database is
+then not started. You need Postgres 16 or newer, and Docker Compose 2.24 or newer
+(`docker compose version`). If you already have characters in the bundled database, follow
+[Move from the bundled database](#move-from-the-bundled-database).
+
+1. On your server, create a user and a database that it owns. The app creates its own tables there,
+   and changes them when you upgrade.
+
+   ```sql
+   CREATE USER chummer WITH PASSWORD 'your-password';
+   CREATE DATABASE chummer OWNER chummer;
+   ```
+
+2. Set both of these in `.env`. The `POSTGRES_` values are no longer used.
+
+   ```sh
+   COMPOSE_FILE=docker-compose.yml:docker-compose.external-db.yml
+   DATABASE_URL=postgres://chummer:your-password@db.example.com:5432/chummer?sslmode=require
+   ```
+
+3. Run `docker compose up -d`. `docker compose ps` lists `app` and `backup`, but no `db`. If the app
+   keeps restarting, `docker compose logs app` says why.
+
+About those two settings:
+
+- **Special characters in the password** must be percent-encoded: `@` is `%40`, `/` is `%2F`, `#` is
+  `%23`, `$` is `%24` and `%` is `%25`.
+- **Encryption:** `sslmode=require` encrypts the connection but does not check who answers. If your
+  server has a certificate from a public authority, use `sslmode=verify-full&sslrootcert=system` to
+  check that too. Leave `?sslmode=require` out only for a server without TLS on a network you trust.
+- **A server on this machine:** use `host.docker.internal` as the host, because `localhost` is the
+  container itself. On Linux, Postgres must also listen on Docker's address (`listen_addresses` in
+  `postgresql.conf`) and let Docker's networks in (`pg_hba.conf`).
+- **On Windows,** put `;` instead of `:` between the file names in `COMPOSE_FILE`.
+- **If you have a `docker-compose.override.yml`,** add it to the end of `COMPOSE_FILE`. Compose no
+  longer reads it by itself.
+
+The [backups](#backups) cover your server too. `pg_dump` cannot dump a server newer than itself, so
+for a Postgres newer than 18, set `BACKUP_PG_VERSION` to its version. If you already back up that
+server, `BACKUP_DATABASE=false` leaves it out. The uploaded rules data is always backed up, because
+it is not in the database.
+
+### Move from the bundled database
+
+Do step 1 above. Then, with `.env` still unchanged, stop the app and take a last backup:
+
+```sh
+docker compose stop app
+docker compose run --rm backup once
+docker compose down
+```
+
+Now change `.env` as in step 2, and restore the newest `chummer-<time>.dump` as described under
+[Restore to your own Postgres server](#restore-to-your-own-postgres-server). The rules data stays
+where it is.
+
+The old database is kept in the `pgdata` volume. To go back to it, run `docker compose down`, take the
+two settings out of `.env` and run `docker compose up -d`. Changes made since the move are not in it.
 
 ## Backups
 
@@ -251,6 +319,22 @@ docker compose up -d
 Use your `POSTGRES_USER` and `POSTGRES_DB` in place of `chummer` if you changed them. To move to a
 new server, copy the repository's `.env` and the two backup files, run `docker compose up -d`, then
 restore as above.
+
+### Restore to your own Postgres server
+
+With [your own Postgres server](#use-your-own-postgres-server) there is no `db` container, so the
+backup service restores the database. This replaces what Chummer Web has in it now.
+
+```sh
+docker compose stop app backup
+docker compose run --rm --entrypoint sh backup -c \
+  'pg_restore --clean --if-exists --no-owner -d "$DATABASE_URL" /backups/chummer-20260101-030000.dump'
+docker compose up -d
+```
+
+On Postgres 16, `pg_restore` reports one error about `transaction_timeout`. It is harmless: that
+setting came with Postgres 17. To restore the rules data as well, run the `datapacks` command above
+before `docker compose up -d`.
 
 ## Upgrading
 

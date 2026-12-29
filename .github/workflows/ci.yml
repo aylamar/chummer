@@ -193,10 +193,67 @@ jobs:
           docker compose exec -T app sh -c '! touch /app/x 2>/dev/null && touch /data/x && rm /data/x'
           time docker compose stop -t 20 app
           test "$(docker compose ps -a app --format '{{.ExitCode}}')" = 0
+      # Carries on with the stack above: moves its data as docs/self-hosting.md describes, to a server
+      # with a certificate, a user that is no superuser, and a password that needs percent-encoding.
+      - name: Move the stack to a separate Postgres server
+        run: |
+          last_dump() { docker compose run --rm -T --entrypoint sh backup -c 'ls /backups/*.dump | tail -1'; }
+          dumps() { docker compose run --rm -T --entrypoint sh backup -c 'ls /backups | grep -c dump'; }
+          # Without the second Compose file, DATABASE_URL in .env changes nothing.
+          echo 'DATABASE_URL=postgres://nobody:wrong@db.invalid:5432/none' >> .env
+          docker compose up -d --no-build --wait --wait-timeout 120
+          test "$(docker compose ps --services | sort | xargs)" = 'app backup caddy db'
+          docker compose exec -T db psql -U chummer -c 'CREATE TABLE ci_marker AS SELECT 42 AS x'
+          docker compose stop -t 20 app backup
+          sleep 1
+          docker compose run --rm backup once
+          dump="$(last_dump)"
+          docker compose down
+
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=own-postgres \
+            -keyout "$RUNNER_TEMP/pg.key" -out "$RUNNER_TEMP/pg.crt"
+          sudo chown 70:70 "$RUNNER_TEMP/pg.key"
+          sudo chmod 600 "$RUNNER_TEMP/pg.key"
+          docker run -d --name own-postgres -p 5433:5432 -e POSTGRES_PASSWORD=super \
+            -v "$RUNNER_TEMP/pg.key:/pg.key:ro" -v "$RUNNER_TEMP/pg.crt:/pg.crt:ro" \
+            postgres:18-alpine -c ssl=on -c ssl_key_file=/pg.key -c ssl_cert_file=/pg.crt
+          own() { docker exec own-postgres psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 "$@"; }
+          for _ in $(seq 30); do own -c 'SELECT 1' > /dev/null 2>&1 && break; sleep 1; done
+          own -c "CREATE USER chummer WITH PASSWORD 'p@ss\$1'"
+          own -c 'CREATE DATABASE chummer OWNER chummer'
+
+          sed -i '/^DATABASE_URL=/d' .env
+          echo 'COMPOSE_FILE=docker-compose.yml:docker-compose.external-db.yml:docker-compose.override.yml' >> .env
+          if docker compose config -q; then echo 'A missing DATABASE_URL was accepted'; exit 1; fi
+          echo 'DATABASE_URL=postgres://chummer:p%40ss%241@host.docker.internal:5433/chummer?sslmode=require' >> .env
+          docker compose run --rm -T --entrypoint sh backup -c \
+            'pg_restore --clean --if-exists --no-owner -d "$DATABASE_URL" "$1"' sh "$dump"
+          docker compose up -d --no-build --wait --wait-timeout 120
+          test "$(docker compose ps -a --services | sort | xargs)" = 'app backup caddy'
+          test "$(own -d chummer -Atc 'SELECT x FROM ci_marker')" = 42
+          curl -fskSi https://localhost/login -H 'Origin: https://localhost' \
+            -d 'username=admin&password=ci-admin-password' | grep -i 'set-cookie: __Secure-'
+
+          docker compose stop backup
+          own -d chummer -c 'SET ROLE chummer' -c 'CREATE TABLE ci_own_server ()'
+          sleep 1
+          docker compose run --rm backup once
+          docker compose run --rm -T --entrypoint pg_restore backup -l "$(last_dump)" | grep ci_own_server
+          before="$(dumps)"
+          BACKUP_DATABASE=false docker compose run --rm backup once
+          test "$(dumps)" = "$before"
+          # A backup service that cannot reach the server says so, and keeps the old backups.
+          docker compose run --rm -T --entrypoint touch backup -d '2020-01-01 00:00' /backups/chummer-old.dump
+          DATABASE_URL=postgres://x:y@host.docker.internal:1/z docker compose run -d --name failing backup
+          for _ in $(seq 30); do docker logs failing 2>&1 | grep -q 'backup failed' && break; sleep 1; done
+          docker logs failing 2>&1 | grep 'backup failed'
+          docker rm -f failing
+          test "$(dumps)" = "$((before + 1))"
       - name: Show the logs
         if: failure()
         run: |
           docker compose logs --no-color
+          docker logs own-postgres || true
           # What listens on this runner, for when a port the stack needs is taken.
           sudo ss -lntup
 

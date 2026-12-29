@@ -1,0 +1,24 @@
+# Use your own Postgres server instead of the bundled one, which is then not started. In .env, set
+# DATABASE_URL and COMPOSE_FILE=docker-compose.yml:docker-compose.external-db.yml
+# See "Use your own Postgres server" in docs/self-hosting.md. Needs Docker Compose 2.24 or newer.
+services:
+  app:
+    environment:
+      DATABASE_URL: &url ${DATABASE_URL:?Set DATABASE_URL in .env to the connection string of your Postgres server}
+    depends_on: !reset null
+    # A server on this machine is host.docker.internal; Docker Desktop has that name by itself.
+    extra_hosts: &hosts
+      - 'host.docker.internal:host-gateway'
+
+  backup:
+    # pg_dump refuses to dump a server newer than itself.
+    image: postgres:${BACKUP_PG_VERSION:-18}-alpine
+    environment:
+      DATABASE_URL: *url
+      BACKUP_DATABASE: ${BACKUP_DATABASE:-true}
+    depends_on: !reset null
+    extra_hosts: *hosts
+
+  # No one sets this profile, so the bundled database stays off.
+  db:
+    profiles: [bundled-db]
