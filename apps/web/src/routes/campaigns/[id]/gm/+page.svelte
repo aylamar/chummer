@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import { refreshAll } from '$app/navigation';
 	import AwardForm from '#lib/components/campaigns/award-form.svelte';
+	import CampaignNav from '#lib/components/campaigns/campaign-nav.svelte';
 	import CombatTracker from '#lib/components/campaigns/combat-tracker.svelte';
 	import GmTable from '#lib/components/campaigns/gm-table.svelte';
 	import NpcList from '#lib/components/campaigns/npc-list.svelte';
@@ -53,12 +54,7 @@
 		</a>
 		<div class="mt-1 flex flex-wrap items-baseline justify-between gap-x-6">
 			<h1 class="text-2xl font-semibold">GM screen</h1>
-			<p class="flex gap-4 text-sm">
-				<a class="underline underline-offset-2" href="/campaigns/{s.id}/calendar">
-					{longDate(s.today)}
-				</a>
-				<a class="underline underline-offset-2" href="/campaigns/{s.id}/time">Downtime</a>
-			</p>
+			<p class="text-sm text-muted-foreground">{longDate(s.today)}</p>
 		</div>
 		<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
 			<p class="text-sm text-muted-foreground">
@@ -70,6 +66,7 @@
 			{/if}
 		</div>
 	</div>
+	<CampaignNav id={s.id} manages />
 	{#if form && 'message' in form && !awarding && !npcPanel}<Alert>{form.message}</Alert>{/if}
 	{#if form && 'done' in form}<Alert variant="success">{form.done}</Alert>{/if}
 	{#if s.waiting}

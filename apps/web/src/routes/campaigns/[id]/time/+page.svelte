@@ -11,6 +11,7 @@
 	import { refreshAll } from '$app/navigation';
 	import { addDays, longDate, mediumDate } from '#lib/campaign-dates.ts';
 	import AwardsList from '#lib/components/campaigns/awards-list.svelte';
+	import CampaignNav from '#lib/components/campaigns/campaign-nav.svelte';
 	import DuesList from '#lib/components/campaigns/dues-list.svelte';
 	import FinishedList from '#lib/components/campaigns/finished-list.svelte';
 	import TrainingList from '#lib/components/campaigns/training-list.svelte';
@@ -56,8 +57,8 @@
 
 <div class="space-y-4">
 	<div>
-		<a href="/campaigns/{t.id}/calendar" class="text-sm text-muted-foreground hover:underline">
-			← Calendar and notes
+		<a href="/campaigns/{t.id}" class="text-sm text-muted-foreground hover:underline">
+			← {t.name}
 		</a>
 		<h1 class="mt-1 text-2xl font-semibold">
 			{ahead ? `Move on to ${longDate(t.to)}` : 'Downtime'}
@@ -72,6 +73,7 @@
 			{/if}
 		</p>
 	</div>
+	<CampaignNav id={t.id} manages />
 	{#if sending.problem || form?.message}<Alert>{sending.problem || form?.message}</Alert>{/if}
 	{#if !sending.problem && form && 'done' in form}<Alert variant="success">{form.done}</Alert>{/if}
 	{#if short.length}
