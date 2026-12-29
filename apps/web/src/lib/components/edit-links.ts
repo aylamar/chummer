@@ -8,7 +8,7 @@ const TARGETS: Record<string, { build: string; career: string; label: string }> 
 	magic: { build: 'magic', career: 'magic', label: 'Edit magic' },
 	gear: { build: 'gear', career: 'gear', label: 'Edit gear' },
 	contacts: { build: 'contacts', career: 'contacts', label: 'Edit contacts' },
-	notes: { build: 'basics', career: 'profile', label: 'Edit profile and notes' }
+	notes: { build: 'basics', career: 'profile', label: 'Edit profile' }
 };
 
 /** `from` names the sheet tab in the address, so that Done can return to it. */

@@ -1,0 +1,326 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- All notes by folder. Drag them into order with a mouse; the three dots do the same anywhere. -->
+<script lang="ts">
+	import ChevronIcon from '@lucide/svelte/icons/chevron-right';
+	import MoreIcon from '@lucide/svelte/icons/ellipsis-vertical';
+	import FolderIcon from '@lucide/svelte/icons/folder';
+	import PlusIcon from '@lucide/svelte/icons/plus';
+	import TrashIcon from '@lucide/svelte/icons/trash-2';
+	import { tick, untrack } from 'svelte';
+	import { enhance } from '$app/forms';
+	import { goto } from '$app/navigation';
+	import { FormState } from '#lib/components/form-state.svelte.ts';
+	import {
+		Alert,
+		Button,
+		confirmFirst,
+		Field,
+		Input,
+		Select,
+		Sheet
+	} from '#lib/components/ui/index.ts';
+	import { MAX_NOTE_TITLE, type NoteFolder, type NoteItem } from '#lib/notes.ts';
+	import { cn } from '#lib/utils.ts';
+	import { createsNote, neighbour } from './note-actions.ts';
+
+	let {
+		folders,
+		loose,
+		current
+	}: { folders: NoteFolder[]; loose: NoteItem[]; current: string | undefined } = $props();
+
+	/** Folders the reader opened or closed. The others are open when there are few. */
+	let toggled = $state<Record<string, boolean>>({});
+	const few = untrack(() => folders.length <= 3);
+	const isOpen = (f: NoteFolder) => toggled[f.id] ?? (few || f.notes.some((n) => n.id === current));
+
+	let problem = $state('');
+	let naming = $state(false);
+	/** What the panel with the three dots is about. */
+	let organizing = $state<{ kind: 'note' | 'folder'; id: string } | null>(null);
+	let panel = $state(false);
+	const all = $derived([...loose, ...folders.flatMap((f) => f.notes)]);
+	const note = $derived(
+		organizing?.kind === 'note' ? all.find((n) => n.id === organizing?.id) : undefined
+	);
+	const folder = $derived(
+		organizing?.kind === 'folder' ? folders.find((f) => f.id === organizing?.id) : undefined
+	);
+	const siblings = $derived(
+		note
+			? (folders.find((f) => f.id === note.folderId)?.notes ?? loose).map((n) => n.id)
+			: folders.map((f) => f.id)
+	);
+	const organize = (kind: 'note' | 'folder', id: string) => {
+		organizing = { kind, id };
+		panel = true;
+	};
+
+	const sending = new FormState();
+	const closing = new FormState({ done: () => (panel = naming = false), reset: true });
+	const create = createsNote(
+		(id) => void goto(`/notes/${id}`),
+		(message) => (problem = message)
+	);
+
+	// Dropping sends the same form as the panel.
+	let dragged = $state<{ kind: 'note' | 'folder'; id: string } | null>(null);
+	let over = $state('');
+	let mover = $state<HTMLFormElement>();
+	let moving = $state({ action: 'move', id: '', folderId: '', before: '' });
+	async function drop(folderId: string, before: string) {
+		const what = dragged;
+		dragged = null;
+		over = '';
+		if (!what || what.id === before || what.id === folderId) return;
+		moving = {
+			action: what.kind === 'note' ? 'move' : 'moveFolder',
+			id: what.id,
+			folderId,
+			before: what.kind === 'note' ? before : folderId
+		};
+		await tick();
+		mover?.requestSubmit();
+	}
+	const dropTarget = (key: string, folderId: string, before: string) => ({
+		ondragover: (e: DragEvent) => {
+			if (!dragged || (dragged.kind === 'folder' && before)) return;
+			e.preventDefault();
+			over = key;
+		},
+		ondragleave: () => {
+			if (over === key) over = '';
+		},
+		ondrop: (e: DragEvent) => {
+			if (!dragged) return;
+			e.preventDefault();
+			void drop(folderId, before);
+		}
+	});
+	const drags = (kind: 'note' | 'folder', id: string) => ({
+		draggable: true,
+		ondragstart: (e: DragEvent) => {
+			dragged = { kind, id };
+			e.dataTransfer?.setData('text/plain', id);
+		},
+		ondragend: () => {
+			dragged = null;
+			over = '';
+		}
+	});
+</script>
+
+{#snippet dots(kind: 'note' | 'folder', id: string, name: string)}
+	<button
+		type="button"
+		class="grid size-10 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+		aria-label="Organize {name}"
+		aria-haspopup="dialog"
+		onclick={() => organize(kind, id)}
+	>
+		<MoreIcon class="size-4" aria-hidden="true" />
+	</button>
+{/snippet}
+
+{#snippet list(items: NoteItem[], folderId: string)}
+	<ul>
+		{#each items as n (n.id)}
+			<li
+				class={cn(
+					'flex items-center rounded-md border-t-2 border-transparent',
+					n.id === current && 'bg-accent text-accent-foreground',
+					over === n.id && 'rounded-t-none border-primary',
+					dragged?.id === n.id && 'opacity-50'
+				)}
+				{...drags('note', n.id)}
+				{...dropTarget(n.id, folderId, n.id)}
+			>
+				<a
+					href="/notes/{n.id}"
+					class="flex min-h-10 min-w-0 flex-1 items-center px-3 py-1.5 text-sm"
+					aria-current={n.id === current ? 'page' : undefined}
+					draggable="false"
+				>
+					<span class="truncate">{n.title}</span>
+				</a>
+				{@render dots('note', n.id, n.title)}
+			</li>
+		{/each}
+	</ul>
+{/snippet}
+
+<div class="space-y-3" data-testid="note-list">
+	<div class="flex flex-wrap gap-2">
+		<form method="POST" action="/notes?/create" use:enhance={create}>
+			<Button size="sm" type="submit"><PlusIcon class="size-4" /> New note</Button>
+		</form>
+		<Button size="sm" variant="outline" type="button" onclick={() => (naming = !naming)}>
+			New folder
+		</Button>
+		<Button size="sm" variant="ghost" href="/notes/trash" class="ml-auto">
+			<TrashIcon class="size-4" aria-hidden="true" /> Trash
+		</Button>
+	</div>
+	{#if naming}
+		<form
+			method="POST"
+			action="/notes?/createFolder"
+			class="flex gap-2"
+			use:enhance={closing.submit}
+		>
+			<Input name="name" aria-label="Name of the folder" maxlength={MAX_NOTE_TITLE} required />
+			<Button type="submit" disabled={closing.busy}>Add</Button>
+		</form>
+	{/if}
+	{#if problem || sending.problem || closing.problem}
+		<Alert>{problem || sending.problem || closing.problem}</Alert>
+	{/if}
+
+	{#each folders as f (f.id)}
+		{@const open = isOpen(f)}
+		<section data-testid="note-folder">
+			<div
+				class={cn('flex items-center rounded-md', over === f.id && 'bg-primary/15')}
+				{...drags('folder', f.id)}
+				{...dropTarget(f.id, f.id, '')}
+			>
+				<button
+					type="button"
+					class="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-md px-1 text-left text-sm font-semibold hover:bg-accent"
+					aria-expanded={open}
+					onclick={() => (toggled[f.id] = !open)}
+				>
+					<ChevronIcon class={cn('size-4 shrink-0', open && 'rotate-90')} aria-hidden="true" />
+					<FolderIcon class="size-4 shrink-0 text-primary" aria-hidden="true" />
+					<span class="truncate">{f.name}</span>
+					<span class="font-normal text-muted-foreground">{f.notes.length}</span>
+				</button>
+				<form method="POST" action="/notes?/create" use:enhance={create}>
+					<input type="hidden" name="folderId" value={f.id} />
+					<button
+						type="submit"
+						class="grid size-10 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+						aria-label="New note in {f.name}"
+					>
+						<PlusIcon class="size-4" aria-hidden="true" />
+					</button>
+				</form>
+				{@render dots('folder', f.id, f.name)}
+			</div>
+			{#if open}
+				<div class="ml-3 border-l pl-2">
+					{@render list(f.notes, f.id)}
+					{#if !f.notes.length}
+						<p class="px-3 py-2 text-sm text-muted-foreground">No notes in here.</p>
+					{/if}
+				</div>
+			{/if}
+		</section>
+	{/each}
+
+	{#if loose.length || folders.length}
+		<section
+			class={cn('rounded-md pb-6', over === 'loose' && 'bg-primary/15')}
+			{...dropTarget('loose', '', '')}
+			data-testid="loose-notes"
+		>
+			{#if loose.length && folders.length}
+				<h2 class="px-1 py-2 text-sm font-semibold text-muted-foreground">In no folder</h2>
+			{/if}
+			{@render list(loose, '')}
+		</section>
+	{:else}
+		<p class="text-sm text-muted-foreground">
+			No notes yet. Your characters get a folder here when you make or import them.
+		</p>
+	{/if}
+</div>
+
+<form
+	bind:this={mover}
+	method="POST"
+	action="/notes?/{moving.action}"
+	class="hidden"
+	use:enhance={sending.submit}
+>
+	<input name="id" value={moving.id} />
+	<input name="folderId" value={moving.folderId} />
+	<input name="before" value={moving.before} />
+</form>
+
+{#snippet steps(action: string, id: string, folderId: string)}
+	<div class="flex gap-2">
+		{#each [['Move up', -1], ['Move down', 1]] as const as [name, step] (name)}
+			{@const to = neighbour(siblings, id, step)}
+			<form method="POST" action="/notes?/{action}" use:enhance={sending.submit}>
+				<input type="hidden" name="id" value={id} />
+				<input type="hidden" name="folderId" value={folderId} />
+				<input type="hidden" name="before" value={to?.before ?? ''} />
+				<Button variant="outline" type="submit" disabled={!to || sending.busy}>{name}</Button>
+			</form>
+		{/each}
+	</div>
+{/snippet}
+
+<Sheet bind:open={panel} title={note?.title ?? folder?.name ?? 'Organize'}>
+	<div class="space-y-6">
+		{#if sending.problem || closing.problem}
+			<Alert>{sending.problem || closing.problem}</Alert>
+		{/if}
+		{#if note}
+			{#if folders.length}
+				<form method="POST" action="/notes?/move" use:enhance={sending.submit}>
+					<input type="hidden" name="id" value={note.id} />
+					<label class="mb-1 block text-sm font-medium" for="note-folder">Folder</label>
+					<Select
+						id="note-folder"
+						name="folderId"
+						class="w-full"
+						value={note.folderId ?? ''}
+						onchange={(e: Event) => (e.currentTarget as HTMLSelectElement).form?.requestSubmit()}
+					>
+						<option value="">No folder</option>
+						{#each folders as f (f.id)}<option value={f.id}>{f.name}</option>{/each}
+					</Select>
+				</form>
+			{/if}
+			{@render steps('move', note.id, note.folderId ?? '')}
+			<form method="POST" action="/notes?/trash" use:enhance={closing.submit}>
+				<input type="hidden" name="id" value={note.id} />
+				<Button variant="destructive" type="submit" disabled={closing.busy}>Move to trash</Button>
+			</form>
+		{:else if folder}
+			<form
+				method="POST"
+				action="/notes?/renameFolder"
+				class="space-y-3"
+				use:enhance={closing.submit}
+			>
+				<input type="hidden" name="id" value={folder.id} />
+				<Field label="Name" name="name" value={folder.name} maxlength={MAX_NOTE_TITLE} required />
+				<Button type="submit" disabled={closing.busy}>Rename</Button>
+			</form>
+			{@render steps('moveFolder', folder.id, '')}
+			{#if folder.characterId}
+				<Button variant="outline" href="/characters/{folder.characterId}?tab=notes">
+					Open the character
+				</Button>
+			{/if}
+			<form method="POST" action="/notes?/deleteFolder" use:enhance={closing.submit}>
+				<input type="hidden" name="id" value={folder.id} />
+				<Button
+					variant="destructive"
+					type="submit"
+					disabled={closing.busy}
+					{...confirmFirst({
+						title: `Delete the folder ${folder.name}?`,
+						text: folder.notes.length ? 'The notes in it go to the trash.' : undefined,
+						action: 'Delete'
+					})}
+				>
+					Delete folder
+				</Button>
+			</form>
+		{/if}
+	</div>
+</Sheet>

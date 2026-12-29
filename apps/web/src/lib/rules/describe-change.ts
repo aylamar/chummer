@@ -25,8 +25,7 @@ function byId(value: unknown, id: string): Record<string, unknown> | undefined {
 const karma = (n: number) => `${formatNumber(n)} karma`;
 
 const IDENTITY: Partial<Record<string, string>> = {
-	playerName: 'player name',
-	gameNotes: 'game notes'
+	playerName: 'player name'
 };
 
 /** What a change took and gave, as " for 10 karma", or nothing outside career mode. */

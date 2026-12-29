@@ -56,13 +56,13 @@ describe('diffCharacters', () => {
 		expect(
 			diff((c) => {
 				c.identity.name = 'Razor';
-				c.identity.gameNotes = 'x'.repeat(100);
-				c.identity.notes = 'two\nlines';
+				c.identity.concept = 'x'.repeat(100);
+				c.identity.background = 'two\nlines';
 			})
 		).toEqual([
-			'Profile and notes: Name: none → Razor',
-			'Profile and notes: Notes changed',
-			'Profile and notes: Game notes changed'
+			'Profile: Name: none → Razor',
+			'Profile: Background changed',
+			'Profile: Concept changed'
 		]);
 	});
 

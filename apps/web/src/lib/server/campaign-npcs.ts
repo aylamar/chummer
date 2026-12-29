@@ -89,7 +89,7 @@ export async function createNpc(
 	if (!name) throw new CampaignError('Give the NPC a name.');
 	return db.transaction(async (tx) => {
 		await requireSpace(tx, campaignId, 1);
-		const id = await createCharacter(tx, { id: gmId }, { ...input, name });
+		const id = await createCharacter(tx, { id: gmId }, { ...input, name, npc: true });
 		await add(tx, viewer, campaignId, [id]);
 		return id;
 	});
@@ -108,7 +108,11 @@ export async function importNpcs(
 	await requireSpace(db, campaignId, input.files.length);
 	let results;
 	try {
-		results = await importCharacters(db, storage, { owner: { id: gmId }, ...input });
+		results = await importCharacters(db, storage, {
+			owner: { id: gmId },
+			npcs: true,
+			...input
+		});
 	} catch (e) {
 		throw new CampaignError((e as Error).message);
 	}
@@ -189,7 +193,7 @@ export async function quickNpcs(
 		const ids: string[] = [];
 		for (const called of names) {
 			const as = { name: called, rulesetId, buildMethod, quota };
-			const id = await createCharacter(tx, { id: gmId }, as);
+			const id = await createCharacter(tx, { id: gmId }, { ...as, npc: true });
 			await tx.update(characters).set({ npcStats }).where(eq(characters.id, id));
 			ids.push(id);
 		}

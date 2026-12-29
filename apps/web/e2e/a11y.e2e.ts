@@ -53,6 +53,24 @@ test('main pages pass axe', async ({ page }) => {
 	await expect(page.getByTestId('nuyen-log')).toBeVisible();
 	await check(page, 'logs');
 
+	await page.goto('/notes');
+	await page.getByRole('button', { name: 'New note', exact: true }).click();
+	await expect(page.getByRole('textbox', { name: 'Text' })).toBeVisible();
+	await page
+		.getByRole('textbox', { name: 'Text' })
+		.fill('# Heading\n\n**bold** [link](https://example.com)');
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page.getByTestId('note-status')).toHaveText('Saved');
+	await check(page, 'note');
+	await page.getByRole('button', { name: 'Write' }).click();
+	await expect(page.getByRole('textbox', { name: 'Text' })).toBeVisible();
+	const { violations } = await new AxeBuilder({ page }).analyze();
+	expect(violations.filter((v) => /serious|critical/.test(v.impact ?? ''))).toEqual([]);
+	await page.goto('/notes');
+	await check(page, 'notes');
+	await page.goto('/notes/trash');
+	await check(page, 'notes trash');
+
 	await page.goto('/characters/new');
 	await check(page, 'new character');
 	await page.getByRole('button', { name: 'Start building' }).click();

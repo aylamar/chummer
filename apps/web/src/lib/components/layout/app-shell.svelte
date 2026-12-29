@@ -112,6 +112,8 @@
 						href={item.href}
 						class={cn(
 							'relative flex min-h-14 flex-col items-center justify-center gap-1 py-2 text-xs text-muted-foreground',
+							// Six labels only fit a phone when they are a little smaller.
+							nav.length > 5 && 'text-[0.6875rem] tracking-tight',
 							active &&
 								'font-medium text-primary before:absolute before:inset-x-6 before:top-0 before:h-0.5 before:rounded-full before:bg-primary'
 						)}

@@ -420,21 +420,21 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	await link.selectOption('');
 	await expect(open).toHaveCount(0);
 
-	// Reputation adjustments change the totals; notes are kept.
+	// Reputation adjustments change the totals; the profile is kept.
 	await page.getByRole('tab', { name: 'More' }).click();
 	await page.getByRole('tab', { name: 'Profile' }).click();
 	const cred = page.getByTestId('rep-streetCred');
 	const before = Number(await cred.innerText());
 	await page.getByRole('button', { name: 'Raise Street cred adjustment' }).click();
 	await expect(cred).toHaveText(String(before + 1));
-	await page.getByLabel('Game notes').fill('Owes Sly a favour');
+	await page.getByLabel('Background').fill('Owes Sly a favour');
 	const saved = page.waitForResponse((r) => r.url().endsWith('/edit') && r.ok());
-	await page.getByLabel('Game notes').blur();
+	await page.getByLabel('Background').blur();
 	await saved;
 	await page.reload();
 	await page.getByRole('tab', { name: 'More' }).click();
 	await page.getByRole('tab', { name: 'Profile' }).click();
-	await expect(page.getByLabel('Game notes')).toHaveValue('Owes Sly a favour');
+	await expect(page.getByLabel('Background')).toHaveValue('Owes Sly a favour');
 });
 
 test('buy a cyberdeck and swap two of its attributes', async ({ page }) => {

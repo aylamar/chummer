@@ -24,6 +24,7 @@ import {
 	type Improvement,
 	type Weapon
 } from '@chummer/engine';
+import { markdownToRtf } from './rich-text.ts';
 
 /**
  * The version written to <appversion>: the newest file format the importer knows, so Chummer
@@ -724,8 +725,8 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 		el('description', id.description),
 		el('background', id.background),
 		el('concept', id.concept),
-		el('notes', id.notes),
-		el('gamenotes', id.gameNotes),
+		el('notes', markdownToRtf(id.notes)),
+		el('gamenotes', markdownToRtf(id.gameNotes)),
 		el('mainmugshotindex', opts.mugshots?.images.length ? opts.mugshots.main : -1),
 		box(
 			'mugshots',

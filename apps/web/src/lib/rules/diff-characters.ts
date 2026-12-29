@@ -70,7 +70,6 @@ const FIELDS: Partial<Record<string, string>> = {
 
 const IDENTITY: Partial<Record<string, string>> = {
 	playerName: 'Player name',
-	gameNotes: 'Game notes',
 	primaryArm: 'Primary arm'
 };
 
@@ -308,7 +307,7 @@ export function diffCharacters(before: Character, after: Character): ChangeGroup
 	};
 	add('Character', basics(before, after));
 	add(
-		'Profile and notes',
+		'Profile',
 		(Object.keys(after.identity) as (keyof Character['identity'])[])
 			.filter((k) => before.identity[k] !== after.identity[k])
 			.map((k) => fromTo(IDENTITY[k] ?? capital(k), before.identity[k], after.identity[k]))

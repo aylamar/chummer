@@ -143,7 +143,7 @@ These guides are for your players too:
 On **Admin**, **Users**, admins can also create accounts, reset passwords, make other people admins,
 and disable or delete users. On **Admin**, **Characters**, they can see, open and edit every
 character. Admins can also open and manage every campaign, private ones included. Deleting a user
-deletes their characters and the campaigns they run; other players' characters are not affected.
+deletes their characters, their notes and the campaigns they run; other players' characters are not affected.
 
 After 10 failed logins for one username from the same address, or 50 from the same address in total,
 further attempts are refused. The limits cover the last 15 minutes.
@@ -186,31 +186,31 @@ turn it off for them.
 
 Set these in `.env`, then run `docker compose up -d` to apply them.
 
-| Variable             | Default           | What it does                                                               |
-| -------------------- | ----------------- | -------------------------------------------------------------------------- |
-| `ORIGIN`             | (required)        | Public URL of the app. Needed for login cookies and CSRF checks.           |
-| `BETTER_AUTH_SECRET` | (required)        | Secret for logins and two-factor codes, 32 or more random characters.      |
-| `DATABASE_URL`       | set by compose    | Postgres connection string. Compose builds it from the `POSTGRES_` values. |
-| `POSTGRES_USER`      | `chummer`         | User of the bundled database.                                              |
-| `POSTGRES_PASSWORD`  | `chummer`         | Password of the bundled database. Set your own before the first start.     |
-| `POSTGRES_DB`        | `chummer`         | Name of the bundled database.                                              |
-| `PORT`               | `3000`            | Host port for the app.                                                     |
-| `BIND_ADDRESS`       | `127.0.0.1`       | Host address the port listens on. `0.0.0.0` opens it to your network.      |
-| `CHUMMER_IMAGE`      | latest published  | App image to run. See [Upgrading](#upgrading).                             |
-| `COMPOSE_PROFILES`   | (none)            | `https` starts the bundled Caddy proxy.                                    |
-| `DOMAIN`             | (none)            | Domain name Caddy gets a certificate for.                                  |
-| `ADDRESS_HEADER`     | `x-forwarded-for` | Header with the visitor's address, set by the proxy. Empty without one.    |
-| `XFF_DEPTH`          | `1`               | How many proxies in a row add to `X-Forwarded-For`.                        |
-| `APP_MEMORY`         | `1g`              | Most memory the app container may use.                                     |
-| `STORAGE_QUOTA_MB`   | `500`             | Database space per user for characters and portraits. `0` is no limit.     |
-| `ADMIN_USERNAME`     | (none)            | Creates this admin on start if no admin exists yet.                        |
-| `ADMIN_PASSWORD`     | (none)            | Password for `ADMIN_USERNAME`, 8 or more characters.                       |
-| `REGISTRATION`       | `invite`          | Who can sign up: `open`, `invite` or `closed`.                             |
-| `DATA_DIR`           | `/data` in Docker | Where uploaded rules data is stored (the `datapacks` volume).              |
-| `BODY_SIZE_LIMIT`    | `100M` in Docker  | Largest request body. Rules data uploads need about 15 MB.                 |
-| `BACKUP_DIR`         | `./backups`       | Host folder the backup service writes to.                                  |
-| `BACKUP_INTERVAL`    | `86400`           | Seconds between backups.                                                   |
-| `BACKUP_KEEP_DAYS`   | `14`              | Backups older than this many days are deleted.                             |
+| Variable             | Default           | What it does                                                                |
+| -------------------- | ----------------- | --------------------------------------------------------------------------- |
+| `ORIGIN`             | (required)        | Public URL of the app. Needed for login cookies and CSRF checks.            |
+| `BETTER_AUTH_SECRET` | (required)        | Secret for logins and two-factor codes, 32 or more random characters.       |
+| `DATABASE_URL`       | set by compose    | Postgres connection string. Compose builds it from the `POSTGRES_` values.  |
+| `POSTGRES_USER`      | `chummer`         | User of the bundled database.                                               |
+| `POSTGRES_PASSWORD`  | `chummer`         | Password of the bundled database. Set your own before the first start.      |
+| `POSTGRES_DB`        | `chummer`         | Name of the bundled database.                                               |
+| `PORT`               | `3000`            | Host port for the app.                                                      |
+| `BIND_ADDRESS`       | `127.0.0.1`       | Host address the port listens on. `0.0.0.0` opens it to your network.       |
+| `CHUMMER_IMAGE`      | latest published  | App image to run. See [Upgrading](#upgrading).                              |
+| `COMPOSE_PROFILES`   | (none)            | `https` starts the bundled Caddy proxy.                                     |
+| `DOMAIN`             | (none)            | Domain name Caddy gets a certificate for.                                   |
+| `ADDRESS_HEADER`     | `x-forwarded-for` | Header with the visitor's address, set by the proxy. Empty without one.     |
+| `XFF_DEPTH`          | `1`               | How many proxies in a row add to `X-Forwarded-For`.                         |
+| `APP_MEMORY`         | `1g`              | Most memory the app container may use.                                      |
+| `STORAGE_QUOTA_MB`   | `500`             | Database space per user for characters, portraits and notes. `0`: no limit. |
+| `ADMIN_USERNAME`     | (none)            | Creates this admin on start if no admin exists yet.                         |
+| `ADMIN_PASSWORD`     | (none)            | Password for `ADMIN_USERNAME`, 8 or more characters.                        |
+| `REGISTRATION`       | `invite`          | Who can sign up: `open`, `invite` or `closed`.                              |
+| `DATA_DIR`           | `/data` in Docker | Where uploaded rules data is stored (the `datapacks` volume).               |
+| `BODY_SIZE_LIMIT`    | `100M` in Docker  | Largest request body. Rules data uploads need about 15 MB.                  |
+| `BACKUP_DIR`         | `./backups`       | Host folder the backup service writes to.                                   |
+| `BACKUP_INTERVAL`    | `86400`           | Seconds between backups.                                                    |
+| `BACKUP_KEEP_DAYS`   | `14`              | Backups older than this many days are deleted.                              |
 
 A character's [history](using.md#see-the-history-and-go-back) uses about 15 KB for each saved change.
 When it takes a user over `STORAGE_QUOTA_MB`, their oldest history is deleted to make room.

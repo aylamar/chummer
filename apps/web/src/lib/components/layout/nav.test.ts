@@ -23,7 +23,13 @@ it('keeps Admin marked on every admin page', () => {
 
 describe('navFor', () => {
 	it('adds the admin tab for admins only', () => {
-		expect(navFor(null).map((n) => n.label)).toEqual(['Home', 'Characters', 'Campaigns', 'Rules']);
+		expect(navFor(null).map((n) => n.label)).toEqual([
+			'Home',
+			'Characters',
+			'Campaigns',
+			'Notes',
+			'Rules'
+		]);
 		expect(navFor({ role: 'user' }).map((n) => n.label)).not.toContain('Admin');
 		expect(navFor({ role: 'admin' }).map((n) => n.label)).toContain('Admin');
 	});

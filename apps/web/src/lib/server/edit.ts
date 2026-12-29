@@ -54,6 +54,7 @@ import { describeChange } from '#lib/rules/describe-change.ts';
 import * as schema from './db/schema.ts';
 import { getRuleset, rulesetSettings } from './rules/rulesets.ts';
 import type { PackStorage } from './rules/storage.ts';
+import { addCharacterNotes, renameCharacterFolder } from './notes.ts';
 import { recordVersion, versionToRestore, versionToUndo, type VersionKind } from './history.ts';
 import { QuotaError, requireRoom, trimHistory } from './quota.ts';
 import { improvementsFor, rulesFor } from './sheets.ts';
@@ -215,7 +216,7 @@ async function room(db: AppDb, ownerId: string, adding: number, quota: number | 
 export async function createCharacter(
 	db: AppDb,
 	owner: Viewer,
-	opts: { name: string; rulesetId: string; buildMethod: string; quota?: number }
+	opts: { name: string; rulesetId: string; buildMethod: string; quota?: number; npc?: boolean }
 ): Promise<string> {
 	const ruleset = await getRuleset(db, opts.rulesetId);
 	if (!ruleset) throw new EditError('Pick a ruleset.', 400);
@@ -266,6 +267,7 @@ export async function createCharacter(
 			targetId: id,
 			details: { name, buildMethod: doc.buildMethod }
 		});
+		if (!opts.npc) await addCharacterNotes(tx, { ownerId: owner.id, characterId: id, name });
 	});
 	return id;
 }
@@ -505,6 +507,7 @@ export async function editCharacter(
 							summary: describeChange(opts.commands, moment(before), moment(doc))
 						}))
 		});
+		if (name !== row.name) await renameCharacterFolder(tx, id, row.name, name);
 		if (opts.restore !== undefined)
 			await bookAgain(tx, id, { before: row.version, after: version, restored: opts.restore });
 		await opts.also?.(tx);

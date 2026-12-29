@@ -41,7 +41,8 @@ To go back to creation, restore a version from before the move: see
 - **Attacks:** on the **Gear** tab, tap a weapon's dice pool. See [attack with a weapon](#attack-with-a-weapon).
 - **Items:** tap an item's name to see what it does. **Group by** sorts long lists by type,
   legality, location or whether the item is equipped.
-- **Notes** are written in place on the **Notes** tab.
+- **Notes** about the character are on the **Notes** tab. Tap one to read or change it without leaving
+  the sheet. See [Take notes](#take-notes).
 
 ### Attack with a weapon
 
@@ -77,6 +78,39 @@ In career mode the page has:
 What you pick from a list is not bought or learned yet. The next step shows what it costs and what
 you have left after it. A greyed-out button says why when you point at it, or tap it on a phone.
 
+## Take notes
+
+**Notes**, in the main menu, has all your notes. Only you can see them: your GM and admins cannot.
+(Whoever runs the server could still find them in its database.)
+
+- **New note** starts one, and **+** beside a folder starts one in it. Each character gets a folder
+  with **Notes** and **Game Notes** when you make or import it. You can rename, move or delete them
+  like any other. Notes stay when the character is deleted.
+- What you type saves by itself about a second after you stop, and **Saved** shows when it has.
+  **Save** saves at once and keeps that text as an entry of its own in the note's history.
+- **Write** changes the note, and **Read** shows it as it will look. The buttons above the text add
+  headings, bold, lists, links and the like, or type Markdown yourself:
+
+  | Type                          | For             |
+  | ----------------------------- | --------------- |
+  | `# Heading`, `## Smaller one` | Headings        |
+  | `**bold**`, `*italic*`        | Bold and italic |
+  | `- item`, `1. item`           | Lists           |
+  | `[text](https://example.com)` | A link          |
+  | `> text`                      | A quote         |
+
+- The three dots beside a note or folder move it up or down, put a note in another folder, and
+  rename or delete. With a mouse you can also drag notes and folders into place.
+- The clock above the text opens the **note history**. Pick an earlier version to read it, and choose
+  **Restore this version** to go back to it.
+- Deleted notes go to the **Trash** for 30 days. **Restore** brings one back, and **Delete** removes it
+  for good. Deleting a folder puts its notes in the trash.
+
+If you change a note on two devices at once, you are asked which text to keep.
+
+[Exporting a character](importing.md#exporting-back-to-chummer) puts its **Notes** and **Game Notes** in
+the file. Your other notes are not part of it.
+
 ## See the history and go back
 
 The **History** tab of the sheet lists every change with its date and time, and who made it when that
@@ -84,9 +118,9 @@ was not you. Damage and Edge taps made within a few minutes of each other are on
 to see what it changed.
 
 **Restore this version** puts the character back to how it was right after that change. It first shows
-what will change, including damage, notes, karma and nuyen. Restoring adds an entry of its own and
+what will change, including damage, karma and nuyen. Restoring adds an entry of its own and
 removes nothing, so you can return to any later version the same way. Tags, portraits and share links
-stay as they are.
+stay as they are, and so do your notes, which have a [history of their own](#take-notes).
 
 If the character is in a campaign, you can catch up on what you lost by going back. The sheet asks you
 to confirm it again, as when time passes: day job pay, lifestyle costs, finished training, and karma
@@ -102,7 +136,7 @@ history.
 **More** beside the character's name (three dots on a phone) opens **Share and manage**:
 
 - **Create share link** makes a link that shows the sheet to anyone who has it, without an account.
-  They cannot change anything. Your notes, game notes, your own name, and the notes on items, contacts
+  They cannot change anything. Your notes, your own name, and the notes on items, contacts
   and custom improvements are left out; the character's concept, description and background are shown.
   **Revoke** turns a link off.
 - **Tags** sort your characters, for example by campaign. The **Characters** page filters by them.
@@ -142,7 +176,7 @@ file's. To go back, change the ruleset again, or restore the version from before
 
 While a character is in a campaign:
 
-- The GM can see and change everything on it, including your private notes. The **History** tab shows
+- The GM can see and change everything on it, except your [notes](#take-notes). The **History** tab shows
   who made each change, and you can restore an earlier version.
 - An open sheet updates by itself a few seconds after the GM changes something.
 - **Calendar** on the campaign's page shows the in-game date, what everyone is training and when it will be

@@ -436,3 +436,74 @@ export const userSettings = pgTable('user_settings', {
 });
 
 export * from './auth.schema';
+
+/** A user's folders of notes. A character's folder outlives the character. */
+export const noteFolders = pgTable(
+	'note_folders',
+	{
+		id: text('id').primaryKey(),
+		ownerId: text('owner_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		/** The character whose sheet shows the notes in it. */
+		characterId: text('character_id')
+			.unique()
+			.references(() => characters.id, { onDelete: 'set null' }),
+		position: integer('position').notNull().default(0),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [index('note_folders_owner_idx').on(t.ownerId, t.position)]
+);
+
+/** Notes, in Markdown. They belong to a user and nobody else sees them, admins and GMs included. */
+export const notes = pgTable(
+	'notes',
+	{
+		id: text('id').primaryKey(),
+		ownerId: text('owner_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		/** Null for a note in no folder. */
+		folderId: text('folder_id').references(() => noteFolders.id, { onDelete: 'set null' }),
+		/** With `chummer`: whose Notes ('notes') or Game Notes ('gameNotes') in a .chum5 file it is. */
+		characterId: text('character_id').references(() => characters.id, { onDelete: 'set null' }),
+		chummer: text('chummer'),
+		title: text('title').notNull(),
+		body: text('body').notNull().default(''),
+		position: integer('position').notNull().default(0),
+		/** Raised on every save, for optimistic locking. */
+		version: integer('version').notNull().default(1),
+		/** When it was put in the trash. */
+		deletedAt: timestamp('deleted_at', { withTimezone: true }),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [
+		index('notes_owner_idx').on(t.ownerId),
+		index('notes_folder_idx').on(t.folderId),
+		index('notes_deleted_idx').on(t.deletedAt),
+		uniqueIndex('notes_chummer_idx').on(t.characterId, t.chummer)
+	]
+);
+
+/** The history of a note. Typing saves often, so saves close together share a row. */
+export const noteVersions = pgTable(
+	'note_versions',
+	{
+		id: text('id').primaryKey(),
+		noteId: text('note_id')
+			.notNull()
+			.references(() => notes.id, { onDelete: 'cascade' }),
+		actorId: text('actor_id').references(() => user.id, { onDelete: 'set null' }),
+		title: text('title').notNull(),
+		body: text('body').notNull(),
+		/** The note's version as the latest save in this row left it. */
+		version: integer('version').notNull(),
+		/** Whether the next save may still join this row. */
+		open: boolean('open').notNull().default(true),
+		startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+		savedAt: timestamp('saved_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [uniqueIndex('note_versions_note_idx').on(t.noteId, t.version)]
+);

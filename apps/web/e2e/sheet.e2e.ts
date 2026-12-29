@@ -326,7 +326,7 @@ test('fire, reload and sustain from the sheet, and take it back', async ({ page 
 	await expect(page.getByRole('status')).toHaveText('Stopped sustaining Improved Invisibility.');
 });
 
-test('damage from any tab, and notes written on the sheet', async ({ page, isMobile }) => {
+test('damage from any tab, and the story written on the sheet', async ({ page, isMobile }) => {
 	test.skip(!isMobile, 'Wide screens show the damage beside every tab');
 	await login(page, ADMIN.username, ADMIN.password);
 	const url = await importOne(page, 'Munin_Career.chum5');
@@ -353,16 +353,16 @@ test('damage from any tab, and notes written on the sheet', async ({ page, isMob
 
 	await page.getByRole('tab', { name: 'Notes' }).click();
 	const tab = page.getByRole('tabpanel');
-	await tab.getByRole('button', { name: /^(Edit|Write) game notes$/ }).click();
-	await tab.getByLabel('Game notes', { exact: true }).fill('Owes the Triad a favor.');
+	await tab.getByRole('button', { name: /^(Edit|Add) background$/ }).click();
+	await tab.getByLabel('Background', { exact: true }).fill('Owes the Triad a favor.');
 	await tab.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(tab.getByRole('paragraph')).toContainText(['Owes the Triad a favor.']);
-	await expect(page.getByRole('status')).toContainText('Changed the game notes');
+	await expect(page.getByRole('status')).toContainText('Changed the background');
 
-	// A note that can't be saved is kept, also after a look at another tab.
+	// A text that can't be saved is kept, also after a look at another tab.
 	await page.route('**/api/characters/*/edit', (r) => r.abort());
-	await tab.getByRole('button', { name: 'Edit game notes' }).click();
-	const box = tab.getByLabel('Game notes', { exact: true });
+	await tab.getByRole('button', { name: 'Edit background' }).click();
+	const box = tab.getByLabel('Background', { exact: true });
 	await box.fill('Paid the Triad back.');
 	await page.getByRole('tab', { name: 'Contacts' }).click();
 	await expect(page.getByRole('status')).toContainText('could not be reached');

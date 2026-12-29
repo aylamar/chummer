@@ -1,3 +1,5 @@
+ALTER TABLE "campaign_notes" ADD COLUMN "end_date" date;--> statement-breakpoint
+ALTER TABLE "campaign_notes" ADD COLUMN "time" text;--> statement-breakpoint
 ALTER TABLE "campaign_notes" ADD COLUMN "owner_id" text;--> statement-breakpoint
 ALTER TABLE "campaign_notes" ADD COLUMN "shared_with" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint
 -- What there is so far is the GM's.
