@@ -197,6 +197,8 @@ jobs:
       # with a certificate, a user that is no superuser, and a password that needs percent-encoding.
       - name: Move the stack to a separate Postgres server
         run: |
+          # The workflow sets it for the tests, and Compose would prefer it to the one in .env.
+          unset DATABASE_URL
           last_dump() { docker compose run --rm -T --entrypoint sh backup -c 'ls /backups/*.dump | tail -1'; }
           dumps() { docker compose run --rm -T --entrypoint sh backup -c 'ls /backups | grep -c dump'; }
           # Without the second Compose file, DATABASE_URL in .env changes nothing.
