@@ -49,6 +49,12 @@ async function pick(page: Page, button: string, search: string, name = search) {
 	await expect(dialog).toBeHidden();
 	await settled(page);
 }
+/** Open an item's row on the Gear tab, to reach its controls. */
+const unfold = (page: Page, name: string) =>
+	page
+		.getByRole('tabpanel')
+		.getByRole('button', { name: new RegExp(`^${escape(name)}`), expanded: false })
+		.click();
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 async function priorities(page: Page, p: Record<string, string>) {
@@ -390,11 +396,13 @@ test('limbs go on a side and items the character may not take are marked', async
 	await settled(page);
 	await expect(page.getByTestId('items-quality')).toContainText('Wanted');
 	await tab(page, 'Gear');
+	await unfold(page, 'Obvious Full Arm');
 	await page.getByTestId('items-cyberware').getByLabel('Prototype').check();
 	await settled(page);
 	await expect(page.getByTestId('items-cyberware')).toContainText(/Left · Standard · 0 essence/);
 	// Lifestyle qualities change the monthly cost.
 	await pick(page, 'Add lifestyle', 'Low');
+	await unfold(page, 'Low');
 	await pick(page, 'Add quality to Low', 'Cramped');
 	await expect(page.getByRole('list', { name: 'Qualities on Low' })).toContainText('Cramped');
 	await expect(page.getByTestId('items-lifestyle')).toContainText('1,800¥ a month');
@@ -477,17 +485,20 @@ test('fit an accessory, an armor mod and a vehicle mod', async ({ page }) => {
 	await raise(page, 'Karma for nuyen', 10);
 	await tab(page, 'Gear');
 	await pick(page, 'Add weapon', 'Ares Predator V');
+	await unfold(page, 'Ares Predator V');
 	await pick(page, 'Add accessory to Ares Predator V', 'Imaging Scope');
 	await expect(page.getByRole('list', { name: 'Accessories on Ares Predator V' })).toContainText(
 		'Imaging Scope'
 	);
 	await pick(page, 'Add armor', 'Armor Jacket');
+	await unfold(page, 'Armor Jacket');
 	await pick(page, 'Add mod to Armor Jacket', 'Fire Resistance');
 	await expect(page.getByRole('list', { name: 'Mods on Armor Jacket' })).toContainText(
 		'Fire Resistance'
 	);
 	await expect(page.getByTestId('items-armor')).toContainText('capacity left 11');
 	await pick(page, 'Add vehicle', 'Dodge Scoot', 'Dodge Scoot (Scooter)');
+	await unfold(page, 'Dodge Scoot (Scooter)');
 	await pick(page, 'Add mod to Dodge Scoot (Scooter)', 'Signature Dampening');
 	await expect(page.getByRole('list', { name: 'Mods on Dodge Scoot (Scooter)' })).toContainText(
 		'Signature Dampening'
@@ -502,9 +513,11 @@ test('put a program on a commlink and an enhancement in cybereyes', async ({ pag
 	await raise(page, 'Karma for nuyen', 10);
 	await tab(page, 'Gear');
 	await pick(page, 'Add gear', 'Meta Link');
+	await unfold(page, 'Meta Link');
 	await pick(page, 'Add item to Meta Link', 'Browse');
 	await expect(page.getByRole('list', { name: 'Items on Meta Link' })).toContainText('Browse');
 	await pick(page, 'Add cyberware', 'Cybereyes Basic System');
+	await unfold(page, 'Cybereyes Basic System');
 	await pick(page, 'Add part to Cybereyes Basic System', 'Flare Compensation');
 	await expect(page.getByRole('list', { name: 'Parts on Cybereyes Basic System' })).toContainText(
 		'Flare Compensation'
@@ -538,12 +551,24 @@ test('choose the rating and quantity of gear while building', async ({ page }) =
 	await expect(dialog.getByTestId('buy-total')).toHaveText('360¥');
 	await dialog.getByRole('button', { name: 'Add Ammo: APDS' }).click();
 	await expect(dialog).toBeHidden();
+	await unfold(page, 'Ammo: APDS ×30');
 	const quantity = page.getByLabel('Ammo: APDS quantity');
 	await expect(quantity).toHaveValue('30');
 	await quantity.fill('50');
 	await quantity.blur();
 	await expect(left(page, 'nuyen')).toHaveText(/650/);
 	const gear = page.getByTestId('items-gear');
+	await unfold(page, 'Medkit R3');
 	await expect(gear.getByRole('group', { name: 'Medkit rating' })).toContainText('3');
-	await expect(gear).toContainText('Rating');
+
+	// Search and the section chips work as they do in play.
+	await pick(page, 'Add weapon', 'Katana');
+	await page.getByRole('searchbox', { name: 'Search gear' }).fill('medk');
+	await expect(gear.getByRole('listitem')).toHaveCount(1);
+	await expect(page.getByTestId('items-weapon')).toHaveCount(0);
+	await page.getByRole('searchbox', { name: 'Search gear' }).fill('zzz');
+	await expect(page.getByText('Nothing matches the search.')).toBeVisible();
+	await page.getByRole('button', { name: 'Weapons 1' }).click();
+	await expect(page.getByTestId('items-weapon')).toContainText('Katana');
+	await expect(gear).toHaveCount(0);
 });

@@ -1,35 +1,15 @@
 <!-- A list of items of one kind with an add picker, ratings and remove buttons. -->
 <script lang="ts">
 	import { nuyen } from '#lib/rules/numbers.ts';
-	import type { AnyCommand, Command, ListKind } from '@chummer/engine';
-	import { Button, Input } from '#lib/components/ui/index.ts';
+	import type { AnyCommand, ListKind } from '@chummer/engine';
+	import { Button, DisclosureRow, Input } from '#lib/components/ui/index.ts';
 	import BuyPanel from '../career/buy-panel.svelte';
 	import type { Editor, PickedRecord } from './editor.svelte.ts';
 	import PromptSheet from './prompt-sheet.svelte';
+	import type { Row } from './item-rows.ts';
 	import RecordPicker from './record-picker.svelte';
 	import Stepper from './stepper.svelte';
 
-	interface Row {
-		id: string;
-		name: string;
-		detail?: string;
-		/** What it cost to get, such as "350¥" or "7 karma". */
-		cost?: string;
-		rating?: number;
-		maxRating?: number;
-		/** How many there are, for things that come in numbers. */
-		qty?: number;
-		/** Items fitted to this one (accessories, mods). */
-		children?: { id: string; name: string; detail?: string; cost?: string }[];
-		/** Added by another item: it goes with that item and cannot be removed alone. */
-		fixed?: boolean;
-		/** A yes/no setting of the item, e.g. prototype transhuman ware. */
-		toggle?: {
-			label: string;
-			on: boolean;
-			set: (on: boolean) => Partial<Extract<Command, { type: 'updateItem' }>>;
-		};
-	}
 	let {
 		editor,
 		title,
@@ -37,7 +17,10 @@
 		rows,
 		addLabel = 'Add',
 		grade = undefined,
-		child = undefined
+		child = undefined,
+		fold = false,
+		total = undefined,
+		opens = undefined
 	}: {
 		editor: Editor;
 		title: string;
@@ -48,7 +31,14 @@
 		grade?: string;
 		/** Items that fit inside a row: weapon accessories, armor or vehicle mods. */
 		child?: { kind: ListKind; label: string };
+		/** One line for each row, which opens to its controls, as gear has in play. */
+		fold?: boolean;
+		/** How many there are, when a search leaves some out. */
+		total?: number;
+		/** Whether a folded row starts open, for a search that found something inside it. */
+		opens?: (r: Row) => boolean;
 	} = $props();
+	let opened = $state<Record<string, boolean>>({});
 	const PRICED = new Set<ListKind>([
 		'gear',
 		'weapon',
@@ -112,133 +102,169 @@
 	}
 </script>
 
-<section class="space-y-2">
-	<div class="flex items-center justify-between">
-		<h3 class="font-semibold">{title}</h3>
-		<Button size="sm" variant="outline" type="button" onclick={() => (open = true)}>
-			{addLabel}
+{#snippet numbersOf(r: Row)}
+	{#if r.rating !== undefined && r.maxRating}
+		<span class="flex items-center gap-1 text-sm">
+			<span class="text-muted-foreground">Rating</span>
+			<Stepper
+				label="{r.name} rating"
+				value={r.rating}
+				min={1}
+				max={r.maxRating}
+				onchange={(v: number) =>
+					void editor.send([{ type: 'updateItem', kind, id: r.id, rating: v }])}
+			/>
+		</span>
+	{/if}
+	{#if r.qty !== undefined}
+		<label class="flex items-center gap-2 text-sm">
+			<span class="text-muted-foreground">Quantity</span>
+			<Input
+				type="number"
+				inputmode="numeric"
+				class="h-9 w-20 text-right"
+				min={1}
+				max={10_000}
+				aria-label="{r.name} quantity"
+				value={r.qty}
+				onchange={(e: Event) => void setQuantity(r, e.currentTarget as HTMLInputElement)}
+			/>
+		</label>
+	{/if}
+	{#if r.toggle}
+		{@const toggle = r.toggle}
+		<label class="flex items-center gap-1 text-sm">
+			<input
+				type="checkbox"
+				checked={toggle.on}
+				onchange={(e: Event) =>
+					void editor.send([
+						{
+							type: 'updateItem',
+							kind,
+							id: r.id,
+							...toggle.set((e.currentTarget as HTMLInputElement).checked)
+						}
+					])}
+			/>
+			{toggle.label}
+		</label>
+	{/if}
+{/snippet}
+{#snippet buttonsOf(r: Row)}
+	{#if child}
+		<Button
+			size="sm"
+			variant="outline"
+			type="button"
+			aria-label="Add {child.label.toLowerCase()} to {r.name}"
+			onclick={() => (parent = r)}
+		>
+			+ {child.label}
 		</Button>
-	</div>
-	<ul class="lg:grid lg:grid-cols-2 lg:gap-x-8" data-testid={testid}>
-		{#each rows as r (r.id)}
-			{@const numbers = (r.rating !== undefined && !!r.maxRating) || r.qty !== undefined}
-			<li class="flex flex-wrap content-center items-center justify-between gap-2 border-b py-2">
-				<!-- On a phone the name has its own line above a rating or a quantity. -->
-				<span class={['min-w-0 flex-1', numbers && 'basis-full sm:basis-0']}>
-					<span class="block font-medium">{r.name}</span>
-					{#if r.detail || r.cost}
-						<span class="block text-xs text-muted-foreground">
-							{r.detail}{#if r.cost}{r.detail ? ' · ' : ''}<span
-									class="font-medium whitespace-nowrap text-foreground tabular-nums"
-								>
-									{r.cost}
-								</span>{/if}
-						</span>
-					{/if}
-				</span>
-				{#if r.rating !== undefined && r.maxRating}
-					<span class="flex items-center gap-1 text-sm">
-						<span class="text-muted-foreground">Rating</span>
-						<Stepper
-							label="{r.name} rating"
-							value={r.rating}
-							min={1}
-							max={r.maxRating}
-							onchange={(v: number) =>
-								void editor.send([{ type: 'updateItem', kind, id: r.id, rating: v }])}
-						/>
+	{/if}
+	{#if !r.fixed}
+		<Button
+			size="sm"
+			variant="ghost"
+			type="button"
+			aria-label="Remove {r.name}"
+			onclick={() => void editor.send([{ type: 'removeItem', kind, id: r.id }])}
+		>
+			Remove
+		</Button>
+	{/if}
+{/snippet}
+{#snippet kidsOf(r: Row)}
+	{#if child && r.children?.length}
+		<ul
+			class="w-full space-y-1 border-l-2 pl-3"
+			aria-label="{child.label.endsWith('y')
+				? `${child.label.slice(0, -1)}ies`
+				: `${child.label}s`} on {r.name}"
+		>
+			{#each r.children as c (c.id)}
+				<li class="flex items-center justify-between gap-2 text-sm">
+					<span class="min-w-0 flex-1">
+						{c.name}
+						{#if c.detail || c.cost}<span class="text-xs text-muted-foreground">
+								· {[c.detail, c.cost].filter(Boolean).join(' · ')}
+							</span>{/if}
 					</span>
-				{/if}
-				{#if r.qty !== undefined}
-					<label class="flex items-center gap-2 text-sm">
-						<span class="text-muted-foreground">Quantity</span>
-						<Input
-							type="number"
-							inputmode="numeric"
-							class="h-9 w-20 text-right"
-							min={1}
-							max={10_000}
-							aria-label="{r.name} quantity"
-							value={r.qty}
-							onchange={(e: Event) => void setQuantity(r, e.currentTarget as HTMLInputElement)}
-						/>
-					</label>
-				{/if}
-				{#if r.toggle}
-					{@const toggle = r.toggle}
-					<label class="flex items-center gap-1 text-sm">
-						<input
-							type="checkbox"
-							checked={toggle.on}
-							onchange={(e: Event) =>
-								void editor.send([
-									{
-										type: 'updateItem',
-										kind,
-										id: r.id,
-										...toggle.set((e.currentTarget as HTMLInputElement).checked)
-									}
-								])}
-						/>
-						{toggle.label}
-					</label>
-				{/if}
-				{#if child}
-					<Button
-						size="sm"
-						variant="outline"
-						type="button"
-						aria-label="Add {child.label.toLowerCase()} to {r.name}"
-						onclick={() => (parent = r)}
-					>
-						+ {child.label}
-					</Button>
-				{/if}
-				{#if !r.fixed}
 					<Button
 						size="sm"
 						variant="ghost"
 						type="button"
-						aria-label="Remove {r.name}"
-						onclick={() => void editor.send([{ type: 'removeItem', kind, id: r.id }])}
+						aria-label="Remove {c.name} from {r.name}"
+						onclick={() => void editor.send([{ type: 'removeItem', kind: child.kind, id: c.id }])}
 					>
 						Remove
 					</Button>
-				{/if}
-				{#if child && r.children?.length}
-					<ul
-						class="w-full space-y-1 border-l-2 pl-3"
-						aria-label="{child.label.endsWith('y')
-							? `${child.label.slice(0, -1)}ies`
-							: `${child.label}s`} on {r.name}"
-					>
-						{#each r.children as c (c.id)}
-							<li class="flex items-center justify-between gap-2 text-sm">
-								<span class="min-w-0 flex-1">
-									{c.name}
-									{#if c.detail || c.cost}<span class="text-xs text-muted-foreground">
-											· {[c.detail, c.cost].filter(Boolean).join(' · ')}
-										</span>{/if}
-								</span>
-								<Button
-									size="sm"
-									variant="ghost"
-									type="button"
-									aria-label="Remove {c.name} from {r.name}"
-									onclick={() =>
-										void editor.send([{ type: 'removeItem', kind: child.kind, id: c.id }])}
-								>
-									Remove
-								</Button>
-							</li>
-						{/each}
-					</ul>
-				{/if}
-			</li>
-		{:else}
-			<li class="py-2 text-sm text-muted-foreground">None yet.</li>
-		{/each}
-	</ul>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+{/snippet}
+
+<section class="space-y-2">
+	<div class="flex items-center justify-between">
+		<h3 class="font-semibold">
+			{title}
+			{#if fold}
+				<span class="font-normal text-muted-foreground">({total ?? rows.length})</span>
+			{/if}
+		</h3>
+		<Button size="sm" variant="outline" type="button" onclick={() => (open = true)}>
+			{addLabel}
+		</Button>
+	</div>
+	{#if fold}
+		<ul class="divide-y" data-testid={testid}>
+			{#each rows as r (r.id)}
+				<DisclosureRow
+					title="{r.name}{r.rating ? ` R${r.rating}` : ''}{(r.qty ?? 1) === 1 ? '' : ` ×${r.qty}`}"
+					subtitle={[r.detail, r.children?.length ? `${r.children.length} inside` : '', r.cost]
+						.filter(Boolean)
+						.join(' · ')}
+					bind:open={() => opened[r.id] ?? opens?.(r) ?? false, (v) => (opened[r.id] = v)}
+				>
+					<div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+						{@render numbersOf(r)}
+					</div>
+					{@render kidsOf(r)}
+					<div class="flex flex-wrap items-center gap-2">{@render buttonsOf(r)}</div>
+				</DisclosureRow>
+			{:else}
+				<li class="py-2 text-sm text-muted-foreground">None yet.</li>
+			{/each}
+		</ul>
+	{:else}
+		<ul class="lg:grid lg:grid-cols-2 lg:gap-x-8" data-testid={testid}>
+			{#each rows as r (r.id)}
+				{@const numbers = (r.rating !== undefined && !!r.maxRating) || r.qty !== undefined}
+				<li class="flex flex-wrap content-center items-center justify-between gap-2 border-b py-2">
+					<!-- On a phone the name has its own line above a rating or a quantity. -->
+					<span class={['min-w-0 flex-1', numbers && 'basis-full sm:basis-0']}>
+						<span class="block font-medium">{r.name}</span>
+						{#if r.detail || r.cost}
+							<span class="block text-xs text-muted-foreground">
+								{r.detail}{#if r.cost}{r.detail ? ' · ' : ''}<span
+										class="font-medium whitespace-nowrap text-foreground tabular-nums"
+									>
+										{r.cost}
+									</span>{/if}
+							</span>
+						{/if}
+					</span>
+					{@render numbersOf(r)}
+					{@render buttonsOf(r)}
+					{@render kidsOf(r)}
+				</li>
+			{:else}
+				<li class="py-2 text-sm text-muted-foreground">None yet.</li>
+			{/each}
+		</ul>
+	{/if}
 </section>
 
 {#snippet buy(record: PickedRecord, into: Target, back: () => void, done: () => void)}
