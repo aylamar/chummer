@@ -71,67 +71,72 @@
 		{:else}
 			<a href="/characters" class="text-sm text-muted-foreground hover:underline">← Characters</a>
 		{/if}
-		<div class="mt-1 lg:flex lg:items-center lg:justify-between lg:gap-6">
-			<div class="flex min-w-0 items-center gap-3">
-				{#if mainPortrait}
-					<Portrait
-						name={c.name}
-						src="/characters/{c.id}/portraits/{mainPortrait.id}"
-						alt="Portrait of {c.name}"
-						class="size-16 rounded-lg"
-						data-testid="main-portrait"
-					/>
-				{/if}
-				<div class="min-w-0 flex-1">
-					<h1 class="text-2xl font-semibold" data-testid="character-name">{c.name}</h1>
-					<p class="text-muted-foreground">
-						{s.metatype}{s.metavariant ? ` (${s.metavariant})` : ''} · {c.career
-							? 'Career'
-							: 'Creation'}
-						· {buildMethodLabel(c.buildMethod)}
-						{#if s.alias && s.alias !== c.name}· “{s.alias}”{/if}
+		<div class="mt-1 flex min-w-0 items-center gap-3">
+			{#if mainPortrait}
+				<Portrait
+					name={c.name}
+					src="/characters/{c.id}/portraits/{mainPortrait.id}"
+					alt="Portrait of {c.name}"
+					class="size-16 rounded-lg"
+					data-testid="main-portrait"
+				/>
+			{/if}
+			<div class="min-w-0 flex-1">
+				<h1 class="text-2xl font-semibold" data-testid="character-name">{c.name}</h1>
+				<p class="text-muted-foreground">
+					{s.metatype}{s.metavariant ? ` (${s.metavariant})` : ''} · {c.career
+						? 'Career'
+						: 'Creation'}
+					· {buildMethodLabel(c.buildMethod)}
+					{#if s.alias && s.alias !== c.name}· “{s.alias}”{/if}
+				</p>
+				{#if c.player || c.campaign}
+					<p class="text-sm text-muted-foreground" data-testid="played-in">
+						{#if c.player && !c.campaign?.npc}Played by {c.player}{/if}
+						{#if c.campaign && (c.campaign.npc || !c.player)}
+							{c.campaign.npc ? 'NPC in' : 'In'}
+							<a class="underline underline-offset-2" href="/campaigns/{c.campaign.id}">
+								{c.campaign.name}
+							</a>
+						{/if}
 					</p>
-					{#if c.player || c.campaign}
-						<p class="text-sm text-muted-foreground" data-testid="played-in">
-							{#if c.player && !c.campaign?.npc}Played by {c.player}{/if}
-							{#if c.campaign && (c.campaign.npc || !c.player)}
-								{c.campaign.npc ? 'NPC in' : 'In'}
-								<a class="underline underline-offset-2" href="/campaigns/{c.campaign.id}">
-									{c.campaign.name}
-								</a>
-							{/if}
-						</p>
-					{/if}
-					{#if c.career}
-						<BalanceLinks sheet={s} editBase="/characters/{c.id}" />
-					{/if}
-				</div>
+				{/if}
+				{#if c.career}
+					<BalanceLinks sheet={s} editBase="/characters/{c.id}" />
+				{/if}
+			</div>
+			<!-- Icons alone on a phone, where the name needs the room. -->
+			<div class="flex shrink-0 gap-2 self-start lg:self-center">
 				<Button
 					variant="outline"
 					type="button"
-					class="self-start"
+					class="max-sm:size-10 max-sm:p-0"
+					onclick={() => openRoller({ dice: 1, label: '' })}
+				>
+					<DicesIcon class="size-4" aria-hidden="true" />
+					<span class="max-sm:sr-only">Roll dice</span>
+				</Button>
+				<Button
+					variant="outline"
+					type="button"
+					class="max-sm:size-10 max-sm:p-0"
 					aria-haspopup="dialog"
 					title="Share, ruleset, export, duplicate, portraits, delete"
 					onclick={() => (managing = true)}
 				>
-					<MoreIcon class="size-4" aria-hidden="true" /> More
-				</Button>
-			</div>
-			<div class="mt-2 flex flex-wrap gap-2 lg:mt-0 lg:shrink-0">
-				{#if !c.career}
-					<Button variant="outline" href="/characters/{c.id}/build?tab=finish">
-						Move to career mode
-					</Button>
-				{/if}
-				<Button variant="outline" type="button" onclick={() => openRoller({ dice: 1, label: '' })}>
-					<DicesIcon class="size-4" /> Roll dice
+					<MoreIcon class="size-4" aria-hidden="true" /> <span class="max-sm:sr-only">More</span>
 				</Button>
 			</div>
 		</div>
 		{#if !c.career}
-			<p class="mt-2 text-sm text-muted-foreground">
-				This character is still in creation. The karma and nuyen logs start in career mode.
-			</p>
+			<div class="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+				<p class="text-sm text-muted-foreground">
+					This character is still in creation. The karma and nuyen logs start in career mode.
+				</p>
+				<Button size="sm" variant="outline" href="/characters/{c.id}/build?tab=finish">
+					Move to career mode
+				</Button>
+			</div>
 		{/if}
 	</div>
 	{#if data.turns && c.campaign}

@@ -1,18 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { isActive, navFor } from './nav.ts';
+import { adminNav, isActive, navFor } from './nav.ts';
 
 describe('isActive', () => {
 	it('matches home only on the root path', () => {
-		expect(isActive('/', '/')).toBe(true);
-		expect(isActive('/characters', '/')).toBe(false);
+		expect(isActive('/', { href: '/' })).toBe(true);
+		expect(isActive('/characters', { href: '/' })).toBe(false);
 	});
 
 	it('matches a section and its children but not look-alike paths', () => {
-		expect(isActive('/characters', '/characters')).toBe(true);
-		expect(isActive('/characters/12', '/characters')).toBe(true);
-		expect(isActive('/characters-old', '/characters')).toBe(false);
+		expect(isActive('/characters', { href: '/characters' })).toBe(true);
+		expect(isActive('/characters/12', { href: '/characters' })).toBe(true);
+		expect(isActive('/characters-old', { href: '/characters' })).toBe(false);
 	});
+});
+
+it('keeps Admin marked on every admin page', () => {
+	for (const page of ['users', 'characters', 'data'])
+		expect(isActive(`/admin/${page}`, adminNav)).toBe(true);
+	expect(isActive('/characters', adminNav)).toBe(false);
 });
 
 describe('navFor', () => {

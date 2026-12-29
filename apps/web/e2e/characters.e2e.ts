@@ -18,7 +18,6 @@ test('import several characters, find them, and read the import report', async (
 	await expect(results).toContainText('from Davis Jones.chum5');
 
 	await page.getByLabel('Search characters').fill('barrett');
-	await page.getByRole('button', { name: 'Search' }).click();
 	await expect(page).toHaveURL(/q=barrett/);
 	const list = page.getByTestId('character-list');
 	await expect(list.getByRole('link', { name: /Barrett/ }).first()).toBeVisible();

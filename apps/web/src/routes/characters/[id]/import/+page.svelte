@@ -35,7 +35,7 @@
 
 	{#if imp}
 		<section class="space-y-3" data-testid="import-report">
-			<h2 class="text-lg font-semibold">Import report</h2>
+			<h2 class="text-lg font-semibold">Items and rules</h2>
 			<Card class="space-y-3 text-sm">
 				<p>
 					Imported from <span class="font-medium">{imp.fileName}</span>

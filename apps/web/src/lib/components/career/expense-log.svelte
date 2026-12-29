@@ -4,6 +4,7 @@
 	on wide screens and stacked on phones.
 -->
 <script lang="ts">
+	import { shortDate } from '#lib/format-date.ts';
 	import { formatNumber } from '#lib/rules/numbers.ts';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import UndoIcon from '@lucide/svelte/icons/undo-2';
@@ -39,9 +40,7 @@
 	const signed = (k: Kind, n: number) => (n > 0 ? '+' : '') + format(k, n);
 	const when = (date: string) => {
 		const d = new Date(date);
-		return Number.isNaN(d.getTime())
-			? 'No date'
-			: d.toLocaleDateString(undefined, { dateStyle: 'medium' });
+		return Number.isNaN(d.getTime()) ? 'No date' : shortDate(d);
 	};
 	const pad = (n: number) => String(n).padStart(2, '0');
 	const dayOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

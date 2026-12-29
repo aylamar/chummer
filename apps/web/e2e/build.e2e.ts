@@ -230,7 +230,7 @@ for (const { method, label } of METHODS) {
 			'Improved Astral Form'
 		);
 		await page.getByRole('button', { name: 'Take back grade 1' }).click();
-		await expect(page.getByTestId('initiation')).toContainText('Not yet.');
+		await expect(page.getByTestId('initiation')).toContainText('Not initiated yet.');
 
 		await tab(page, 'Gear');
 		await pick(page, 'Add lifestyle', 'Low');

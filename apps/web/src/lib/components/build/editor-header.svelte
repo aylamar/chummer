@@ -2,6 +2,7 @@
 <script lang="ts">
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import { Button } from '#lib/components/ui/index.ts';
+	import { characterName } from '../character-name.ts';
 	import { doneLink } from '../edit-links.ts';
 	import type { Editor } from './editor.svelte.ts';
 
@@ -18,12 +19,11 @@
 		/** The sheet tab the editor was opened from, until another editor tab is opened. */
 		from: string | null;
 	} = $props();
-	const identity = $derived(editor.doc.identity);
 </script>
 
 <div class="flex items-center gap-3">
 	<h1 class="min-w-0 truncate text-2xl font-semibold">
-		{identity.alias || identity.name || fallback}
+		{characterName(editor.doc.identity, fallback)}
 	</h1>
 	<!-- The notice at the bottom speaks for screen readers, so this one stays silent. -->
 	<span

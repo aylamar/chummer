@@ -1,10 +1,11 @@
 <script lang="ts">
 	import Portrait from '#lib/components/portrait.svelte';
-	import { onDestroy, untrack } from 'svelte';
+	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
-	import { beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { Alert, Button, Card, Input, Select } from '#lib/components/ui/index.ts';
+	import { shortDate } from '#lib/format-date.ts';
+	import { LiveSearch } from '#lib/components/live-search.svelte.ts';
 	import { keepPage } from '#lib/components/keep-page.ts';
 	import { buildMethodLabel } from '#lib/build-methods.ts';
 	import type { PageProps } from './$types';
@@ -42,23 +43,8 @@
 		picker.files = files.files;
 		picker.form?.requestSubmit();
 	}
-	// Search as you type. The field keeps what was typed while older results come in.
-	let query = $state(untrack(() => data.search));
-	let timer: ReturnType<typeof setTimeout> | undefined;
-	function searchSoon() {
-		clearTimeout(timer);
-		timer = setTimeout(() => {
-			const url = new URL(page.url.href);
-			if (query) url.searchParams.set('q', query);
-			else url.searchParams.delete('q');
-			void goto(url, { replace: true, reset: false });
-		}, 250);
-	}
-	// A search still waiting must not replace the page that someone has just opened.
-	beforeNavigate(() => clearTimeout(timer));
-	onDestroy(() => clearTimeout(timer));
+	const search = new LiveSearch(untrack(() => data.search));
 	const defaultRuleset = () => (data.rulesets.find((r) => r.isDefault) ?? data.rulesets[0])?.id;
-	const when = (d: Date) => d.toLocaleDateString(undefined, { dateStyle: 'medium' });
 </script>
 
 <svelte:head><title>Characters · Chummer Web</title></svelte:head>
@@ -201,13 +187,12 @@
 					name="q"
 					type="search"
 					placeholder="Search by name or metatype"
-					bind:value={query}
-					oninput={searchSoon}
+					bind:value={search.query}
+					oninput={search.soon}
 					aria-label="Search characters"
 				/>
 				{#if data.allUsers}<input type="hidden" name="all" value="1" />{/if}
 				{#if data.tag}<input type="hidden" name="tag" value={data.tag} />{/if}
-				<Button type="submit" variant="secondary">Search</Button>
 			</form>
 			{#if data.tags.length}
 				<nav class="flex flex-wrap gap-1.5 text-sm" aria-label="Tags" data-testid="tag-filter">
@@ -289,7 +274,7 @@
 									</p>
 								{/if}
 							</div>
-							<span class="shrink-0 text-xs text-muted-foreground">{when(c.updatedAt)}</span>
+							<span class="shrink-0 text-xs text-muted-foreground">{shortDate(c.updatedAt)}</span>
 						</a>
 					</li>
 				{:else}

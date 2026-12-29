@@ -74,6 +74,19 @@ async function openSlowly(page: Page, url: string) {
 	return load;
 }
 
+test('an address without a page says so and offers a way on', async ({ page }) => {
+	// A share link that was revoked, for someone without an account.
+	await page.goto('/share/no-such-link');
+	await expect(page.getByRole('heading', { name: /not/, level: 1 })).toBeVisible();
+	await expect(page.locator('#main').getByRole('link', { name: 'Log in' })).toBeVisible();
+	await login(page, ADMIN.username, ADMIN.password);
+	await page.goto('/no-such-page');
+	await expect(page.getByRole('heading', { name: 'Page not found', level: 1 })).toBeVisible();
+	await page.goto('/characters/00000000-0000-0000-0000-000000000000');
+	await page.locator('#main').getByRole('link', { name: 'Characters' }).click();
+	await expect(page.getByRole('heading', { name: 'Characters', level: 1 })).toBeVisible();
+});
+
 test('a button tapped while the page is still loading works once it has loaded', async ({
 	page
 }) => {
