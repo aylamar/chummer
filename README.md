@@ -79,7 +79,7 @@ takes from it:
 - **The tests.** The engine is checked against Chummer5a's sample characters, and against what
   Chummer5a itself computes.
 
-If you find Chummer Web useful, please [support the Chummer5a team](https://ko-fi.com/Z8Z7IP4E) too.
+If you find Chummer Web useful, please [support the Chummer5a team](https://ko-fi.com/Z8Z7IP4E).
 Chummer Web is a separate project that they do not maintain, so report problems with it
 [here](https://github.com/aylamar/chummer/issues), not to them.
 
