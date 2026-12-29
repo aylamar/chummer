@@ -12,6 +12,7 @@ import {
 	requirementNode,
 	allowedSides,
 	itemPrompt,
+	learningKarma,
 	lifeModuleChoices,
 	lifeModuleNode,
 	lifeModulePrompts,
@@ -20,7 +21,9 @@ import {
 	requirementsMet,
 	requirementView,
 	type Character,
+	type Improvement,
 	type ItemPrompt,
+	type LearnKind,
 	type RequirementView
 } from '@chummer/engine';
 import { availText, numberText, priceText, ratingsOf, type Ratings } from '../rules/ranges.ts';
@@ -35,7 +38,10 @@ export interface RecordSummary {
 	price?: string;
 	/** Power points, for adept powers. */
 	points?: string;
+	/** Karma at creation, in the data's own words. */
 	karma?: string;
+	/** Karma to learn it, for a character in play. */
+	cost?: number;
 	avail?: string;
 	/** The numbers to compare by, e.g. a weapon's damage and accuracy. */
 	stats?: string;
@@ -123,6 +129,8 @@ export function listRecordPage(
 		parentId?: string;
 		/** The character's requirement view, when the caller has its improvements. */
 		view?: RequirementView;
+		/** The character's improvements, when the caller has them. */
+		improvements?: readonly Improvement[];
 	} = {}
 ): RecordPage {
 	const q = opts.q?.trim().toLowerCase() ?? '';
@@ -145,6 +153,11 @@ export function listRecordPage(
 	const out: RecordSummary[] = [];
 	const doc = opts.doc;
 	const view = doc && (opts.view ?? requirementView(doc, rules));
+	const learned = learnKind(kind);
+	const karmaOf =
+		doc?.created && learned
+			? learningKarma(doc, rules, { improvements: opts.improvements, view })
+			: undefined;
 	const parent = doc && requirementParent(doc, rules, kind, opts.parentId);
 	// Accessories that do not fit the weapon are left out, as Chummer's accessory list does.
 	const weapon =
@@ -210,6 +223,7 @@ export function listRecordPage(
 				rating: textOf(r.node, 'rating'),
 				maxrating: textOf(r.node, 'maxrating')
 			});
+			const cost = karmaOf?.(learned!, r, opts.parentId);
 			out.push({
 				id: r.id,
 				name: r.name,
@@ -219,6 +233,7 @@ export function listRecordPage(
 				price: priceText(textOf(r.node, 'cost'), ratings) || undefined,
 				points: kind === 'power' ? textOf(r.node, 'points') : undefined,
 				karma: textOf(r.node, 'karma'),
+				cost: cost === -1 ? undefined : cost,
 				avail: availText(textOf(r.node, 'avail'), ratings) || undefined,
 				stats: recordStats(kind, r.node, ratings),
 				effects: effectSummary(r, kind, rules) || undefined,
@@ -238,7 +253,9 @@ export function listRecordPage(
 				unmet:
 					view && !CHECKLESS.has(kind)
 						? unmetReasons(requirementNode(kind, r.node), view, parent)
-						: undefined
+						: cost === -1
+							? ['already at its maximum']
+							: undefined
 			});
 		}
 		// A metatype in metatypes.xml hides critters with the same name.
@@ -302,6 +319,23 @@ function recordStats(
 	});
 	return parts.length ? parts.join(' · ') : undefined;
 }
+
+const LEARNED: readonly LearnKind[] = [
+	'skill',
+	'spell',
+	'complexForm',
+	'martialArt',
+	'technique',
+	'quality',
+	'metamagic',
+	'echo',
+	'art',
+	'enhancement',
+	'aiProgram',
+	'critterPower'
+];
+/** The kind as something learned for karma in play. */
+const learnKind = (kind: PickerKind) => LEARNED.find((k) => k === kind);
 
 /** Kinds not added with addItem: their own commands check them. */
 const CHECKLESS = new Set<PickerKind>(['skill', 'metatype', 'tradition']);

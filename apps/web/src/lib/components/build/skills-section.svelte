@@ -136,7 +136,9 @@
 						<option value={g.name}>{g.name}: {g.skills.join(', ')}</option>
 					{/each}
 				</Select>
-				<Button type="submit" variant="outline" disabled={!newGroup}>Add group</Button>
+				<Button type="submit" variant="outline" blocked={!newGroup && 'Choose a group first'}>
+					Add group
+				</Button>
 			</form>
 		{/if}
 	</section>

@@ -3,7 +3,15 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
-	import { Alert, Button, Card, Sheet, Input, confirmFirst } from '#lib/components/ui/index.ts';
+	import {
+		Alert,
+		Button,
+		Card,
+		CopyButton,
+		Sheet,
+		Input,
+		confirmFirst
+	} from '#lib/components/ui/index.ts';
 	import { keepPage, NOT_SAVED } from '../keep-page.ts';
 	import type { PageProps } from '../../../routes/characters/[id]/$types';
 
@@ -18,11 +26,6 @@
 	const handlers = { start: () => (problem = ''), onerror: () => (problem = NOT_SAVED) };
 	const save = keepPage(handlers);
 	const keepFields = keepPage({ ...handlers, reset: false });
-	let copied = $state('');
-	async function copy(token: string) {
-		await navigator.clipboard?.writeText(shareUrl(token));
-		copied = token;
-	}
 </script>
 
 <Sheet bind:open title={c.owns ? 'Share and manage' : 'Manage'}>
@@ -40,12 +43,21 @@
 								<a class="min-w-0 flex-1 truncate text-primary" href="/share/{sh.token}">
 									{shareUrl(sh.token)}
 								</a>
-								<Button size="sm" variant="outline" type="button" onclick={() => copy(sh.token)}>
-									{copied === sh.token ? 'Copied' : 'Copy'}
-								</Button>
+								<CopyButton text={shareUrl(sh.token)} />
 								<form method="POST" action="?/unshare" use:enhance={save}>
 									<input type="hidden" name="share" value={sh.id} />
-									<Button size="sm" variant="ghost" type="submit">Revoke</Button>
+									<Button
+										size="sm"
+										variant="ghost"
+										type="submit"
+										{...confirmFirst({
+											title: 'Revoke this link?',
+											text: 'It stops working for everyone who has it.',
+											action: 'Revoke link'
+										})}
+									>
+										Revoke
+									</Button>
 								</form>
 							</Card>
 						</li>
@@ -129,6 +141,11 @@
 										variant="ghost"
 										type="submit"
 										aria-label="Remove portrait {i + 1}"
+										{...confirmFirst({
+											title: `Remove portrait ${i + 1}?`,
+											text: 'The picture is deleted. This cannot be undone.',
+											action: 'Remove portrait'
+										})}
 									>
 										Remove
 									</Button>

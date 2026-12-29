@@ -83,6 +83,7 @@ test('tap damage boxes, then share the sheet read-only', async ({ page, browser 
 	await page.goto(url);
 	await page.getByRole('button', { name: 'More', exact: true }).click();
 	await page.getByRole('button', { name: 'Revoke' }).click();
+	await page.getByRole('button', { name: 'Revoke link' }).click();
 	await expect(page.getByTestId('share-links').getByRole('link')).toHaveCount(0);
 	const gone = await view.goto(shareUrl!);
 	expect(gone?.status()).toBe(404);
@@ -226,6 +227,7 @@ test('imported mugshots become portraits, and more can be added', async ({ page,
 	await portraits.getByRole('button', { name: 'Main' }).click();
 	await expect(portraits.getByRole('img', { name: 'Portrait 2 (main)' })).toBeVisible();
 	await portraits.getByRole('button', { name: 'Remove portrait 2' }).click();
+	await page.getByRole('button', { name: 'Remove portrait', exact: true }).click();
 	await expect(portraits.getByRole('img')).toHaveCount(1);
 	await expect(portraits.getByRole('img', { name: 'Portrait 1 (main)' })).toBeVisible();
 	await portraits

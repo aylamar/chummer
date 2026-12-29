@@ -985,6 +985,11 @@ export function applyCommands(
 	return commands.reduce((d, c) => applyCommand(d, c, ctx), doc);
 }
 
+/** Whether a grade has its free metamagic (or a spell in its place), so that the next one costs karma. */
+export const gradeTaken = (doc: Character, grade: number): boolean =>
+	doc.metamagics.some((m) => m.grade === grade) ||
+	doc.spells.some((x) => x.grade === grade && grade > 0);
+
 export function findItem(
 	doc: Character,
 	kind: ListKind,
@@ -1588,14 +1593,11 @@ function addItem(doc: Character, cmd: AddItem, ctx: CommandContext) {
 				throw new CommandError(
 					`Your tradition does not allow ${rec.name} at grade ${grade.grade}.`
 				);
-			const paidWithKarma =
-				doc.metamagics.some((m) => m.grade === grade.grade) ||
-				doc.spells.some((x) => x.grade === grade.grade && grade.grade > 0);
 			doc.metamagics.push({
 				...base,
 				kind: echo ? 'Echo' : 'Metamagic',
 				grade: grade.grade,
-				paidWithKarma
+				paidWithKarma: gradeTaken(doc, grade.grade)
 			});
 			return;
 		}

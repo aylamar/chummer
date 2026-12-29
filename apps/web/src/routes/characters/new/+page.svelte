@@ -56,7 +56,12 @@
 			{#if !data.rulesets.length}
 				<Alert>An admin needs to set up a ruleset before characters can be built.</Alert>
 			{/if}
-			<Button type="submit" disabled={!data.rulesets.length}>Start building</Button>
+			<Button
+				type="submit"
+				blocked={!data.rulesets.length && 'An admin needs to set up a ruleset first'}
+			>
+				Start building
+			</Button>
 		</form>
 	</Card>
 </div>

@@ -116,7 +116,8 @@
 				<Button
 					variant="outline"
 					type="button"
-					disabled={busy || quote.karma > free}
+					blocked={quote.karma > free && `Needs ${quote.karma - free} more karma`}
+					disabled={busy}
 					onclick={() => void buy()}
 				>
 					Buy now without training

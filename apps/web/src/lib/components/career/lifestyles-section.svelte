@@ -13,6 +13,7 @@
 		time = null,
 		onbuy
 	}: { editor: Editor; time?: CharacterTime | null; onbuy: () => void } = $props();
+	const have = $derived(editor.career?.balances.nuyen ?? 0);
 </script>
 
 <section class="space-y-1" aria-labelledby="career-lifestyles-heading">
@@ -41,7 +42,8 @@
 					variant="outline"
 					type="button"
 					aria-label="Pay a {l.increment} of {l.name}"
-					disabled={l.cost > (editor.career?.balances.nuyen ?? 0) || editor.busy}
+					blocked={l.cost > have && `Needs ${nuyen(l.cost - have)} more`}
+					disabled={editor.busy}
 					onclick={() => void editor.send([{ type: 'payLifestyle', id: l.id }])}
 				>
 					Pay a {l.increment}

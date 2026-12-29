@@ -363,7 +363,8 @@
 		<Button
 			type="button"
 			class="w-full"
-			disabled={busy || (request.initiative === undefined && pool < 1)}
+			blocked={request.initiative === undefined && pool < 1 && 'No dice are left to roll'}
+			disabled={busy}
 			onclick={() => void roll()}
 		>
 			{result || initiative ? 'Roll again' : 'Roll'}
@@ -424,7 +425,8 @@
 						type="button"
 						variant="outline"
 						class="w-full"
-						disabled={busy || edgeLeft < 1}
+						blocked={edgeLeft < 1 && 'No Edge left to spend'}
+						disabled={busy}
 						onclick={() => void secondChance()}
 					>
 						{edgeLeft < 1 ? 'Reroll misses: no Edge left' : 'Reroll misses (spends 1 Edge)'}

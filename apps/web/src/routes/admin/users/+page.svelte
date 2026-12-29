@@ -83,7 +83,25 @@
 						<form method="POST" action="?/setRole" use:enhance>
 							<input type="hidden" name="userId" value={u.id} />
 							<input type="hidden" name="role" value={u.role === 'admin' ? 'user' : 'admin'} />
-							<Button size="sm" variant="outline" type="submit">
+							<Button
+								size="sm"
+								variant="outline"
+								type="submit"
+								{...confirmFirst(
+									u.role === 'admin'
+										? {
+												title: `Make ${u.username} a user?`,
+												text: "They can no longer manage users and rules data, or open other people's characters.",
+												action: 'Make user'
+											}
+										: {
+												title: `Make ${u.username} an admin?`,
+												text: 'They can then manage users and rules data, and open every character.',
+												action: 'Make admin',
+												destructive: false
+											}
+								)}
+							>
 								{u.role === 'admin' ? 'Make user' : 'Make admin'}
 							</Button>
 						</form>
@@ -164,7 +182,18 @@
 						/>
 						<form method="POST" action="?/revokeInvite" use:enhance>
 							<input type="hidden" name="token" value={i.token} />
-							<Button size="sm" variant="ghost" type="submit">Revoke</Button>
+							<Button
+								size="sm"
+								variant="ghost"
+								type="submit"
+								{...confirmFirst({
+									title: 'Revoke this invite?',
+									text: 'The link stops working. You can create another.',
+									action: 'Revoke invite'
+								})}
+							>
+								Revoke
+							</Button>
 						</form>
 					</li>
 				{/each}

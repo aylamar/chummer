@@ -97,7 +97,11 @@
 				has it.{description ? ' Clear the text to remove it.' : ''}
 			</p>
 			<div class="flex gap-2">
-				<Button type="submit" disabled={saving || (!draft.trim() && !startedFrom)}>
+				<Button
+					type="submit"
+					blocked={!draft.trim() && !startedFrom && 'Write something first'}
+					disabled={saving}
+				>
 					{saving ? 'Saving…' : 'Save'}
 				</Button>
 				<Button variant="ghost" onclick={() => (editing = false)}>Cancel</Button>

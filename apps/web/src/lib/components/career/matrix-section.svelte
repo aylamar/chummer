@@ -114,7 +114,9 @@
 								variant="outline"
 								type="button"
 								aria-label="Swap attributes on {d.name}"
-								disabled={editor.busy || (swapA[d.id] ?? 'attack') === (swapB[d.id] ?? 'sleaze')}
+								blocked={(swapA[d.id] ?? 'attack') === (swapB[d.id] ?? 'sleaze') &&
+									'Choose two different attributes'}
+								disabled={editor.busy}
 								onclick={() =>
 									send({
 										type: 'swapMatrixAttributes',

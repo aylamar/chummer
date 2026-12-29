@@ -16,7 +16,10 @@ export interface PickedRecord {
 	/** In nuyen, over its ratings. */
 	price?: string;
 	points?: string;
+	/** Karma at creation. */
 	karma?: string;
+	/** Karma to learn it, for a character in play. */
+	cost?: number;
 	avail?: string;
 	/** The numbers to compare by, e.g. a weapon's damage and accuracy. */
 	stats?: string;

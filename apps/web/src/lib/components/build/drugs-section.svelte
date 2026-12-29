@@ -163,7 +163,7 @@
 				<Button
 					size="sm"
 					variant="outline"
-					disabled={!partPick}
+					blocked={!partPick && 'Choose a block or enhancer first'}
 					onclick={() => {
 						parts = [...parts, { name: partPick, level: levelsOf(partPick)[0] ?? 0 }];
 						partPick = '';
@@ -174,7 +174,10 @@
 			</div>
 			<Button
 				size="sm"
-				disabled={!foundation || !customName.trim() || editor.busy}
+				blocked={!customName.trim()
+					? 'Give the drug a name first'
+					: !foundation && 'Choose a foundation first'}
+				disabled={editor.busy}
 				onclick={addCustom}
 			>
 				{career ? 'Buy the drug' : 'Create the drug'}
@@ -195,7 +198,7 @@
 							<Button
 								size="sm"
 								variant="outline"
-								disabled={d.qty < 1}
+								blocked={d.qty < 1 && 'No doses left'}
 								onclick={() => send({ type: 'useDose', id: d.id })}
 							>
 								Take a dose

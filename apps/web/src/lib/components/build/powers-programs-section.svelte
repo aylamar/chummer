@@ -7,6 +7,7 @@
 <script lang="ts">
 	import { Button } from '#lib/components/ui/index.ts';
 	import type { Editor, PickedRecord } from './editor.svelte.ts';
+	import LearnPicker from '../career/learn-picker.svelte';
 	import RecordPicker from './record-picker.svelte';
 
 	let { editor }: { editor: Editor } = $props();
@@ -16,20 +17,13 @@
 		doc.critterPowers.length > 0 || (doc.metatype.category ?? 'Metahuman') !== 'Metahuman'
 	);
 	let picker = $state<'critterPower' | 'aiProgram' | null>(null);
+	const shown = $derived(picker ?? 'critterPower');
 
 	function picked(r: PickedRecord) {
 		const kind = picker;
 		picker = null;
 		if (!kind) return;
-		void editor.send([
-			career
-				? {
-						type: kind === 'aiProgram' ? 'learnAIProgram' : 'learnCritterPower',
-						name: r.name,
-						sourceId: r.id
-					}
-				: { type: 'addItem', kind, name: r.name, sourceId: r.id }
-		]);
+		void editor.send([{ type: 'addItem', kind, name: r.name, sourceId: r.id }]);
 	}
 	const remove = (kind: 'critterPower' | 'aiProgram', id: string) =>
 		void editor.send([{ type: 'removeItem', kind, id }]);
@@ -107,10 +101,27 @@
 	</section>
 {/if}
 
-<RecordPicker
-	bind:open={() => picker !== null, (o) => !o && (picker = null)}
-	title={picker === 'aiProgram' ? 'A.I. program' : 'Critter power'}
-	characterId={editor.id}
-	kind={picker ?? 'critterPower'}
-	onpick={picked}
-/>
+{#if career}
+	<LearnPicker
+		{editor}
+		bind:open={() => picker !== null, (o) => !o && (picker = null)}
+		title={shown === 'aiProgram' ? 'A.I. program' : 'Critter power'}
+		kind={shown}
+		verb={() => (shown === 'aiProgram' ? 'Install' : 'Learn')}
+		asks
+		command={(r: Pick<PickedRecord, 'id' | 'name'>, extra?: string) => ({
+			type: shown === 'aiProgram' ? 'learnAIProgram' : 'learnCritterPower',
+			name: r.name,
+			sourceId: r.id,
+			...(extra ? { extra } : {})
+		})}
+	/>
+{:else}
+	<RecordPicker
+		bind:open={() => picker !== null, (o) => !o && (picker = null)}
+		title={picker === 'aiProgram' ? 'A.I. program' : 'Critter power'}
+		characterId={editor.id}
+		kind={picker ?? 'critterPower'}
+		onpick={picked}
+	/>
+{/if}

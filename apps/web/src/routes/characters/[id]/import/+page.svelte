@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Card } from '#lib/components/ui/index.ts';
+	import { Card, CopyButton } from '#lib/components/ui/index.ts';
 	import { kindLabel } from '#lib/item-kinds.ts';
 	import type { PageProps } from './$types';
 
@@ -9,7 +9,6 @@
 	const itemCount = $derived(imp ? Object.values(imp.report.counts).reduce((a, b) => a + b, 0) : 0);
 	const totals = $derived(imp?.report.totals ?? null);
 	const fmt = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 3 });
-	let copied = $state(false);
 	/** Plain text of the check, for pasting into a bug report. */
 	function reportText(): string {
 		if (!imp || !totals) return '';
@@ -21,10 +20,6 @@
 				(d) => `- ${d.label}: Chummer Web ${fmt(d.engine)}, Chummer ${fmt(d.chummer)}`
 			)
 		].join('\n');
-	}
-	async function copyReport() {
-		await navigator.clipboard.writeText(reportText());
-		copied = true;
 	}
 </script>
 
@@ -128,8 +123,7 @@
 							</table>
 						</div>
 						<div class="flex flex-wrap items-center gap-3">
-							<Button variant="outline" onclick={copyReport}>Copy for a bug report</Button>
-							{#if copied}<span class="text-muted-foreground" role="status">Copied.</span>{/if}
+							<CopyButton size="default" text={reportText()} label="Copy for a bug report" />
 						</div>
 					{/if}
 				</Card>

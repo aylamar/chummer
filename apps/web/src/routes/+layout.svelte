@@ -4,6 +4,7 @@
 	import './layout.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import AppShell from '#lib/components/layout/app-shell.svelte';
+	import BlockedHint from '#lib/components/ui/blocked-hint.svelte';
 	import ConfirmDialog from '#lib/components/ui/confirm-dialog.svelte';
 	import { panels } from '#lib/components/ui/open-panels.ts';
 	import type { LayoutProps } from './$types';
@@ -29,3 +30,4 @@
 	{@render children()}
 </AppShell>
 <ConfirmDialog />
+<BlockedHint />
