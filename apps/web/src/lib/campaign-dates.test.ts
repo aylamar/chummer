@@ -3,10 +3,14 @@ import { describe, expect, it } from 'vitest';
 import {
 	addMonths,
 	addUnits,
+	clock,
 	daysBetween,
 	DEFAULT_START,
+	eventDuring,
+	eventTime,
 	isDate,
 	isMonth,
+	isTime,
 	later,
 	longDate,
 	mediumDate,
@@ -83,4 +87,36 @@ describe('campaign dates', () => {
 		expect(sheetWeek('2077-01-04')).toEqual({ year: 2077, week: 1 });
 		expect(sheetWeek('2024-12-30')).toEqual({ year: 2025, week: 1 });
 	});
+});
+
+it('says when an event is', () => {
+	expect(['00:00', '09:30', '12:00', '22:05'].map(clock)).toEqual([
+		'12 AM',
+		'9:30 AM',
+		'12 PM',
+		'10:05 PM'
+	]);
+	expect(['00:00', '23:59', '24:00', '9:30', '12:60', ''].map(isTime)).toEqual([
+		true,
+		true,
+		false,
+		false,
+		false,
+		false
+	]);
+	const day = { date: '2077-05-10', endDate: null, time: null };
+	const days = { ...day, endDate: '2077-05-12', time: '22:00' };
+	expect(eventTime(day)).toBe('May 10, 2077');
+	expect(eventTime(days)).toBe('May 10, 2077 to May 12, 2077, 10 PM');
+	expect(['2077-05-09', '2077-05-10', '2077-05-11'].map((d) => eventDuring(day, d))).toEqual([
+		false,
+		true,
+		false
+	]);
+	expect(['2077-05-09', '2077-05-12', '2077-05-13'].map((d) => eventDuring(days, d))).toEqual([
+		false,
+		true,
+		false
+	]);
+	expect(eventDuring(days, '2077-05-11', '2077-05-31')).toBe(true);
 });

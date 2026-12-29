@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// { stamp } for the campaign's calendar: changes with its date and with the notes that the viewer
-// may read. The open calendar asks this every few seconds.
+// { stamp } for the campaign's calendar: changes with its date, what is trained, and the events and
+// notes that the viewer may read. The open calendar asks this every few seconds.
 import { error, json } from '@sveltejs/kit';
 import { calendarStamp } from '#lib/server/campaign-calendar.ts';
 import { db } from '#lib/server/db/index.ts';

@@ -334,7 +334,10 @@ export const campaignBookings = pgTable(
 	(t) => [primaryKey({ columns: [t.characterId, t.version] })]
 );
 
-/** The GM's notes, on an in-game day or about the campaign in general. */
+/**
+ * The events that the GM and players put on a campaign's calendar, and the GM's notes about the
+ * campaign in general, which have no date.
+ */
 export const campaignNotes = pgTable(
 	'campaign_notes',
 	{
@@ -342,12 +345,22 @@ export const campaignNotes = pgTable(
 		campaignId: text('campaign_id')
 			.notNull()
 			.references(() => campaigns.id, { onDelete: 'cascade' }),
-		/** Null for a note that is not about a day. */
+		/** The day of an event, or its first; null for a note about the campaign in general. */
 		date: date('date', { mode: 'string' }),
+		/** The last day of an event over several days; null for one day. */
+		endDate: date('end_date', { mode: 'string' }),
+		/** When an event starts, as HH:MM; null for all day. */
+		time: text('time'),
 		title: text('title').notNull(),
 		body: text('body').notNull().default(''),
-		/** Whether players see it. Otherwise it is between the GM and admins. */
+		/** Who made it. Someone who has left the campaign keeps it, but nobody sees it meanwhile. */
+		ownerId: text('owner_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		/** Whether everyone in the campaign sees it. */
 		shared: boolean('shared').notNull().default(false),
+		/** Who else sees it: ids of characters, for their players, and 'gm'. */
+		sharedWith: jsonb('shared_with').$type<string[]>().notNull().default([]),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 	},
