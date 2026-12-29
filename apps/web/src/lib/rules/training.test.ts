@@ -10,6 +10,7 @@ import {
 	finishTraining,
 	planTraining,
 	train,
+	trainingEnds,
 	trainingCommand,
 	type TrainingCommand,
 	type TrainingItem,
@@ -52,6 +53,31 @@ describe('time in training', () => {
 			item({ command: { type: 'initiate' }, days: 14 })
 		];
 		expect(days(list, 'several')).toEqual([10, 4, 14, 0]);
+	});
+
+	it('knows the day each one ends, as counting day by day does', () => {
+		const list = [
+			item({ command: body, days: 3 }),
+			item({ paused: true }),
+			item({ command: body, days: 4, done: 1 }),
+			item({ days: null }),
+			item({ days: 5 }),
+			item({ days: 2, done: 2 })
+		];
+		const busy = ['2077-04-30', '2077-05-02', '2077-05-05', '2077-05-06', '2077-05-20'];
+		for (const mode of ['one', 'several', 'off'] as const) {
+			const counted = new Map<string, string>();
+			for (let day = 2; day < 30; day++) {
+				const to = `2077-05-${String(day).padStart(2, '0')}`;
+				const after = train({ training: list, busy }, '2077-05-01', to, mode).training;
+				after.forEach((t, i) => {
+					if (t.done === t.days && list[i].done !== t.days && !counted.has(t.id))
+						counted.set(t.id, to);
+				});
+			}
+			expect(counted.size).toBe(3);
+			expect(trainingEnds({ training: list, busy }, '2077-05-01', mode)).toEqual(counted);
+		}
 	});
 
 	it('skips paused ones, those without a time, and busy days', () => {

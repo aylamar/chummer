@@ -31,7 +31,8 @@ const save = (kind: 'event' | 'note') =>
 			id: text(form, 'id'),
 			title: text(form, 'title'),
 			body: text(form, 'body'),
-			shared: form.has('shared'),
+			sharing: text(form, 'sharing'),
+			sharedWith: form.getAll('with').map(String),
 			date: text(form, 'date'),
 			endDate: text(form, 'endDate'),
 			time: text(form, 'time')

@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
-	The campaign's calendar: events on its days, and notes without a date. The GM moves the date and
-	writes both; players see the date and what is shared with them. A click opens the details. A month laid out for a computer, and a list on phones.
+	The campaign's calendar: events on its days, what the characters train, and the GM's notes without
+	a date. The GM moves the date; everyone makes events and picks who sees them. A click opens the
+	details. A month laid out for a computer, and a list on phones.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
@@ -9,6 +10,7 @@
 	import { refreshAll } from '$app/navigation';
 	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
+	import DumbbellIcon from '@lucide/svelte/icons/dumbbell';
 	import LockIcon from '@lucide/svelte/icons/lock';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import PlusIcon from '@lucide/svelte/icons/plus';
@@ -27,12 +29,17 @@
 		UNITS
 	} from '#lib/campaign-dates.ts';
 	import CampaignNav from '#lib/components/campaigns/campaign-nav.svelte';
+	import DeleteEntry from '#lib/components/campaigns/delete-entry.svelte';
 	import EntryForm from '#lib/components/campaigns/entry-form.svelte';
 	import { FormState } from '#lib/components/form-state.svelte.ts';
 	import { watchChanges } from '#lib/components/live.ts';
 	import Section from '#lib/components/sheet/section.svelte';
 	import { Alert, Button, Input, Sheet } from '#lib/components/ui/index.ts';
-	import type { CampaignEvent, CampaignNote } from '#lib/server/campaign-calendar.ts';
+	import type {
+		CalendarTraining,
+		CampaignEvent,
+		CampaignNote
+	} from '#lib/server/campaign-calendar.ts';
 	import { cn } from '#lib/utils.ts';
 	import type { PageProps } from './$types';
 
@@ -40,9 +47,14 @@
 	const c = $derived(data.calendar);
 	const weeks = $derived(monthWeeks(c.month));
 	const on = (day: string) => c.events.filter((e) => eventDuring(e, day));
+	/** Events and trainings of the month in order, for phones. */
 	const inMonth = $derived(
-		c.events.filter((e) => eventDuring(e, `${c.month}-01`, `${c.month}-31`))
+		[
+			...c.events.filter((e) => eventDuring(e, `${c.month}-01`, `${c.month}-31`)),
+			...c.training.filter((t) => t.end && monthOf(t.end) === c.month)
+		].sort((a, b) => dayOf(a).localeCompare(dayOf(b)))
 	);
+	const dayOf = (x: CampaignEvent | CalendarTraining) => ('character' in x ? x.end! : x.date);
 	const move = (months: number) => `?month=${monthOf(addMonths(`${c.month}-01`, months))}`;
 	const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -60,18 +72,42 @@
 	const opened = $derived<Entry | undefined>(
 		[...c.events, ...c.upcoming, ...c.notes].find((e) => e.id === openedId)
 	);
-	/** What the GM is writing or changing, in the same panel. */
+	/** The training whose details are open. */
+	let trainingId = $state('');
+	const trained = $derived(c.training.find((t) => t.id === trainingId));
+	const doneOn = (day: string) => c.training.filter((t) => t.end === day);
+	const progress = (t: CalendarTraining) =>
+		t.days === null ? '' : `${t.done} of ${t.days} ${t.days === 1 ? 'day' : 'days'}`;
+	const trainingState = (t: CalendarTraining) => {
+		if (t.end) return `Done on ${mediumDate(t.end)}`;
+		if (t.days === null) return 'The GM sets how long it takes.';
+		if (t.done >= t.days) return 'Done';
+		return t.paused ? 'Paused' : 'Not going on';
+	};
+	const names = $derived(new Map(c.people.map((p) => [p.id, p.name])));
+	/** Who sees an entry, for whoever can change it. */
+	const sharing = (e: Entry) => {
+		if (e.sharing === 'private') return 'Private';
+		if (e.sharing === 'all') return 'Shared with everyone in the campaign';
+		const known = e.sharedWith.flatMap((id) => names.get(id) ?? []);
+		return `Shared with ${known.join(', ') || 'nobody who is still here'}`;
+	};
+	/** What the viewer is writing or changing, in the same panel. */
 	let draft = $state.raw<Entry | null>(null);
 	const write = (date: string | null) => {
-		const blank = { id: '', title: '', body: '', shared: false, endDate: null, time: null };
+		const blank = {
+			...{ id: '', title: '', body: '', endDate: null, time: null },
+			...{ by: '', mine: true, sharing: 'private' as const, sharedWith: [] }
+		};
 		draft = date ? { ...blank, date } : { ...blank, date: null };
 	};
 	const close = () => {
 		openedId = '';
+		trainingId = '';
 		draft = null;
 	};
 	const panelTitle = $derived.by(() => {
-		if (!draft) return opened?.title ?? '';
+		if (!draft) return opened?.title ?? trained?.name ?? '';
 		return `${draft.id ? 'Change' : 'New'} ${draft.date ? 'event' : 'note'}`;
 	});
 
@@ -86,11 +122,14 @@
 		type="button"
 		class={cn(
 			'flex w-full items-start gap-1 rounded px-1.5 py-1 text-left text-xs hover:bg-accent',
-			n.shared ? 'bg-primary/10' : 'border border-dashed'
+			n.sharing === 'private' ? 'border border-dashed' : 'bg-primary/10'
 		)}
 		onclick={() => (openedId = n.id)}
 	>
-		{#if !n.shared}<LockIcon class="mt-0.5 size-3 shrink-0" aria-label="Private" />{/if}
+		{#if n.sharing === 'private'}<LockIcon
+				class="mt-0.5 size-3 shrink-0"
+				aria-label="Private"
+			/>{/if}
 		<span class="line-clamp-2 min-w-0 wrap-anywhere">
 			{#if n.time && n.date === day}
 				<span class="text-muted-foreground tabular-nums">{clock(n.time)}</span>
@@ -98,6 +137,33 @@
 			{n.title}
 		</span>
 	</button>
+{/snippet}
+
+{#snippet trainingChip(t: CalendarTraining)}
+	<button
+		type="button"
+		class="flex w-full items-start gap-1 rounded bg-muted px-1.5 py-1 text-left text-xs hover:bg-accent"
+		onclick={() => (trainingId = t.id)}
+	>
+		<DumbbellIcon class="mt-0.5 size-3 shrink-0" aria-label="Training done" />
+		<span class="line-clamp-2 min-w-0 wrap-anywhere">{t.character}: {t.name}</span>
+	</button>
+{/snippet}
+
+{#snippet trainingRow(t: CalendarTraining)}
+	<li>
+		<button
+			type="button"
+			class="-mx-2 w-[calc(100%+1rem)] rounded-md px-2 py-2 text-left text-sm hover:bg-accent"
+			onclick={() => (trainingId = t.id)}
+		>
+			<span class="flex items-center gap-1.5 font-medium">
+				<DumbbellIcon class="size-3.5 shrink-0" aria-label="Training" />
+				<span class="min-w-0 wrap-anywhere">{t.character}: {t.name}</span>
+			</span>
+			<span class="block text-xs text-muted-foreground">{trainingState(t)}</span>
+		</button>
+	</li>
 {/snippet}
 
 {#snippet row(n: Entry)}
@@ -108,7 +174,10 @@
 			onclick={() => (openedId = n.id)}
 		>
 			<span class="flex items-center gap-1.5 font-medium">
-				{#if !n.shared}<LockIcon class="size-3.5 shrink-0" aria-label="Private" />{/if}
+				{#if n.sharing === 'private'}<LockIcon
+						class="size-3.5 shrink-0"
+						aria-label="Private"
+					/>{/if}
 				<span class="min-w-0 wrap-anywhere">{n.title}</span>
 			</span>
 			{#if n.date}
@@ -131,10 +200,10 @@
 	{#if sending.problem || form?.message}<Alert>{sending.problem || form?.message}</Alert>{/if}
 	{#if c.spoilerFree}
 		<p class="text-sm text-muted-foreground" data-testid="spoiler-free">
-			You are not the GM, so private events and notes are left out, also any you add. As an admin
-			you can change that on <a class="underline underline-offset-2" href="/account">
-				your account
-			</a>.
+			You are not the GM, so the GM's private events and notes are left out{c.forGm
+				? ', also any you add'
+				: ''}. As an admin you can change that on
+			<a class="underline underline-offset-2" href="/account">your account</a>.
 		</p>
 	{/if}
 
@@ -196,11 +265,9 @@
 				{#if c.month !== monthOf(c.today)}
 					<Button size="sm" variant="ghost" href="/campaigns/{c.id}/calendar">Today</Button>
 				{/if}
-				{#if c.manages}
-					<Button size="sm" type="button" class="ml-auto" onclick={() => write(c.today)}>
-						<PlusIcon class="size-4" /> Add an event
-					</Button>
-				{/if}
+				<Button size="sm" type="button" class="ml-auto" onclick={() => write(c.today)}>
+					<PlusIcon class="size-4" /> Add an event
+				</Button>
 			</div>
 
 			<div class="hidden overflow-hidden rounded-xl border bg-card md:block">
@@ -239,19 +306,18 @@
 											>
 												{dayOfMonth(day)}{today ? ' · Today' : ''}
 											</time>
-											{#if c.manages}
-												<button
-													type="button"
-													class="grid size-6 place-items-center rounded text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-accent focus-visible:opacity-100"
-													aria-label="Add an event on {mediumDate(day)}"
-													onclick={() => write(day)}
-												>
-													<PlusIcon class="size-4" />
-												</button>
-											{/if}
+											<button
+												type="button"
+												class="grid size-6 place-items-center rounded text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-accent focus-visible:opacity-100"
+												aria-label="Add an event on {mediumDate(day)}"
+												onclick={() => write(day)}
+											>
+												<PlusIcon class="size-4" />
+											</button>
 										</div>
 										<div class="space-y-1">
 											{#each on(day) as n (n.id)}{@render chip(n, day)}{/each}
+											{#each doneOn(day) as t (t.id)}{@render trainingChip(t)}{/each}
 										</div>
 									</td>
 								{/each}
@@ -262,8 +328,8 @@
 			</div>
 
 			<ul class="divide-y rounded-xl border bg-card px-4 py-1 md:hidden" data-testid="month-list">
-				{#each inMonth as n (n.id)}
-					{@render row(n)}
+				{#each inMonth as x (x.id)}
+					{#if 'character' in x}{@render trainingRow(x)}{:else}{@render row(x)}{/if}
 				{:else}
 					<li class="py-3 text-sm text-muted-foreground">Nothing this month.</li>
 				{/each}
@@ -277,6 +343,15 @@
 						{@render row(n)}
 					{:else}
 						<li class="text-sm text-muted-foreground">Nothing planned.</li>
+					{/each}
+				</ul>
+			</Section>
+			<Section title="Training">
+				<ul class="divide-y" data-testid="calendar-training">
+					{#each c.training as t (t.id)}
+						{@render trainingRow(t)}
+					{:else}
+						<li class="text-sm text-muted-foreground">Nobody is training.</li>
 					{/each}
 				</ul>
 			</Section>
@@ -309,32 +384,45 @@
 </div>
 
 <Sheet
-	open={!!draft || !!opened}
+	open={!!draft || !!opened || !!trained}
 	onOpenChange={(o) => !o && close()}
 	title={panelTitle}
 	description={!draft && opened?.date ? eventTime(opened, longDate) : undefined}
 >
 	{#if draft}
-		<EntryForm entry={draft} ondone={close} />
+		<EntryForm entry={draft} people={c.people} forGm={c.forGm} ondone={close} />
 	{:else if opened}
 		<div class="space-y-4 text-sm">
-			{#if c.manages}
-				<p class="flex items-center gap-1.5 text-muted-foreground" data-testid="sharing">
-					{#if opened.shared}
-						<UsersIcon class="size-4 shrink-0" /> Shared with players
-					{:else}
-						<LockIcon class="size-4 shrink-0" /> Private
-					{/if}
-				</p>
-			{/if}
+			<p class="flex items-start gap-1.5 text-muted-foreground" data-testid="sharing">
+				{#if opened.sharing === 'private'}
+					<LockIcon class="mt-0.5 size-4 shrink-0" />
+				{:else}
+					<UsersIcon class="mt-0.5 size-4 shrink-0" />
+				{/if}
+				<span class="min-w-0 wrap-anywhere">
+					{opened.mine ? sharing(opened) : `Shared by ${opened.by}`}
+				</span>
+			</p>
 			<p class="wrap-anywhere whitespace-pre-line" data-testid="details">
 				{opened.body || 'No further details.'}
 			</p>
-			{#if c.manages}
+			{#if opened.mine}
 				<Button size="sm" variant="outline" type="button" onclick={() => (draft = opened)}>
 					<PencilIcon class="size-4" />
 					{opened.date ? 'Change event' : 'Change note'}
 				</Button>
+			{:else if c.manages}
+				<DeleteEntry id={opened.id} kind="event" ondone={close} />
+			{/if}
+		</div>
+	{:else if trained}
+		<div class="space-y-4 text-sm" data-testid="training-details">
+			<p class="wrap-anywhere">{trained.character} is training this.</p>
+			<p>{trainingState(trained)}{trained.days ? `. ${progress(trained)} so far.` : ''}</p>
+			{#if trained.end}
+				<p class="text-muted-foreground">
+					The day moves if the training is paused, reordered or given another time.
+				</p>
 			{/if}
 		</div>
 	{/if}

@@ -162,6 +162,10 @@ export function planTraining(
 const subject = ({ type, ...rest }: TrainingCommand) =>
 	type.startsWith('improve') ? JSON.stringify([type, rest]) : type === 'initiate' ? type : null;
 
+/** Trainings of one line follow each other; those of different lines go on at once. */
+const lineOf = (t: TrainingItem, mode: TrainingMode) =>
+	mode === 'several' ? (subject(t.command) ?? t.id) : '';
+
 /**
  * Count the days from one day to another. Training goes in order: with one thing at a time, what is
  * left of the days goes to the next one. Paused ones and ones without a time wait.
@@ -182,13 +186,38 @@ export function train(
 	const left = new Map<string, number>();
 	const training = state.training.map((t) => {
 		if (t.paused || t.days === null || isFinished(t)) return t;
-		const line = mode === 'several' ? (subject(t.command) ?? t.id) : '';
+		const line = lineOf(t, mode);
 		const days = left.get(line) ?? all;
 		const spent = Math.min(days, t.days - t.done);
 		left.set(line, days - spent);
 		return { ...t, done: t.done + spent };
 	});
 	return { training, busy };
+}
+
+/**
+ * The day each training will be done if nothing changes, by id. Those that are over, paused or
+ * without a time have none. `from` is the last day that was counted.
+ */
+export function trainingEnds(
+	state: { training: readonly TrainingItem[]; busy: readonly string[] },
+	from: string,
+	mode: TrainingMode
+): Map<string, string> {
+	const busy = [...new Set(state.busy)].filter((d) => d > from).sort();
+	/** Days of training up to the end of the last one, by line as in train(). */
+	const needed = new Map<string, number>();
+	const ends = new Map<string, string>();
+	for (const t of state.training) {
+		if (t.paused || t.days === null || isFinished(t)) continue;
+		const line = lineOf(t, mode);
+		const days = (needed.get(line) ?? 0) + t.days - t.done;
+		needed.set(line, days);
+		let end = addDays(from, days);
+		for (const d of busy) if (d <= end) end = addDays(end, 1);
+		ends.set(t.id, end);
+	}
+	return ends;
 }
 
 /** What waits once a training has ended. */
