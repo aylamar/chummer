@@ -21,6 +21,7 @@
 		monthWeeks,
 		UNITS
 	} from '#lib/campaign-dates.ts';
+	import CampaignNav from '#lib/components/campaigns/campaign-nav.svelte';
 	import NoteForm from '#lib/components/campaigns/note-form.svelte';
 	import { FormState } from '#lib/components/form-state.svelte.ts';
 	import { watchChanges } from '#lib/components/live.ts';
@@ -97,6 +98,7 @@
 		</a>
 		<h1 class="mt-1 text-2xl font-semibold">Calendar and notes</h1>
 	</div>
+	<CampaignNav id={c.id} manages={c.manages} />
 	{#if sending.problem || form?.message}<Alert>{sending.problem || form?.message}</Alert>{/if}
 	{#if c.spoilerFree}
 		<p class="text-sm text-muted-foreground" data-testid="spoiler-free">
@@ -145,7 +147,6 @@
 					<Button size="sm" variant="ghost" type="button" onclick={() => (picking = true)}>
 						Pick a date
 					</Button>
-					<Button size="sm" variant="ghost" href="/campaigns/{c.id}/time">Downtime</Button>
 				{/if}
 			</div>
 		{/if}

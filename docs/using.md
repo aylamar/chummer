@@ -145,7 +145,7 @@ While a character is in a campaign:
 - The GM can see and change everything on it, including your private notes. The **History** tab shows
   who made each change, and you can restore an earlier version.
 - An open sheet updates by itself a few seconds after the GM changes something.
-- **Calendar and notes** on the campaign's page shows the in-game date and what the GM shares.
+- **Calendar** on the campaign's page shows the in-game date and what the GM shares.
 - When a month has passed, your sheet asks you to confirm your day job's pay and what your lifestyles
   cost. **Confirm** adds both to your nuyen log. **Later** leaves it waiting, with a notice on the
   sheet. If you do not answer, your GM can do it for you.
@@ -221,7 +221,7 @@ Anyone with an account can start a campaign with **New campaign**, and is then i
 
 #### The GM screen
 
-**GM screen** on the campaign's page lists every character with their damage, Edge, initiative, armor
+**GM screen**, in the row of links on each of the campaign's pages, lists every character with their damage, Edge, initiative, armor
 and most used dice pools. It is laid out for a computer. On a phone the table scrolls sideways.
 
 - **−** and **+** change damage and Edge a point at a time. If a player marks damage at the same
@@ -296,6 +296,7 @@ reload and shows the same on every device.
   done.
 - Ties go to the higher Edge, then Reaction, then Intuition, then to chance.
 - For someone who joins later in a turn, enter the full roll. The passes that are over are taken off.
+- **Leave fight** takes someone out of the turn order. Their character or NPC stays in the campaign.
 - **End combat** clears the turn order. Damage stays on the sheets.
 
 **What players see.** During a fight, the campaign's page shows its players the turn order, whose go it
@@ -316,7 +317,7 @@ all NPCs for them. See [Campaign spoilers](self-hosting.md#campaign-spoilers) to
 
 #### The calendar and notes
 
-**Calendar and notes** on the campaign's page keeps the in-game date and your notes. It is laid out
+**Calendar** in the row of links keeps the in-game date and your notes. It is laid out
 for a computer. On a phone the month is a list.
 
 - A campaign starts on May 1, 2077. Pick another **Start date** when you start it or in the settings.
@@ -341,7 +342,7 @@ When the date moves on, day jobs pay and lifestyles cost nuyen.
 3. Choose **Move to** the new date. Each player is then asked to confirm on their character's sheet.
    Nothing is booked before that.
 
-**Downtime** on the calendar page shows what still waits. **Apply** books it for a player who
+**Downtime** in the row of links shows what still waits. **Apply** books it for a player who
 does not answer. **Clear** drops it without paying or charging anything. Characters that went back to
 an earlier version show here with what they can [catch up](#catch-up) on.
 

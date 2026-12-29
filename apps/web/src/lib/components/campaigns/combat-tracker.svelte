@@ -224,7 +224,12 @@
 						}
 					)}
 				{/if}
-				{@render act('removeFighter', 'Remove', { id: f.id }, { name: `Remove ${f.name}` })}
+				{@render act(
+					'removeFighter',
+					'Leave fight',
+					{ id: f.id },
+					{ name: `Leave fight: ${f.name}` }
+				)}
 			</div>
 		</td>
 	</tr>

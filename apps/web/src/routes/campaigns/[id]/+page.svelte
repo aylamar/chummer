@@ -5,6 +5,7 @@
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
+	import CampaignNav from '#lib/components/campaigns/campaign-nav.svelte';
 	import CampaignForm from '#lib/components/campaigns/campaign-form.svelte';
 	import TurnOrder from '#lib/components/campaigns/turn-order.svelte';
 	import {
@@ -58,10 +59,7 @@
 		<div class="mt-1 flex items-start justify-between gap-3">
 			<h1 class="min-w-0 text-2xl font-semibold wrap-anywhere">{c.name}</h1>
 			{#if c.manages}
-				<div class="flex shrink-0 flex-wrap justify-end gap-2">
-					<Button href="/campaigns/{c.id}/gm">GM screen</Button>
-					<Button variant="outline" onclick={() => (settings = true)}>Settings</Button>
-				</div>
+				<Button variant="outline" onclick={() => (settings = true)}>Settings</Button>
 			{/if}
 		</div>
 		<p class="text-sm text-muted-foreground">
@@ -70,6 +68,7 @@
 			{#if c.ruleset}· Locked to {c.ruleset.name}{/if}
 		</p>
 	</div>
+	{#if c.today}<CampaignNav id={c.id} manages={c.manages} />{/if}
 	{#if sending.problem || form?.message}<Alert>{sending.problem || form?.message}</Alert>{/if}
 	{#if !sending.problem && form && 'done' in form}<Alert variant="success">{form.done}</Alert>{/if}
 	{#if c.description}<p class="wrap-anywhere whitespace-pre-line">{c.description}</p>{/if}
@@ -83,14 +82,9 @@
 	{/if}
 
 	{#if c.today}
-		<Card class="flex flex-wrap items-center justify-between gap-3">
-			<div>
-				<p class="text-xs text-muted-foreground">Today in the campaign</p>
-				<p class="font-semibold" data-testid="campaign-date">{longDate(c.today)}</p>
-			</div>
-			<Button size="sm" variant="outline" href="/campaigns/{c.id}/calendar">
-				Calendar and notes
-			</Button>
+		<Card>
+			<p class="text-xs text-muted-foreground">Today in the campaign</p>
+			<p class="font-semibold" data-testid="campaign-date">{longDate(c.today)}</p>
 		</Card>
 	{/if}
 

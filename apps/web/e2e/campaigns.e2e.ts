@@ -149,7 +149,21 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 		const phone = info.project.name === 'phone';
 		await gm.goto('/campaigns');
 		await gm.getByRole('link', { name: campaign }).click();
-		await gm.getByRole('link', { name: 'Calendar and notes' }).click();
+		// The same links are on each page of the campaign.
+		const pages = gm.getByRole('navigation', { name: 'Pages of this campaign' });
+		await pages.getByRole('link', { name: 'Downtime' }).click();
+		await expect(gm.getByRole('heading', { name: 'Downtime' })).toBeVisible();
+		await expect(pages.getByRole('link')).toHaveText([
+			'Campaign',
+			'GM screen',
+			'Calendar',
+			'Downtime'
+		]);
+		await expect(pages.getByRole('link', { name: 'Downtime' })).toHaveAttribute(
+			'aria-current',
+			'page'
+		);
+		await pages.getByRole('link', { name: 'Calendar' }).click();
 		await expect(gm.getByRole('heading', { name: 'Calendar and notes' })).toBeVisible();
 		await expect(gm.getByTestId('campaign-date')).toHaveText('Saturday, May 1, 2077');
 		await player.goto(gm.url());
