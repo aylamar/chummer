@@ -168,6 +168,47 @@ describe('players do not find out about a hidden NPC', () => {
 		expect(JSON.stringify(after)).not.toContain('Secret');
 	});
 
+	it('and neither does an admin who has not asked for spoilers', async () => {
+		await setSpoilers(db, people.admin.user, false);
+		try {
+			// How many characters use a ruleset has to be right for whoever deletes it.
+			const answers = async (id: string) =>
+				JSON.parse(JSON.stringify(await everything('admin', id)), (key, value: unknown) =>
+					key === 'users' && !Array.isArray(value) ? null : value
+				) as unknown;
+			const before = await answers('nobody');
+			const id = await npc('Secret');
+			expect(await answers(id)).toEqual(before);
+
+			const params = { id };
+			for (const [name, a] of Object.entries(sheet.actions)) {
+				const o = { ...people.admin, form: { characterId: id } };
+				const result = await call(a, { ...o, params });
+				expect([name, result]).toEqual([name, await call(a, { ...o, params: { id: 'nobody' } })]);
+			}
+			for (const name of Object.keys(page.actions).filter((k) => k.startsWith('npc'))) {
+				const form = { characterId: id, name: 'New', rulesetId: core, buildMethod: 'Karma' };
+				const files = file('New.chum5', chum5('New'));
+				const result = await act(name, { ...form, files }, 'admin');
+				expect([name, result]).toMatchObject([
+					name,
+					{ status: 400, data: { message: expect.stringContaining('spoilers') as unknown } }
+				]);
+			}
+			expect(await names()).toEqual(['Secret']);
+
+			// One that players know of is no secret, and neither is any once they ask.
+			await act('npcShow', { characterId: id, shown: 'yes' });
+			expect(await getCharacter(db, people.admin.user, id)).toBeDefined();
+			await act('npcShow', { characterId: id, shown: 'no' });
+			expect(await getCharacter(db, people.admin.user, id)).toBeUndefined();
+			await setSpoilers(db, people.admin.user, true);
+			expect(await getCharacter(db, people.admin.user, id)).toBeDefined();
+		} finally {
+			await setSpoilers(db, people.admin.user, true);
+		}
+	});
+
 	it('or by trying something with its id', async () => {
 		const id = await npc();
 		const tries = async (who: Who, target: string) => {

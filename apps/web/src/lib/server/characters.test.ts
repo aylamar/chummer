@@ -15,6 +15,7 @@ import {
 	getCharacterImport,
 	importCharacters,
 	listCharacters,
+	MAX_CHARACTER_BYTES,
 	MAX_IMPORT_BYTES,
 	MAX_IMPORT_FILES
 } from './characters.ts';
@@ -130,6 +131,20 @@ describe('importCharacters', () => {
 		await expect(
 			importCharacters(t.db, storage, { owner: alice, rulesetId: 'nope', files: [] })
 		).rejects.toThrow('Pick a ruleset.');
+	});
+
+	it('refuses characters that would take too long to work out', async () => {
+		const pad = (tag: string) =>
+			strToU8(new TextDecoder().decode(character('Big')).replace('<sources>', `${tag}<sources>`));
+		const files = [
+			{ name: 'text.chum5', bytes: pad(`<notes>${'x'.repeat(MAX_CHARACTER_BYTES)}</notes>`) },
+			{ name: 'tags.chum5', bytes: pad('<x/>'.repeat(150_000)) }
+		];
+		const out = await importCharacters(t.db, storage, { owner: alice, rulesetId, files });
+		expect(out).toMatchObject([
+			{ ok: false, error: expect.stringContaining('too large') as unknown },
+			{ ok: false, error: expect.stringContaining('too large') as unknown }
+		]);
 	});
 
 	it('limits the files in one import and the storage they take', async () => {

@@ -13,7 +13,7 @@ import {
 	type FightNumbers
 } from './campaign-combat.ts';
 import { gmTasks } from './campaign-time.ts';
-import type { Viewer } from './characters.ts';
+import { logBroken, type Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import type { PackStorage } from './rules/storage.ts';
 import { canProject, edgeOf, rulesFor, sheetFor } from './sheets.ts';
@@ -78,6 +78,8 @@ export interface GmScreen {
 	/** The players' characters. */
 	characters: GmCharacter[];
 	npcs: GmNpc[];
+	/** Those whose numbers could not be worked out. They do not stop the others from showing. */
+	broken: { id: string; name: string; npc: boolean }[];
 	/**
 	 * Whether NPCs and the fight are left out, for an admin who has not asked for spoilers. Nothing
 	 * then says whether there are any.
@@ -169,6 +171,7 @@ export async function gmScreen(
 	const fightStamp = all ? await combatStamp(db, id) : '';
 	const list: GmCharacter[] = [];
 	const npcs: GmNpc[] = [];
+	const broken: (GmScreen['broken'][number] & { shown?: boolean })[] = [];
 	let dues = 0;
 	for (const m of joined) {
 		if (m.status === 'pending') continue;
@@ -176,16 +179,23 @@ export async function gmScreen(
 		const [row] = await db.select().from(characters).where(eq(characters.id, m.id));
 		if (!row) continue;
 		// If it was saved since, the older stamp makes the page look again.
-		const sheet = await sheetFor(db, storage, row);
-		let short = { shortNuyen: 0, shortKarma: 0 };
-		if (!npc && row.career && row.rulesetId) {
-			const rules = await rulesFor(db, storage, row);
-			const doc = parseCharacter(row.doc);
-			const { waits, ...missing } = gmTasks(doc, rules, m, campaign);
-			if (waits) dues++;
-			short = missing;
-		}
 		const stats = row.npcStats;
+		let numbers: ReturnType<typeof inPlay>;
+		let short = { shortNuyen: 0, shortKarma: 0 };
+		try {
+			numbers = inPlay(await sheetFor(db, storage, row), stats);
+			if (!npc && row.career && row.rulesetId) {
+				const rules = await rulesFor(db, storage, row);
+				const doc = parseCharacter(row.doc);
+				const { waits, ...missing } = gmTasks(doc, rules, m, campaign);
+				if (waits) dues++;
+				short = missing;
+			}
+		} catch (e) {
+			logBroken(row.id, e);
+			broken.push({ id: row.id, name: row.name, npc, ...(npc ? { shown: m.shown } : {}) });
+			continue;
+		}
 		const entry: GmCharacter = {
 			id: row.id,
 			name: row.name,
@@ -196,7 +206,7 @@ export async function gmScreen(
 			career: row.career || !!stats?.quick,
 			hasRuleset: !!row.rulesetId,
 			...short,
-			...inPlay(sheet, stats)
+			...numbers
 		};
 		if (npc) npcs.push({ ...entry, shown: m.shown, stats });
 		else list.push(entry);
@@ -210,8 +220,9 @@ export async function gmScreen(
 		stamp: stampOf(campaign.today, fightStamp, joined),
 		characters: list,
 		npcs,
+		broken: broken.map(({ id, name, npc }) => ({ id, name, npc })),
 		spoilerFree: !all,
-		combat: all ? await combatView(db, id, [...list, ...npcs]) : null
+		combat: all ? await combatView(db, id, [...list, ...npcs, ...broken]) : null
 	};
 }
 

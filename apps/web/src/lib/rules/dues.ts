@@ -11,7 +11,7 @@ import {
 	lifestylePurchased,
 	type Character
 } from '@chummer/engine';
-import { addUnits, daysBetween, monthsEnded, type Unit } from '#lib/campaign-dates.ts';
+import { addUnits, daysBetween, isDate, monthsEnded, type Unit } from '#lib/campaign-dates.ts';
 
 /** Nuyen a month by hours a week, and what each level of fame multiplies it by. */
 export interface PayRates {
@@ -90,18 +90,32 @@ export function monthlyPay(doc: Character, rates: PayRates): { amount: number; f
 	};
 }
 
+/** The first and last day there is. A lifestyle paid for longer is paid until the last one. */
+const FIRST = '1000-01-01';
+const LAST = '8999-12-31';
+/** More days than there are between the two. */
+const FAR = 3_000_000;
+
+/** addUnits, but never outside the calendar: a character can have any number of months on it. */
+function move(date: string, unit: Unit, n: number): string {
+	const to = addUnits(date, unit, Math.max(-FAR, Math.min(FAR, Math.trunc(n) || 0)));
+	return isDate(to) ? to : n < 0 ? FIRST : LAST;
+}
+
+const monthNumber = (date: string) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7));
+
 /** How many more units have to be paid from `until` on for a day to be covered. */
 function unitsDue(until: string, unit: Unit, day: string): number {
 	if (unit !== 'month')
 		return Math.max(0, Math.floor(daysBetween(until, day) / (unit === 'week' ? 7 : 1)) + 1);
-	let n = 0;
+	let n = Math.max(0, monthNumber(day) - monthNumber(until));
 	while (addUnits(until, unit, n) <= day) n++;
 	return n;
 }
 
 /** A lifestyle is paid from `day` on when nothing says otherwise. */
 const fresh = (l: Pick<Lifestyle, 'months'>, unit: Unit, day: string): PaidUntil => ({
-	until: addUnits(day, unit, l.months),
+	until: move(day, unit, l.months),
 	months: l.months
 });
 
@@ -112,8 +126,10 @@ export function paidUntil(
 	state: Pick<TimeState, 'lifestyles'>,
 	today: string
 ): string {
-	const paid = state.lifestyles[l.id] ?? fresh(l, unit, today);
-	return addUnits(paid.until, unit, l.months - paid.months);
+	const kept = state.lifestyles[l.id];
+	// Dates past the end of the calendar were kept before there was a limit.
+	const paid = kept && isDate(kept.until) ? kept : fresh(l, unit, today);
+	return move(paid.until, unit, l.months - paid.months);
 }
 
 function costsOf(doc: Character, rules: RulesIndex): (l: Lifestyle) => number {
@@ -157,7 +173,7 @@ export function duesOf(
 			paidUntil: until,
 			due,
 			affordable,
-			next: addUnits(until, unit, due)
+			next: move(until, unit, due)
 		};
 	});
 	return {
@@ -208,7 +224,7 @@ export function countTime(
 			: leftOut
 				? Math.max(0, unitsDue(until, unit, to) - unitsDue(until, unit, start))
 				: 0;
-		return [l.id, { until: addUnits(until, unit, skipped), months: l.months }];
+		return [l.id, { until: move(until, unit, skipped), months: l.months }];
 	});
 	return {
 		settled: start > to ? start : to,

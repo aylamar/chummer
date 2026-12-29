@@ -14,6 +14,7 @@ characters use (see the [self-hosting guide](self-hosting.md#2-upload-rules-data
 3. Each file gets a line in the results, with a link to the character's sheet.
 
 You can import up to 30 files at a time. A file can be up to 20 MB, and one import up to 40 MB.
+Only a character with more on it than any real one is refused as too large; portraits do not count.
 
 To read a character's import report later, open **More** on its sheet and choose **Import report**.
 
