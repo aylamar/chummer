@@ -3,6 +3,7 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { balances, expenseLog, parseCharacter, type Character } from '@chummer/engine';
+import type { CampaignCalendar } from '#lib/server/campaign-calendar.ts';
 import { approveRequest, createCampaign, joinCampaign } from '#lib/server/campaigns.ts';
 import { passTime, type CampaignTime, type CharacterTime } from '#lib/server/campaign-time.ts';
 import type { GmScreen } from '#lib/server/gm-screen.ts';
@@ -31,7 +32,7 @@ import * as career from '../characters/[id]/career/+page.server.ts';
 vi.mock('$app/env/private', async () => (await import('#lib/server/test-app.ts')).env);
 vi.mock('$app/server', async () => (await import('#lib/server/test-app.ts')).appServer);
 
-type Who = 'gm' | 'player' | 'outsider';
+type Who = 'gm' | 'player' | 'outsider' | 'admin';
 const people = {} as Record<Who, Awaited<ReturnType<typeof signedIn>>>;
 const storage = new PackStorage(env.DATA_DIR);
 const settings = { name: 'Seattle', description: '', visibility: 'public', rulesetId: '' };
@@ -41,6 +42,7 @@ let grit: string;
 
 beforeAll(async () => {
 	people.gm = await signedIn('gamemaster');
+	people.admin = await signedIn('boss', 'admin');
 	people.player = await signedIn('player');
 	people.outsider = await signedIn('outsider');
 	core = await seedRules();
@@ -488,4 +490,40 @@ it('is for the GM, and each character for its player', async () => {
 	const free = await seedCharacter(people.player.user, core, 'Loner');
 	expect(await mine(free)).toBeNull();
 	expect(await confirm(free, '')).toMatchObject(says(/no longer in the campaign/));
+});
+
+it('shows pay and lifestyles on the calendar, to their player and the GM only', async () => {
+	const echo = await seedCharacter(people.outsider.user, core, 'Echo');
+	await joinCampaign(db, storage, people.outsider.user, campaign, { characterId: echo });
+	await approveRequest(db, storage, people.gm.user, campaign, echo);
+	const at = async (who: Who, month = '') => {
+		const o = { ...people[who], params: { id: campaign }, url: `/?month=${month}` };
+		return ((await call(calendar.load, o)) as { calendar: CampaignCalendar }).calendar;
+	};
+	const seen = await at('player', '2077-07');
+	expect(seen.dues).toMatchObject([
+		{ kind: 'pay', character: 'Grit', next: '2077-06-01', waiting: 0, days: ['2077-07-01'] },
+		{ name: 'Low', amount: 2000, next: '2077-06-01', days: ['2077-07-01'] }
+	]);
+	expect(await at('gm', '2077-07')).toMatchObject({ dues: seen.dues });
+	// Neither other players nor admins get to know of it, or that it changed.
+	const [other, admin] = [await at('outsider'), await at('admin')];
+	expect([other.dues, admin.dues]).toEqual([[], []]);
+	await change(grit, (doc) => (doc.lifestyles = []));
+	await db.update(schema.characters).set({ version: 9 }).where(eq(schema.characters.id, grit));
+	expect((await at('outsider')).stamp).toBe(other.stamp);
+	expect((await at('admin')).stamp).toBe(admin.stamp);
+	const after = await at('player', '2077-07');
+	expect(after.stamp).not.toBe(seen.stamp);
+	expect(after.dues.map((d) => d.kind)).toEqual(['pay']);
+	// One that cannot be worked out does not stop the page.
+	const pay = (value: unknown) =>
+		db.update(schema.campaigns).set({ pay: value }).where(eq(schema.campaigns.id, campaign));
+	await pay({});
+	expect((await at('gm')).dues).toEqual([]);
+	await pay(null);
+	expect((await at('gm')).dues).toHaveLength(1);
+	// Time does nothing for a character in creation.
+	await db.update(schema.characters).set({ career: false }).where(eq(schema.characters.id, grit));
+	expect((await at('gm')).dues).toEqual([]);
 });

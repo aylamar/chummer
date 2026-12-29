@@ -198,7 +198,7 @@ While a character is in a campaign:
   who made each change, and you can restore an earlier version.
 - An open sheet updates by itself a few seconds after the GM changes something.
 - **Calendar** on the campaign's page shows the in-game date, what everyone is training and when it will be
-  done, and the events that are shared with you. Choose one for its details. **Add an event** makes your
+  done, your own pay and lifestyle costs, and the events that are shared with you. Choose one for its details. **Add an event** makes your
   own. Only you see it, not even the GM, unless you pick **Everyone in the campaign** or **Specific
   people**.
 - When a month has passed, your sheet asks you to confirm your day job's pay and what your lifestyles
@@ -391,6 +391,9 @@ out for a computer. On a phone the month is a list.
   private ones. You can delete a player's event that you see, but not change it.
 - What each character trains is under **Training**, and on the day it will be done. Everyone in the
   campaign sees this. The day moves when the training is paused, reordered or given another time.
+- Day-job pay and lifestyle costs show on the days they fall due, and under **Pay and lifestyles**.
+  You see everyone's, and players only those of their own characters. What is paid by the day, such as
+  a hospital stay, shows on the first day only.
 - Notes without a date are listed under **About the campaign**, for example people, places and house
   rules. Give one a date to turn it into an event. Only you and admins can write these.
 

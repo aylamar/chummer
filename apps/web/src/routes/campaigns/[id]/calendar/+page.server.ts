@@ -11,7 +11,13 @@ import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const me = requireUser(locals.user);
-	const calendar = await campaignCalendar(db, me, params.id, url.searchParams.get('month'));
+	const calendar = await campaignCalendar(
+		db,
+		packStorage,
+		me,
+		params.id,
+		url.searchParams.get('month')
+	);
 	if (!calendar) error(404, 'Campaign not found');
 	return { calendar };
 };
