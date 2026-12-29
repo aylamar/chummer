@@ -165,7 +165,7 @@ test('an admin sees no hidden NPCs until they ask for spoilers', async ({ browse
 	await expect(admin.getByTestId('npcs')).toHaveCount(0);
 	await accessible(admin);
 	await admin.goto(screen.replace(/gm$/, 'calendar'));
-	await expect(admin.getByTestId('spoiler-free')).toContainText('private notes');
+	await expect(admin.getByTestId('spoiler-free')).toContainText('private events and notes');
 	await accessible(admin);
 	await admin.goto('/admin/characters');
 	await expect(admin.getByTestId('spoiler-free')).toBeVisible();

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { error, redirect } from '@sveltejs/kit';
-import { campaignCalendar, deleteNote, saveNote } from '#lib/server/campaign-calendar.ts';
+import { campaignCalendar, deleteEntry, saveEntry } from '#lib/server/campaign-calendar.ts';
 import { campaignAction, text } from '#lib/server/campaign-form.ts';
 import { advance, setToday } from '#lib/server/campaign-time.ts';
 import type { Viewer } from '#lib/server/characters.ts';
@@ -25,17 +25,23 @@ const move = (
 		if (to) redirect(303, `/campaigns/${id}/time?to=${to}`);
 	});
 
+const save = (kind: 'event' | 'note') =>
+	campaignAction((me, id, form) =>
+		saveEntry(db, me, id, kind, {
+			id: text(form, 'id'),
+			title: text(form, 'title'),
+			body: text(form, 'body'),
+			shared: form.has('shared'),
+			date: text(form, 'date'),
+			endDate: text(form, 'endDate'),
+			time: text(form, 'time')
+		})
+	);
+
 export const actions: Actions = {
 	today: move((me, id, form) => setToday(db, packStorage, me, id, text(form, 'date'))),
 	advance: move((me, id, form) => advance(db, packStorage, me, id, text(form, 'unit'))),
-	note: campaignAction((me, id, form) =>
-		saveNote(db, me, id, {
-			id: text(form, 'noteId'),
-			date: text(form, 'date'),
-			title: text(form, 'title'),
-			body: text(form, 'body'),
-			shared: form.has('shared')
-		})
-	),
-	deleteNote: campaignAction((me, id, form) => deleteNote(db, me, id, text(form, 'noteId')))
+	event: save('event'),
+	note: save('note'),
+	delete: campaignAction((me, id, form) => deleteEntry(db, me, id, text(form, 'id')))
 };

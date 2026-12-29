@@ -145,7 +145,8 @@ While a character is in a campaign:
 - The GM can see and change everything on it, including your private notes. The **History** tab shows
   who made each change, and you can restore an earlier version.
 - An open sheet updates by itself a few seconds after the GM changes something.
-- **Calendar** on the campaign's page shows the in-game date and what the GM shares.
+- **Calendar** on the campaign's page shows the in-game date and the events that the GM shares. Choose one
+  for its details.
 - When a month has passed, your sheet asks you to confirm your day job's pay and what your lifestyles
   cost. **Confirm** adds both to your nuyen log. **Later** leaves it waiting, with a notice on the
   sheet. If you do not answer, your GM can do it for you.
@@ -315,20 +316,23 @@ themselves.
 **Admins** who are not the GM see the turn order as players do, also on the GM screen, which leaves out
 all NPCs for them. See [Campaign spoilers](self-hosting.md#campaign-spoilers) to change that.
 
-#### The calendar and notes
+#### The calendar
 
-**Calendar** in the row of links keeps the in-game date and your notes. It is laid out
+**Calendar** in the row of links keeps the in-game date and your events. It is laid out
 for a computer. On a phone the month is a list.
 
 - A campaign starts on May 1, 2077. Pick another **Start date** when you start it or in the settings.
 - **Next day**, **Next week** and **Next month** move the date on, and **Pick a date** sets it to any
   day from the start date on. If that brings pay, lifestyle costs or the end of a training, you see it
   first.
-- **Add a note** writes a note on any day, past or future. On a computer, **+** in a day does the
-  same for that day. Notes without a date are listed under **About the campaign**, for example
-  people, places and house rules.
-- Notes are private, with a lock beside them, until you tick **Share with players**. A shared note
-  shows at once, also when its day is still to come.
+- **Add an event** puts an event on any day, past or future. On a computer, **+** in a day does the
+  same for that day. A day can have several events. Give one a **Time**, or a **Last day** if it takes
+  several days.
+- Choose an event to see its details. **Change event** there edits or deletes it.
+- Notes without a date are listed under **About the campaign**, for example people, places and house
+  rules. Give one a date to turn it into an event.
+- Events and notes are private, with a lock beside them, until you tick **Share with players**. A
+  shared event shows at once, also when its day is still to come.
 
 The date also shows in the career editor of each character, above the player's own calendar.
 

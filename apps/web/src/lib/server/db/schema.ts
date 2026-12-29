@@ -334,7 +334,10 @@ export const campaignBookings = pgTable(
 	(t) => [primaryKey({ columns: [t.characterId, t.version] })]
 );
 
-/** The GM's notes, on an in-game day or about the campaign in general. */
+/**
+ * The events on a campaign's calendar, and the GM's notes about the campaign in general, which have no
+ * date.
+ */
 export const campaignNotes = pgTable(
 	'campaign_notes',
 	{
@@ -342,8 +345,12 @@ export const campaignNotes = pgTable(
 		campaignId: text('campaign_id')
 			.notNull()
 			.references(() => campaigns.id, { onDelete: 'cascade' }),
-		/** Null for a note that is not about a day. */
+		/** The day of an event, or its first; null for a note about the campaign in general. */
 		date: date('date', { mode: 'string' }),
+		/** The last day of an event over several days; null for one day. */
+		endDate: date('end_date', { mode: 'string' }),
+		/** When an event starts, as HH:MM; null for all day. */
+		time: text('time'),
 		title: text('title').notNull(),
 		body: text('body').notNull().default(''),
 		/** Whether players see it. Otherwise it is between the GM and admins. */

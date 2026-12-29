@@ -85,6 +85,28 @@ export const mediumDate = (date: string) => format(date, { dateStyle: 'long' });
 /** Such as "May 2077". */
 export const monthName = (month: string) =>
 	format(`${month}-01`, { month: 'long', year: 'numeric' });
+/** Whether this is a time of day as HH:MM. */
+export const isTime = (text: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(text);
+/** Such as "10 PM" or "9:30 AM", for a time as HH:MM. */
+export function clock(time: string): string {
+	const [h, m] = time.split(':');
+	return `${Number(h) % 12 || 12}${m === '00' ? '' : `:${m}`} ${Number(h) < 12 ? 'AM' : 'PM'}`;
+}
+
+/** The days of an event, and when it starts. */
+export interface EventTime {
+	date: string;
+	/** Its last day; null when it is over in one. */
+	endDate: string | null;
+	time: string | null;
+}
+/** Such as "May 1, 2077 to May 3, 2077, 10 PM"; `day` writes out a date. */
+export const eventTime = (e: EventTime, day = mediumDate) =>
+	day(e.date) + (e.endDate ? ` to ${day(e.endDate)}` : '') + (e.time ? `, ${clock(e.time)}` : '');
+/** Whether an event is on any of the days from one to another. */
+export const eventDuring = (e: EventTime, from: string, to = from) =>
+	e.date <= to && (e.endDate ?? e.date) >= from;
+
 export const dayOfMonth = (date: string) => Number(date.slice(8));
 
 /** The ISO 8601 year and week, which the calendar on a sheet counts in. */

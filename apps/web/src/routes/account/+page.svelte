@@ -38,8 +38,8 @@
 				<h2 class="font-semibold">Campaign spoilers</h2>
 				<p class="text-sm text-muted-foreground" data-testid="spoilers">
 					{data.spoilers
-						? 'Shown. You see hidden NPCs, private notes and the full initiative tracker in every campaign.'
-						: 'Off. In campaigns of other GMs you see no hidden NPCs or private notes, and fights the way players do.'}
+						? 'Shown. You see hidden NPCs, private events and notes, and the full initiative tracker in every campaign.'
+						: 'Off. In campaigns of other GMs you see no hidden NPCs, private events or notes, and fights the way players do.'}
 				</p>
 			</div>
 			<form method="POST" action="?/spoilers" use:enhance>

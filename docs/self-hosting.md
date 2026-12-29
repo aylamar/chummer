@@ -151,8 +151,8 @@ further attempts are refused. The limits cover the last 15 minutes.
 
 An admin may also be a player, so by default admins do not see what other GMs hide from their players.
 The GM screen shows them fights the way players see them and leaves out NPCs, the lists of every
-user's characters leave out the hidden ones, and the calendar leaves out private notes. To see
-everything, choose **Show** under **Campaign spoilers** on your account page. It counts for you alone,
+user's characters leave out the hidden ones, and the calendar leaves out private events and
+notes. To see everything, choose **Show** under **Campaign spoilers** on your account page. It counts for you alone,
 in every campaign, until you choose **Hide**. Campaigns you run yourself always show everything.
 
 This avoids surprises, but it does not lock anything: a link to a hidden NPC still opens for an admin.
