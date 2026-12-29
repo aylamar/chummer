@@ -174,9 +174,8 @@ it('keeps private events and notes from admins until they ask for spoilers', asy
 	expect((await calendar('player')).spoilerFree).toBe(false);
 
 	await setSpoilers(db, people.admin.user, true);
-	const { stamp: _1, ...asAdmin } = await calendar('admin');
-	const { stamp: _2, ...asGm } = await calendar();
-	expect(asAdmin).toEqual(asGm);
+	const unstamped = async (who: Who) => ({ ...(await calendar(who)), stamp: '' });
+	expect(await unstamped('admin')).toEqual(await unstamped('gm'));
 	expect(await calendar()).toMatchObject({
 		spoilerFree: false,
 		events: [{ title: 'Ambush' }],

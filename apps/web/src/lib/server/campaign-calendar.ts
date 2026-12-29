@@ -217,12 +217,13 @@ function view<T extends Pick<typeof entries.$inferSelect, 'ownerId' | 'shared' |
 	{ ownerId, shared, sharedWith, ...rest }: T
 ) {
 	const mine = changes(c, ownerId);
+	const sharing: Sharing = shared ? 'all' : sharedWith.length ? 'some' : 'private';
 	const names = c.party.filter((m) => m.ownerId === ownerId).map((m) => m.name);
 	return {
 		...rest,
 		by: ownerId === c.gmId ? 'GM' : names.join(', '),
 		mine,
-		sharing: (shared ? 'all' : sharedWith.length ? 'some' : 'private') as Sharing,
+		sharing,
 		sharedWith: mine ? sharedWith : []
 	};
 }

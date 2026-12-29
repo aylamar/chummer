@@ -154,7 +154,8 @@ An admin may also be a player, so by default admins do not see what other GMs hi
 The GM screen shows them fights the way players see them and leaves out NPCs, the lists of every
 user's characters leave out the hidden ones, and the calendar leaves out the GM's private
 events and notes. To see everything, choose **Show** under **Campaign spoilers** on your account page.
-It counts for you alone, in every campaign, until you choose **Hide**. Campaigns you run yourself always show everything.
+It counts for you alone, in every campaign, until you choose **Hide**. Campaigns you run
+yourself always show everything.
 
 Calendar events that a player has not shared with you stay hidden, also with **Show**.
 
