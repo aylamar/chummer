@@ -164,11 +164,13 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 			'page'
 		);
 		await pages.getByRole('link', { name: 'Calendar' }).click();
-		await expect(gm.getByRole('heading', { name: 'Calendar and notes' })).toBeVisible();
+		await expect(gm.getByRole('heading', { name: 'Calendar', exact: true })).toBeVisible();
 		await expect(gm.getByTestId('campaign-date')).toHaveText('Saturday, May 1, 2077');
 		await player.goto(gm.url());
 		await expect(player.getByTestId('campaign-date')).toHaveText('Saturday, May 1, 2077');
-		await expect(player.getByRole('button', { name: /^Next|Add/ })).toHaveCount(0);
+		await expect(
+			player.getByRole('button', { name: /^Next (day|week)|^Pick|^Add one/ })
+		).toHaveCount(0);
 		await gm.getByRole('button', { name: 'Next week' }).click();
 		await expect(gm.getByTestId('campaign-date')).toHaveText('Saturday, May 8, 2077');
 		// Without a connection the page says that it was not saved.
@@ -183,27 +185,42 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 		await expect(gm.getByTestId('campaign-date')).toHaveText('Sunday, May 9, 2077');
 		await expect(gm.getByRole('alert')).toHaveCount(0);
 
-		const write = async (title: string, share: boolean) => {
+		const write = async (title: string, share: boolean, kind: 'event' | 'note') => {
 			const dialog = gm.getByRole('dialog');
 			await dialog.getByLabel('Title').fill(title);
-			await dialog.getByLabel('Note', { exact: true }).fill(`${title}, 10 pm`);
-			if (share) await dialog.getByRole('checkbox').check();
+			await dialog
+				.getByLabel(kind === 'event' ? 'Details' : 'Note', { exact: true })
+				.fill(`${title}, 10 pm`);
+			if (share) await dialog.getByRole('radio', { name: 'Everyone in the campaign' }).check();
 			await accessible(gm);
-			await dialog.getByRole('button', { name: 'Add note' }).click();
+			await dialog.getByRole('button', { name: `Add ${kind}` }).click();
 			await expect(dialog).toHaveCount(0);
 		};
 		if (phone) {
-			await gm.getByRole('button', { name: 'Add a note' }).click();
-			await gm.getByRole('dialog').getByLabel('Date').fill('2077-05-20');
+			await gm.getByRole('button', { name: 'Add an event', exact: true }).click();
+			await gm.getByRole('dialog').getByLabel('Date', { exact: true }).fill('2077-05-20');
 		} else {
-			await gm.getByRole('button', { name: 'Add a note on May 20, 2077' }).click();
-			await expect(gm.getByRole('dialog').getByLabel('Date')).toHaveValue('2077-05-20');
+			await gm.getByRole('button', { name: 'Add an event on May 20, 2077' }).click();
+			await expect(gm.getByRole('dialog').getByLabel('Date', { exact: true })).toHaveValue(
+				'2077-05-20'
+			);
 		}
-		await write('Meet the fixer', true);
+		await gm.getByRole('dialog').getByLabel('Time').fill('22:00');
+		await write('Meet the fixer', true, 'event');
+		// A second event on the same day, that runs on for two more.
+		if (phone) {
+			await gm.getByRole('button', { name: 'Add an event', exact: true }).click();
+			await gm.getByRole('dialog').getByLabel('Date', { exact: true }).fill('2077-05-20');
+		} else await gm.getByRole('button', { name: 'Add an event on May 20, 2077' }).click();
+		await gm.getByRole('dialog').getByLabel('Last day').fill('2077-05-22');
+		await write('Lone Star sweep', false, 'event');
 		await gm.getByRole('button', { name: 'Add one' }).click();
-		await write('Who the traitor is', false);
+		await write('Who the traitor is', false, 'note');
 		const month = (page: Page) => page.getByTestId(phone ? 'month-list' : 'month');
-		await expect(month(gm)).toContainText('Meet the fixer');
+		await expect(month(gm).getByRole('button', { name: 'Meet the fixer' })).toHaveCount(1);
+		await expect(month(gm).getByRole('button', { name: 'Lone Star sweep' })).toHaveCount(
+			phone ? 1 : 3
+		);
 		await expect(gm.getByTestId('undated')).toContainText('Who the traitor is');
 		await accessible(gm);
 
@@ -212,15 +229,47 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 			timeout: 15_000
 		});
 		await expect(month(player)).toContainText('Meet the fixer', { timeout: 15_000 });
-		await expect(player.getByText('Who the traitor is')).toHaveCount(0);
+		await expect(player.getByText(/Who the traitor is|Lone Star/)).toHaveCount(0);
 		await month(player).getByRole('button', { name: 'Meet the fixer' }).click();
-		await expect(player.getByTestId('note')).toHaveText('Meet the fixer, 10 pm');
+		const details = player.getByRole('dialog');
+		await expect(details).toContainText('Thursday, May 20, 2077, 10 PM');
+		await expect(details.getByTestId('details')).toHaveText('Meet the fixer, 10 pm');
+		await expect(details.getByRole('button', { name: /^Change/ })).toHaveCount(0);
 		await accessible(player);
 		await player.keyboard.press('Escape');
 		await player.getByRole('link', { name: 'Next month' }).click();
 		await expect(player.getByRole('heading', { name: 'June 2077' })).toBeVisible();
 
+		// The player shares an event of their own with the GM, who cannot change it.
+		await player.getByRole('link', { name: 'Today' }).click();
+		await player.getByRole('button', { name: 'Add an event', exact: true }).click();
+		const mine = player.getByRole('dialog');
+		await mine.getByLabel('Title').fill('Settle a debt');
+		await mine.getByRole('radio', { name: 'Specific people' }).check();
+		await mine.getByRole('checkbox', { name: 'GM' }).check();
+		await accessible(player);
+		await mine.getByRole('button', { name: 'Add event' }).click();
+		await expect(mine).toHaveCount(0);
+		await month(player).getByRole('button', { name: 'Settle a debt' }).click();
+		await expect(mine.getByTestId('sharing')).toHaveText('Shared with GM');
+		await player.keyboard.press('Escape');
+		await month(gm).getByRole('button', { name: 'Settle a debt' }).click({ timeout: 15_000 });
+		await expect(gm.getByTestId('sharing')).toContainText('Shared by ');
+		await expect(gm.getByRole('button', { name: 'Change event' })).toHaveCount(0);
+		await gm.keyboard.press('Escape');
+
+		// The GM sees the details first, and changes them from there.
+		await month(gm).getByRole('button', { name: 'Meet the fixer' }).click();
+		await expect(gm.getByTestId('sharing')).toHaveText('Shared with everyone in the campaign');
+		await accessible(gm);
+		await gm.getByRole('button', { name: 'Change event' }).click();
+		await gm.getByLabel('Title').fill('Meet the new fixer');
+		await gm.getByRole('button', { name: 'Save event' }).click();
+		await expect(gm.getByRole('dialog')).toHaveCount(0);
+		await expect(month(gm)).toContainText('Meet the new fixer');
+
 		await gm.getByTestId('undated').getByRole('button', { name: 'Who the traitor is' }).click();
+		await gm.getByRole('button', { name: 'Change note' }).click();
 		await gm.getByRole('dialog').getByRole('button', { name: 'Delete note' }).click();
 		await confirm(gm, 'Delete note');
 		await expect(gm.getByRole('dialog')).toHaveCount(0);

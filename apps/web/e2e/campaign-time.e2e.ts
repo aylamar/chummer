@@ -149,6 +149,13 @@ test('a month passes, and the player confirms pay and rent', async ({ browser },
 		await page.getByRole('button', { name: /^Resume: Body/ }).click();
 		await expect(training).not.toContainText('paused');
 		await accessible(page);
+		// Everyone in the campaign sees on the calendar when it will be done.
+		await gm.goto(`${home}/calendar`);
+		const row = gm.getByTestId('calendar-training').getByRole('button', { name: /Body \d/ });
+		await expect(row).toContainText(/Done on \w+ \d+, 2077/);
+		await row.click();
+		await expect(gm.getByTestId('training-details')).toContainText(/0 of \d+ days so far/);
+		await accessible(gm);
 		// Buying at once still works.
 		const karma = page.getByTestId('karma');
 		const before = Number(await karma.textContent());
