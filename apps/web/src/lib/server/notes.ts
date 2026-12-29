@@ -1,23 +1,45 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Notes: titled Markdown in folders. They belong to a user, not to a character, and every query is
-// limited to that user: a GM or an admin does not see someone else's. Two notes of each character
+// Notes: titled Markdown in folders. They belong to a user, not to a character. Others, GMs and admins
+// included, get only to those that are shared with them (note-shares.ts). Two notes of each character
 // stand for the Notes and Game Notes of a .chum5 file.
-import { randomUUID } from 'node:crypto';
-import { and, asc, count, desc, eq, gte, isNotNull, isNull, lt, lte, max, sql } from 'drizzle-orm';
+import { createHash, randomUUID } from 'node:crypto';
+import {
+	and,
+	asc,
+	count,
+	desc,
+	eq,
+	gte,
+	inArray,
+	isNotNull,
+	isNull,
+	lt,
+	lte,
+	max,
+	sql
+} from 'drizzle-orm';
+import * as Y from 'yjs';
 import { isRtf, rtfToMarkdown } from '@chummer/chum5';
 import type { Character } from '@chummer/engine';
 import {
+	fromBase64,
 	MAX_NOTE_LENGTH,
 	MAX_NOTE_TITLE,
+	NOTE_BODY,
+	NOTE_META,
 	noteTitle,
+	toBase64,
 	TRASH_DAYS,
 	type NoteContent,
 	type NoteFolder,
 	type NoteItem,
-	type NoteVersionItem
+	type NoteVersionItem,
+	type SharedNotes
 } from '#lib/notes.ts';
 import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
+import { NoteError } from './note-error.ts';
+import { listShared, noteAccess } from './note-shares.ts';
 import { requireRoom } from './quota.ts';
 import type { AppDb } from './users.ts';
 
@@ -32,22 +54,17 @@ export const MAX_NOTE_VERSIONS = 100;
 /** Autosaves join one entry in the history until it is this old. */
 const ENTRY_MS = 10 * 60 * 1000;
 
-export class NoteError extends Error {
-	constructor(
-		message: string,
-		readonly status: 400 | 404 | 409 = 400
-	) {
-		super(message);
-	}
-}
 const gone = () => new NoteError('That note is no longer there.', 404);
+
+/** The editor counts a line's end as one character, so the shared document must have one there. */
+const oneLineEnd = (s: string) => s.replace(/\r\n?/g, '\n');
 
 /** Postgres cannot store a zero byte in text. */
 const clean = (s: string) => s.replaceAll('\0', '');
 
 /** Notes moved over from characters may still be the rich text that Chummer saved. */
 const bodyOf = (row: Pick<NoteRow, 'body'>) =>
-	isRtf(row.body) ? rtfToMarkdown(row.body) : row.body;
+	oneLineEnd(isRtf(row.body) ? rtfToMarkdown(row.body) : row.body);
 
 const byPosition = [asc(notes.position), asc(notes.createdAt), asc(notes.id)];
 
@@ -190,7 +207,8 @@ const ITEM = {
 	id: notes.id,
 	title: notes.title,
 	folderId: notes.folderId,
-	updatedAt: notes.updatedAt
+	updatedAt: notes.updatedAt,
+	shared: sql<boolean>`exists (select 1 from ${schema.noteShares} where ${schema.noteShares.noteId} = "notes"."id")`
 };
 
 /** Delete notes that were in anyone's trash for too long. */
@@ -198,15 +216,20 @@ const purge = (db: AppDb) => db.delete(notes).where(lt(notes.deletedAt, trashEnd
 
 const trashEnd = () => new Date(Date.now() - TRASH_DAYS * 24 * 60 * 60 * 1000);
 
-/** All of a user's notes outside the trash, by folder. */
+/** All of a user's notes outside the trash, by folder, and those shared with them. */
 export async function listNotes(
 	db: AppDb,
 	viewer: Viewer
-): Promise<{ folders: NoteFolder[]; loose: NoteItem[] }> {
+): Promise<{ folders: NoteFolder[]; loose: NoteItem[]; shared: SharedNotes[] }> {
 	await purge(db);
-	const [groups, items] = await Promise.all([
+	const [groups, items, shared] = await Promise.all([
 		db
-			.select({ id: folders.id, name: folders.name, characterId: folders.characterId })
+			.select({
+				id: folders.id,
+				name: folders.name,
+				characterId: folders.characterId,
+				shared: sql<boolean>`exists (select 1 from ${schema.noteShares} where ${schema.noteShares.folderId} = "note_folders"."id")`
+			})
 			.from(folders)
 			.where(eq(folders.ownerId, viewer.id))
 			.orderBy(asc(folders.position), asc(folders.createdAt), asc(folders.id)),
@@ -214,13 +237,23 @@ export async function listNotes(
 			.select(ITEM)
 			.from(notes)
 			.where(and(eq(notes.ownerId, viewer.id), isNull(notes.deletedAt)))
-			.orderBy(...byPosition)
+			.orderBy(...byPosition),
+		listShared(db, viewer)
 	]);
 	return {
 		folders: groups.map((f) => ({ ...f, notes: items.filter((n) => n.folderId === f.id) })),
-		loose: items.filter((n) => n.folderId === null)
+		loose: items.filter((n) => n.folderId === null),
+		shared
 	};
 }
+
+/** Changes when the list looks different: another order, title or share. */
+export const listStamp = (list: Awaited<ReturnType<typeof listNotes>>) =>
+	createHash('sha256')
+		.update(
+			JSON.stringify(list, (key, value: unknown) => (key === 'updatedAt' ? undefined : value))
+		)
+		.digest('base64url');
 
 /** The user's trash, latest first. */
 export async function listTrash(db: AppDb, viewer: Viewer) {
@@ -240,7 +273,7 @@ export async function listTrash(db: AppDb, viewer: Viewer) {
 
 const mine = (viewer: Viewer, id: string) => and(eq(notes.ownerId, viewer.id), eq(notes.id, id));
 
-/** A note outside the trash. In a transaction, `lock` makes other changes to it wait. */
+/** The user's own note, outside the trash. In a transaction, `lock` makes other changes to it wait. */
 async function rowOf(db: AppDb, viewer: Viewer, id: string, lock = false) {
 	const found = db
 		.select()
@@ -250,16 +283,67 @@ async function rowOf(db: AppDb, viewer: Viewer, id: string, lock = false) {
 	return row as NoteRow | undefined;
 }
 
-const contentOf = (row: NoteRow): NoteContent => ({
-	id: row.id,
-	title: row.title,
-	body: bodyOf(row),
-	version: row.version
-});
+/** Most bytes a shared document may take. It also remembers where text was deleted. */
+const MAX_STATE = 5 * 1024 * 1024;
 
-export async function getNote(db: AppDb, viewer: Viewer, id: string) {
-	const row = await rowOf(db, viewer, id);
-	return row && { ...contentOf(row), folderId: row.folderId };
+const documentOf = (state: Uint8Array): Y.Doc => {
+	const doc = new Y.Doc();
+	Y.applyUpdate(doc, state);
+	return doc;
+};
+/** What a document says. Anyone who may write can put anything in it, also something that is no text. */
+function read(doc: Y.Doc) {
+	const title: unknown = doc.getMap(NOTE_META).get('title');
+	// eslint-disable-next-line @typescript-eslint/no-base-to-string -- a Y.Text's string is its text
+	const body = doc.getText(NOTE_BODY).toString();
+	return { title: noteTitle(clean(typeof title === 'string' ? title : '')), body: clean(body) };
+}
+
+/**
+ * The document of a note, made on first use. Everyone has to start from the same one: two made of the
+ * same text would merge into the text twice. Hence the lock, which the caller holds.
+ */
+async function stateOf(tx: AppDb, row: NoteRow): Promise<Buffer> {
+	if (row.state) return row.state;
+	const doc = new Y.Doc();
+	doc.transact(() => {
+		doc.getMap(NOTE_META).set('title', row.title);
+		doc.getText(NOTE_BODY).insert(0, bodyOf(row));
+	});
+	const state = Buffer.from(Y.encodeStateAsUpdate(doc));
+	await tx.update(notes).set({ state }).where(eq(notes.id, row.id));
+	return state;
+}
+
+const locked = async (tx: AppDb, id: string) => {
+	const [row] = await tx
+		.select()
+		.from(notes)
+		.where(and(eq(notes.id, id), isNull(notes.deletedAt)))
+		.for('update');
+	return row as NoteRow | undefined;
+};
+
+/** A note that the viewer owns or that is shared with them. */
+export async function getNote(
+	db: AppDb,
+	viewer: Viewer,
+	id: string
+): Promise<NoteContent | undefined> {
+	const allowed = await noteAccess(db, viewer, id);
+	if (!allowed) return undefined;
+	return db.transaction(async (tx) => {
+		const row = await locked(tx, id);
+		if (!row) return undefined;
+		return {
+			id,
+			title: row.title,
+			body: bodyOf(row),
+			state: toBase64(await stateOf(tx, row)),
+			access: allowed.access,
+			owner: allowed.owner
+		};
+	});
 }
 
 const requireFolder = async (db: AppDb, viewer: Viewer, id: string) => {
@@ -310,36 +394,45 @@ export async function createNote(
 }
 
 export interface NoteSave {
-	title: string;
-	body: string;
-	/** The version that was changed. */
-	version: number;
+	/** A Yjs update in base64: what was typed. It merges with what others typed meanwhile. */
+	update?: string;
 	/** Saved by hand: the next save starts another entry in the history. */
 	keep?: boolean;
 	/** Do not join the latest entry, which stays as it is: another version is put back. */
 	apart?: boolean;
 }
 
-/**
- * Save what was typed. Returns the note's new version, or the note as it is now when someone saved
- * it since `version`; nothing is changed then.
- */
+/** Save what someone typed. The caller passes the update on to the others who have the note open. */
 export async function saveNote(
 	db: AppDb,
 	viewer: Viewer,
 	id: string,
 	input: NoteSave,
 	quota?: number
-): Promise<{ version: number; title: string } | { conflict: NoteContent }> {
-	const title = noteTitle(clean(input.title));
-	const body = clean(input.body);
-	if (body.length > MAX_NOTE_LENGTH)
-		throw new NoteError('This note is too long to save. Move part of it to another note.');
+): Promise<{ title: string; version: number }> {
 	return db.transaction(async (tx) => {
-		const row = await rowOf(tx, viewer, id, true);
-		if (!row) throw gone();
-		const same = row.title === title && row.body === body;
-		if (row.version !== input.version && !same) return { conflict: contentOf(row) };
+		const row = await locked(tx, id);
+		const allowed = row && (await noteAccess(tx, viewer, id));
+		if (!row || !allowed) throw gone();
+		if (allowed.access === 'read')
+			throw new NoteError('You can read this note, not change it.', 403);
+		const before = await stateOf(tx, row);
+		const was = { title: row.title, body: bodyOf(row) };
+		let now = was;
+		let state = before;
+		if (input.update) {
+			try {
+				const doc = documentOf(before);
+				Y.applyUpdate(doc, fromBase64(input.update));
+				now = read(doc);
+				if (now.body !== oneLineEnd(now.body)) throw new Error('not written by the editor');
+				state = Buffer.from(Y.encodeStateAsUpdate(doc));
+			} catch {
+				throw new NoteError('The change could not be read. Reload the page and try again.');
+			}
+		}
+		if (now.body.length > MAX_NOTE_LENGTH || state.length > MAX_STATE)
+			throw new NoteError('This note is too long to save. Move part of it to another note.');
 		const latest = async () =>
 			(
 				await tx
@@ -350,43 +443,48 @@ export async function saveNote(
 					.limit(1)
 			).at(0);
 		let last = await latest();
-		if (same) {
+		if (now.title === was.title && now.body === was.body) {
+			if (!state.equals(before)) await tx.update(notes).set({ state }).where(eq(notes.id, id));
 			if (input.keep && last)
 				await tx.update(versions).set({ open: false }).where(eq(versions.id, last.id));
-			return { version: row.version, title };
+			return { version: row.version, title: row.title };
 		}
-		if (body.length > row.body.length || input.apart)
-			await requireRoom(tx, viewer.id, Buffer.byteLength(body), quota);
+		if (now.body.length > was.body.length || input.apart)
+			await requireRoom(tx, row.ownerId, Buffer.byteLength(now.body), quota);
 		// What the note was before its first save is worth going back to, unless it was empty.
-		if (!last && row.body)
+		if (!last && was.body)
 			[last] = await tx
 				.insert(versions)
 				.values({
 					id: randomUUID(),
 					noteId: id,
-					actorId: viewer.id,
-					title: row.title,
-					body: bodyOf(row),
+					actorId: row.ownerId,
+					...was,
 					version: row.version,
 					open: false,
 					startedAt: row.updatedAt,
 					savedAt: row.updatedAt
 				})
 				.returning();
-		const now = new Date();
+		const at = new Date();
 		const version = row.version + 1;
-		await tx.update(notes).set({ title, body, version, updatedAt: now }).where(eq(notes.id, id));
-		const entry = { title, body, version, open: !input.keep, savedAt: now };
-		const joins =
-			last?.open &&
-			!input.apart &&
-			last.actorId === viewer.id &&
-			now.getTime() - last.startedAt.getTime() < ENTRY_MS;
-		if (joins) await tx.update(versions).set(entry).where(eq(versions.id, last!.id));
-		else {
+		await tx
+			.update(notes)
+			.set({ ...now, state, version, updatedAt: at })
+			.where(eq(notes.id, id));
+		const entry = { ...now, version, open: !input.keep, savedAt: at };
+		const joins = last?.open && !input.apart && at.getTime() - last.startedAt.getTime() < ENTRY_MS;
+		if (joins) {
+			const known = [last!.actorId, ...last!.alsoIds];
+			const alsoIds = known.includes(viewer.id) ? last!.alsoIds : [...last!.alsoIds, viewer.id];
+			await tx
+				.update(versions)
+				.set({ ...entry, alsoIds })
+				.where(eq(versions.id, last!.id));
+		} else {
 			await tx
 				.insert(versions)
-				.values({ ...entry, id: randomUUID(), noteId: id, actorId: viewer.id, startedAt: now });
+				.values({ ...entry, id: randomUUID(), noteId: id, actorId: viewer.id, startedAt: at });
 			const [oldest] = await tx
 				.select({ version: versions.version })
 				.from(versions)
@@ -399,11 +497,14 @@ export async function saveNote(
 					.delete(versions)
 					.where(and(eq(versions.noteId, id), lte(versions.version, oldest.version)));
 		}
-		return { version, title };
+		return { version, title: now.title };
 	});
 }
 
-/** A note's history, newest first. */
+/**
+ * A note's history, newest first. Only its owner may see it: it can hold what they took out before
+ * they shared the note.
+ */
 export async function noteHistory(
 	db: AppDb,
 	viewer: Viewer,
@@ -411,11 +512,33 @@ export async function noteHistory(
 ): Promise<NoteVersionItem[]> {
 	if (!(await rowOf(db, viewer, id))) throw gone();
 	const rows = await db
-		.select({ version: versions.version, title: versions.title, savedAt: versions.savedAt })
+		.select({
+			version: versions.version,
+			title: versions.title,
+			savedAt: versions.savedAt,
+			actorId: versions.actorId,
+			alsoIds: versions.alsoIds
+		})
 		.from(versions)
 		.where(eq(versions.noteId, id))
 		.orderBy(desc(versions.version));
-	return rows.map((r) => ({ ...r, savedAt: r.savedAt.toISOString() }));
+	const writers = (r: (typeof rows)[number]) => [r.actorId, ...r.alsoIds].filter((x) => x !== null);
+	const ids = [...new Set(rows.flatMap(writers))];
+	const users = ids.length
+		? await db
+				.select({ id: schema.user.id, name: schema.user.username })
+				.from(schema.user)
+				.where(inArray(schema.user.id, ids))
+		: [];
+	const names = new Map(users.map((u) => [u.id, u.name ?? '']));
+	return rows.map((r) => ({
+		version: r.version,
+		title: r.title,
+		savedAt: r.savedAt.toISOString(),
+		by: writers(r).some((w) => w !== viewer.id)
+			? writers(r).map((w) => (w === viewer.id ? 'you' : (names.get(w) ?? 'someone')))
+			: []
+	}));
 }
 
 /** One entry of it. */

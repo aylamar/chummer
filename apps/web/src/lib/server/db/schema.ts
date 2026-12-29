@@ -422,6 +422,33 @@ export const userSettings = pgTable('user_settings', {
 	spoilers: boolean('spoilers').notNull().default(false)
 });
 
+/**
+ * Who a note, or every note in a folder, is shared with: everyone in a campaign, or one of them. It
+ * counts while both the owner and the reader are in the campaign (note-shares.ts).
+ */
+export const noteShares = pgTable(
+	'note_shares',
+	{
+		id: text('id').primaryKey(),
+		/** Either a note or a folder. */
+		noteId: text('note_id').references(() => notes.id, { onDelete: 'cascade' }),
+		folderId: text('folder_id').references(() => noteFolders.id, { onDelete: 'cascade' }),
+		campaignId: text('campaign_id')
+			.notNull()
+			.references(() => campaigns.id, { onDelete: 'cascade' }),
+		/** Null for everyone in the campaign. */
+		userId: text('user_id').references(() => user.id, { onDelete: 'cascade' }),
+		/** Whether they may change the text. */
+		canWrite: boolean('can_write').notNull().default(false),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [
+		index('note_shares_note_idx').on(t.noteId),
+		index('note_shares_folder_idx').on(t.folderId),
+		index('note_shares_campaign_idx').on(t.campaignId)
+	]
+);
+
 export * from './auth.schema';
 
 /** A user's folders of notes. A character's folder outlives the character. */
@@ -443,7 +470,7 @@ export const noteFolders = pgTable(
 	(t) => [index('note_folders_owner_idx').on(t.ownerId, t.position)]
 );
 
-/** Notes, in Markdown. They belong to a user and nobody else sees them, admins and GMs included. */
+/** Notes, in Markdown. They belong to a user, and others see them only when they are shared. */
 export const notes = pgTable(
 	'notes',
 	{
@@ -458,6 +485,11 @@ export const notes = pgTable(
 		chummer: text('chummer'),
 		title: text('title').notNull(),
 		body: text('body').notNull().default(''),
+		/**
+		 * Title and body as the Yjs document that people edit together; the two columns are what it
+		 * says. Null until the note is opened for the first time.
+		 */
+		state: bytea('state'),
 		position: integer('position').notNull().default(0),
 		/** Raised on every save, for optimistic locking. */
 		version: integer('version').notNull().default(1),
@@ -483,6 +515,8 @@ export const noteVersions = pgTable(
 			.notNull()
 			.references(() => notes.id, { onDelete: 'cascade' }),
 		actorId: text('actor_id').references(() => user.id, { onDelete: 'set null' }),
+		/** Ids of the others who wrote during this entry. */
+		alsoIds: jsonb('also_ids').$type<string[]>().notNull().default([]),
 		title: text('title').notNull(),
 		body: text('body').notNull(),
 		/** The note's version as the latest save in this row left it. */

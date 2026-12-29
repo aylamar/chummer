@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Markdown editor: CodeMirror showing headings, bold and the like while they are typed. It is
 // large, so markdown-editor.svelte loads it when a note is written.
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
+import { defaultKeymap } from '@codemirror/commands';
 import { markdown, markdownKeymap, markdownLanguage } from '@codemirror/lang-markdown';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { EditorSelection, EditorState, type StateCommand } from '@codemirror/state';
 import { EditorView, keymap, placeholder } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
+import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next';
+import * as Y from 'yjs';
+import type { NoteSession } from './note-session.svelte.ts';
 
 /** Put marks around each selection, or take them away when they are there. */
 export const toggleMark =
@@ -139,14 +142,15 @@ const theme = EditorView.theme({
 	'.cm-scroller': { fontFamily: 'inherit', lineHeight: '1.6' },
 	'.cm-content': { padding: '0.75rem 0', minHeight: '16rem', caretColor: 'var(--foreground)' },
 	'.cm-line': { padding: '0 0.75rem' },
+	// The others' names stay in view, not only while pointed at.
+	'.cm-ySelectionInfo': { opacity: '0.9', fontFamily: 'inherit', borderRadius: '2px' },
 	'.cm-placeholder': { color: 'var(--muted-foreground)' }
 });
 
 export function createEditor(options: {
 	parent: HTMLElement;
-	text: string;
+	note: NoteSession;
 	label: string;
-	onchange: (text: string) => void;
 	/** Ctrl+S or Cmd+S. */
 	onsave: () => void;
 }): EditorView {
@@ -154,9 +158,9 @@ export function createEditor(options: {
 	return new EditorView({
 		parent: options.parent,
 		state: EditorState.create({
-			doc: options.text,
+			doc: options.note.body,
 			extensions: [
-				history(),
+				yCollab(options.note.text, options.note.carets, { undoManager: options.note.undo }),
 				markdown({ base: markdownLanguage, addKeymap: false }),
 				syntaxHighlighting(look),
 				theme,
@@ -182,18 +186,18 @@ export function createEditor(options: {
 					bind('Mod-k', 'link'),
 					...markdownKeymap,
 					...defaultKeymap,
-					...historyKeymap
+					...yUndoManagerKeymap
 				]),
 				EditorView.updateListener.of((u) => {
-					if (u.docChanged) options.onchange(u.state.doc.toString());
+					if (!u.docChanged && !u.selectionSet && !u.focusChanged) return;
+					const { anchor, head } = u.state.selection.main;
+					const at = (i: number) =>
+						Y.relativePositionToJSON(
+							Y.createRelativePositionFromTypeIndex(options.note.text, i)
+						) as unknown;
+					options.note.moveCursor(u.view.hasFocus ? { anchor: at(anchor), head: at(head) } : null);
 				})
 			]
 		})
 	});
-}
-
-/** Show other text, without a change being reported when it is the same. */
-export function replaceText(view: EditorView, text: string) {
-	if (view.state.doc.toString() === text) return;
-	view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
 }

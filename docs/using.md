@@ -80,7 +80,8 @@ you have left after it. A greyed-out button says why when you point at it, or ta
 
 ## Take notes
 
-**Notes**, in the main menu, has all your notes. Only you can see them: your GM and admins cannot.
+**Notes**, in the main menu, has all your notes. Only you can see them, not your GM or the admins,
+until you [share](#share-notes) one.
 (Whoever runs the server could still find them in its database.)
 
 - **New note** starts one, and **+** beside a folder starts one in it. Each character gets a folder
@@ -106,10 +107,26 @@ you have left after it. A greyed-out button says why when you point at it, or ta
 - Deleted notes go to the **Trash** for 30 days. **Restore** brings one back, and **Delete** removes it
   for good. Deleting a folder puts its notes in the trash.
 
-If you change a note on two devices at once, you are asked which text to keep.
-
 [Exporting a character](importing.md#exporting-back-to-chummer) puts its **Notes** and **Game Notes** in
 the file. Your other notes are not part of it.
+
+### Share notes
+
+You can share notes with the people in your campaigns, as a GM or as a player:
+
+- The share button above a note's text shares that note. To share a folder, open its three dots and
+  choose **Share**. That covers every note in it, also those you add later.
+- Pick **Can read** or **Can edit** for everyone in the campaign, or for one person. Someone who gets
+  both can do the more generous of the two. Sharing with a campaign includes people who join later.
+- What others share is under **Shared with me** in **Notes**.
+- Those who can edit can change the title and the text. Only you can move, delete or share the note,
+  and see its history, which says who wrote each version.
+- Choose **Not shared** to stop. Sharing also ends when either of you leaves the campaign.
+- People you can share with see your username, and you see theirs.
+
+Several people can write in a note at the same time. You see what the others type, with their names
+where they are, and **Also here** lists who has it open. What two people type is merged, also when one
+of them lost the connection for a while. Undo only takes back what you typed yourself.
 
 ## See the history and go back
 
@@ -184,7 +201,8 @@ While a character is in a campaign:
   cost. **Confirm** adds both to your nuyen log. **Later** leaves it waiting, with a notice on the
   sheet. If you do not answer, your GM can do it for you.
 - Raising attributes and skills takes training, unless the GM turned that off. See [Train](#train).
-- The other players see its name, metatype and portrait, and nothing else.
+- The other players see its name, metatype and portrait, and nothing else. When they
+  [share notes](#share-notes), they also see your username.
 - Only you and admins can delete, duplicate, export, tag or share it.
 - If the campaign has a locked ruleset, the character cannot change to a different one.
 

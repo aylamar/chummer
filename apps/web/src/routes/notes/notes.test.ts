@@ -1,14 +1,33 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { eq } from 'drizzle-orm';
 import { strToU8 } from 'fflate';
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import * as Y from 'yjs';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { importCharacters } from '#lib/server/characters.ts';
 import * as schema from '#lib/server/db/schema.ts';
+import { closeNotes, MAX_OPEN, peersOf } from '#lib/server/note-live.ts';
 import { characterNotes, MAX_NOTE_VERSIONS, MAX_NOTES } from '#lib/server/notes.ts';
 import { storageUsed } from '#lib/server/quota.ts';
 import { PackStorage } from '#lib/server/rules/storage.ts';
-import { call, chum5, cleanup, db, env, seedRules, signedIn } from '#lib/server/test-app.ts';
-import type { NoteContent, NoteFolder, NoteItem } from '#lib/notes.ts';
+import {
+	call,
+	chum5,
+	cleanup,
+	db,
+	env,
+	seedCharacter,
+	seedRules,
+	signedIn
+} from '#lib/server/test-app.ts';
+import {
+	fromBase64,
+	toBase64,
+	type NoteEvent,
+	type NoteFolder,
+	type NoteItem,
+	type SharedNotes,
+	type ShareOptions
+} from '#lib/notes.ts';
 
 vi.mock('$app/env/private', async () => (await import('#lib/server/test-app.ts')).env);
 vi.mock('$app/server', async () => (await import('#lib/server/test-app.ts')).appServer);
@@ -18,6 +37,9 @@ import { actions, load as page } from './+page.server.ts';
 import { load as openPage } from './[id]/+page.server.ts';
 import { load as trashPage } from './trash/+page.server.ts';
 import { GET as read, POST as write } from '../api/notes/[id]/+server.ts';
+import { GET as live } from '../api/notes/[id]/live/+server.ts';
+import { GET as shareList } from '../api/notes/shares/+server.ts';
+import { GET as listVersion } from '../api/notes/version/+server.ts';
 import { GET as history } from '../api/notes/[id]/versions/+server.ts';
 import { GET as version } from '../api/notes/[id]/versions/[version]/+server.ts';
 import { GET as exportFile } from '../characters/[id]/export.chum5/+server.ts';
@@ -25,6 +47,11 @@ import { actions as sheetActions, load as sheet } from '../characters/[id]/+page
 import { actions as newCharacter } from '../characters/new/+page.server.ts';
 import { POST as edit } from '../api/characters/[id]/edit/+server.ts';
 
+interface Lists {
+	folders: NoteFolder[];
+	loose: NoteItem[];
+	shared: SharedNotes[];
+}
 type Who = Awaited<ReturnType<typeof signedIn>>;
 let alice: Who, bob: Who, admin: Who;
 let rulesetId: string;
@@ -47,8 +74,7 @@ const act = (name: keyof typeof actions, form: Record<string, string> = {}, who 
 	}>;
 const create = async (form: Record<string, string> = {}, who = alice) =>
 	(await act('create', form, who)).created!;
-const list = async (who = alice) =>
-	((await call(layout, who)) as { notes: { folders: NoteFolder[]; loose: NoteItem[] } }).notes;
+const list = async (who = alice) => ((await call(layout, who)) as { notes: Lists }).notes;
 const titles = async (who = alice) => {
 	const { folders, loose } = await list(who);
 	return {
@@ -65,12 +91,36 @@ const api = async (handler: unknown, id: string, o: object = {}, who = alice) =>
 		title: string;
 		body: string;
 		message: string;
-		conflict: NoteContent;
-		versions: { version: number; title: string }[];
+		state: string;
+		access: string;
+		owner: string | null;
+		versions: { version: number; title: string; by: string[] }[];
 	};
 };
-const save = (id: string, body: string, version: number, more: object = {}, who = alice) =>
-	api(write, id, { json: { title: 'T', body, version, ...more } }, who);
+const post = (id: string, json: unknown, who = alice) => api(write, id, { json }, who);
+/** A copy of a note, as a browser has it. */
+const copyOf = async (id: string, who = alice) => {
+	const doc = new Y.Doc();
+	Y.applyUpdate(doc, fromBase64((await api(read, id, {}, who)).state));
+	const updates: Uint8Array[] = [];
+	doc.on('update', (u: Uint8Array) => updates.push(u));
+	return {
+		doc,
+		text: doc.getText('body'),
+		/** What was changed since, as a browser sends it. */
+		take: () => toBase64(Y.mergeUpdates(updates.splice(0)))
+	};
+};
+/** Write a note anew. */
+const save = async (id: string, body: string, more: object = {}, who = alice, title = 'T') => {
+	const { doc, text, take } = await copyOf(id, who);
+	doc.transact(() => {
+		doc.getMap('note').set('title', title);
+		text.delete(0, text.length);
+		text.insert(0, body);
+	});
+	return post(id, { client: doc.clientID, update: take(), ...more }, who);
+};
 
 const importNotes = async (who: Who, name: string, notes: string, gameNotes: string) => {
 	const xml = chum5(name).replace(
@@ -127,12 +177,16 @@ it('keeps notes in folders, in the order the user gives them', async () => {
 it('shows a note to nobody but its owner', async () => {
 	const id = await create({ title: 'Secret' });
 	expect(await call(openPage, { ...alice, params: { id } })).toMatchObject({
-		note: { title: 'Secret', body: '', version: 1 }
+		note: { title: 'Secret', body: '', access: 'owner', owner: null }
 	});
 	for (const who of [bob, admin]) {
-		expect(await call(openPage, { ...who, params: { id } })).toMatchObject({ error: 404 });
+		expect(await call(openPage, { ...who, params: { id } })).toEqual({ note: null });
 		expect((await api(read, id, {}, who)).status).toBe(404);
-		expect((await save(id, 'x', 1, {}, who)).status).toBe(404);
+		expect((await post(id, { update: 'AAA=' }, who)).status).toBe(404);
+		expect((await post(id, { keep: true }, who)).status).toBe(404);
+		expect(await call(live, { ...who, params: { id }, url: '/?client=1' })).toMatchObject({
+			error: 404
+		});
 		expect((await api(history, id, {}, who)).status).toBe(404);
 		expect((await api(version, id, { params: { version: '1' } }, who)).status).toBe(404);
 		for (const name of ['move', 'trash', 'restore'] as const)
@@ -150,35 +204,44 @@ it('shows a note to nobody but its owner', async () => {
 	expect(await call(actions.create, { form: {} })).toMatchObject({ error: 401 });
 });
 
-it('saves text, and keeps two devices from overwriting each other', async () => {
+it('saves text, and merges what two devices type', async () => {
 	const id = await create();
-	expect(await save(id, 'one\0', 1)).toMatchObject({ status: 200, version: 2, title: 'T' });
-	expect(await api(read, id)).toMatchObject({ body: 'one', version: 2 });
-	expect(await save(id, 'other', 1)).toMatchObject({
-		status: 409,
-		conflict: { body: 'one', version: 2 }
-	});
-	// The same text again is no conflict: the first answer may have been lost.
-	expect(await save(id, 'one', 1)).toMatchObject({ status: 200, version: 2 });
-	expect((await save(id, 'x'.repeat(200_001), 2)).status).toBe(400);
-	expect((await api(write, id, { json: { title: 'T' } })).status).toBe(400);
-	expect((await api(write, id, { json: '{' })).status).toBe(400);
-	expect((await save('no', 'x', 1)).status).toBe(404);
+	expect(await save(id, 'one two')).toMatchObject({ status: 200, version: 2, title: 'T' });
+	const [a, b] = [await copyOf(id), await copyOf(id)];
+	a.text.insert(0, 'zero ');
+	b.text.insert(7, ' three');
+	b.doc.getMap('note').set('title', '');
+	const late = a.take();
+	await post(id, { client: 1, update: b.take() });
+	await post(id, { client: 2, update: late });
+	expect(await api(read, id)).toMatchObject({ title: 'Untitled', body: 'zero one two three' });
+	// Sending something again, because the answer was lost, changes nothing.
+	const { version } = await post(id, { client: 2, update: late });
+	expect(version).toBe(4);
+	expect((await api(read, id)).body).toBe('zero one two three');
+
+	expect((await save(id, 'x'.repeat(200_001))).status).toBe(400);
+	expect((await save(id, 'a\r\nb')).status).toBe(400);
+	expect((await post(id, { update: '/////w==' })).status).toBe(400);
+	expect((await post(id, '{')).status).toBe(400);
+	expect((await post(id, { client: 1 })).status).toBe(200);
+	expect((await post('no', { keep: true })).status).toBe(404);
 	expect((await api(read, 'no')).status).toBe(404);
+	expect((await api(read, id)).body).toBe('zero one two three');
 });
 
 it('keeps a history, in which quick saves are one entry', async () => {
 	const id = await create();
 	const versions = async () => (await api(history, id)).versions.map((v) => v.version);
-	await save(id, 'a', 1);
-	await save(id, 'ab', 2);
+	await save(id, 'a');
+	await save(id, 'ab');
 	expect(await versions()).toEqual([3]);
 	// Saved by hand: that text stays an entry of its own.
-	await save(id, 'ab', 3, { keep: true });
-	await save(id, 'abc', 3);
+	await post(id, { keep: true });
+	await save(id, 'abc');
 	expect(await versions()).toEqual([4, 3]);
-	await save(id, 'ab', 4, { apart: true, keep: true });
-	await save(id, 'abcd', 5);
+	await save(id, 'ab', { apart: true, keep: true });
+	await save(id, 'abcd');
 	expect(await versions()).toEqual([6, 5, 4, 3]);
 	expect(await api(version, id, { params: { version: '4' } })).toMatchObject({ body: 'abc' });
 	for (const v of ['99', 'x'])
@@ -189,7 +252,7 @@ it('keeps a history, in which quick saves are one entry', async () => {
 		.update(schema.noteVersions)
 		.set({ startedAt: old })
 		.where(eq(schema.noteVersions.noteId, id));
-	await save(id, 'later', 6);
+	await save(id, 'later');
 	expect((await versions())[0]).toBe(7);
 
 	await db.insert(schema.noteVersions).values(
@@ -201,7 +264,7 @@ it('keeps a history, in which quick saves are one entry', async () => {
 			version: -i
 		}))
 	);
-	await save(id, 'last', 7, { apart: true });
+	await save(id, 'last', { apart: true });
 	expect(await versions()).toHaveLength(MAX_NOTE_VERSIONS);
 });
 
@@ -209,14 +272,14 @@ it('counts notes towards the storage of their owner', async () => {
 	const id = await create({}, bob);
 	const before = await storageUsed(db, bob.user.id);
 	const text = [...Array(3000).keys()].join(' ');
-	await save(id, text, 1, {}, bob);
+	await save(id, text, {}, bob);
 	expect(await storageUsed(db, bob.user.id)).toBeGreaterThan(before + 5000);
 	env.STORAGE_QUOTA_MB = 0.01;
 	try {
-		const full = await save(id, text + text, 2, {}, bob);
+		const full = await save(id, text + text, {}, bob);
 		expect(full).toMatchObject({ status: 400 });
 		expect(full.message).toContain('storage is full');
-		expect((await save(id, 'short', 2, {}, bob)).status).toBe(200);
+		expect((await save(id, 'short', {}, bob)).status).toBe(200);
 	} finally {
 		env.STORAGE_QUOTA_MB = 500;
 	}
@@ -240,7 +303,7 @@ it('keeps deleted notes for 30 days', async () => {
 	const [a, b, c] = [await create(), await create(), await create()];
 	for (const id of [a, b, c]) await act('trash', { id });
 	expect((await act('trash', { id: a })).status).toBe(404);
-	expect((await save(a, 'x', 1)).status).toBe(404);
+	expect((await post(a, { keep: true })).status).toBe(404);
 	expect(await trash()).toEqual([c, b, a]);
 	await act('purge', { id: b });
 	const days = (n: number) => new Date(Date.now() - n * 24 * 60 * 60 * 1000);
@@ -276,7 +339,7 @@ it('takes Notes and Game Notes from a .chum5 file and puts them back', async () 
 	expect(JSON.stringify(row.doc)).not.toMatch(/late|Sly/);
 
 	// Another name or folder does not matter; formatting becomes rich text.
-	await api(write, notes.id, { json: { title: 'Mine', body: '**x** y', version: 1 } });
+	await save(notes.id, '**x** y', {}, alice, 'Mine');
 	await act('move', { id: notes.id });
 	const [n, g] = await exported(id);
 	expect(n).toMatch(/^\{\\rtf1[^]*\\b x\\b0 {2}y\}$/);
@@ -311,7 +374,7 @@ it('reads rich text that was moved over from before', async () => {
 		.set({ body: '{\\rtf1 a \\i b\\i0}' })
 		.where(eq(schema.notes.id, id));
 	expect((await api(read, id)).body).toBe('a *b*');
-	await save(id, 'new', 1);
+	await save(id, 'new');
 	expect((await api(version, id, { params: { version: '1' } })).body).toBe('a *b*');
 });
 
@@ -356,4 +419,252 @@ it('gives a character made here both notes', async () => {
 	})) as { redirect: string };
 	expect(out.redirect).toContain('/build');
 	expect(await titles(bob)).toEqual({ '': [], Nova: ['Notes', 'Game Notes'] });
+});
+
+/** What an open note gets to hear, one event at a time. */
+async function follow(id: string, who: Who, client: number) {
+	const stop = new AbortController();
+	const res = await live({
+		locals: { user: who.user },
+		params: { id },
+		url: new URL(`http://localhost/?client=${client}`),
+		request: new Request('http://localhost/', { headers: who.headers, signal: stop.signal })
+	} as never);
+	const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+	return {
+		stop: () => stop.abort(),
+		next: async (): Promise<NoteEvent | undefined> => {
+			const { value, done } = await reader.read();
+			return done ? undefined : (JSON.parse(value.slice('data: '.length)) as NoteEvent);
+		}
+	};
+}
+
+describe('sharing', () => {
+	let gm: Who, ann: Who, ben: Who, cat: Who;
+	let campaignId: string;
+	const runners = new Map<Who, string>();
+	const join = (who: Who, status = 'member') =>
+		db
+			.insert(schema.campaignCharacters)
+			.values({ characterId: runners.get(who)!, campaignId, status });
+	const leave = (who: Who) =>
+		db
+			.delete(schema.campaignCharacters)
+			.where(eq(schema.campaignCharacters.characterId, runners.get(who)!));
+	const share = (kind: string, id: string, level: string, to?: Who, who = ann) =>
+		act('share', { kind, id, campaignId, userId: to?.user.id ?? '', level }, who);
+	const access = async (id: string, who: Who) => (await api(read, id, {}, who)).access;
+	const shared = async (who: Who) =>
+		(await list(who)).shared.map((g) => [g.owner, g.folder, ...g.notes.map((n) => n.title)]);
+
+	beforeAll(async () => {
+		[gm, ann, ben, cat] = [
+			await signedIn('dana'),
+			await signedIn('ann'),
+			await signedIn('ben'),
+			await signedIn('cat')
+		];
+		campaignId = 'c1';
+		await db
+			.insert(schema.campaigns)
+			.values({ id: campaignId, gmId: gm.user.id, name: 'Seattle', inviteToken: 'x' });
+		for (const who of [ann, ben, cat])
+			runners.set(who, await seedCharacter(who.user, rulesetId, `Runner of ${who.user.username}`));
+		await join(ann);
+		await join(ben);
+		await join(cat, 'pending');
+	});
+
+	it('gives a campaign or one person in it a note, to read or to write', async () => {
+		const id = await create({ title: 'Plan' }, ann);
+		const options = async () =>
+			(await (
+				(await call(shareList, { ...ann, url: `/?kind=note&id=${id}` })) as Response
+			).json()) as ShareOptions;
+		expect(await options()).toEqual({
+			campaigns: [
+				{
+					id: 'c1',
+					name: 'Seattle',
+					everyone: 'none',
+					people: [
+						{ id: gm.user.id, name: 'dana', gm: true, characters: [], level: 'none' },
+						{
+							id: ben.user.id,
+							name: 'ben',
+							gm: false,
+							characters: ['Runner of ben'],
+							level: 'none'
+						}
+					]
+				}
+			],
+			folder: null
+		});
+		await share('note', id, 'read');
+		await share('note', id, 'write', ben);
+		expect([await access(id, gm), await access(id, ben)]).toEqual(['read', 'write']);
+		expect((await options()).campaigns[0]).toMatchObject({
+			everyone: 'read',
+			people: [{ level: 'none' }, { level: 'write' }]
+		});
+		expect(await shared(ben)).toEqual([['ann', null, 'Plan']]);
+		expect(await api(read, id, {}, ben)).toMatchObject({ owner: 'ann' });
+		expect((await list(ann)).loose[0].shared).toBe(true);
+		// Someone waiting to be let in, an outsider and an admin get nothing.
+		for (const who of [cat, bob, admin]) {
+			expect((await api(read, id, {}, who)).status).toBe(404);
+			expect(await shared(who)).toEqual([]);
+		}
+
+		expect((await save(id, 'by ben', {}, ben, 'Plan B')).status).toBe(200);
+		expect(await save(id, 'by gm', {}, gm)).toMatchObject({ status: 403 });
+		expect(await api(read, id, {}, ann)).toMatchObject({ title: 'Plan B', body: 'by ben' });
+		await save(id, 'by ann', {}, ann);
+		expect((await api(history, id, {}, ann)).versions).toMatchObject([{ by: ['ben', 'you'] }]);
+
+		// The rest stays the owner's.
+		expect((await api(history, id, {}, ben)).status).toBe(404);
+		for (const name of ['trash', 'move'] as const)
+			expect((await act(name, { id }, ben)).status).toBe(404);
+		expect((await share('note', id, 'write', gm, ben)).status).toBe(404);
+		const others = await call(shareList, { ...ben, url: `/?kind=note&id=${id}` });
+		expect((others as Response).status).toBe(404);
+
+		await share('note', id, 'none');
+		expect((await api(read, id, {}, gm)).status).toBe(404);
+		await act('trash', { id }, ann);
+		expect((await api(read, id, {}, ben)).status).toBe(404);
+	});
+
+	it('refuses to share with someone who is not in the campaign', async () => {
+		const id = await create({}, ann);
+		for (const to of [cat, bob, ann])
+			expect((await share('note', id, 'read', to)).status).toBe(400);
+		expect((await share('note', id, 'all')).status).toBe(400);
+		expect((await share('folder', 'no', 'read')).status).toBe(404);
+		const own = await create({}, bob);
+		expect((await share('note', own, 'read', undefined, bob)).status).toBe(400);
+	});
+
+	it('shares folders with what is added later, until someone leaves', async () => {
+		await act('createFolder', { name: 'Team' }, gm);
+		const folder = (await list(gm)).folders.find((f) => f.name === 'Team')!.id;
+		await create({ title: 'One', folderId: folder }, gm);
+		await share('folder', folder, 'read', undefined, gm);
+		const two = await create({ title: 'Two', folderId: folder }, gm);
+		await share('note', two, 'write', ann, gm);
+		expect(await shared(ann)).toEqual([['dana', 'Team', 'One', 'Two']]);
+		expect([await access(two, ann), await access(two, ben)]).toEqual(['write', 'read']);
+		const options = await call(shareList, { ...gm, url: `/?kind=note&id=${two}` });
+		expect(await (options as Response).json()).toMatchObject({ folder: 'Team' });
+
+		await leave(ben);
+		expect(await shared(ben)).toEqual([]);
+		await join(ben);
+		expect(await shared(ben)).toHaveLength(1);
+		await act('move', { id: two }, gm);
+		expect((await api(read, two, {}, ben)).status).toBe(404);
+		await act('deleteFolder', { id: folder }, gm);
+		expect(await shared(ann)).toEqual([['dana', null, 'Two']]);
+
+		// It ends when the one who shares leaves too.
+		const mine = await create({}, ben);
+		await share('note', mine, 'read', undefined, ben);
+		expect(await access(mine, ann)).toBe('read');
+		await leave(ben);
+		expect((await api(read, mine, {}, ann)).status).toBe(404);
+		await join(ben);
+	});
+
+	it('changes the stamp of the list when something is shared', async () => {
+		const stamp = async () =>
+			((await ((await call(listVersion, ben)) as Response).json()) as { stamp: string }).stamp;
+		const id = await create({ title: 'Stamp' }, ann);
+		const before = await stamp();
+		expect(await stamp()).toBe(before);
+		await share('note', id, 'read');
+		expect(await stamp()).not.toBe(before);
+	});
+
+	it('passes on what others type, and who is there', async () => {
+		const id = await create({ title: 'Live' }, ann);
+		await share('note', id, 'write', ben);
+		const a = await follow(id, ann, 1);
+		expect(await a.next()).toMatchObject({ type: 'sync', access: 'owner', peers: [] });
+		const b = await follow(id, ben, 2);
+		expect(await b.next()).toMatchObject({ access: 'write', peers: [{ client: 1, name: 'ann' }] });
+		expect(await a.next()).toMatchObject({ type: 'peer', peer: { client: 2, name: 'ben' } });
+
+		const copy = await copyOf(id, ben);
+		copy.text.insert(0, 'Hi');
+		const update = copy.take();
+		const cursor = { anchor: { tname: 'body' }, head: { tname: 'body' } };
+		await post(id, { client: 2, update, cursor }, ben);
+		expect(await a.next()).toEqual({ type: 'update', update });
+		expect(await a.next()).toMatchObject({ type: 'peer', peer: { name: 'ben', cursor } });
+		// Nobody can move someone else's caret, or send a huge one.
+		await post(id, { client: 1, cursor }, ben);
+		await post(id, { client: 2, cursor: { anchor: 'x'.repeat(2000), head: 1 } }, ben);
+		expect(await a.next()).toMatchObject({ peer: { client: 2, cursor: null } });
+
+		// The same copy again, as after a lost connection, takes the place of the old one.
+		const again = await follow(id, ben, 2);
+		expect(await a.next()).toEqual({ type: 'gone', client: 2 });
+		expect(await a.next()).toMatchObject({ type: 'peer' });
+		expect(await b.next()).toBeUndefined();
+		expect(await again.next()).toMatchObject({ type: 'sync' });
+
+		await share('note', id, 'read', ben);
+		expect(await again.next()).toMatchObject({ type: 'sync', access: 'read' });
+		await share('note', id, 'none', ben);
+		expect(await again.next()).toEqual({ type: 'closed' });
+		expect(await again.next()).toBeUndefined();
+		expect(await a.next()).toEqual({ type: 'gone', client: 2 });
+
+		a.stop();
+		expect(await a.next()).toBeUndefined();
+		expect(peersOf(id, 0)).toEqual([]);
+		const last = await follow(id, ann, 3);
+		await last.next();
+		closeNotes();
+		expect(await last.next()).toBeUndefined();
+	});
+
+	it('looks again now and then whether a reader is still logged in and allowed', async () => {
+		const id = await create({}, ann);
+		await share('note', id, 'read', ben);
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+		try {
+			const b = await follow(id, ben, 1);
+			const out = await follow(id, { ...ben, headers: { cookie: '' } }, 2);
+			await b.next();
+			await b.next();
+			await out.next();
+			await leave(ben);
+			vi.advanceTimersByTime(20_000);
+			// A line that is no event keeps the connection open.
+			await expect(b.next()).rejects.toThrow(SyntaxError);
+			expect((await b.next())?.type).toMatch(/closed|gone/);
+			await expect(out.next()).rejects.toThrow(SyntaxError);
+			expect(await call(live, { ...ann, params: { id }, url: '/?client=x' })).toMatchObject({
+				error: 400
+			});
+			expect(await call(live, { params: { id } })).toMatchObject({ error: 401 });
+		} finally {
+			vi.useRealTimers();
+			closeNotes();
+			await join(ben);
+		}
+	});
+
+	it('closes the oldest of too many open notes', async () => {
+		const id = await create({}, ann);
+		const first = await follow(id, ann, 100);
+		await first.next();
+		for (let i = 1; i <= MAX_OPEN; i++) await follow(id, ann, 100 + i);
+		expect(peersOf(id, 0)).toHaveLength(MAX_OPEN);
+		closeNotes();
+	});
 });

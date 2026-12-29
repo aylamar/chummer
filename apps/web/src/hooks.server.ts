@@ -7,6 +7,7 @@ import { auth } from '#lib/server/auth.ts';
 import { client, db } from '#lib/server/db/index.ts';
 import { crossSite, enforce } from '#lib/server/guards.ts';
 import { bodyLimit, refuseBody } from '#lib/server/body-limit.ts';
+import { closeNotes } from '#lib/server/note-live.ts';
 import { securityHeaders } from '#lib/server/security-headers.ts';
 import { ensureAdmin } from '#lib/server/users.ts';
 
@@ -14,6 +15,9 @@ export const init: ServerInit = async () => {
 	if (building) return;
 	// adapter-node emits this once the last request is done. Open connections would keep the process
 	// alive until Docker kills it.
+	// Open notes hold connections that end only when they are told to. In development Vite handles the
+	// signals, and a listener here would keep it from stopping.
+	if (!dev) for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, closeNotes);
 	process.once('sveltekit:shutdown', () => void client.end({ timeout: 5 }));
 	try {
 		const result = await ensureAdmin(auth, db, {

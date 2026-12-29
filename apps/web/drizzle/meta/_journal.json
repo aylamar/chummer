@@ -134,6 +134,13 @@
       "when": 1798582302826,
       "tag": "0018_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798583913732,
+      "tag": "0019_note_shares",
+      "breakpoints": true
     }
   ]
 }

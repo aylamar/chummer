@@ -43,6 +43,7 @@ async function notesUsed(db: AppDb, ownerId: string): Promise<number> {
 		.select({
 			bytes: sql<number>`coalesce(sum(
 				pg_column_size(${full(n, n.body)})
+				+ coalesce(pg_column_size(${full(n, n.state)}), 0)
 				+ coalesce((
 					select sum(pg_column_size(${full(v, v.body)}))
 					from ${v} where ${full(v, v.noteId)} = ${full(n, n.id)}), 0)

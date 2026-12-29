@@ -6,6 +6,9 @@ import { text } from '#lib/server/campaign-form.ts';
 import type { Viewer } from '#lib/server/characters.ts';
 import { db } from '#lib/server/db/index.ts';
 import { requireUser } from '#lib/server/guards.ts';
+import { NoteError } from '#lib/server/note-error.ts';
+import { recheckNotes } from '#lib/server/note-live.ts';
+import { setShare } from '#lib/server/note-shares.ts';
 import {
 	createFolder,
 	createNote,
@@ -13,7 +16,6 @@ import {
 	emptyTrash,
 	moveFolder,
 	moveNote,
-	NoteError,
 	renameFolder,
 	restoreNote,
 	trashNote
@@ -30,7 +32,10 @@ const action =
 		if (!locals.user) error(401, 'Sign in first');
 		const form = await request.formData();
 		try {
-			return { ok: true, ...(await run(locals.user, form)) };
+			const done = await run(locals.user, form);
+			// Any of these can change who may read a note that is open somewhere.
+			recheckNotes();
+			return { ok: true, ...done };
 		} catch (e) {
 			if (e instanceof NoteError) return fail(e.status, { message: e.message });
 			throw e;
@@ -51,6 +56,18 @@ export const actions: Actions = {
 			folderId: orNull(form, 'folderId'),
 			before: orNull(form, 'before')
 		})
+	),
+	share: action((me, form) =>
+		setShare(
+			db,
+			me,
+			{ kind: text(form, 'kind') === 'folder' ? 'folder' : 'note', id: text(form, 'id') },
+			{
+				campaignId: text(form, 'campaignId'),
+				userId: orNull(form, 'userId'),
+				level: text(form, 'level')
+			}
+		)
 	),
 	trash: action((me, form) => trashNote(db, me, text(form, 'id'))),
 	restore: action((me, form) => restoreNote(db, me, text(form, 'id'))),
