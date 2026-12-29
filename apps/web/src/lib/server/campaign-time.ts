@@ -58,7 +58,7 @@ import { awardCommands, awardText, withAwards, type WaitingAward } from '#lib/ru
 import { managedCampaign, runs } from './campaign-access.ts';
 import { recordBooking } from './campaign-catchup.ts';
 import { CampaignError } from './campaigns.ts';
-import { getCharacter, type CharacterRow, type Viewer } from './characters.ts';
+import { getCharacter, logBroken, type CharacterRow, type Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import { editCharacter } from './edit.ts';
 import type { PackStorage } from './rules/storage.ts';
@@ -80,6 +80,16 @@ async function managed(db: AppDb, viewer: Viewer, id: string) {
 const outside = (row: Pick<CharacterRow, 'career' | 'rulesetId'>) =>
 	!row.career ? 'creation' : !row.rulesetId ? 'ruleset' : null;
 
+/** Null, with a line in the log, when something about a character cannot be worked out. */
+function unlessBroken<T>(id: string, run: () => T): T | null {
+	try {
+		return run();
+	} catch (e) {
+		logBroken(id, e);
+		return null;
+	}
+}
+
 /** The characters in a campaign, with what is needed to count their time. */
 async function membersOf(db: AppDb, storage: PackStorage, campaignId: string) {
 	const rows = await db
@@ -94,14 +104,15 @@ async function membersOf(db: AppDb, storage: PackStorage, campaignId: string) {
 		row: CharacterRow;
 		player: string | null;
 		skipped: ReturnType<typeof outside>;
-		doc: Character;
+		/** Null for one that cannot be read, which does not stop the others. */
+		doc: Character | null;
 		rules: RulesIndex;
 	}[] = [];
 	for (const r of rows)
 		list.push({
 			...r,
 			skipped: outside(r.row),
-			doc: parseCharacter(r.row.doc),
+			doc: unlessBroken(r.row.id, () => parseCharacter(r.row.doc)),
 			rules: await rulesFor(db, storage, r.row)
 		});
 	return list;
@@ -191,8 +202,8 @@ export interface TimeRow {
 	id: string;
 	name: string;
 	player: string | null;
-	/** Time does nothing for a character in creation, or one whose ruleset was deleted. */
-	skipped: 'creation' | 'ruleset' | null;
+	/** Time does nothing for a character in creation, without a ruleset, or that cannot be read. */
+	skipped: 'creation' | 'ruleset' | 'broken' | null;
 	/** Null when skipped. */
 	waiting: Waiting | null;
 	karma: number;
@@ -230,17 +241,29 @@ export async function campaignTime(
 		rates: c.rates,
 		mode: c.mode,
 		to: day,
-		characters: list.map(({ member, row, player, skipped, doc, rules }) => {
-			const state = day === c.today ? member : pass(doc, rules, member, c.today, day, c);
+		characters: list.map(({ member, row, player, skipped, doc, rules }): TimeRow => {
+			const known = unlessBroken(row.id, (): Omit<TimeRow, 'id' | 'name' | 'player'> | null => {
+				if (!doc) return null;
+				const state = day === c.today ? member : pass(doc, rules, member, c.today, day, c);
+				return {
+					skipped,
+					waiting: skipped ? null : waitingOn(doc, rules, state, day, c.rates),
+					karma: balances(doc).karma,
+					training: state.training,
+					busy: state.busy
+				};
+			});
 			return {
 				id: row.id,
 				name: row.name,
 				player,
-				skipped,
-				waiting: skipped ? null : waitingOn(doc, rules, state, day, c.rates),
-				karma: balances(doc).karma,
-				training: state.training,
-				busy: state.busy
+				...(known ?? {
+					skipped: 'broken',
+					waiting: null,
+					karma: 0,
+					training: member.training,
+					busy: member.busy
+				})
 			};
 		})
 	};
@@ -287,7 +310,7 @@ export async function passTime(
 			throw new CampaignError('The date has changed since. Look at the costs again.', 409);
 		await tx.update(campaigns).set({ today: opts.to }).where(eq(campaigns.id, id));
 		for (const { row, skipped, doc, rules } of list) {
-			if (skipped) continue;
+			if (skipped || !doc) continue;
 			const [member] = await tx
 				.select()
 				.from(members)
@@ -295,8 +318,10 @@ export async function passTime(
 				.for('update');
 			if (!member) continue;
 			const leftOut = !!opts.leaveOut?.includes(row.id);
-			const state = pass(doc, rules, member, opts.from, opts.to, c, leftOut);
-			await saveState(tx, row.id, state);
+			const state = unlessBroken(row.id, () =>
+				pass(doc, rules, member, opts.from, opts.to, c, leftOut)
+			);
+			if (state) await saveState(tx, row.id, state);
 		}
 	});
 }
@@ -434,8 +459,12 @@ export async function waitingFor(
 		.orderBy(asc(characters.name));
 	const waiting: { id: string; name: string }[] = [];
 	for (const { row } of rows)
-		if ((await characterTime(db, storage, viewer, row))?.waiting?.asks)
-			waiting.push({ id: row.id, name: row.name });
+		try {
+			if ((await characterTime(db, storage, viewer, row))?.waiting?.asks)
+				waiting.push({ id: row.id, name: row.name });
+		} catch (e) {
+			logBroken(row.id, e);
+		}
 	return waiting;
 }
 

@@ -77,6 +77,9 @@ export function lifestyleIncrement(l: Lifestyle, rules: RulesIndex): LifestyleIn
 /** Port of Lifestyle.cs: IncrementsRequiredForPermanent: paid this often, it is owned. */
 const PERMANENT: Record<LifestyleIncrement, number> = { day: 3044, week: 435, month: 100 };
 
+/** Most days, weeks or months one can be paid for; far more than it takes to own it. */
+export const MAX_LIFESTYLE_PAID = 100_000;
+
 /** Port of Lifestyle.cs: Purchased: bought for good, so nothing more is due. */
 export const lifestylePurchased = (l: Lifestyle, rules: RulesIndex): boolean =>
 	l.months >= PERMANENT[lifestyleIncrement(l, rules)];

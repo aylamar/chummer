@@ -14,6 +14,7 @@ import { PackStorage } from './rules/storage.ts';
 import {
 	createShare,
 	getSharedCharacter,
+	redactSharedInfo,
 	redactSharedSheet,
 	listShares,
 	revokeShare,
@@ -170,7 +171,9 @@ describe('share links', () => {
 				notes: 'owner secret',
 				gameNotes: 'gm'
 			},
-			contacts: [{ id: 'c1', name: 'Fixer', notes: 'owes me a favour' }]
+			contacts: [{ id: 'c1', name: 'Fixer', notes: 'owes me a favour', linkedCharacter: 'x1' }],
+			gear: [{ name: 'Bag', notes: 'hid it', children: [{ name: 'Key', notes: 'hid it' }] }],
+			customImprovements: [{ name: 'Luck', notes: 'hid it' }]
 		} as unknown as Sheet;
 		const out = redactSharedSheet(sheet);
 		expect(out.notes).toEqual({
@@ -184,9 +187,20 @@ describe('share links', () => {
 		expect(out.identity.notes).toBe('');
 		expect(out.identity.gameNotes).toBe('');
 		expect(out.identity.alias).toBe('Runner');
-		expect(out.contacts[0].notes).toBeUndefined();
-		expect(out.contacts[0].name).toBe('Fixer');
+		expect(out.contacts).toEqual([{ id: 'c1', name: 'Fixer' }]);
+		expect(out.gear).toEqual([{ name: 'Bag', children: [{ name: 'Key' }] }]);
+		expect(out.customImprovements).toEqual([{ name: 'Luck' }]);
 		// The original sheet is left untouched.
 		expect(sheet.notes.gameNotes).toBe('gm secret');
+	});
+
+	it('leaves out text that comes from the owner’s own file', () => {
+		const texts = [{ label: 'Note', text: 'x' }];
+		const item = { name: 'Bag', effects: [], stats: [], texts };
+		const known = { ...item, record: { file: 'gear.xml', id: '1' } };
+		expect(redactSharedInfo({ a: item, b: known })).toEqual({
+			a: { ...item, texts: [] },
+			b: known
+		});
 	});
 });

@@ -45,6 +45,8 @@ import {
 	getCharacter,
 	getOwnCharacter,
 	listCharacters,
+	MAX_CHARACTER_BYTES,
+	TOO_LARGE,
 	type CharacterRow,
 	type Viewer
 } from './characters.ts';
@@ -360,6 +362,30 @@ async function earlierVersion(
 	return undefined;
 }
 
+/** Longest that the commands of one request may keep the process busy, in milliseconds. */
+export const MAX_EDIT_MS = 2000;
+
+/** Apply commands in order. Each blocks the process, so other requests are let in between them. */
+async function applyAll(
+	doc: Character,
+	commands: AnyCommand[],
+	ctx: Parameters<typeof applyCareerCommands>[2]
+): Promise<Character> {
+	const career = doc.created;
+	let busy = 0;
+	for (const command of commands) {
+		if (busy > MAX_EDIT_MS)
+			throw new EditError('That is too much to change at once. Make fewer changes at a time.', 400);
+		const start = performance.now();
+		doc = career
+			? applyCareerCommands(doc, [command], ctx)
+			: applyCommands(doc, [command as Command], ctx);
+		busy += performance.now() - start;
+		await new Promise((done) => setImmediate(done));
+	}
+	return doc;
+}
+
 /**
  * Apply edit commands to a character and save it. `finish` also ends creation, which needs a
  * build with no problems (or the player's word to ignore them) and the starting nuyen roll.
@@ -406,11 +432,7 @@ export async function editCharacter(
 	try {
 		const { now, training: debt } = opts;
 		const ctx = { rules, newId: randomUUID, debt, ...(now ? { now: () => now } : {}) };
-		if (back) doc = back.doc;
-		else
-			doc = before.created
-				? applyCareerCommands(before, opts.commands, ctx)
-				: applyCommands(before, opts.commands as Command[], ctx);
+		doc = back ? back.doc : await applyAll(before, opts.commands, ctx);
 	} catch (e) {
 		if (e instanceof CommandError) throw new EditError(e.message, 400);
 		throw e;
@@ -442,7 +464,10 @@ export async function editCharacter(
 		build = null;
 	}
 	// Only an edit that makes the document larger needs room, so a full account can still trim.
-	const growth = JSON.stringify(doc).length - JSON.stringify(row.doc).length;
+	const size = JSON.stringify(doc).length;
+	const growth = size - JSON.stringify(row.doc).length;
+	// The same goes for the largest size, and what undo or restore puts back was saved before.
+	if (growth > 0 && !back && size > MAX_CHARACTER_BYTES) throw new EditError(TOO_LARGE, 400);
 	if (growth > 0) await room(db, row.ownerId, growth, opts.quota);
 	// The same name an import gives it: Chummer lists characters by alias.
 	const name = doc.identity.alias.trim() || doc.identity.name.trim() || row.name;

@@ -19,7 +19,13 @@ import {
 	type Character,
 	type Sheet
 } from '@chummer/engine';
-import { getCharacter, type CharacterRow, type Viewer } from './characters.ts';
+import {
+	getCharacter,
+	MAX_CHARACTER_BYTES,
+	TOO_LARGE,
+	type CharacterRow,
+	type Viewer
+} from './characters.ts';
 import * as schema from './db/schema.ts';
 import { EditError, requireAllowedRuleset } from './edit.ts';
 import { recordVersion } from './history.ts';
@@ -100,15 +106,18 @@ async function moveTo(
 	viewer: Viewer,
 	id: string,
 	rulesetId: string,
-	ignoreLock = false
+	byAdmin = false
 ) {
-	const row = await getCharacter(db, viewer, id);
+	// Deleting a ruleset also moves the NPCs that are kept from the admin.
+	const row = byAdmin
+		? (await db.select().from(schema.characters).where(eq(schema.characters.id, id))).at(0)
+		: await getCharacter(db, viewer, id);
 	if (!row) throw new EditError('Character not found.', 404);
 	const ruleset = await getRuleset(db, rulesetId);
 	if (!ruleset) throw new EditError('Pick a ruleset.', 400);
 	if (row.rulesetId === ruleset.id)
 		throw new EditError(`The character already uses ${ruleset.name}.`, 400);
-	if (!ignoreLock) await requireAllowedRuleset(db, id, ruleset.id);
+	if (!byAdmin) await requireAllowedRuleset(db, id, ruleset.id);
 	// rulesFor falls back to empty rules, which must not replace a character's own.
 	const bundle = await compileRulesetById(db, storage, ruleset.id)
 		.then((c) => loadBundle(db, c.hash))
@@ -195,7 +204,10 @@ export async function changeRuleset(
 		new EditError('Someone else changed this character. Reload to see their changes.', 409);
 	if (row.version !== opts.version) throw conflict();
 	// Copies of records the new ruleset lacks make the document larger.
-	const growth = JSON.stringify(character).length - JSON.stringify(row.doc).length;
+	const size = JSON.stringify(character).length;
+	const growth = size - JSON.stringify(row.doc).length;
+	if (growth > 0 && !opts.byAdmin && size > MAX_CHARACTER_BYTES)
+		throw new EditError(TOO_LARGE, 400);
 	if (growth > 0 && !opts.byAdmin)
 		await requireRoom(db, row.ownerId, growth, opts.quota).catch((e: unknown) => {
 			throw e instanceof QuotaError ? new EditError(e.message, 400) : e;
@@ -257,8 +269,11 @@ export async function moveAndDeleteRuleset(
 			.from(schema.characters)
 			.where(eq(schema.characters.rulesetId, id))
 			.orderBy(asc(schema.characters.name));
-	const stays = (name: string, why: string) =>
-		new EditError(`${name} could not be moved, so the ruleset was not deleted. ${why}`, 409);
+	const stays = async (c: { id: string; name: string }, why: string) =>
+		new EditError(
+			`${(await getCharacter(db, admin, c.id)) ? c.name : 'An NPC its GM keeps hidden'} could not be moved, so the ruleset was not deleted. ${why}`,
+			409
+		);
 	let moved = 0;
 	// A character can be made or saved meanwhile, so look again until none is left.
 	for (let round = 0; round < 3; round++)
@@ -274,10 +289,10 @@ export async function moveAndDeleteRuleset(
 			} catch (e) {
 				if (e instanceof EditError && e.status !== 400) continue;
 				if (!(e instanceof EditError)) console.error(e);
-				throw stays(c.name, e instanceof EditError ? e.message : 'The server log says why.');
+				throw await stays(c, e instanceof EditError ? e.message : 'The server log says why.');
 			}
 	const [left] = await users();
-	if (left) throw stays(left.name, 'It is being edited. Try again.');
+	if (left) throw await stays(left, 'It is being edited. Try again.');
 	await db.transaction(async (tx) => {
 		await tx
 			.update(schema.campaigns)

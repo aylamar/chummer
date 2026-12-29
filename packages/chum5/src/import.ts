@@ -89,6 +89,18 @@ export function chum5Text(input: Uint8Array | string): string {
 	return utf8.decode(bytes).replace(/^\uFEFF/, '');
 }
 
+/**
+ * Most tags in a file; the largest sample character has 22,000. Reading one takes time that grows
+ * with them. Portraits, which make most large files large, have none.
+ */
+export const MAX_TAGS = 150_000;
+
+function tagCount(xml: string): number {
+	let n = 0;
+	for (let i = xml.indexOf('<'); i >= 0 && n <= MAX_TAGS; i = xml.indexOf('<', i + 1)) n++;
+	return n;
+}
+
 /** Item counts per collection in the saved XML, nested items included. */
 function savedCounts(ch: Node): Record<string, number> {
 	// An item is an element of that name with child elements; fields such as a weapon's
@@ -180,6 +192,7 @@ function docCounts(doc: Doc): Record<string, number> {
  */
 export function importChum5(input: Uint8Array | string, opts: ImportOptions = {}): ImportResult {
 	const raw = chum5Text(input);
+	if (tagCount(raw) > MAX_TAGS) throw new ImportError('The file is too large for a character');
 	let root: XmlNodeJson;
 	try {
 		root = toNodeJson(rootOf(parseXml(raw)));

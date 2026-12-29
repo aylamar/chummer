@@ -4,6 +4,9 @@
 import { expenseDate, type CareerCommand, type Character } from '@chummer/engine';
 import { nuyen } from './numbers.ts';
 
+/** Longest text saying what an award is for, in characters. */
+export const MAX_REASON = 200;
+
 export interface WaitingAward {
 	id: string;
 	reason: string;

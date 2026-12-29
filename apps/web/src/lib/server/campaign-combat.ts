@@ -23,7 +23,7 @@ import {
 } from '#lib/rules/initiative.ts';
 import { managedCampaign } from './campaign-access.ts';
 import { CampaignError } from './campaigns.ts';
-import type { Viewer } from './characters.ts';
+import { logBroken, type CharacterRow, type Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import type { PackStorage } from './rules/storage.ts';
 import { canProject, edgeOf, sheetFor } from './sheets.ts';
@@ -82,6 +82,9 @@ export const plain = (row: FighterRow): FightNumbers => ({
 	reaction: 0,
 	intuition: 0
 });
+
+/** Stand-in numbers for one whose character cannot be worked out: they keep the score they rolled. */
+export const standIn = (row: FighterRow) => plain({ ...row, value: row.base });
 
 /** What a fighter rolls now. A place they can no longer act in counts as the physical one. */
 const initiativeOf = (n: FightNumbers, mode: Mode): Initiative =>
@@ -150,7 +153,7 @@ export async function combatStamp(db: AppDb, campaignId: string): Promise<string
 export async function combatView(
 	db: AppDb,
 	campaignId: string,
-	characters: { id: string; name: string; fight: FightNumbers; shown?: boolean }[]
+	characters: { id: string; name: string; fight?: FightNumbers; shown?: boolean }[]
 ): Promise<CombatView | null> {
 	const combat = await combatOf(db, campaignId);
 	if (!combat) return null;
@@ -159,7 +162,7 @@ export async function combatView(
 		const c = characters.find((x) => x.id === row.characterId);
 		// Joined after the characters were read. The stamp makes the page look again.
 		if (row.characterId && !c) return [];
-		const n = c?.fight ?? plain(row);
+		const n = c ? (c.fight ?? standIn(row)) : plain(row);
 		const shown = c ? (c.shown ?? null) : row.shown;
 		return [{ row, n, shown, name: c?.name ?? row.name ?? '', ...asFighter(row, n) }];
 	});
@@ -223,13 +226,28 @@ async function change<T>(
 const rowsOf = (tx: AppDb, combat: CombatRow) =>
 	tx.select().from(fighters).where(eq(fighters.combatId, combat.id));
 
+/** The numbers of a character in a fight. One that cannot be worked out does not stop the others. */
+export async function characterNumbers(
+	tx: AppDb,
+	storage: PackStorage,
+	row: FighterRow,
+	character: CharacterRow
+): Promise<FightNumbers> {
+	try {
+		return fightNumbers(await sheetFor(tx, storage, character));
+	} catch (e) {
+		logBroken(character.id, e);
+		return standIn(row);
+	}
+}
+
 async function numbersOf(tx: AppDb, storage: PackStorage, row: FighterRow): Promise<FightNumbers> {
 	if (!row.characterId) return plain(row);
 	const [character] = await tx
 		.select()
 		.from(schema.characters)
 		.where(eq(schema.characters.id, row.characterId));
-	return fightNumbers(await sheetFor(tx, storage, character));
+	return characterNumbers(tx, storage, row, character);
 }
 
 const update = (tx: AppDb, id: string, values: Partial<FighterRow>) =>

@@ -41,7 +41,11 @@
 	const pending = (x: TimeRow) =>
 		!!x.waiting && (!!x.waiting.awards.length || anyDue(x.waiting.dues) || learnable(x));
 	const waiting = $derived(t.characters.filter(pending));
-	const why = { creation: 'Still in creation', ruleset: 'Its ruleset was deleted' };
+	const why = {
+		creation: 'Still in creation',
+		ruleset: 'Its ruleset was deleted',
+		broken: 'Something on it cannot be worked out'
+	};
 
 	onMount(() =>
 		watchChanges({

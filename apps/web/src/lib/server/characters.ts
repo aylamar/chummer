@@ -26,6 +26,17 @@ export interface Viewer {
 
 const isAdmin = (v: Viewer) => v.role === 'admin';
 
+/** For pages that show several characters: one that cannot be worked out must not break them. */
+export const logBroken = (id: string, e: unknown) =>
+	console.error(`Character ${id} could not be worked out`, e);
+
+/**
+ * Largest character document, as JSON. The largest sample character takes 90 KB. Working one out
+ * blocks the process for everyone, for longer the larger it is.
+ */
+export const MAX_CHARACTER_BYTES = 1024 * 1024;
+export const TOO_LARGE = 'The character is too large: there is more on it than the app can handle.';
+
 /** Largest file accepted; the biggest sample character is about 3 MB. */
 export const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
 /** Most files in one import. */
@@ -76,6 +87,10 @@ export async function importCharacters(
 			const error =
 				e instanceof ImportError ? e.message : 'The file could not be read as a character.';
 			out.push({ ok: false, fileName: file.name, error });
+			continue;
+		}
+		if (JSON.stringify(result.character).length > MAX_CHARACTER_BYTES) {
+			out.push({ ok: false, fileName: file.name, error: TOO_LARGE });
 			continue;
 		}
 		try {
@@ -350,7 +365,10 @@ export async function characterStats(db: AppDb, viewer: Viewer) {
 	return { ...row, users: users.n };
 }
 
-/** One character, if the viewer may read and edit it: its owner, its campaign's GM or an admin. */
+/**
+ * One character, if the viewer may read and edit it: its owner, its campaign's GM or an admin. An
+ * admin gets the hidden NPCs of other GMs only after asking for spoilers (spoilers.ts).
+ */
 export async function getCharacter(
 	db: AppDb,
 	viewer: Viewer,
@@ -359,13 +377,16 @@ export async function getCharacter(
 	const [row] = await db
 		.select()
 		.from(schema.characters)
-		.where(and(eq(schema.characters.id, id), mayEdit(db, viewer)));
+		.where(and(eq(schema.characters.id, id), await mayEdit(db, viewer)));
 	return row;
 }
 
 /** A condition on characters: those the viewer may open and edit. */
-const mayEdit = (db: AppDb, viewer: Viewer) =>
-	isAdmin(viewer) ? undefined : or(eq(schema.characters.ownerId, viewer.id), runBy(db, viewer.id));
+async function mayEdit(db: AppDb, viewer: Viewer): Promise<SQL | undefined> {
+	if (isAdmin(viewer))
+		return (await wantsSpoilers(db, viewer)) ? undefined : notHiddenFrom(db, viewer);
+	return or(eq(schema.characters.ownerId, viewer.id), runBy(db, viewer.id));
+}
 
 /** Changes with a character and its time in a campaign. Undefined for those who may not open it. */
 export async function characterVersion(
@@ -386,7 +407,7 @@ export async function characterVersion(
 			and(eq(members.characterId, schema.characters.id), eq(members.status, 'member'))
 		)
 		.leftJoin(schema.campaigns, eq(schema.campaigns.id, members.campaignId))
-		.where(and(eq(schema.characters.id, id), mayEdit(db, viewer)));
+		.where(and(eq(schema.characters.id, id), await mayEdit(db, viewer)));
 	if (!row) return undefined;
 	return characterStamp(
 		row.version,
