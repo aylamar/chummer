@@ -21,6 +21,7 @@ import {
 	type Seen,
 	type Step
 } from '#lib/rules/initiative.ts';
+import type { NpcStats } from '#lib/rules/npc-stats.ts';
 import { managedCampaign } from './campaign-access.ts';
 import { CampaignError } from './campaigns.ts';
 import { logBroken, type CharacterRow, type Viewer } from './characters.ts';
@@ -45,7 +46,7 @@ export type FighterRow = typeof fighters.$inferSelect;
 
 /** What the tracker needs from a sheet. */
 export interface FightNumbers {
-	/** Initiative for each place the character can act in, with wounds taken off. */
+	/** Initiative for each place the character can act in, always the physical, with wounds taken off. */
 	modes: Partial<Record<Mode, Initiative>>;
 	down: boolean;
 	edge: number;
@@ -53,7 +54,11 @@ export interface FightNumbers {
 	intuition: number;
 }
 
-export function fightNumbers(sheet: Sheet): FightNumbers {
+/**
+ * `stats` are the numbers typed for an NPC. An astral or Matrix initiative among them means that it
+ * can act there, whatever its sheet says.
+ */
+export function fightNumbers(sheet: Sheet, stats: NpcStats | null): FightNumbers {
 	const d = sheet.derived;
 	const attribute = (abbrev: string) =>
 		sheet.attributes.find((a) => a.abbrev === abbrev)?.totalValue ?? 0;
@@ -61,11 +66,18 @@ export function fightNumbers(sheet: Sheet): FightNumbers {
 	return {
 		modes: {
 			physical: { value: d.initiativeValue, dice: d.initiativeDice },
-			...(canProject(sheet)
+			// Perceiving astrally goes at the physical initiative; only projecting has its own.
+			...(canProject(sheet) || stats?.numbers.astral !== undefined
 				? { astral: { value: d.astralInitiativeValue, dice: d.astralInitiativeDice } }
 				: {}),
-			cold: { value: d.matrixInitiativeColdValue, dice: d.matrixInitiativeColdDice },
-			hot: { value: d.matrixInitiativeHotValue, dice: d.matrixInitiativeHotDice }
+			// With a commlink, deck, living persona or home node.
+			...(sheet.matrix.persona || stats?.numbers.matrix !== undefined
+				? {
+						ar: { value: d.matrixInitiativeValue, dice: d.matrixInitiativeDice },
+						cold: { value: d.matrixInitiativeColdValue, dice: d.matrixInitiativeColdDice },
+						hot: { value: d.matrixInitiativeHotValue, dice: d.matrixInitiativeHotDice }
+					}
+				: {})
 		},
 		down: full(sheet.condition.physical, d.physicalCM) || full(sheet.condition.stun, d.stunCM),
 		edge: edgeOf(sheet),
@@ -234,7 +246,7 @@ export async function characterNumbers(
 	character: CharacterRow
 ): Promise<FightNumbers> {
 	try {
-		return fightNumbers(await sheetFor(tx, storage, character));
+		return fightNumbers(await sheetFor(tx, storage, character), character.npcStats);
 	} catch (e) {
 		logBroken(character.id, e);
 		return standIn(row);

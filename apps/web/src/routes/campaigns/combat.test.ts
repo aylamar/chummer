@@ -234,36 +234,52 @@ it('lets someone act out of turn', async () => {
 
 it('rolls the dice gained or lost by going into the matrix', async () => {
 	await start();
-	const { id, modes, initiative } = await fighter('Grit');
-	expect(modes).toEqual(['physical', 'cold', 'hot']);
+	// The test characters have no commlink, so theirs is only the physical one.
+	expect((await fighter('Grit')).modes).toEqual(['physical']);
+	expect(await on('Grit', 'mode', { mode: 'hot' })).toMatchObject(
+		refusal(400, 'They have no initiative of that kind.')
+	);
+	await act('npcQuick', {
+		name: 'Decker',
+		copies: '1',
+		'number:initiative': '9',
+		'number:matrix': '13',
+		'number:physical': '10'
+	});
+	await act('addFighters', { fighter: (await screen()).npcs[0].id });
+	const { id, modes, initiative } = await fighter('Decker');
+	expect(modes).toEqual(['physical', 'ar', 'cold', 'hot']);
 	expect((await fighter('Guard 1')).modes).toEqual(['physical']);
 	// Before the roll there is nothing to add up.
-	expect(await on('Grit', 'mode', { mode: 'hot' })).toEqual({ ok: true });
-	const hot = (await fighter('Grit')).initiative;
+	expect(await on('Decker', 'mode', { mode: 'hot' })).toEqual({ ok: true });
+	const hot = (await fighter('Decker')).initiative;
 	expect(hot).toMatch(/\+ 4d6$/);
-	await on('Grit', 'mode', { mode: 'physical' });
-	await score('Grit', 10);
+	await on('Decker', 'mode', { mode: 'physical' });
+	await score('Decker', 10);
 	const value = (s: string) => Number(s.split(' ')[0]);
 	const rolled = await setMode(db, storage, gm.user, campaign, id, 'hot', () => 2);
 	expect(rolled).toEqual({ dice: 3, by: 6 });
-	expect((await scores()).Grit).toBe(16 + value(hot) - value(initiative));
+	expect((await scores()).Decker).toBe(16 + value(hot) - value(initiative));
 	await setMode(db, storage, gm.user, campaign, id, 'physical', () => 2);
-	expect((await scores()).Grit).toBe(10);
-	expect(await on('Grit', 'mode', { mode: 'cold' })).toMatchObject({
+	expect((await scores()).Decker).toBe(10);
+	// Augmented reality changes nothing here.
+	expect(await on('Decker', 'mode', { mode: 'ar' })).toEqual({ ok: true });
+	expect((await scores()).Decker).toBe(10);
+	expect(await on('Decker', 'mode', { mode: 'cold' })).toMatchObject({
 		done: expect.stringMatching(
 			/^Gained 2 initiative dice and rolled \d+, which is added/
 		) as string
 	});
-	expect(await on('Grit', 'mode', { mode: 'hot' })).toMatchObject({
+	expect(await on('Decker', 'mode', { mode: 'hot' })).toMatchObject({
 		done: expect.stringMatching(/^Gained 1 initiative die and/) as string
 	});
-	expect(await on('Grit', 'mode', { mode: 'physical' })).toMatchObject({
+	expect(await on('Decker', 'mode', { mode: 'physical' })).toMatchObject({
 		done: expect.stringMatching(
 			/^Lost 3 initiative dice and rolled \d+, which is taken off/
 		) as string
 	});
 	for (const mode of ['astral', 'nope'])
-		expect(await on('Grit', 'mode', { mode })).toMatchObject(
+		expect(await on('Decker', 'mode', { mode })).toMatchObject(
 			refusal(400, 'They have no initiative of that kind.')
 		);
 });

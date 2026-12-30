@@ -68,6 +68,13 @@ test('the GM runs a fight', async ({ browser }, info) => {
 	const status = gm.getByTestId('combat-status');
 	await expect(status).toHaveText('2 still to roll initiative');
 	await expect(gm.getByRole('button', { name: 'Start turn 1' })).toBeDisabled();
+	const kind = gm.getByLabel(`Initiative used by ${name}`);
+	const munin = gm.getByTestId('fighter').filter({ hasText: name });
+	await expect(gm.getByLabel('Initiative used by Guard')).toHaveCount(0);
+	await kind.selectOption('Astral');
+	await expect(munin).toContainText('4 + 3d6');
+	await kind.selectOption('Physical');
+	await expect(munin).toContainText('4 + 1d6');
 	await gm.getByLabel(`Initiative rolled by ${name}`).fill('24');
 	await gm.getByRole('button', { name: `Set score of ${name}` }).click();
 	await expect(status).toHaveText('1 still to roll initiative');
@@ -75,6 +82,20 @@ test('the GM runs a fight', async ({ browser }, info) => {
 	await gm.getByRole('button', { name: 'Start turn 1' }).click();
 	await expect(status).toHaveText(`${name} is acting`);
 	await accessible(gm);
+
+	await test.step('going into VR mid-fight, with dice the player rolled', async () => {
+		await kind.selectOption('Matrix, hot sim');
+		await expect(munin).toContainText('8 + 4d6');
+		await expect(gm.getByText('If the player rolls instead')).toBeVisible();
+		await gm.getByLabel(`New score for ${name}`).fill('30');
+		await gm.getByRole('button', { name: `Set score of ${name}` }).click();
+		await expect(munin.getByTestId('score')).toHaveText('30');
+		await kind.selectOption('Physical');
+		await expect(munin).toContainText('4 + 1d6');
+		await gm.getByLabel(`New score for ${name}`).fill('24');
+		await gm.getByRole('button', { name: `Set score of ${name}` }).click();
+		await expect(munin.getByTestId('score')).toHaveText('24');
+	});
 
 	await test.step('wounds and interrupts change the score', async () => {
 		const score = gm.getByTestId('fighter').filter({ hasText: name }).getByTestId('score');

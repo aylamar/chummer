@@ -109,9 +109,11 @@ export const actions: Actions = {
 		const rolled = await setMode(db, packStorage, me, id, text(form, 'id'), mode);
 		if (!rolled) return;
 		const dice = rolled.dice === 1 ? '1 initiative die' : `${rolled.dice} initiative dice`;
-		return rolled.by > 0
-			? `Gained ${dice} and rolled ${rolled.by}, which is added to the score.`
-			: `Lost ${dice} and rolled ${-rolled.by}, which is taken off the score.`;
+		const what =
+			rolled.by > 0
+				? `Gained ${dice} and rolled ${rolled.by}, which is added to the score.`
+				: `Lost ${dice} and rolled ${-rolled.by}, which is taken off the score.`;
+		return `${what} If the player rolls instead, type the new score and choose Set.`;
 	}),
 	damage: async ({ locals, params, request }) => {
 		const me = requireUser(locals.user);

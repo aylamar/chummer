@@ -35,6 +35,7 @@
 	const MODE_NAMES: Record<Mode, string> = {
 		physical: 'Physical',
 		astral: 'Astral',
+		ar: 'Matrix, AR',
 		cold: 'Matrix, cold sim',
 		hot: 'Matrix, hot sim'
 	};

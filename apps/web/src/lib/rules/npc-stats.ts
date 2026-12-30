@@ -10,6 +10,8 @@ export type NpcAttribute = (typeof NPC_ATTRIBUTES)[number];
 export const NPC_NUMBERS = {
 	initiative: { label: 'Initiative', min: 0, max: 200 },
 	dice: { label: 'Initiative dice', min: 1, max: 5 },
+	astral: { label: 'Astral initiative', min: 0, max: 200 },
+	matrix: { label: 'Matrix initiative', min: 0, max: 200 },
 	physical: { label: 'Physical boxes', min: 1, max: 100 },
 	stun: { label: 'Stun boxes', min: 0, max: 100 },
 	edge: { label: 'Edge', min: 0, max: 100 },
@@ -162,7 +164,17 @@ export function withNpcStats(sheet: Sheet, s: NpcStats): Sheet {
 	const d = { ...sheet.derived };
 	const more = moreWounds(sheet, n);
 	d.woundModifier += more;
-	for (const key of ['initiativeValue', 'dodge', 'composure', 'judgeIntentions', 'memory'] as const)
+	for (const key of [
+		'initiativeValue',
+		'astralInitiativeValue',
+		'matrixInitiativeValue',
+		'matrixInitiativeColdValue',
+		'matrixInitiativeHotValue',
+		'dodge',
+		'composure',
+		'judgeIntentions',
+		'memory'
+	] as const)
 		d[key] += more;
 	const wounds = d.woundModifier;
 	const hurt = wounds + sheet.sustainingPenalty;
@@ -178,16 +190,18 @@ export function withNpcStats(sheet: Sheet, s: NpcStats): Sheet {
 	d.armor = or(n.armor, d.armor);
 	d.physicalCM = or(n.physical, d.physicalCM);
 	d.stunCM = or(n.stun, d.stunCM);
-	if (n.initiative !== undefined) d.initiativeValue = Math.max(0, n.initiative + wounds);
-	d.initiativeDice = n.dice ?? (s.quick ? 1 : d.initiativeDice);
+	// In augmented reality the Matrix goes at the speed of the body.
+	if (n.initiative !== undefined)
+		d.initiativeValue = d.matrixInitiativeValue = Math.max(0, n.initiative + wounds);
+	if (n.dice !== undefined || s.quick) d.initiativeDice = d.matrixInitiativeDice = n.dice ?? 1;
+	if (n.astral !== undefined) d.astralInitiativeValue = Math.max(0, n.astral + wounds);
+	if (n.matrix !== undefined)
+		d.matrixInitiativeColdValue = d.matrixInitiativeHotValue = Math.max(0, n.matrix + wounds);
 	d.dodge = pool(n.dodge, d.dodge);
 	d.composure = pool(n.composure, d.composure);
 	d.judgeIntentions = pool(n.judgeIntentions, d.judgeIntentions);
 	d.memory = pool(n.memory, d.memory);
-	if (s.quick) {
-		d.cmOverflow = s.attributes.BOD ?? 0;
-		d.matrixInitiativeColdValue = d.matrixInitiativeHotValue = d.initiativeValue;
-	}
+	if (s.quick) d.cmOverflow = s.attributes.BOD ?? 0;
 	const attributes: Partial<Record<string, number>> = { ...s.attributes, EDG: n.edge };
 	return {
 		...sheet,
