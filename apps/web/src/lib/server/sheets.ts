@@ -141,13 +141,16 @@ export function redactSharedSheet(sheet: Sheet): Sheet {
 	};
 }
 
+/** `about` is what a GM wrote about a contact of the campaign, for its players. */
+const PRIVATE = new Set(['notes', 'gameNotes', 'linkedCharacter', 'campaignContact', 'about']);
+
 /** Every item can have notes, at any depth, and so can kinds that are added later. */
 function withoutPrivate<T>(value: T): T {
 	if (Array.isArray(value)) return value.map(withoutPrivate) as T;
 	if (!value || typeof value !== 'object') return value;
 	return Object.fromEntries(
 		Object.entries(value)
-			.filter(([key]) => key !== 'notes' && key !== 'gameNotes' && key !== 'linkedCharacter')
+			.filter(([key]) => !PRIVATE.has(key))
 			.map(([key, v]) => [key, withoutPrivate(v)])
 	) as T;
 }

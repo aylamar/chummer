@@ -61,6 +61,7 @@ export class Editor {
 	gameplayOptions = $state() as EditorState['gameplayOptions'];
 	priorityOptions = $state() as EditorState['priorityOptions'];
 	linkableCharacters = $state() as EditorState['linkableCharacters'];
+	campaign = $state() as EditorState['campaign'];
 	busy = $state(false);
 	/** Purchase options for the next item bought in the builder (black market, stolen). */
 	purchase = $state({ discounted: false, stolen: false });
@@ -96,6 +97,7 @@ export class Editor {
 		this.gameplayOptions = state.gameplayOptions;
 		this.priorityOptions = state.priorityOptions;
 		this.linkableCharacters = state.linkableCharacters;
+		this.campaign = state.campaign;
 	}
 
 	/** Take over what was saved elsewhere, such as by the GM, once the edits under way are done. */

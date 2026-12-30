@@ -58,6 +58,8 @@ const FIELDS: Partial<Record<string, string>> = {
 	connection: 'Connection',
 	loyalty: 'Loyalty',
 	role: 'role',
+	about: 'details',
+	campaignContact: 'campaign contact',
 	months: 'months paid',
 	bonus: 'bonus',
 	value: 'value',

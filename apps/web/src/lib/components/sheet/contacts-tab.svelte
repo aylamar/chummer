@@ -24,6 +24,9 @@
 							.filter(Boolean)
 							.join(' · ')}
 					</span>
+					{#if c.about}
+						<span class="mt-1 block whitespace-pre-line">{c.about}</span>
+					{/if}
 					{#if c.notes?.trim()}
 						<span class="mt-1 block whitespace-pre-line">{c.notes}</span>
 					{/if}

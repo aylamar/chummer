@@ -40,7 +40,7 @@ import {
 	type Sheet
 } from '@chummer/engine';
 import { bookAgain } from './campaign-catchup.ts';
-import { karmaForTraining, rulesetLock } from './campaign-access.ts';
+import { campaignOf, heldContacts, karmaForTraining, rulesetLock } from './campaign-access.ts';
 import {
 	getCharacter,
 	getOwnCharacter,
@@ -51,6 +51,7 @@ import {
 	type CharacterRow,
 	type Viewer
 } from './characters.ts';
+import { followCampaign } from '#lib/rules/campaign-contacts.ts';
 import { describeChange } from '#lib/rules/describe-change.ts';
 import * as schema from './db/schema.ts';
 import { getRuleset, rulesetSettings } from './rules/rulesets.ts';
@@ -105,6 +106,8 @@ export interface EditResult {
 	 * not find out what else the player has.
 	 */
 	linkableCharacters: { id: string; name: string }[] | null;
+	/** The campaign it is played in, whose contacts it can have. */
+	campaign: { id: string; name: string } | null;
 }
 
 /** Refuse a ruleset other than the one the character's campaign is locked to. */
@@ -295,6 +298,7 @@ async function editorState(
 	}
 ): Promise<EditResult> {
 	const { version, doc, rules, improvements, sheet, build } = made;
+	const campaign = await campaignOf(db, row.id);
 	return {
 		id: row.id,
 		version,
@@ -310,7 +314,8 @@ async function editorState(
 		settings: buildSettings(doc, rules),
 		gameplayOptions: gameplayOptions(rules),
 		priorityOptions: (!doc.created && priorityOptions(doc, rules)) || null,
-		linkableCharacters: await linkableCharacters(db, viewer, row)
+		linkableCharacters: await linkableCharacters(db, viewer, row),
+		campaign: campaign && !campaign.npc ? { id: campaign.id, name: campaign.name } : null
 	};
 }
 
@@ -324,7 +329,8 @@ export async function loadForEdit(
 	const row = await getCharacter(db, viewer, id);
 	if (!row) throw new EditError('Character not found.', 404);
 	const rules = await rulesFor(db, storage, row);
-	const doc = parseCharacter(row.doc);
+	const saved = parseCharacter(row.doc);
+	const doc = followCampaign(saved, await heldContacts(db, row.id, saved));
 	const improvements = await improvementsFor(db, row.id, doc, rules);
 	const sheet = buildSheet(doc, { rules, improvements });
 	const build = doc.created ? null : checkBuild(doc, { rules, improvements, sheet });
@@ -452,13 +458,17 @@ export async function editCharacter(
 		if (e instanceof CommandError) throw new EditError(e.message, 400);
 		throw e;
 	}
+	// Whatever was sent or put back, the GM's side of the campaign's contacts is as it is there.
+	doc = followCampaign(doc, await heldContacts(db, id, doc));
 	// Correcting the log is not spending.
 	const spends = opts.commands.some((c) => c.type !== 'editExpense' && c.type !== 'undoExpense');
 	if (before.created && spends && !back && !opts.training) await checkSetAside(db, id, before, doc);
 	const improvements = await improvementsFor(db, row.id, doc, rules);
 	const sheet = buildSheet(doc, { rules, improvements });
 	// The document that undo or restore puts back was saved before, whatever the check says of it now.
-	const hard = back ? [] : hardProblems(doc, { rules, improvements, sheet });
+	// Nor do the GM's changes to a contact, which come without commands, wait for a sheet to be in order.
+	const nothingAsked = !opts.commands.length && !opts.finish;
+	const hard = back || nothingAsked ? [] : hardProblems(doc, { rules, improvements, sheet });
 	if (hard.length) throw new EditError('That change breaks the rules.', 422, hard);
 	let build: BuildCheck | null = doc.created
 		? null

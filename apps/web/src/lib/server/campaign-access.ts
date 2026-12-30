@@ -2,12 +2,25 @@
 // What being in a campaign means for a character: who else may open it, and which ruleset it has to
 // use. Kept apart from campaigns.ts, which builds on the character functions that need these.
 import { and, eq, exists, inArray, sql } from 'drizzle-orm';
+import type { Character } from '@chummer/engine';
+import type { SharedContact } from '#lib/rules/campaign-contacts.ts';
 import { karmaSetAside } from '#lib/rules/training.ts';
 import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import type { AppDb } from './users.ts';
 
-const { campaigns, campaignCharacters: members } = schema;
+const { campaigns, campaignCharacters: members, campaignContacts: contacts } = schema;
+
+/** What characters that have a contact of the campaign copy from it. */
+export const SHARED_CONTACT = {
+	id: contacts.id,
+	name: contacts.name,
+	role: contacts.role,
+	location: contacts.location,
+	connection: contacts.connection,
+	group: contacts.isGroup,
+	about: contacts.about
+};
 
 export class CampaignError extends Error {
 	constructor(
@@ -110,6 +123,24 @@ export async function campaignOf(db: AppDb, characterId: string) {
 		.leftJoin(schema.rulesets, eq(schema.rulesets.id, campaigns.rulesetId))
 		.where(and(eq(members.characterId, characterId), inArray(members.status, OPEN_TO_GM)));
 	return row;
+}
+
+/** The contacts of a character's campaign, as they are now, that the character has on its sheet. */
+export async function heldContacts(db: AppDb, characterId: string, doc: Character) {
+	const ids = doc.contacts.flatMap((c) => c.campaignContact ?? []);
+	if (!ids.length) return new Map<string, SharedContact>();
+	const rows = await db
+		.select(SHARED_CONTACT)
+		.from(contacts)
+		.innerJoin(members, eq(members.campaignId, contacts.campaignId))
+		.where(
+			and(
+				eq(members.characterId, characterId),
+				inArray(members.status, OPEN_TO_GM),
+				inArray(contacts.id, ids)
+			)
+		);
+	return new Map(rows.map((c) => [c.id, c]));
 }
 
 /** Karma that a character's training in its campaign has set aside. */

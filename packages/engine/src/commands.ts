@@ -196,6 +196,8 @@ export type Command =
 			role?: string;
 			connection?: number;
 			loyalty?: number;
+			/** The campaign's contact that it is. */
+			campaignContact?: string;
 	  } & ContactFlags)
 	| ({
 			type: 'updateContact';
@@ -208,6 +210,8 @@ export type Command =
 			loyalty?: number;
 			/** A character id, or null to unlink. */
 			linkedCharacter?: string | null;
+			/** Makes it a contact of the campaign. */
+			campaignContact?: string;
 	  } & ContactFlags)
 	| { type: 'removeContact'; id: string }
 	/** Bind a spirit (magicians) or register a sprite (technomancers). */
@@ -414,6 +418,15 @@ function setLink(x: { linkedCharacter?: string }, id: string | null): void {
 	if (id === null || id === '') delete x.linkedCharacter;
 	else if (typeof id === 'string' && id.length <= 64 && /^[\w-]+$/.test(id)) x.linkedCharacter = id;
 	else throw new CommandError('That is not a character id.');
+}
+
+/** Make a contact one of its campaign's. The engine only checks the id; the app fills in the rest. */
+function setCampaignContact(doc: Character, c: Character['contacts'][number], id: string): void {
+	if (typeof id !== 'string' || !/^[\w-]{1,64}$/.test(id))
+		throw new CommandError('That is not a contact of a campaign.');
+	if (doc.contacts.some((x) => x !== c && x.campaignContact === id))
+		throw new CommandError('The character already has that contact.');
+	c.campaignContact = id;
 }
 
 /** Walk nested items to find one by id. */
@@ -929,8 +942,8 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			if (g) g.bonded = false;
 			break;
 		}
-		case 'addContact':
-			doc.contacts.push({
+		case 'addContact': {
+			const c: Character['contacts'][number] = {
 				id: ctx.newId(),
 				name: String(cmd.name ?? '').slice(0, 200),
 				role: String(cmd.role ?? '').slice(0, 200),
@@ -943,8 +956,11 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 				blackmail: false,
 				free: false,
 				...contactFlags(cmd)
-			});
+			};
+			if (cmd.campaignContact !== undefined) setCampaignContact(doc, c, cmd.campaignContact);
+			doc.contacts.push(c);
 			break;
+		}
 		case 'updateContact': {
 			const c = doc.contacts.find((x) => x.id === cmd.id);
 			if (!c) throw new CommandError('Unknown contact.');
@@ -960,6 +976,7 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			if (cmd.loyalty !== undefined) c.loyalty = int(cmd.loyalty, 'Loyalty', 1, 6);
 			Object.assign(c, contactFlags(cmd));
 			if (cmd.linkedCharacter !== undefined) setLink(c, cmd.linkedCharacter);
+			if (cmd.campaignContact !== undefined) setCampaignContact(doc, c, cmd.campaignContact);
 			break;
 		}
 		case 'removeContact':

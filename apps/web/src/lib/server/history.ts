@@ -25,6 +25,8 @@ export type VersionKind =
 	| 'time'
 	/** Karma and nuyen given to several characters at once. */
 	| 'award'
+	/** The GM changed a contact of the campaign that the character has. */
+	| 'contact'
 	/** A save that nothing recorded, such as every one from before there was a history. */
 	| 'unrecorded';
 

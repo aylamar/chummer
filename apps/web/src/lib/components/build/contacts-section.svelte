@@ -52,7 +52,18 @@
 			Contacts <span class="font-normal text-muted-foreground">({contacts.length})</span>
 		</h3>
 		{#if !adding}
-			<Button size="sm" variant="outline" onclick={() => (adding = true)}>Add contact</Button>
+			<div class="flex flex-wrap justify-end gap-2">
+				{#if editor.campaign}
+					<Button
+						size="sm"
+						variant="outline"
+						href="/campaigns/{editor.campaign.id}/contacts?character={editor.id}"
+					>
+						From the campaign
+					</Button>
+				{/if}
+				<Button size="sm" variant="outline" onclick={() => (adding = true)}>Add contact</Button>
+			</div>
 		{/if}
 	</div>
 	{#if adding}
@@ -98,30 +109,41 @@
 				subtitle={summary(c)}
 				bind:open={() => opened[c.id] ?? false, (v) => (opened[c.id] = v)}
 			>
-				<div class="grid gap-3 sm:grid-cols-3">
-					{#each TEXTS as t (t.key)}
-						<label class="space-y-1 text-sm">
-							<span class="block text-muted-foreground">{t.label}</span>
-							<SavedField
-								value={c[t.key]}
-								maxlength={200}
-								onsave={(v: string) => rewrite(c.id, t.key, v)}
-							/>
-						</label>
-					{/each}
-				</div>
+				{#if c.campaignContact}
+					<div class="space-y-1 text-sm" data-testid="from-campaign">
+						<p class="text-muted-foreground">
+							The GM keeps this contact up to date. Loyalty and notes are your own.
+						</p>
+						{#if c.about}<p class="wrap-anywhere whitespace-pre-line">{c.about}</p>{/if}
+					</div>
+				{:else}
+					<div class="grid gap-3 sm:grid-cols-3">
+						{#each TEXTS as t (t.key)}
+							<label class="space-y-1 text-sm">
+								<span class="block text-muted-foreground">{t.label}</span>
+								<SavedField
+									value={c[t.key]}
+									maxlength={200}
+									onsave={(v: string) => rewrite(c.id, t.key, v)}
+								/>
+							</label>
+						{/each}
+					</div>
+				{/if}
 				<div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-					<span class="flex items-center gap-2">
-						Connection
-						<Stepper
-							label="{c.name} connection"
-							value={c.connection}
-							min={1}
-							max={12}
-							onchange={(v: number) =>
-								void editor.send([{ type: 'updateContact', id: c.id, connection: v }])}
-						/>
-					</span>
+					{#if !c.campaignContact}
+						<span class="flex items-center gap-2">
+							Connection
+							<Stepper
+								label="{c.name} connection"
+								value={c.connection}
+								min={1}
+								max={12}
+								onchange={(v: number) =>
+									void editor.send([{ type: 'updateContact', id: c.id, connection: v }])}
+							/>
+						</span>
+					{/if}
 					<span class="flex items-center gap-2">
 						Loyalty
 						<Stepper
@@ -135,7 +157,7 @@
 					</span>
 				</div>
 				<div class="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-					{#each flags as f (f.key)}
+					{#each flags.filter((f) => f.key !== 'group' || !c.campaignContact) as f (f.key)}
 						<label class="flex min-h-9 items-center gap-2">
 							<input
 								type="checkbox"
