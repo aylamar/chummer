@@ -46,7 +46,7 @@
 	</dl>
 
 	<dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5">
-		{@render initiative('Initiative', stats.initiative)}
+		{#if stats.initiative}{@render initiative('Initiative', stats.initiative)}{/if}
 		{#if stats.astralInitiative}
 			{@render initiative('Astral initiative', stats.astralInitiative)}
 		{/if}
@@ -63,8 +63,8 @@
 			</dd>
 		{/if}
 		{#if stats.hardenedArmor}
-			<dt class="text-muted-foreground">Hardened armor (normal weapons)</dt>
-			<dd class="text-right tabular-nums">{stats.hardenedArmor}</dd>
+			<dt class="text-muted-foreground">Immunity to normal weapons</dt>
+			<dd class="text-right tabular-nums">{stats.hardenedArmor} hardened armor</dd>
 		{/if}
 		{#each stats.monitors as m (m.name)}
 			<dt class="text-muted-foreground">{m.name} condition monitor</dt>

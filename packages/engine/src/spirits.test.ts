@@ -108,7 +108,7 @@ describe.skipIf(!haveCharacters)('spirits', () => {
 		});
 		expect(s).toMatchObject({
 			initiative: { value: 11, dice: 2 },
-			astralInitiative: { value: 10, dice: 3 },
+			astralInitiative: { value: 8, dice: 3 },
 			limits: [
 				{ name: 'Physical', value: 6 },
 				{ name: 'Mental', value: 6 },
@@ -143,10 +143,13 @@ describe.skipIf(!haveCharacters)('spirits', () => {
 		expect(attributes(watcher)).not.toHaveProperty('BOD');
 		expect(watcher.monitors.map((m) => m.name)).toEqual(['Stun']);
 		expect(watcher.defense).toBeUndefined();
+		expect(watcher.initiative).toBeUndefined();
+		expect(watcher.astralInitiative).toEqual({ value: 12, dice: 2 });
 		expect(watcher.limits.map((l) => l.name)).toEqual(['Mental', 'Social', 'Astral']);
 		expect(pools(watcher).Perception).toBe(3 + 4);
 		expect(watcher.optionalCount).toBe(0);
 		// F/2 rounds up.
+		expect(stats('Spirit', 'Fire Elemental', 4).astralInitiative).toEqual({ value: 6, dice: 3 });
 		expect(attributes(stats('Spirit', 'Fire Elemental', 5)).CHA).toBe(3);
 	});
 
@@ -154,6 +157,19 @@ describe.skipIf(!haveCharacters)('spirits', () => {
 		const s = stats('Spirit', 'Noxious', 6);
 		expect(s).toMatchObject({ initiative: { value: 16, dice: 2 }, optionalCount: 2 });
 		expect(attributes(s).EDG).toBe(3);
+	});
+
+	it('gives every spirit with a list an optional power for each 3 points of Force', () => {
+		const types = rules.bundle.files['traditions.xml']!.spirits!.map((r) =>
+			spiritType(rules, 'Spirit', r.name)!
+		);
+		const listed = types.filter((t) => t.optionalPowers.length);
+		expect(listed.length).toBeGreaterThan(40);
+		for (const t of listed)
+			expect(
+				[2, 5, 6].map((f) => optionalPowerCount(t, f)),
+				t.name
+			).toEqual([0, 1, 2]);
 	});
 
 	it('gives a sprite Matrix attributes', () => {

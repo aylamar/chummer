@@ -54,12 +54,14 @@ name in **Spirits you can summon**.
 
 - Tap a spirit to see its attributes, initiative, limits, powers and weaknesses. Its dice pools can
   be tapped to roll them.
+- **Immunity to normal weapons** is the hardened armor a materialized spirit has against physical
+  weapons that are not magical.
 - Set the **Force** at the top of the list to compare spirits before you summon one. Technomancers
   have the same list for sprites, with **Level**.
 - To add a spirit, choose **Edit**, pick its type and choose **Bind** (**Register** for a sprite). Set
   its Force and services there too.
-- Strong spirits get optional powers, usually one for every 3 points of Force. Pick them under the
-  spirit on the same page.
+- A spirit gets one optional power for every 3 full points of Force. Pick them under the spirit on
+  the same page.
 - With the **Custom** tradition, choose the spirit for each spell category on that page first.
 
 The dice are for an unhurt spirit. Take off its wounds with **Add a bonus or deduction**. Optional

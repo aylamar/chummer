@@ -65,7 +65,8 @@ export interface SpiritSkill {
 
 export interface SpiritStats {
 	attributes: { name: string; value: number }[];
-	initiative: { value: number; dice: number };
+	/** Left out for a spirit without a body, such as a watcher. */
+	initiative?: { value: number; dice: number };
 	/** For spirits with an astral form. */
 	astralInitiative?: { value: number; dice: number };
 	skills: SpiritSkill[];
@@ -76,7 +77,7 @@ export interface SpiritStats {
 	/** Dice to avoid an attack, and to resist its damage without armor. */
 	defense?: number;
 	resist?: number;
-	/** Hardened armor against normal weapons while materialized. */
+	/** Immunity to Normal Weapons while materialized: hardened armor against nonmagical weapons. */
 	hardenedArmor?: number;
 	/** How many optional powers it gets at this Force. */
 	optionalCount: number;
@@ -283,6 +284,13 @@ export function spiritStats(type: SpiritType, force: number): SpiritStats {
 	if (!sprite) limits.push({ name: 'Mental', value: mental }, { name: 'Social', value: social });
 	if (astral) limits.push({ name: 'Astral', value: Math.max(mental, social) });
 
+	// The rulebook's stat blocks have this for each type (SR5 303). It is Reaction + Intuition, but
+	// one less for the types with a higher Intuition (Fire and Man); the data agrees with the book.
+	const initiative = { value: value(type.initiative), dice: type.initiativeDice };
+	// CHUMMER: Chummer prints no astral initiative for a spirit. The stat blocks give every type
+	// Force x 2 + 3D6, whatever its Intuition. Elementals, with half the Intuition, get twice that.
+	const twice = type.initiative.includes('F*2') ? 2 * force : sum('INT', 'INT');
+
 	const skills = type.skills.map((s): SpiritSkill => {
 		// Spirit.Print: a skill with no attribute uses the Force.
 		const attribute = get(s.attribute);
@@ -311,9 +319,8 @@ export function spiritStats(type: SpiritType, force: number): SpiritStats {
 
 	return {
 		attributes,
-		initiative: { value: value(type.initiative), dice: type.initiativeDice },
-		// Port of Character.AstralInitiativeValue (twice Intuition) and its 3 dice.
-		...(astral ? { astralInitiative: { value: sum('INT', 'INT'), dice: 3 } } : {}),
+		...(sprite || body ? { initiative } : {}),
+		...(astral ? { astralInitiative: body ? { value: twice, dice: 3 } : initiative } : {}),
 		skills,
 		limits,
 		// Ports of Character.PhysicalCM and StunCM.
@@ -324,7 +331,8 @@ export function spiritStats(type: SpiritType, force: number): SpiritStats {
 					{ name: 'Stun', boxes: boxes(sum('WIL')) }
 				],
 		...(body && !sprite ? { defense: sum('REA', 'INT'), resist: sum('BOD') } : {}),
-		// Not in Chummer: a materialized spirit has Immunity to Normal Weapons, which is hardened armor
+		// Not in Chummer: a materialized spirit has Immunity to Normal Weapons, which against
+		// nonmagical weapons is hardened armor
 		// of twice its Essence (SR5 397 and 398).
 		...(has('Materialization') ? { hardenedArmor: 2 * (get('ESS') ?? force) } : {}),
 		optionalCount: optionalPowerCount(type, force)
