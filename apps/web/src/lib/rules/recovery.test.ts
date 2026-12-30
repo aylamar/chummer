@@ -23,7 +23,7 @@ const DAY = '2077-05-01';
 /** The runner of the book's example (SR5 209): Body 2 and Willpower 4. */
 const patient = (o: Partial<Patient> = {}): Patient => ({
 	...{ physical: 0, stun: 0, edge: 0, dice: { physical: 4, stun: 6 } },
-	...{ sleepDice: 8, insomnia: null, ...o }
+	...{ sleepDice: 8, insomnia: null, less: [], ...o }
 });
 const insomnia = (level: 'Basic' | 'Full') => ({ id: 'q', level });
 const rolled = (hits: number, glitch: HealingRoll['glitch'] = 'none', extra = 0) => ({
@@ -151,6 +151,18 @@ describe('bonus dice', () => {
 			parts: [{}, { label: 'Bonus', value: -2 }]
 		});
 		expect(healing(p, care(-9))).toMatchObject({ dice: { physical: 0 }, healed: null });
+	});
+	it('add up with what the character loses by itself', () => {
+		const label = 'Creature of Comfort in Low';
+		const less = [{ label, value: -5 }];
+		// Together, so that the bonus is not worth more when the penalty alone leaves no dice.
+		expect(healing({ ...p, less }, care(3))).toMatchObject({
+			dice: { physical: 2, stun: 4 },
+			parts: [{ value: 4 }, { label, value: -5 }, { label: 'Street doc', value: 3 }]
+		});
+		expect(healing({ ...p, less })).toMatchObject({ dice: { physical: 0 }, healed: null });
+		const stun = patient({ stun: 2, less: [{ label, value: -6 }] });
+		expect(healStun(stun, resting, rolled(1), DAY)).toBeUndefined();
 	});
 	it('do not heal what rest never does', () => {
 		const ai = patient({ stun: 2, dice: { physical: 4, stun: 0 } });

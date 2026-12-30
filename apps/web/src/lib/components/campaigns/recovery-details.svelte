@@ -178,6 +178,11 @@
 				<p class="font-medium">Rest alone will not heal this.</p>
 			{/if}
 		</div>
+		{#each r.less as p, i (i)}
+			<p class="wrap-anywhere" data-testid="healing-less">
+				{p.value} on healing tests: {p.label}. This is already counted.
+			</p>
+		{/each}
 		{#if caring.problem}<Alert>{caring.problem}</Alert>{/if}
 		{#key `${r.care?.dice} ${r.care?.reason}`}
 			<form

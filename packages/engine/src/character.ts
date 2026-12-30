@@ -796,6 +796,8 @@ export const character = z.object({
 			edge: int.default(0)
 		})
 		.default({ physical: 0, stun: 0, edge: 0 }),
+	/** With Creature of Comfort: the lifestyle it puts up with, while that is below what it needs. */
+	stayingAt: optStr,
 	streetCred: int.default(0),
 	notoriety: int.default(0),
 	publicAwareness: int.default(0),

@@ -163,7 +163,8 @@ export const FREE_CAREER_COMMANDS = [
 	'removeLimitModifier',
 	'sustain',
 	'updateSustained',
-	'dropSustained'
+	'dropSustained',
+	'stayAt'
 ] as const satisfies readonly Command['type'][];
 
 export type AnyCommand = Command | CareerCommand | WishCommand;

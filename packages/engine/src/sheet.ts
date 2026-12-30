@@ -80,6 +80,7 @@ import { valueOf, type Improvement } from './improvement.ts';
 import { attributeName } from './describe.ts';
 import type { ImprovementType } from './improvement-types.ts';
 import { cyberlimbTotals, limbAttributeTotal, type LimbContext, type LimbWare } from './limbs.ts';
+import { comfortOf, type Comfort } from './comfort.ts';
 import { penaltyParts, penaltySum, type TestPenalty } from './test-penalties.ts';
 import { computeSkill, relevantImprovements, type SkillInput, type SkillValues } from './skills.ts';
 
@@ -305,7 +306,7 @@ export interface Sheet {
 	/** How the numbers above and the other totals are worked out. */
 	formulas: Formulas;
 	condition: { physical: number; stun: number; edge: number };
-	/** Dice to recover from damage by resting. */
+	/** Dice to recover from damage by resting, before testPenalties on Healing (healingParts). */
 	recovery: { physical: number; stun: number };
 	skills: SheetSkill[];
 	knowledgeSkills: SheetSkill[];
@@ -382,6 +383,8 @@ export interface Sheet {
 	sustainingPenalty: number;
 	/** Dice lost on some tests only, such as in withdrawal; already taken off the pools. */
 	testPenalties: TestPenalty[];
+	/** With Creature of Comfort: the lifestyle it needs, and the one it is staying at. */
+	comfort: Comfort | null;
 	/** Purchase options the character's bonuses allow. */
 	purchase: { blackMarketDiscount: boolean; stolenAllowance: number };
 	drugs: DrugStats[];
@@ -1768,6 +1771,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		}),
 		sustainingPenalty: sustainPenalty,
 		testPenalties,
+		comfort: comfortOf(doc),
 		purchase: {
 			blackMarketDiscount: list.some((i) => i.type === 'BlackMarketDiscount' && i.enabled),
 			stolenAllowance: valueOf(list, 'Nuyen', { created, improvedName: 'Stolen' }).value

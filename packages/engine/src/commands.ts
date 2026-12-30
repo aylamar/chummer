@@ -43,6 +43,7 @@ import { CalendarError, applyCalendarCommand, type CalendarCommand } from './cal
 import { buildSheet, type Sheet } from './sheet.ts';
 import { AmmoError, applyAmmoCommand, type AmmoCommand } from './ammo.ts';
 import { MatrixError, applyMatrixCommand, type MatrixCommand } from './matrix.ts';
+import { applyComfortCommand, type ComfortCommand } from './comfort.ts';
 import { EffectError, applyEffectCommand, type EffectCommand } from './effects.ts';
 import { DrugError, applyDrugCommand, newDrug, type DrugCommand } from './drugs.ts';
 import { includedWeapon, includedWeaponParts, vehicleWeapons } from './included-items.ts';
@@ -251,6 +252,7 @@ export type Command =
 	| MatrixCommand
 	/** Custom improvements, custom limit modifiers and sustained spells (see effects.ts). */
 	| EffectCommand
+	| ComfortCommand
 	| DrugCommand
 	| LifestyleCommand
 	| CalendarCommand
@@ -639,6 +641,11 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			// Port of Location.cs: Remove: items in a removed location go back to no location.
 			const items: { location?: string }[] = doc[cmd.list];
 			for (const it of items) if (it.location === name) it.location = undefined;
+			break;
+		}
+		case 'stayAt': {
+			const problem = applyComfortCommand(doc, cmd);
+			if (problem) throw new CommandError(problem);
 			break;
 		}
 		case 'addCustomImprovement':

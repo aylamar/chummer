@@ -3,7 +3,13 @@
 // (recovery on the sheet). The tests are from Natural Recovery (SR5 207-209), Insomnia from SR5 81-82
 // and the Edge a good night brings back from SR5 57. Nobody rolls here: a player or the GM says how
 // it went, and the day a character will be well is an estimate from average rolls.
-import type { Character, PoolPart, Sheet } from '@chummer/engine';
+import {
+	healingParts,
+	penaltySum,
+	type Character,
+	type PoolPart,
+	type Sheet
+} from '@chummer/engine';
 import { addDays, daysBetween, isDate } from '#lib/campaign-dates.ts';
 
 export type InsomniaLevel = 'Basic' | 'Full';
@@ -16,8 +22,10 @@ export interface Patient {
 	stun: number;
 	/** Edge spent. */
 	edge: number;
-	/** Dice to recover from each kind of damage. */
+	/** Dice to recover from each kind of damage, before what `less` takes off. */
 	dice: { physical: number; stun: number };
+	/** What takes dice off both, and why. */
+	less: PoolPart[];
 	/** Intuition + Willpower. */
 	sleepDice: number;
 	insomnia: { id: string; level: InsomniaLevel } | null;
@@ -81,6 +89,7 @@ export function patientOf(sheet: Sheet): Patient {
 	const { physical, stun, edge } = sheet.condition;
 	return {
 		...{ physical, stun, edge, dice: sheet.recovery },
+		less: healingParts(sheet.testPenalties),
 		sleepDice: attr('INT') + attr('WIL'),
 		insomnia: insomniaOf(sheet)
 	};
@@ -99,9 +108,10 @@ export function sleepChance(dice: number): number {
 
 const nightOf = (state: RecoveryState, day: string) => state.nights.find((n) => n.date === day);
 
-/** The patient with the dice that its care changes. Care does not heal what rest never does. */
+/** The patient with the dice that its care and what counts against it change. Care does not heal what rest never does. */
 function cared(p: Patient, { care }: RecoveryState): Patient {
-	const add = (n: number) => (n > 0 && care ? Math.max(0, n + care.dice) : n);
+	const more = penaltySum(p.less) + (care?.dice ?? 0);
+	const add = (n: number) => (n > 0 ? Math.max(0, n + more) : n);
 	return { ...p, dice: { physical: add(p.dice.physical), stun: add(p.dice.stun) } };
 }
 
@@ -163,6 +173,8 @@ export interface HealingAhead {
 	/** What adds up to the dice of the next test. */
 	parts: PoolPart[];
 	care: Care | null;
+	/** What the character loses by itself, and why; already counted. */
+	less: PoolPart[];
 	/** Since when the character rests; null when it does not. */
 	since: string | null;
 	/** The day of the next test against Physical damage; null while there is none or Stun is in the way. */
@@ -217,12 +229,14 @@ export function recoveryAhead(own: Patient, state: RecoveryState, today: string)
 			dice: { physical: p.dice.physical, stun: dice },
 			parts: [
 				{ label: 'From the sheet', value: own.dice[p.stun ? 'stun' : 'physical'] },
+				...own.less,
 				...(state.care ? [{ label: state.care.reason || 'Bonus', value: state.care.dice }] : []),
 				...(p.stun && dice < p.dice.stun
 					? [{ label: 'Tests made today', value: dice - p.dice.stun }]
 					: [])
 			],
 			care: state.care,
+			less: own.less,
 			since: rest?.since ?? null,
 			tests: due ? daysBetween(next, today) + 1 : 0,
 			healed: healedOn(p, state, today),

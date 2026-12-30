@@ -4,6 +4,7 @@
 	import type { Sheet } from '@chummer/engine';
 	import { cn } from '#lib/utils.ts';
 	import ExplainedValue from '../formula/explained-value.svelte';
+	import ComfortControl from './comfort-control.svelte';
 	import ConditionMonitor from './condition-monitor.svelte';
 	import EdgeTracker from './edge-tracker.svelte';
 	import Section from './section.svelte';
@@ -62,6 +63,7 @@
 				No wound modifier
 			{/if}
 		</p>
+		{#if editable && sheet.comfort}<ComfortControl comfort={sheet.comfort} />{/if}
 		{#if sheet.testPenalties.length}
 			<TestPenalties
 				penalties={sheet.testPenalties}
