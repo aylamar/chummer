@@ -66,7 +66,9 @@
 				{longDate(a.next)}.
 			</p>
 			<p>
-				Without a fix, make a Withdrawal Test with {dice}. Failing it means withdrawal: −{level.penalty}
+				Without a fix, make a Withdrawal Test with {dice}{a.threshold
+					? ` against a threshold of ${a.threshold}`
+					: ''}. Failing it means withdrawal: −{level.penalty}
 				dice on {tests} tests until the next fix.
 			</p>
 		{/if}

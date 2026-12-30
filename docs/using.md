@@ -271,8 +271,8 @@ While a character is in a campaign:
   who made each change, and you can restore an earlier version.
 - An open sheet updates by itself a few seconds after the GM changes something.
 - **Calendar** on the campaign's page shows the in-game date, what everyone is training and when it will be
-  done, your own pay, lifestyle costs and [addictions](#addictions), and the events that are shared with you. Choose one for its details. **Add an event** makes your
-  own. Only you see it, not even the GM, unless you pick **Everyone in the campaign** or **Specific
+  done, your own pay, lifestyle costs and [addictions](#addictions), and the events that are shared
+  with you. Choose one for its details. **Add event** makes your own. Only you see it, not even the GM, unless you pick **Everyone in the campaign** or **Specific
   people**.
 - When a month has passed, your sheet asks you to confirm your day job's pay and what your lifestyles
   cost. **Confirm** adds both to your nuyen log. **Later** leaves it waiting, with a notice on the
@@ -387,6 +387,8 @@ Then, for both kinds:
 - You can add several at once, for example four gangers. Each has its own damage. **Copy** adds one more.
 - **Stats** changes the typed-in stats. For an NPC with a full sheet, what you type there counts instead
   of the sheet, and an empty field goes by the sheet again.
+- Type an **Astral** or **Matrix initiative** for an NPC that projects or goes into VR. You can then pick
+  it in a fight. It rolls 3 dice, or 4 in hot sim.
 - Type stats without wounds. The screen takes them off initiative, dice pools and weapon dice by itself.
 - To use an NPC in another campaign of yours, choose **Copy a character or NPC of yours** there and
   pick it.
@@ -420,8 +422,12 @@ reload and shows the same on every device.
   to anything else, type the score and choose **Set**.
 - When wounds or anything else change the initiative on a sheet, the score changes with it. Whoever
   has a full condition monitor is marked as down and passed over.
-- Pick **Astral** or a **Matrix** initiative when someone goes there. The app rolls the dice they gain
-  or lose and changes the score.
+- The menu under someone's initiative switches between **Physical**, **Astral** and **Matrix** with AR,
+  cold sim or hot sim, before the roll or during the fight. It has what the character can use: astral
+  for those who can project, and Matrix for those with a commlink, deck or living persona, and for A.I.s
+  with a home node. Astral perception goes at the physical initiative.
+- Switching during a fight changes the score, and the app rolls the dice they gain or lose. If the
+  player rolls instead, type the new score and choose **Set**.
 - **Seize** puts someone first until the turn ends. Take the point of Edge off in the table below.
 - **Act now** lets someone act out of turn, for example after a delayed action. Whoever was acting is
   done.
@@ -478,10 +484,10 @@ out for a computer. On a phone the month is a list.
 - **Next day**, **Next week** and **Next month** move the date on, and **Pick a date** sets it to any
   day from the start date on. If that brings pay, lifestyle costs or the end of a training, you see it
   first.
-- **Add an event** puts an event on any day, past or future. On a computer, **+** in a day does the
+- **Add event** puts an event on any day, past or future. On a computer, **+** in a day does the
   same for that day. A day can have several events. Give one a **Time**, or a **Last day** if it takes
   several days.
-- Choose an event to see its details. **Change event** there edits or deletes it.
+- Choose an event to see its details. **Change event** and **Delete event** are there.
 - **Who sees it** is **Only me** until you pick **Everyone in the campaign** or **Specific people**.
   Events that only you see have a lock. A shared event shows at once, also when its day is still to
   come.

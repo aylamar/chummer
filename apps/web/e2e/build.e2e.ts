@@ -81,6 +81,27 @@ async function finish(page: Page) {
 	await expect(page.getByText('Career ·')).toBeVisible();
 }
 
+/** Move to career mode whatever is missing, with karma to spend, and open the editor there. */
+async function play(page: Page, karma: number) {
+	const id = /characters\/([^/]+)/.exec(page.url())![1];
+	const { origin } = new URL(page.url());
+	const edit = async (data: object) => {
+		const current = await page.request.get(`/api/characters/${id}/version`);
+		const { stamp } = (await current.json()) as { stamp: string };
+		const res = await page.request.post(`/api/characters/${id}/edit`, {
+			headers: { origin },
+			data: { version: parseInt(stamp), ...data }
+		});
+		expect(res.ok(), await res.text()).toBe(true);
+	};
+	await edit({ commands: [], finish: { roll: 1, ignoreProblems: true } });
+	await edit({
+		commands: [{ type: 'addExpense', kind: 'Karma', amount: karma, reason: 'Milk run' }]
+	});
+	await page.goto(`/characters/${id}/career`);
+	await expect(page.getByTestId('karma')).toBeVisible();
+}
+
 const METHODS = [
 	{ method: 'Priority', label: 'Priority' },
 	{ method: 'SumtoTen', label: 'Sum to Ten' },
@@ -436,6 +457,13 @@ test('bind a spirit and bond a focus', async ({ page }) => {
 	await settled(page);
 	await expect(powers).toContainText('1 of 1 picked');
 	await expect(powers.getByRole('button', { name: 'Fear' })).toBeDisabled();
+	// Taking one off makes room for another.
+	await powers.getByRole('button', { name: 'Energy Aura' }).click();
+	await settled(page);
+	await powers.getByRole('button', { name: 'Fear' }).click();
+	await settled(page);
+	await page.getByRole('checkbox', { name: 'Fettered' }).check();
+	await settled(page);
 	await expect(page.getByTestId('points-bar')).toBeVisible();
 
 	await tab(page, 'Gear');
@@ -458,6 +486,22 @@ test('bind a spirit and bond a focus', async ({ page }) => {
 	await stacked.getByRole('button', { name: /^Bond Stacked Focus/ }).click();
 	await settled(page);
 	await expect(stacked).toContainText('bonded');
+
+	// The sheet has the bound spirit's stats at its Force, with the power picked for it.
+	await page.goto(page.url().replace(/\/build.*$/, ''));
+	await page.getByRole('tab', { name: 'Magic' }).click();
+	const spirit = page
+		.getByRole('tabpanel')
+		.getByRole('button', { name: /^Spirit of Air.*Force 3/ });
+	await expect(spirit).toContainText('fettered');
+	await spirit.click();
+	await expect(page.getByTestId('spirit-stats')).toContainText(/Optional powers:\s*Fear/);
+	await page
+		.getByTestId('callable-spirits')
+		.getByRole('button', { name: /^Spirit of Air/ })
+		.click();
+	await page.getByRole('button', { name: 'Raise Force to summon at' }).click({ clickCount: 3 });
+	await expect(page.getByTestId('callable-spirits')).toContainText(/Pick 1:.*Energy Aura/);
 });
 
 test('install A.I. programs', async ({ page }) => {
@@ -466,6 +510,80 @@ test('install A.I. programs', async ({ page }) => {
 	await tab(page, 'Qualities');
 	await pick(page, 'Add program', 'Browse');
 	await expect(page.getByTestId('ai-programs')).toContainText('Browse');
+
+	// In play it lives in a device, and the sheet's Matrix tab moves it to another.
+	await tab(page, 'Gear');
+	await pick(page, 'Add gear', 'Meta Link');
+	await pick(page, 'Add gear', 'Sony Emperor');
+	await play(page, 5);
+	await tab(page, 'Gear');
+	const device = (name: string) =>
+		page
+			.getByTestId('matrix-devices')
+			.getByRole('listitem')
+			.filter({ has: page.getByRole('button', { name: new RegExp(`^${name}`) }) });
+	await device('Meta Link')
+		.getByRole('button', { name: /^Meta Link/ })
+		.click();
+	await device('Meta Link').getByRole('button', { name: 'Make home node' }).click();
+	await settled(page);
+	await expect(device('Meta Link')).toContainText('Leave home node');
+	await page.getByRole('link', { name: 'Done' }).click();
+	await page.getByRole('tab', { name: 'Matrix' }).click();
+	const through = page.getByTestId('matrix-situation').getByRole('combobox');
+	await expect(through.locator('option:checked')).toHaveText('Meta Link');
+	await through.selectOption({ label: 'Sony Emperor' });
+	await expect(through).toBeEnabled();
+	await page.reload();
+	await expect(through.locator('option:checked')).toHaveText('Sony Emperor');
+	await page.getByRole('tab', { name: 'Gear' }).click();
+	await expect(page.getByRole('tabpanel')).toContainText('Sony Emperor (home node)');
+	await expect(page.getByRole('tabpanel')).not.toContainText('Meta Link (home node)');
+});
+
+test('a mystic adept buys power points, an enhancement and a skill group', async ({ page }) => {
+	await start(page, 'Both ways', 'Point buy (karma)');
+	await tab(page, 'Qualities');
+	await pick(page, 'Add quality', 'Mystic Adept');
+	await pick(page, 'Add quality', "The Artist's Way");
+	await tab(page, 'Attributes');
+	await raise(page, 'MAG karma', 2);
+	await tab(page, 'Magic');
+	const points = page.getByTestId('power-points');
+	await expect(points.getByRole('button', { name: 'Fewer power points' })).toBeDisabled();
+	await points.getByRole('button', { name: 'More power points' }).click();
+	await settled(page);
+	await points.getByRole('button', { name: 'More power points' }).click();
+	await settled(page);
+	await points.getByRole('button', { name: 'Fewer power points' }).click();
+	await settled(page);
+	await expect(points).toContainText(/bought:\s*1/);
+	await page.getByRole('button', { name: 'Initiate to grade 1' }).click();
+	await pick(page, 'Add enhancement to grade 1', 'Pied Piper');
+	const grade = page.getByRole('list', { name: 'Initiation grade 1' });
+	await expect(grade).toContainText('Pied Piper');
+	await page.getByRole('button', { name: 'Remove Pied Piper' }).click();
+	await expect(grade).toHaveCount(0);
+
+	await play(page, 60);
+	const karma = page.getByTestId('karma');
+	const before = Number(await karma.innerText());
+	await tab(page, 'Magic');
+	await points.getByRole('button', { name: /^Buy one/ }).click();
+	await expect(points).toContainText(/bought:\s*2/);
+	await expect(karma).toHaveText(String(before - 5));
+
+	await tab(page, 'Advance');
+	const learn = page.getByRole('form', { name: 'Learn a skill group' });
+	await learn.getByRole('combobox').selectOption('Stealth');
+	await learn.getByRole('button').click();
+	await settled(page);
+	await expect(learn.locator('option[value="Stealth"]')).toHaveCount(0);
+	const raiseGroup = page.getByRole('button', { name: 'Raise Stealth group' });
+	const now = Number(await karma.innerText());
+	expect(now).toBeLessThan(before - 5);
+	await raiseGroup.click();
+	await expect(karma).not.toHaveText(String(now));
 });
 
 test('house rules change the karma to build with', async ({ page }) => {

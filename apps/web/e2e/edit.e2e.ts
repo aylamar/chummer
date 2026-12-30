@@ -180,7 +180,12 @@ test('Back closes an open panel, and Done returns to the tab Edit was tapped on'
 	await expect(page.getByTestId('karma-log')).toBeVisible();
 	await done();
 	await selected('Contacts');
+	// Back opens each page on the tab it was left on, also when it was first opened on another.
 	await page.goBack();
+	await expect(page.getByTestId('karma-log')).toBeVisible();
 	await page.goBack();
 	await selected('Contacts');
+	await page.goBack();
+	await expect(page).toHaveURL(/\/career\?/);
+	await selected('Gear');
 });

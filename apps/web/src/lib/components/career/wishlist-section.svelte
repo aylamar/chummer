@@ -148,7 +148,7 @@
 			<label class="grid size-11 shrink-0 place-items-center">
 				<input
 					type="checkbox"
-					aria-label="Plan {w.name}"
+					aria-label="Tick {w.name}"
 					checked={w.planned}
 					disabled={editor.busy}
 					onchange={(e) => {
@@ -236,7 +236,7 @@
 								size="sm"
 								variant="outline"
 								aria-label="Add {fits.label} to {w.name}"
-								onclick={() => find(fits.kind, `Wish for ${w.name}`, w.id)}
+								onclick={() => find(fits.kind, `Add ${fits.label} to ${w.name}`, w.id)}
 							>
 								Add {fits.label}
 							</Button>
@@ -276,8 +276,8 @@
 				<Button
 					size="sm"
 					variant="outline"
-					aria-label="Wish for {s.label.toLowerCase()}"
-					onclick={() => find(s.kind, `Wish for ${s.label.toLowerCase()}`)}
+					aria-label="Add {s.label.toLowerCase()} to the wishlist"
+					onclick={() => find(s.kind, `Add ${s.label.toLowerCase()} to the wishlist`)}
 				>
 					+ {s.label}
 				</Button>

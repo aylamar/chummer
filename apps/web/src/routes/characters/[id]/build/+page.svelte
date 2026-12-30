@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { page } from '$app/state';
+	import { inAddress } from '#lib/components/tab-memory.ts';
 	import BuildEditor from '#lib/components/build/build-editor.svelte';
 	import { characterName } from '#lib/components/character-name.ts';
 	import type { PageProps } from './$types';
@@ -15,7 +15,7 @@
 	<BuildEditor
 		initial={data.state}
 		timeStamp={data.timeStamp}
-		startTab={page.url.searchParams.get('tab')}
-		openedFrom={page.url.searchParams.get('from')}
+		startTab={inAddress('tab')}
+		openedFrom={inAddress('from')}
 	/>
 {/key}

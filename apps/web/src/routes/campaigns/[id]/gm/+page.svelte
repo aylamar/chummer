@@ -57,17 +57,16 @@
 			<h1 class="text-2xl font-semibold">GM screen</h1>
 			<p class="text-sm text-muted-foreground">{longDate(s.today)}</p>
 		</div>
-		<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-			<p class="text-sm text-muted-foreground">
-				Click a name to open the full sheet. This page and your players' sheets update by
-				themselves.
-			</p>
-			{#if earners.length}
-				<Button size="sm" onclick={() => (awarding = true)}>Give karma and nuyen</Button>
-			{/if}
-		</div>
 	</div>
 	<CampaignNav id={s.id} manages />
+	<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+		<p class="text-sm text-muted-foreground">
+			Click a name to open the full sheet. This page and your players' sheets update by themselves.
+		</p>
+		{#if earners.length}
+			<Button size="sm" onclick={() => (awarding = true)}>Give karma and nuyen</Button>
+		{/if}
+	</div>
 	{#if form && 'message' in form && !awarding && !npcPanel}<Alert>{form.message}</Alert>{/if}
 	{#if form && 'done' in form}<Alert variant="success">{form.done}</Alert>{/if}
 	{#if s.waiting}

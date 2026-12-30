@@ -57,7 +57,7 @@
 
 <svelte:head><title>Contacts · {c.name} · Chummer Web</title></svelte:head>
 
-<div class="mx-auto max-w-3xl space-y-4">
+<div class="space-y-4">
 	<div>
 		<a href="/campaigns/{c.id}" class="text-sm text-muted-foreground hover:underline">
 			← {c.name}
@@ -72,65 +72,68 @@
 		</div>
 	</div>
 	<CampaignNav id={c.id} manages={c.manages} />
-	{#if data.from}
-		<p class="text-sm">
-			Choose a contact to add it to {data.from.name}.
-			<a class="underline underline-offset-2" href="/characters/{data.from.id}?tab=contacts">
-				Back to the sheet
-			</a>
-		</p>
-	{/if}
-	<p class="text-sm text-muted-foreground">
-		{#if c.edits}
-			What you change here also changes on the sheets of the characters who have the contact.
-		{:else}
-			The GM keeps these up to date. Add one to your sheet and it stays up to date there too.
+	<div class="max-w-3xl space-y-4">
+		{#if data.from}
+			<p class="text-sm">
+				Choose a contact to add it to {data.from.name}.
+				<a class="underline underline-offset-2" href="/characters/{data.from.id}?tab=contacts">
+					Back to the sheet
+				</a>
+			</p>
 		{/if}
-	</p>
-	{#if c.manages && !c.edits}
-		<p class="text-sm text-muted-foreground" data-testid="spoiler-free">
-			You are not the GM, so the contacts that players do not see are left out. As an admin you can
-			change that on <a class="underline underline-offset-2" href="/account">your account</a>.
+		<p class="text-sm text-muted-foreground">
+			{#if c.edits}
+				What you change here also changes on the sheets of the characters who have the contact.
+			{:else}
+				The GM keeps these up to date. Add one to your sheet and it stays up to date there too.
+			{/if}
 		</p>
-	{/if}
-	{#if c.contacts.length > 8}<FilterBar bind:query label="Search contacts" />{/if}
-	<ul class="divide-y rounded-xl border bg-card" data-testid="campaign-contacts">
-		{#each shown as x (x.id)}
-			<li>
-				<button
-					type="button"
-					class="w-full space-y-0.5 p-3 text-left hover:bg-accent"
-					onclick={() => (openedId = x.id)}
-				>
-					<span class="flex items-center gap-1.5 font-medium">
-						<span class="min-w-0 wrap-anywhere">{x.name}</span>
+		{#if c.manages && !c.edits}
+			<p class="text-sm text-muted-foreground" data-testid="spoiler-free">
+				You are not the GM, so the contacts that players do not see are left out. As an admin you
+				can change that on <a class="underline underline-offset-2" href="/account">your account</a>.
+			</p>
+		{/if}
+		{#if c.contacts.length > 8}<FilterBar bind:query label="Search contacts" />{/if}
+		<ul class="divide-y rounded-xl border bg-card" data-testid="campaign-contacts">
+			{#each shown as x (x.id)}
+				<li>
+					<button
+						type="button"
+						class="w-full space-y-0.5 p-3 text-left hover:bg-accent"
+						onclick={() => (openedId = x.id)}
+					>
+						<span class="block font-medium wrap-anywhere">{x.name}</span>
+						<span class="block text-sm wrap-anywhere text-muted-foreground">{summary(x)}</span>
+						{#if x.about}<span class="line-clamp-2 text-sm wrap-anywhere">{x.about}</span>{/if}
 						{#if !x.shown}
-							<EyeOffIcon class="size-3.5 shrink-0" aria-label="Not shown to every player" />
+							<span class="flex items-center gap-1 text-xs text-muted-foreground">
+								<EyeOffIcon class="size-3.5 shrink-0" aria-hidden="true" /> Not shown to every player
+							</span>
 						{/if}
-					</span>
-					<span class="block text-sm wrap-anywhere text-muted-foreground">{summary(x)}</span>
-					{#if x.about}<span class="line-clamp-2 text-sm wrap-anywhere">{x.about}</span>{/if}
-					{#if x.on.length}
-						<span class="block text-xs wrap-anywhere text-muted-foreground">
-							Known to {holders(x)}
-						</span>
-					{/if}
-				</button>
-			</li>
-		{:else}
-			<li class="p-4 text-sm text-muted-foreground">
-				{#if c.contacts.length}No contact matches the search.
-				{:else if c.edits}No contacts yet. Add the fixers, street docs and others your players know.
-				{:else}The GM has not added any contacts yet.{/if}
-			</li>
-		{/each}
-	</ul>
+						{#if x.on.length}
+							<span class="block text-xs wrap-anywhere text-muted-foreground">
+								Known to {holders(x)}
+							</span>
+						{/if}
+					</button>
+				</li>
+			{:else}
+				<li class="p-4 text-sm text-muted-foreground">
+					{#if c.contacts.length}No contact matches the search.
+					{:else if c.edits}No contacts yet. Add the fixers, street docs and others your players
+						know.
+					{:else}The GM has not added any contacts yet.{/if}
+				</li>
+			{/each}
+		</ul>
+	</div>
 </div>
 
 <Sheet
 	open={adding || !!opened}
 	onOpenChange={(o) => !o && close()}
-	title={adding ? 'New contact' : editing ? `Change ${opened?.name}` : (opened?.name ?? '')}
+	title={adding ? 'New contact' : editing ? 'Change contact' : (opened?.name ?? '')}
 	description={!adding && !editing && opened ? summary(opened) : undefined}
 >
 	{#if adding}
@@ -197,7 +200,7 @@
 								action: 'Delete contact'
 							})}
 						>
-							Delete
+							Delete contact
 						</Button>
 					</form>
 				</div>

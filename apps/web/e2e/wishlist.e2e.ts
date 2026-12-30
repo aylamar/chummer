@@ -56,9 +56,9 @@ test('plan purchases on the wishlist in play, then buy them', async ({ page, isM
 	await expect(total).toHaveText('29,250¥');
 
 	// Left for later, a drone and its mod can be bought alone.
-	await wishes.getByRole('checkbox', { name: 'Plan Wired Reflexes' }).uncheck();
+	await wishes.getByRole('checkbox', { name: 'Tick Wired Reflexes' }).uncheck();
 	await expect(total).toHaveText('0¥');
-	await page.getByRole('button', { name: 'Wish for vehicle or drone' }).click();
+	await page.getByRole('button', { name: 'Add vehicle or drone to the wishlist' }).click();
 	await wishFor(page, 'MCT Fly-Spy (Minidrone)', /^MCT Fly-Spy/);
 	await wishes.getByRole('button', { name: /^MCT Fly-Spy/ }).click();
 	await expect(wishes).toContainText('mod slots used');
@@ -106,11 +106,47 @@ test('the builder has the wishlist too', async ({ page, isMobile }) => {
 	await page.getByRole('tab', { name: 'Gear' }).click();
 	await page.getByRole('button', { name: 'Wishlist', exact: true }).click();
 	await expect(page.getByTestId('wishes')).toContainText('Nothing yet.');
-	await page.getByRole('button', { name: 'Wish for weapon' }).click();
+	await page.getByRole('button', { name: 'Add weapon to the wishlist' }).click();
 	await wishFor(page, 'Combat Knife', /^Combat Knife/);
 	await expect(page.getByTestId('plan-total')).toHaveText('300¥');
 	await page.getByTestId('plan').getByRole('button', { name: 'Add Combat Knife' }).click();
 	await expect(page.getByTestId('wishes')).toContainText('Nothing yet.');
 	await page.getByRole('button', { name: 'All', exact: true }).click();
 	await expect(page.getByTestId('items-weapon')).toContainText('Combat Knife');
+});
+
+test('ammo by the box, and prices that fail to load', async ({ page, isMobile }) => {
+	test.skip(!isMobile, 'The same component as on a desktop');
+	await login(page, ADMIN.username, ADMIN.password);
+	await page.goto('/characters/new');
+	await page.getByLabel('Name').fill('Bulk buyer');
+	await page.getByRole('button', { name: 'Start building' }).click();
+	await expect(page).toHaveURL(/\/build/);
+	await page.getByRole('tab', { name: 'Gear' }).click();
+	await page.getByRole('button', { name: 'Wishlist', exact: true }).click();
+	await page.getByRole('button', { name: 'Wish for gear' }).click();
+	await wishFor(page, 'Ammo: Regular Ammo', /^Ammo: Regular Ammo/);
+	const wishes = page.getByTestId('wishes');
+	await wishes.getByRole('button', { name: /^Ammo: Regular Ammo/ }).click();
+	const total = page.getByTestId('plan-total');
+	await expect(total).toHaveText('20¥');
+	const quantity = wishes.getByRole('spinbutton', { name: 'Ammo: Regular Ammo quantity' });
+	await quantity.fill('30');
+	await quantity.blur();
+	await expect(total).toHaveText('60¥');
+	// What makes no sense goes back to what it was.
+	await quantity.fill('0');
+	await quantity.blur();
+	await expect(quantity).toHaveValue('30');
+	await expect(total).toHaveText('60¥');
+
+	const prices = '**/api/characters/*/wishlist';
+	await page.route(prices, (route) => route.abort());
+	await quantity.fill('40');
+	await quantity.blur();
+	const alert = page.getByTestId('plan').getByRole('alert');
+	await expect(alert).toBeVisible();
+	await page.unroute(prices);
+	await alert.getByRole('button').click();
+	await expect(total).toHaveText('80¥');
 });

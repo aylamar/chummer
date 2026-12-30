@@ -379,7 +379,14 @@
 				<input type="hidden" name="id" value={id} />
 				<input type="hidden" name="folderId" value={folderId} />
 				<input type="hidden" name="before" value={to?.before ?? ''} />
-				<Button variant="outline" type="submit" disabled={!to || sending.busy}>{name}</Button>
+				<Button
+					variant="outline"
+					type="submit"
+					blocked={!to && `It is already ${step < 0 ? 'first' : 'last'}`}
+					disabled={sending.busy}
+				>
+					{name}
+				</Button>
 			</form>
 		{/each}
 	</div>
@@ -481,7 +488,7 @@
 							]
 								.join(' ')
 								.trim() || undefined,
-						action: 'Delete'
+						action: 'Delete folder'
 					})}
 				>
 					Delete folder

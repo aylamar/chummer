@@ -53,7 +53,7 @@
 	</span>
 {/snippet}
 
-<div class="mx-auto max-w-3xl space-y-6">
+<div class="space-y-6">
 	<div>
 		<a href="/campaigns" class="text-sm text-muted-foreground hover:underline">← Campaigns</a>
 		<div class="mt-1 flex items-start justify-between gap-3">
@@ -69,170 +69,177 @@
 		</p>
 	</div>
 	{#if c.today}<CampaignNav id={c.id} manages={c.manages} />{/if}
-	{#if sending.problem || form?.message}<Alert>{sending.problem || form?.message}</Alert>{/if}
-	{#if !sending.problem && form && 'done' in form}<Alert variant="success">{form.done}</Alert>{/if}
-	{#if c.description}<p class="wrap-anywhere whitespace-pre-line">{c.description}</p>{/if}
+	<div class="max-w-3xl space-y-6">
+		{#if sending.problem || form?.message}<Alert>{sending.problem || form?.message}</Alert>{/if}
+		{#if !sending.problem && form && 'done' in form}<Alert variant="success">
+				{form.done}
+			</Alert>{/if}
+		{#if c.description}<p class="wrap-anywhere whitespace-pre-line">{c.description}</p>{/if}
 
-	{#if data.turns}
-		<TurnOrder
-			campaignId={c.id}
-			turns={data.turns}
-			note={c.isGm ? 'This is what the players see. Run the fight on the GM screen.' : undefined}
-		/>
-	{/if}
+		{#if data.turns}
+			<TurnOrder
+				campaignId={c.id}
+				turns={data.turns}
+				note={c.isGm ? 'This is what the players see. Run the fight on the GM screen.' : undefined}
+			/>
+		{/if}
 
-	{#if c.today}
-		<Card>
-			<p class="text-xs text-muted-foreground">Today in the campaign</p>
-			<p class="font-semibold" data-testid="campaign-date">{longDate(c.today)}</p>
-		</Card>
-	{/if}
+		{#if c.today}
+			<Card>
+				<p class="text-xs text-muted-foreground">Today in the campaign</p>
+				<p class="font-semibold" data-testid="campaign-date">{longDate(c.today)}</p>
+			</Card>
+		{/if}
 
-	{#each data.waiting as x (x.id)}
-		<Alert variant="info">
-			<a class="underline underline-offset-2" href="/characters/{x.id}">{x.name}</a> has something to
-			confirm since time passed.
-		</Alert>
-	{/each}
+		{#each data.waiting as x (x.id)}
+			<Alert variant="info">
+				<a class="underline underline-offset-2" href="/characters/{x.id}">{x.name}</a> has something to
+				confirm since time passed.
+			</Alert>
+		{/each}
 
-	{#if waiting.length}
-		<section class="space-y-2" data-testid="requests" aria-labelledby="requests-heading">
-			<h2 id="requests-heading" class="font-semibold">Waiting to join</h2>
-			<ul class="divide-y rounded-xl border bg-card">
-				{#each waiting as x (x.id)}
-					<li class="flex flex-wrap items-center gap-3 p-3">
-						{@render who(x)}
-						<div class="flex gap-2">
-							{#if c.manages}
-								<form method="POST" action="?/approve" use:enhance={sending.submit}>
-									<input type="hidden" name="characterId" value={x.id} />
-									<Button size="sm" type="submit" aria-label="Let {x.name} in">Let in</Button>
-								</form>
-							{/if}
-							<form method="POST" action="?/remove" use:enhance={sending.submit}>
-								<input type="hidden" name="characterId" value={x.id} />
-								<Button
-									size="sm"
-									variant="outline"
-									type="submit"
-									aria-label="{x.mine ? 'Withdraw' : 'Decline'} {x.name}"
-								>
-									{x.mine ? 'Withdraw' : 'Decline'}
-								</Button>
-							</form>
-						</div>
-					</li>
-				{/each}
-			</ul>
-		</section>
-	{/if}
-
-	{#if c.manages || c.plays}
-		<section class="space-y-2" data-testid="members" aria-labelledby="members-heading">
-			<div class="flex items-center justify-between gap-3">
-				<h2 id="members-heading" class="font-semibold">Characters</h2>
-				{#if c.manages || c.visibility === 'public'}
-					<Button size="sm" variant="outline" href="/campaigns/{c.id}/join">
-						Add your character
-					</Button>
-				{/if}
-			</div>
-			<ul class="divide-y rounded-xl border bg-card">
-				{#each members as x (x.id)}
-					<li class="p-3">
-						<div class="flex items-center gap-3">
+		{#if waiting.length}
+			<section class="space-y-2" data-testid="requests" aria-labelledby="requests-heading">
+				<h2 id="requests-heading" class="font-semibold">Waiting to join</h2>
+				<ul class="divide-y rounded-xl border bg-card">
+					{#each waiting as x (x.id)}
+						<li class="flex flex-wrap items-center gap-3 p-3">
 							{@render who(x)}
-							{#if c.manages || x.mine}
+							<div class="flex gap-2">
+								{#if c.manages}
+									<form method="POST" action="?/approve" use:enhance={sending.submit}>
+										<input type="hidden" name="characterId" value={x.id} />
+										<Button size="sm" type="submit" aria-label="Let {x.name} in">Let in</Button>
+									</form>
+								{/if}
 								<form method="POST" action="?/remove" use:enhance={sending.submit}>
 									<input type="hidden" name="characterId" value={x.id} />
 									<Button
 										size="sm"
-										variant="ghost"
+										variant="outline"
 										type="submit"
-										aria-label="{x.mine ? 'Leave with' : 'Remove'} {x.name}"
-										{...confirmFirst({
-											title: x.mine
-												? `Take ${x.name} out of ${c.name}?`
-												: `Remove ${x.name} from ${c.name}?`,
-											text: `${x.mine ? 'The GM' : 'You'} can no longer open the sheet, and training that is not finished is lost.`,
-											action: x.mine ? 'Leave' : 'Remove'
-										})}
+										aria-label="{x.mine ? 'Withdraw' : 'Decline'} {x.name}"
 									>
-										{x.mine ? 'Leave' : 'Remove'}
+										{x.mine ? 'Withdraw' : 'Decline'}
 									</Button>
 								</form>
-							{/if}
-						</div>
-						{#if x.otherRuleset && c.ruleset}
-							<p class="mt-2 text-sm">
-								Not on {c.ruleset.name} yet.
-								<a class="underline" href="/characters/{x.id}/ruleset?to={c.ruleset.id}">
-									See what changes
-								</a>
-							</p>
-						{/if}
-					</li>
-				{:else}
-					<li class="p-4 text-sm text-muted-foreground">
-						No characters yet. Send your players the invite link.
-					</li>
-				{/each}
-			</ul>
-		</section>
-		{#if c.npcs.length}
-			<section class="space-y-2" data-testid="npcs" aria-labelledby="npcs-heading">
-				<h2 id="npcs-heading" class="font-semibold">NPCs</h2>
-				<ul class="divide-y rounded-xl border bg-card">
-					{#each c.npcs as x (x.id)}
-						<li class="flex items-center gap-3 p-3">
-							<Portrait name={x.name} src={x.portrait && `/campaigns/${c.id}/portraits/${x.id}`} />
-							<span class="min-w-0 flex-1 truncate font-medium">{x.name}</span>
+							</div>
 						</li>
 					{/each}
 				</ul>
-				{#if c.manages}
-					<p class="text-xs text-muted-foreground">
-						Players see these. All NPCs are on the GM screen.
-					</p>
-				{/if}
 			</section>
 		{/if}
-	{:else if !waiting.length}
-		<Button href="/campaigns/{c.id}/join">Ask to join</Button>
-	{:else}
-		<p class="text-sm text-muted-foreground">The GM has to let you in.</p>
-	{/if}
 
-	{#if data.inviteUrl}
-		<section class="space-y-2" aria-labelledby="invite-heading">
-			<h2 id="invite-heading" class="font-semibold">Invite link</h2>
-			<Card class="space-y-3 text-sm">
-				<p class="text-muted-foreground">
-					Anyone with this link and an account on this server can join without asking.
-				</p>
-				<div class="flex flex-wrap items-center gap-2">
-					<code class="min-w-0 flex-1 basis-60 truncate" data-testid="invite-url">
-						{data.inviteUrl}
-					</code>
-					<CopyButton text={data.inviteUrl ?? ''} />
-					<form method="POST" action="?/resetLink" use:enhance={sending.submit}>
-						<Button
-							size="sm"
-							variant="ghost"
-							type="submit"
-							{...confirmFirst({
-								title: 'Make a new link?',
-								text: 'The old one stops working.',
-								action: 'Make a new link'
-							})}
-						>
-							New link
+		{#if c.manages || c.plays}
+			<section class="space-y-2" data-testid="members" aria-labelledby="members-heading">
+				<div class="flex items-center justify-between gap-3">
+					<h2 id="members-heading" class="font-semibold">Characters</h2>
+					{#if c.manages || c.visibility === 'public'}
+						<Button size="sm" variant="outline" href="/campaigns/{c.id}/join">
+							Add your character
 						</Button>
-					</form>
+					{/if}
 				</div>
-			</Card>
-		</section>
-	{/if}
+				<ul class="divide-y rounded-xl border bg-card">
+					{#each members as x (x.id)}
+						<li class="p-3">
+							<div class="flex items-center gap-3">
+								{@render who(x)}
+								{#if c.manages || x.mine}
+									<form method="POST" action="?/remove" use:enhance={sending.submit}>
+										<input type="hidden" name="characterId" value={x.id} />
+										<Button
+											size="sm"
+											variant="ghost"
+											type="submit"
+											aria-label="{x.mine ? 'Leave with' : 'Remove'} {x.name}"
+											{...confirmFirst({
+												title: x.mine
+													? `Take ${x.name} out of ${c.name}?`
+													: `Remove ${x.name} from ${c.name}?`,
+												text: `${x.mine ? 'The GM' : 'You'} can no longer open the sheet, and training that is not finished is lost.`,
+												action: x.mine ? 'Leave' : 'Remove'
+											})}
+										>
+											{x.mine ? 'Leave' : 'Remove'}
+										</Button>
+									</form>
+								{/if}
+							</div>
+							{#if x.otherRuleset && c.ruleset}
+								<p class="mt-2 text-sm">
+									Not on {c.ruleset.name} yet.
+									<a class="underline" href="/characters/{x.id}/ruleset?to={c.ruleset.id}">
+										See what changes
+									</a>
+								</p>
+							{/if}
+						</li>
+					{:else}
+						<li class="p-4 text-sm text-muted-foreground">
+							No characters yet. Send your players the invite link.
+						</li>
+					{/each}
+				</ul>
+			</section>
+			{#if c.npcs.length}
+				<section class="space-y-2" data-testid="npcs" aria-labelledby="npcs-heading">
+					<h2 id="npcs-heading" class="font-semibold">NPCs</h2>
+					<ul class="divide-y rounded-xl border bg-card">
+						{#each c.npcs as x (x.id)}
+							<li class="flex items-center gap-3 p-3">
+								<Portrait
+									name={x.name}
+									src={x.portrait && `/campaigns/${c.id}/portraits/${x.id}`}
+								/>
+								<span class="min-w-0 flex-1 truncate font-medium">{x.name}</span>
+							</li>
+						{/each}
+					</ul>
+					{#if c.manages}
+						<p class="text-xs text-muted-foreground">
+							Players see these. All NPCs are on the GM screen.
+						</p>
+					{/if}
+				</section>
+			{/if}
+		{:else if !waiting.length}
+			<Button href="/campaigns/{c.id}/join">Ask to join</Button>
+		{:else}
+			<p class="text-sm text-muted-foreground">The GM has to let you in.</p>
+		{/if}
+
+		{#if data.inviteUrl}
+			<section class="space-y-2" aria-labelledby="invite-heading">
+				<h2 id="invite-heading" class="font-semibold">Invite link</h2>
+				<Card class="space-y-3 text-sm">
+					<p class="text-muted-foreground">
+						Anyone with this link and an account on this server can join without asking.
+					</p>
+					<div class="flex flex-wrap items-center gap-2">
+						<code class="min-w-0 flex-1 basis-60 truncate" data-testid="invite-url">
+							{data.inviteUrl}
+						</code>
+						<CopyButton text={data.inviteUrl ?? ''} />
+						<form method="POST" action="?/resetLink" use:enhance={sending.submit}>
+							<Button
+								size="sm"
+								variant="ghost"
+								type="submit"
+								{...confirmFirst({
+									title: 'Make a new link?',
+									text: 'The old one stops working.',
+									action: 'Make a new link'
+								})}
+							>
+								New link
+							</Button>
+						</form>
+					</div>
+				</Card>
+			</section>
+		{/if}
+	</div>
 </div>
 
 {#if c.manages}

@@ -27,9 +27,10 @@
 	method="POST"
 	action="?/give"
 	class="space-y-3 rounded-md border p-3"
-	aria-label="Add to a sheet"
+	aria-labelledby="give-title"
 	use:enhance={sending.submit}
 >
+	<h3 id="give-title" class="font-medium">Add to a sheet</h3>
 	{#if sending.problem}<Alert>{sending.problem}</Alert>{/if}
 	<input type="hidden" name="id" value={contactId} />
 	<div class="grid gap-3 sm:grid-cols-2">

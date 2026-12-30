@@ -72,8 +72,15 @@ describe.skipIf(!existsSync(dataDir))('addictions with real data (needs pnpm fix
 		const ahead = addictionsAhead(all, rules, NO_ADDICTIONS, day);
 		expect(ahead).toMatchObject([
 			// Cram has rating 4, so 4 weeks clean; Bliss 5.
-			{ id: 'q0', next: '2077-06-01', type: 'Psychological', quit: '2077-05-29', waiting: false },
-			{ id: 'q1', next: '2077-05-15', type: '', quit: null },
+			{
+				id: 'q0',
+				next: '2077-06-01',
+				type: 'Psychological',
+				threshold: 3,
+				quit: '2077-05-29',
+				waiting: false
+			},
+			{ id: 'q1', next: '2077-05-15', type: '', threshold: null, quit: null },
 			{ id: 'q2', next: '2077-05-08', substance: '', quit: null },
 			{ id: 'q3', next: '2077-05-02', type: 'Both', quit: '2077-06-05' }
 		]);

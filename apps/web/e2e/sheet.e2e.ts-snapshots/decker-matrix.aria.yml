@@ -22,7 +22,7 @@
   - search:
     - searchbox "Search actions"
     - group "Show":
-      - button /All \d+/ [pressed]
+      - button /In reach \d+/ [pressed]
       - button /Data Processing \d+/
       - button /Out of reach \d+/
   - group: Change Icon Simple –

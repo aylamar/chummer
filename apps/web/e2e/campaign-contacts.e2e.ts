@@ -108,7 +108,7 @@ test('the GM changes a contact once and it changes for the players', async ({ br
 	});
 
 	await test.step('the GM deletes it, and the player keeps theirs', async () => {
-		await panel(gm).getByRole('button', { name: 'Delete' }).click();
+		await panel(gm).getByRole('button', { name: 'Delete contact' }).click();
 		await confirm(gm, 'Delete contact');
 		await expect(panel(gm)).toHaveCount(0);
 		await expect(list(gm)).toContainText('No contacts yet');

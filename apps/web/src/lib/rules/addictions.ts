@@ -230,6 +230,8 @@ export interface AddictionAhead extends Craving {
 	level: AddictionLevel;
 	/** Physiological, Psychological or Both; '' when the rules do not know what it is to. */
 	type: string;
+	/** What a Withdrawal Test has to reach; null when that is not known. */
+	threshold: number | null;
 	/** From when an Addiction Test may end the addiction; null when its rating is not known. */
 	quit: string | null;
 	waiting: boolean;
@@ -258,6 +260,7 @@ export function addictionsAhead(
 		return {
 			...{ kind: 'craving', ...a, ...c },
 			type: drug?.type ?? '',
+			threshold: drug?.threshold || null,
 			// Staying clean takes as many weeks as the Addiction Rating (SR5 415).
 			quit: drug?.rating ? inside(addDays(c.clean, 7 * drug.rating)) : null,
 			waiting: !c.withdrawal && c.next <= today

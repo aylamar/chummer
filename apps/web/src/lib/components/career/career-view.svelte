@@ -197,7 +197,6 @@
 				<AdvanceSection {editor} onlog={() => void openLog('karma')} />
 			{:else if tab === 'Magic' && costs}
 				<div class="space-y-6">
-					<InitiationSection {editor} />
 					{#if doc.magician || doc.technomancer}
 						<section class="space-y-2">
 							<div class="flex items-center justify-between">
@@ -242,6 +241,7 @@
 					{/if}
 					{#if doc.magician || doc.technomancer}<SpiritsSection {editor} />{/if}
 					{#if doc.magEnabled}<FociSection {editor} />{/if}
+					<InitiationSection {editor} />
 				</div>
 			{:else if tab === 'Gear'}
 				<GearTab {editor} {time} onbuy={startBuying} />
