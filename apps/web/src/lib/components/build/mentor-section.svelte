@@ -26,8 +26,8 @@
 </script>
 
 <section class="space-y-2" data-testid="mentor">
-	<div class="flex items-center gap-2">
-		<span class="min-w-0 flex-1 text-sm">
+	<div class="flex flex-wrap items-center justify-end gap-2">
+		<span class="min-w-0 flex-1 basis-60 text-sm">
 			<span class="font-medium">{label}:</span>
 			<span>{current?.name ?? 'None'}</span>
 			{#each Object.entries(current?.choices ?? {}).filter( ([k]) => k.startsWith('choice') ) as [k, c] (k)}
@@ -46,7 +46,7 @@
 				Remove
 			</Button>
 		{/if}
-		<Button variant="outline" type="button" onclick={() => (open = true)}>
+		<Button size="sm" variant="outline" type="button" onclick={() => (open = true)}>
 			Choose {label.toLowerCase()}
 		</Button>
 	</div>

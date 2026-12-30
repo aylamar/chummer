@@ -5,7 +5,6 @@
 	import { enhance } from '$app/forms';
 	import type { CampaignEvent, CampaignNote, Person } from '#lib/server/campaign-calendar.ts';
 	import { Alert, Button, Field, Label, Textarea } from '#lib/components/ui/index.ts';
-	import DeleteEntry from './delete-entry.svelte';
 	import { FormState } from '#lib/components/form-state.svelte.ts';
 
 	let {
@@ -20,7 +19,7 @@
 		people: Person[];
 		/** Whether it is the GM's rather than a player's. */
 		forGm: boolean;
-		/** It was saved or deleted. */
+		/** It was saved. */
 		ondone: () => void;
 	} = $props();
 	const kind = untrack(() => (entry.date ? 'event' : 'note'));
@@ -113,6 +112,3 @@
 	</fieldset>
 	<Button type="submit" disabled={sending.busy}>{v.id ? 'Save' : 'Add'} {kind}</Button>
 </form>
-{#if v.id}
-	<div class="mt-6 border-t pt-4"><DeleteEntry id={v.id} {kind} {ondone} /></div>
-{/if}

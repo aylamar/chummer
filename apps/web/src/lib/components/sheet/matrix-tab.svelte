@@ -56,7 +56,7 @@
 	const usable = $derived(matrix.actions.filter((a) => !a.missing));
 	const missing = $derived(matrix.actions.filter((a) => a.missing));
 	const chips = $derived([
-		{ id: 'all', label: 'All', count: usable.length },
+		{ id: 'all', label: 'In reach', count: usable.length },
 		...LIMITS.map((l) => ({
 			id: l,
 			label: l,
@@ -85,15 +85,11 @@
 
 <div class="grid gap-4 md:grid-cols-2">
 	<div class="min-w-0 space-y-4">
-		<Section title="Overwatch Score">
-			{#if overwatch !== null}
+		{#if overwatch !== null}
+			<Section title="Overwatch Score">
 				<OverwatchScore score={overwatch} {editable} />
-			{:else}
-				<p class="text-sm text-muted-foreground" data-testid="overwatch-hidden">
-					The GM keeps the score. A character running the Baby Monitor program knows it.
-				</p>
-			{/if}
-		</Section>
+			</Section>
+		{/if}
 		<Section title="Situation">
 			<div class="space-y-3 text-sm" data-testid="matrix-situation">
 				{#if persona}
@@ -185,6 +181,13 @@
 						</div>
 					</div>
 				</details>
+			</Section>
+		{/if}
+		{#if overwatch === null}
+			<Section title="Overwatch Score">
+				<p class="text-sm text-muted-foreground" data-testid="overwatch-hidden">
+					The GM keeps the score. A character running the Baby Monitor program knows it.
+				</p>
 			</Section>
 		{/if}
 	</div>

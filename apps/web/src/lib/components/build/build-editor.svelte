@@ -231,7 +231,12 @@
 								<span class="font-medium">Tradition:</span>
 								<span data-testid="tradition">{doc.tradition?.name ?? 'None'}</span>
 							</span>
-							<Button variant="outline" type="button" onclick={() => (pickTradition = true)}>
+							<Button
+								size="sm"
+								variant="outline"
+								type="button"
+								onclick={() => (pickTradition = true)}
+							>
 								Choose tradition
 							</Button>
 						</div>

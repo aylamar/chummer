@@ -181,6 +181,9 @@ test('the GM adds NPCs, and players see only the one that is shown', async ({ br
 		await gm.getByRole('button', { name: `Remove ${name}`, exact: true }).click();
 		await panel.getByRole('button', { name: 'Keep the sheet' }).click();
 		await expect(rows).toHaveCount(1);
+		// Closing the panel goes back a step in the history, which would stop the next page from loading.
+		await expect(gm.getByRole('dialog')).toHaveCount(0);
+		await gm.waitForFunction(() => !JSON.stringify(history.state).includes('panel'));
 		await gm.goto('/characters');
 		await expect(gm.getByTestId('character-list')).toContainText(name);
 	});

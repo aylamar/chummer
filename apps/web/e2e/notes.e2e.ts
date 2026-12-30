@@ -230,7 +230,10 @@ test('sort notes into folders, and delete and restore them', async ({ page, isMo
 	const panel = page.getByRole('dialog');
 	await section.getByRole('button', { name: `Organize ${two}` }).click();
 	await panel.getByRole('button', { name: 'Move up' }).click();
-	await expect(panel.getByRole('button', { name: 'Move up' })).toBeDisabled();
+	const up = panel.getByRole('button', { name: 'Move up' });
+	await expect(up).toHaveAttribute('aria-disabled', 'true');
+	await up.click({ force: true });
+	await expect(page.getByTestId('blocked-hint')).toHaveText('It is already first');
 	await panel.getByRole('button', { name: 'Close' }).click();
 	await expect(names).toHaveText([two, one]);
 	if (!isMobile) {
@@ -245,14 +248,14 @@ test('sort notes into folders, and delete and restore them', async ({ page, isMo
 	await expect(panel).toHaveCount(0);
 	await section.getByRole('button', { name: `Organize ${folder}` }).click();
 	await panel.getByRole('button', { name: 'Delete folder' }).click();
-	await confirm(page, 'Delete');
+	await confirm(page, 'Delete folder');
 	await expect(section).toHaveCount(0);
 
 	await page.getByRole('link', { name: 'Trash' }).click();
 	await page.getByRole('button', { name: `Restore ${one}` }).click();
 	await expect(page.getByTestId('trash')).not.toContainText(one);
 	await page.getByRole('button', { name: `Delete ${two} for good` }).click();
-	await confirm(page, 'Delete');
+	await confirm(page, 'Delete note');
 	await expect(page.getByTestId('trash')).not.toContainText(two);
 	await page.goto('/notes');
 	await expect(page.getByTestId('loose-notes')).toContainText(one);
@@ -312,7 +315,7 @@ test('put folders inside folders', async ({ page, isMobile }) => {
 	await organize(other);
 	await panel.getByRole('button', { name: 'Delete folder' }).click();
 	await expect(page.getByRole('alertdialog')).toContainText('The folders in it are deleted too.');
-	await confirm(page, 'Delete');
+	await confirm(page, 'Delete folder');
 	await expect(page.getByRole('button', { name: `Organize ${inner}` })).toHaveCount(0);
 });
 

@@ -5,6 +5,7 @@
 <script lang="ts">
 	import { cn } from '#lib/utils.ts';
 	import { edgeFade } from './edge-fade.ts';
+	import { scrollRowTo } from './scroll-to.ts';
 
 	let {
 		tabs,
@@ -27,12 +28,7 @@
 	$effect(() => {
 		const i = tabs.findIndex((t) => t.id === value);
 		const el = list?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[i];
-		if (!list || !el) return;
-		const bar = list.getBoundingClientRect();
-		const tab = el.getBoundingClientRect();
-		const spare = 40;
-		if (tab.left < bar.left + spare) list.scrollLeft -= bar.left + spare - tab.left;
-		else if (tab.right > bar.right - spare) list.scrollLeft += tab.right - bar.right + spare;
+		if (list) scrollRowTo(list, el);
 	});
 
 	function onkeydown(e: KeyboardEvent) {
