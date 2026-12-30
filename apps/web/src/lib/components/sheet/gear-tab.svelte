@@ -3,6 +3,8 @@
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import type {
 		AnyCommand,
+		Formula,
+		MatrixDevice,
 		Sheet,
 		SheetArmor,
 		SheetGear,
@@ -17,12 +19,15 @@
 	import ItemGroups from '../item-groups.svelte';
 	import { countTree, filterTree, matches } from '../search.ts';
 	import ExplainedValue from '../formula/explained-value.svelte';
-	import type { Detail } from '../formula/formula.svelte.ts';
+	import { explained, priced, type Detail } from '../formula/formula.svelte.ts';
 	import WeaponAmmo from '../weapon-ammo.svelte';
 	import ItemName from './item-name.svelte';
 	import PoolRow from './pool-row.svelte';
 	import Section from './section.svelte';
 	import { getSheetActions } from './sheet-actions.svelte.ts';
+
+	/** A stat of a vehicle or device: its label, value and formulas. */
+	type Stat = [string, string | number, Formula[] | undefined];
 
 	let { sheet }: { sheet: Sheet } = $props();
 	const getActions = getSheetActions();
@@ -103,6 +108,31 @@
 		if (w.type === 'Ranged' && w.ammo) list.push({ label: 'Ammo', value: w.ammo });
 		return list;
 	};
+	const essence = (w: SheetWare) => (w.formula ? [w.formula] : []);
+	const vehicleStats = (v: SheetVehicle): Stat[] => {
+		const f = v.formulas;
+		return [
+			['Handling', v.handling, f.handling],
+			['Speed', v.speed, f.speed],
+			['Accel', v.accel, f.accel],
+			['Body', v.body, f.body],
+			['Armor', v.armor, f.armor],
+			['Pilot', v.pilot, f.pilot],
+			['Sensor', v.sensor, f.sensor],
+			...(v.seats && v.seats !== '0' ? [['Seats', v.seats, f.seats] as Stat] : [])
+		];
+	};
+	const deviceStats = (d: MatrixDevice): Stat[] => {
+		const f = d.formulas;
+		return [
+			['DR', d.deviceRating, f.deviceRating],
+			['A', d.attack, f.attack],
+			['S', d.sleaze, f.sleaze],
+			['DP', d.dataProcessing, f.dataProcessing],
+			['F', d.firewall, f.firewall],
+			['Programs', `${d.programs}/${d.programLimit}`, f.programLimit]
+		];
+	};
 	const weaponLine = (w: SheetWeapon) =>
 		weaponDetail(w)
 			.map((d) => `${d.label} ${d.value}`.trim())
@@ -174,6 +204,11 @@
 	{/each}
 {/snippet}
 
+{#snippet stats(name: string, list: Stat[])}
+	{#each list as [label, value, formulas], i (label)}{i ? ' · ' : ''}{label}
+		<ExplainedValue title="{name}: {label}" {value} {formulas} />{/each}
+{/snippet}
+
 {#snippet wareLine(w: SheetWare, top: boolean, link: boolean)}
 	<span class="flex min-w-0 flex-1 justify-between gap-2">
 		<span class="min-w-0">
@@ -181,7 +216,13 @@
 			{#if top}<span class="text-xs text-muted-foreground">{w.grade}</span>{/if}
 		</span>
 		{#if top}
-			<span class="shrink-0 text-muted-foreground tabular-nums">{w.essence} ESS</span>
+			<span class="shrink-0 text-muted-foreground tabular-nums">
+				{#if link}
+					<ExplainedValue title="{w.name}: Essence" value={w.essence} formulas={essence(w)} /> ESS
+				{:else}
+					<span {...explained(`${w.name}: Essence`, essence(w))}>{w.essence} ESS</span>
+				{/if}
+			</span>
 		{/if}
 	</span>
 {/snippet}
@@ -205,6 +246,12 @@
 					</summary>
 					<ul class="ml-2 border-l pl-3 text-muted-foreground">
 						{@render about(w.id, w.name)}
+						{#if top && w.formula}
+							<li class="py-1">
+								Essence
+								<ExplainedValue title="{w.name}: Essence" value={w.essence} formulas={essence(w)} />
+							</li>
+						{/if}
 						{@render wareList(w.children, false)}
 					</ul>
 				</details>
@@ -272,14 +319,14 @@
 			<div class="border-b pb-2 last:border-b-0">
 				<p class="font-medium"><ItemName id={v.id}>{v.name}</ItemName></p>
 				<p class="text-xs text-muted-foreground tabular-nums">
-					Handling {v.handling} · Speed {v.speed} · Accel {v.accel} · Body {v.body} · Armor {v.armor}
-					· Pilot {v.pilot} · Sensor {v.sensor}{v.seats && v.seats !== '0'
-						? ` · Seats ${v.seats}`
-						: ''}
+					{@render stats(v.name, vehicleStats(v))}
 				</p>
 				<p class="text-xs tabular-nums">
-					Condition {v.physicalCMFilled}/{v.physicalCM} · Matrix {v.matrixCMFilled}/{v.matrixCM}
-					· DR {v.deviceRating}
+					{@render stats(v.name, [
+						['Condition', `${v.physicalCMFilled}/${v.physicalCM}`, v.formulas.physicalCM],
+						['Matrix', `${v.matrixCMFilled}/${v.matrixCM}`, v.formulas.matrixCM],
+						['DR', v.deviceRating, v.formulas.deviceRating]
+					])}
 				</p>
 				{#if vehicleExtras(v).length}
 					<details class="mt-1" open={searching}>
@@ -394,10 +441,13 @@
 							{d.name}{d.active ? ' (active)' : ''}{d.homeNode ? ' (home node)' : ''}
 						</p>
 						<p class="text-xs text-muted-foreground tabular-nums">
-							DR {d.deviceRating} · A {d.attack} · S {d.sleaze} · DP {d.dataProcessing} · F {d.firewall}
-							· Programs {d.programs}/{d.programLimit}{d.overclocked ? ' · Overclocked' : ''}
+							{@render stats(d.name, deviceStats(d))}{d.overclocked ? ' · Overclocked' : ''}
 						</p>
-						<p class="text-xs tabular-nums">Matrix damage {d.matrixCMFilled}/{d.matrixCM}</p>
+						<p class="text-xs tabular-nums">
+							{@render stats(d.name, [
+								['Matrix damage', `${d.matrixCMFilled}/${d.matrixCM}`, d.formulas.matrixCM]
+							])}
+						</p>
 					</li>
 				{/each}
 			</ul>
@@ -451,7 +501,12 @@
 						</span>
 						<span class="text-muted-foreground tabular-nums">
 							{l.months}
-							{short[l.increment]} · {nuyen(l.cost)}/{short[l.increment]}
+							{short[l.increment]} ·
+							<ExplainedValue
+								title="{l.name}: Cost"
+								value="{nuyen(l.cost)}/{short[l.increment]}"
+								formulas={priced(l.formula)}
+							/>
 						</span>
 					</li>
 				{/each}

@@ -41,32 +41,50 @@
   - list:
     - listitem:
       - button "Bone Lacing (Titanium)"
-      - text: /Used \d+\.\d+ ESS/
+      - text: Used
+      - 'button /Explain Bone Lacing \(Titanium\): Essence: \d+\.\d+/'
+      - text: ESS
     - listitem:
       - button "Smartlink"
-      - text: /Used \d+\.\d+ ESS/
+      - text: Used
+      - 'button /Explain Smartlink: Essence: \d+\.\d+/'
+      - text: ESS
     - listitem:
       - button "Narco"
       - text: None 0.2 ESS
     - listitem:
       - button "Muscle Toner R2"
-      - text: Used 0.5 ESS
+      - text: Used
+      - 'button "Explain Muscle Toner: Essence: 0.5"'
+      - text: ESS
     - listitem:
       - button "Muscle Augmentation R1"
-      - text: /Used \d+\.\d+ ESS/
+      - text: Used
+      - 'button /Explain Muscle Augmentation: Essence: \d+\.\d+/'
+      - text: ESS
     - listitem:
       - button "Orthoskin R2"
-      - text: /Used \d+\.\d+ ESS/
+      - text: Used
+      - 'button /Explain Orthoskin: Essence: \d+\.\d+/'
+      - text: ESS
   - heading "Matrix devices(2)" [level=3]
   - list:
     - listitem:
       - paragraph: Renraku Sensei (active)
-      - paragraph: DR 3 · A 0 · S 0 · DP 3 · F 3 · Programs 0/3
-      - paragraph: /Matrix damage 0\/\d+/
+      - paragraph:
+        - text: DR 3 · A 0 · S 0 · DP 3 · F 3 · Programs
+        - 'button "Explain Renraku Sensei: Programs: 0/3"'
+      - paragraph:
+        - text: Matrix damage
+        - 'button /Explain Renraku Sensei: Matrix damage: 0\/\d+/'
     - listitem:
       - paragraph: Meta Link
-      - paragraph: DR 1 · A 0 · S 0 · DP 1 · F 1 · Programs 0/1
-      - paragraph: Matrix damage 0/9
+      - paragraph:
+        - text: DR 1 · A 0 · S 0 · DP 1 · F 1 · Programs
+        - 'button "Explain Meta Link: Programs: 0/1"'
+      - paragraph:
+        - text: Matrix damage
+        - 'button "Explain Meta Link: Matrix damage: 0/9"'
   - heading /Gear\(\d+\)/ [level=3]
   - list:
     - listitem:
@@ -81,4 +99,6 @@
       - button "Commlinks and electronics (2) Renraku Sensei · Trodes"
   - heading "Lifestyles(1)" [level=3]
   - list:
-    - listitem: /Apartment,Lowell,Everett \(Low\) 1 mo · \d+,\d+¥\/mo/
+    - listitem:
+      - text: Apartment,Lowell,Everett (Low) 1 mo ·
+      - 'button /Explain Apartment,Lowell,Everett: Cost: \d+,\d+¥\/mo/'

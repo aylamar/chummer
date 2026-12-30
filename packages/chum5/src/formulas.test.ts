@@ -9,7 +9,9 @@ import {
 	collectImprovements,
 	type Formula,
 	type FormulaKey,
-	type Sheet
+	type MatrixFormulaKey,
+	type Sheet,
+	type VehicleFormulaKey
 } from '@chummer/engine';
 import { describe, expect, it } from 'vitest';
 import { importChum5 } from './import.ts';
@@ -103,6 +105,20 @@ describe.skipIf(!have)('formulas of the sample characters', () => {
 				// "5 (6)": the 6 counts what is only there once deployed.
 				if (rc) check(`${w.name} RC`, rc, Number(/\((-?\d+)\)/.exec(w.rc)?.[1] ?? w.rc));
 			}
+			// What has no formula is as its record lists it.
+			for (const v of sheet.vehicles)
+				for (const [key, list] of Object.entries(v.formulas)) {
+					const totals = String(v[key as VehicleFormulaKey])
+						.split('/')
+						.map(Number);
+					expect(list.length, `${v.name} ${key}`).toBe(totals.length);
+					totals.forEach((t, i) => check(`${v.name} ${key}`, list[i], t));
+				}
+			for (const d of sheet.matrixDevices)
+				for (const [key, list] of Object.entries(d.formulas))
+					check(`${d.name} ${key}`, list[0], d[key as MatrixFormulaKey]);
+			for (const w of sheet.cyberware) if (w.formula) check(w.name, w.formula, w.essence);
+			for (const l of sheet.lifestyles) if (l.formula) check(l.name, l.formula, l.cost);
 		}
 	});
 });

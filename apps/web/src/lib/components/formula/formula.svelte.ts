@@ -3,6 +3,7 @@
 // that does nothing else when pressed, on a tap. The pop-up itself, formula-hint.svelte, is in the
 // root layout.
 import type { Formula, PoolPart } from '@chummer/engine';
+import { formatExact, nuyen } from '#lib/rules/numbers.ts';
 import { createAttachmentKey, type Attachment } from 'svelte/attachments';
 
 interface Shown {
@@ -29,7 +30,8 @@ class Hint {
 export const formulaHint = new Hint();
 
 /** A line's number: a plus from the second line on, so that the lines read as a sum. */
-export const signed = (value: number, i: number) => (value > 0 && i > 0 ? `+${value}` : `${value}`);
+export const signed = (value: number, i: number) =>
+	`${value > 0 && i > 0 ? '+' : ''}${formatExact(value)}`;
 
 /** The formulas in one sentence, for screen readers. */
 export const spoken = (formulas: Formula[]) =>
@@ -41,6 +43,10 @@ export const spoken = (formulas: Formula[]) =>
 				}. Total ${f.total}.`
 		)
 		.join(' ');
+
+/** A formula in nuyen: its total as a price. */
+export const priced = (f: Formula | undefined): Formula[] =>
+	f ? [{ ...f, total: typeof f.total === 'number' ? nuyen(f.total) : f.total }] : [];
 
 /** A pool's lines as a formula. */
 export const poolFormula = (parts: PoolPart[] | undefined, total: number | string): Formula[] =>

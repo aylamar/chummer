@@ -11,7 +11,7 @@ import { buildSettings } from './build.ts';
 import { weaponStats, type WeaponRanges, type WeaponStats } from './weapons.ts';
 import {
 	lifestyleIncrement,
-	lifestyleMonthlyCost,
+	lifestyleCost,
 	lifestylePoints,
 	type LifestyleIncrement,
 	type LifestylePoints
@@ -70,6 +70,7 @@ import { redliner } from './redliner.ts';
 import {
 	roundAwayFromZero,
 	wareEssence,
+	wareEssenceFormula,
 	wareEssencePrototypeInvariant,
 	type WareEssence,
 	type EssenceContext,
@@ -223,6 +224,8 @@ export interface SheetWare extends SheetItem {
 	grade: string;
 	rating: number;
 	essence: number;
+	/** How the Essence adds up, unless it is simply as listed. */
+	formula?: Formula;
 	location?: string;
 	children: SheetWare[];
 }
@@ -251,6 +254,7 @@ export interface SheetVehicle extends SheetItem {
 	matrixCM: number;
 	matrixCMFilled: number;
 	autosofts: VehicleStats['autosofts'];
+	formulas: VehicleStats['formulas'];
 	location?: string;
 	mods: string[];
 	weapons: SheetWeapon[];
@@ -263,6 +267,8 @@ export interface SheetLifestyle extends SheetItem {
 	months: number;
 	/** What one of them costs. */
 	cost: number;
+	/** How the cost adds up, unless it is simply as listed. */
+	formula?: Formula;
 	increment: LifestyleIncrement;
 	styleType: Character['lifestyles'][number]['styleType'];
 	/** Advanced lifestyle points (comforts, area, security and LP). */
@@ -644,6 +650,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		const node = ware(w).node;
 		return {
 			sourceId: w.sourceId,
+			name: w.name,
+			grade: w.grade,
 			ess: textOf(node, 'ess') ?? '0',
 			rating: w.rating,
 			minRating: numeric(textOf(node, 'minrating'), w.rating),
@@ -662,7 +670,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		improvements: list,
 		created,
 		attributeTotal: attrTotal,
-		settings
+		settings,
+		nameOf
 	};
 	const essenceOf = (w: Cyberware) => wareEssence(toEssence(w), essenceCtx);
 
@@ -800,6 +809,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		: undefined;
 	const cyberware = doc.cyberware.map(function sheetWare(w: Cyberware): SheetWare {
 		const node = ware(w).node;
+		const formula = wareEssenceFormula(toEssence(w), essenceCtx);
 		return {
 			...base({ ...w, category: w.category ?? textOf(node, 'category') }),
 			...restricted(legality.ware(w)),
@@ -807,6 +817,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			grade: w.grade,
 			rating: w.rating,
 			essence: essenceOf(w),
+			...(formula ? { formula } : {}),
 			location: w.location,
 			children: w.children.map(sheetWare)
 		};
@@ -841,7 +852,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	const matrixInput = {
 		node: (g: Gear) => record('gear', g),
 		attr: attrTotal,
-		improvements: list
+		improvements: list,
+		nameOf
 	};
 	const devices = matrixDevices(doc, matrixInput);
 	const activeDevice = devices.find((d) => d.active);
@@ -1388,6 +1400,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			matrixCM: st.matrixCM,
 			matrixCMFilled: st.matrixCMFilled,
 			autosofts: st.autosofts,
+			formulas: st.formulas,
 			location: v.location,
 			mods: v.mods.map((m) => m.name),
 			weapons: [
@@ -1405,7 +1418,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			...base(l),
 			baseLifestyle: l.baseLifestyle,
 			months: l.months,
-			cost: Math.round(lifestyleMonthlyCost(doc, l, rules, list) * 100) / 100,
+			...lifestyleCost(doc, l, rules, list, nameOf),
 			increment: lifestyleIncrement(l, rules),
 			styleType: l.styleType,
 			points: lifestylePoints(l, rules)

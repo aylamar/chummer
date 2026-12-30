@@ -64,27 +64,53 @@
     - listitem:
       - paragraph: Essy Motors DroneMaster
       - paragraph: DR 3 · A 0 · S 0 · DP 4 · F 4 · Programs 3/3
-      - paragraph: /Matrix damage 0\/\d+/
+      - paragraph:
+        - text: Matrix damage
+        - 'button /Explain Essy Motors DroneMaster: Matrix damage: 0\/\d+/'
   - heading "Vehicles and drones(4)" [level=3]
   - paragraph:
     - button "Harley-Davidson Nightmare"
   - paragraph: Handling 4/3 · Speed 5 · Accel 2 · Body 8 · Armor 8 · Pilot 2 · Sensor 3 · Seats 2
-  - paragraph: /Condition 0\/\d+ · Matrix 0\/9 · DR 2/
+  - paragraph:
+    - text: Condition
+    - 'button /Explain Harley-Davidson Nightmare: Condition: 0\/\d+/'
+    - text: · Matrix
+    - 'button "Explain Harley-Davidson Nightmare: Matrix: 0/9"'
+    - text: · DR
+    - 'button "Explain Harley-Davidson Nightmare: DR: 2"'
   - group: Spoof Chips, Morphing License Plate, GridLink Override, Vehicle Tag Eraser (4)
   - paragraph:
     - button "MCT Fly-Spy (Minidrone)"
   - paragraph: Handling 4 · Speed 3 · Accel 2 · Body 1 · Armor 0 · Pilot 3 · Sensor 3
-  - paragraph: /Condition 0\/7 · Matrix 0\/\d+ · DR 3/
+  - paragraph:
+    - text: Condition
+    - 'button "Explain MCT Fly-Spy (Minidrone): Condition: 0/7"'
+    - text: · Matrix
+    - 'button /Explain MCT Fly-Spy \(Minidrone\): Matrix: 0\/\d+/'
+    - text: · DR
+    - 'button "Explain MCT Fly-Spy (Minidrone): DR: 3"'
   - group: Realistic Features (1)
   - paragraph:
     - button "MCT Fly-Spy (Minidrone)"
   - paragraph: Handling 4 · Speed 3 · Accel 2 · Body 1 · Armor 0 · Pilot 3 · Sensor 3
-  - paragraph: /Condition 0\/7 · Matrix 0\/\d+ · DR 3/
+  - paragraph:
+    - text: Condition
+    - 'button "Explain MCT Fly-Spy (Minidrone): Condition: 0/7"'
+    - text: · Matrix
+    - 'button /Explain MCT Fly-Spy \(Minidrone\): Matrix: 0\/\d+/'
+    - text: · DR
+    - 'button "Explain MCT Fly-Spy (Minidrone): DR: 3"'
   - group: Realistic Features (1)
   - paragraph:
     - button "Telestrian Shamus"
   - paragraph: Handling 3 · Speed 3 · Accel 1 · Body 4 · Armor 4 · Pilot 3 · Sensor 8
-  - paragraph: /Condition 0\/8 · Matrix 0\/\d+ · DR 3/
+  - paragraph:
+    - text: Condition
+    - 'button "Explain Telestrian Shamus: Condition: 0/8"'
+    - text: · Matrix
+    - 'button /Explain Telestrian Shamus: Matrix: 0\/\d+/'
+    - text: · DR
+    - 'button "Explain Telestrian Shamus: DR: 3"'
   - heading /Gear\(\d+\)/ [level=3]
   - list:
     - listitem:
@@ -103,5 +129,7 @@
       - button "Tools and survival (5) Duffel Bag (Good) · Flashlight, Low-light · Respirator · Survival Kit · Reloading Rail"
   - heading "Lifestyles(2)" [level=3]
   - list:
-    - listitem: /Redmond \(Medium\) 1 mo · \d+,\d+\.\d+¥\/mo/
+    - listitem:
+      - text: Redmond (Medium) 1 mo ·
+      - 'button /Explain Redmond: Cost: \d+,\d+\.\d+¥\/mo/'
     - listitem: /Grannies House 'Hollywood' \(Bolt Hole\) 1 mo · \d+,\d+¥\/mo/

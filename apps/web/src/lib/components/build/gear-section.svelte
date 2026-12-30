@@ -8,6 +8,8 @@
 	import { matches } from '../search.ts';
 	import DrugsSection from './drugs-section.svelte';
 	import type { Editor } from './editor.svelte.ts';
+	import ExplainedValue from '../formula/explained-value.svelte';
+	import { priced } from '../formula/formula.svelte.ts';
 	import ItemListSection from './item-list-section.svelte';
 	import type { Row } from './item-rows.ts';
 	import LifestylePoints from './lifestyle-points.svelte';
@@ -40,14 +42,8 @@
 	const bioGrade = $derived(editor.wareGrades.bioware.includes(grade) ? grade : 'Standard');
 
 	const essence = (id: string) => {
-		const find = (list: typeof sheet.cyberware): number | undefined => {
-			for (const w of list) {
-				if (w.id === id) return w.essence;
-				const c = find(w.children);
-				if (c !== undefined) return c;
-			}
-		};
-		return find(sheet.cyberware);
+		const w = sheet.cyberware.find((w) => w.id === id);
+		return { label: 'Essence', value: w?.essence ?? 0, formulas: w?.formula ? [w.formula] : [] };
 	};
 	/** What an item cost, with what is fitted to it. Nothing for what came free with something else. */
 	const price = (id: string) => {
@@ -113,9 +109,10 @@
 					id: w.id,
 					name: w.name,
 					cost: price(w.id),
-					detail: [w.location, w.grade, `${essence(w.id) ?? 0} essence`]
+					detail: [w.location, w.grade, `${essence(w.id).value} essence`]
 						.filter(Boolean)
 						.join(' · '),
+					explain: essence(w.id),
 					rating: w.rating || undefined,
 					maxRating: w.rating ? 6 : undefined,
 					toggle: prototypeToggle(w),
@@ -140,7 +137,8 @@
 					id: w.id,
 					name: w.name,
 					cost: price(w.id),
-					detail: `${w.grade} · ${essence(w.id) ?? 0} essence`,
+					detail: `${w.grade} · ${essence(w.id).value} essence`,
+					explain: essence(w.id),
 					rating: w.rating || undefined,
 					maxRating: w.rating ? 6 : undefined,
 					toggle: prototypeToggle(w)
@@ -194,6 +192,11 @@
 				id: l.id,
 				name: l.name,
 				detail: `${nuyen(l.cost)} a ${l.increment}`,
+				explain: {
+					label: `Cost of a ${l.increment}`,
+					value: nuyen(l.cost),
+					formulas: priced(l.formula)
+				},
 				children: (doc.lifestyles.find((d) => d.id === l.id)?.qualities ?? []).map((q) => ({
 					id: q.id,
 					name: q.extra ? `${q.name} (${q.extra})` : q.name
@@ -293,5 +296,12 @@
 	{#if searching && !shown.length && !drugs}
 		<p class="text-sm text-muted-foreground">Nothing matches the search.</p>
 	{/if}
-	<p class="text-sm text-muted-foreground">Essence {Number(sheet.essence.toFixed(2))}</p>
+	<p class="text-sm text-muted-foreground">
+		Essence
+		<ExplainedValue
+			title="Essence"
+			value={Number(sheet.essence.toFixed(2))}
+			formulas={sheet.formulas.essence}
+		/>
+	</p>
 </div>

@@ -1,7 +1,12 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Matrix play: the Overwatch Score, what the situation does to the dice, defenses and actions. -->
 <script lang="ts">
-	import type { MatrixAction, Sheet } from '@chummer/engine';
+	import {
+		MATRIX_ATTRIBUTES,
+		MATRIX_ATTRIBUTE_NAMES,
+		type MatrixAction,
+		type Sheet
+	} from '@chummer/engine';
 	import { Button, FilterBar, Select, type FieldEvent } from '#lib/components/ui/index.ts';
 	import {
 		actionRequest,
@@ -10,6 +15,7 @@
 		type MatrixModifierName,
 		type MatrixSituation
 	} from '#lib/rules/matrix-situation.ts';
+	import ExplainedValue from '../formula/explained-value.svelte';
 	import Stepper from '../build/stepper.svelte';
 	import { matches } from '../search.ts';
 	import OverwatchScore from './overwatch-score.svelte';
@@ -114,8 +120,12 @@
 							<p class="font-medium">{persona.name}</p>
 						{/if}
 						<p class="text-xs text-muted-foreground tabular-nums">
-							Attack {persona.attack} · Sleaze {persona.sleaze} · Data Processing {persona.dataProcessing}
-							· Firewall {persona.firewall}
+							{#each MATRIX_ATTRIBUTES as a, i (a)}{i ? ' · ' : ''}{MATRIX_ATTRIBUTE_NAMES[a]}
+								<ExplainedValue
+									title="{persona.name}: {MATRIX_ATTRIBUTE_NAMES[a]}"
+									value={persona[a]}
+									formulas={persona.formulas[a]}
+								/>{/each}
 						</p>
 					</div>
 				{/if}

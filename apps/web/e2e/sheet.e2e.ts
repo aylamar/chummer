@@ -508,4 +508,14 @@ test('see how a number is worked out', async ({ page, isMobile }) => {
 	await damage.click();
 	await look(weapons.getByRole('button', { name: /: AP: / }).filter({ visible: true }));
 	await expect(hint).toContainText(/: AP.*Total/);
+	await page.keyboard.press('Escape');
+
+	// So can what an item costs in Essence, a device's monitor and a lifestyle's price.
+	await look(panel.getByRole('button', { name: /: Matrix damage: / }).first());
+	await expect(hint).toContainText(/Every device\s*8\s*Device rating/);
+	await page.keyboard.press('Escape');
+	await look(panel.getByRole('button', { name: /: Cost: / }));
+	await expect(hint).toContainText(
+		/Low\s*2,000\s*Comforts.*\+200\s*Metatype.*\+2,200\s*Total\s*4,400¥/
+	);
 });
