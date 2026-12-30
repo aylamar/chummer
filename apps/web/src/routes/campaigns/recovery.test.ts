@@ -169,3 +169,13 @@ it('stops resting, and needs the quality for nights', async () => {
 	expect(await healing()).toMatchObject({ since: null });
 	expect(await answer({ op: 'slept', date: '2077-05-04' })).toMatchObject(says('changed', 409));
 });
+
+it('takes off the dice that staying below the needed lifestyle costs, and says why', async () => {
+	const before = (await healing())!;
+	expect(before.less).toEqual([]);
+	const qualities = [{ id: 'c1', sourceId: '', name: 'Creature of Comfort (High)' }];
+	await write({ qualities: qualities as Character['qualities'], stayingAt: 'Low' });
+	const after = (await healing())!;
+	expect(after.less).toEqual([{ label: 'Creature of Comfort in Low', value: -2 }]);
+	expect(after.dice.physical).toBe(Math.max(0, before.dice.physical - 2));
+});

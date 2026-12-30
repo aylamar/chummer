@@ -53,6 +53,22 @@ To go back to creation, restore a version from before the move: see
 - **Notes** about the character are on the **Notes** tab. Tap one to read or change it without leaving
   the sheet. See [Take notes](#take-notes).
 
+### Stay below the lifestyle you need
+
+A character with the quality **Creature of Comfort** loses dice while they stay somewhere worse than
+the lifestyle they are used to: 1 die for each lifestyle below it, on Social and healing tests.
+
+1. Under **Condition** on the sheet, tick **Staying below** the lifestyle.
+2. Under **Staying at**, pick the lifestyle of the place. The app starts with your own best lifestyle,
+   if that is below the one you need.
+3. Clear the box when you are back in comfort.
+
+The dice come off your Social skills on the sheet, in the career editor and on the GM screen, and off
+the [healing tests](#healing-and-insomnia) on the campaign's calendar. Point at a number, or tap it, to
+see why it is lower. The loss does not grow with each day. First Aid and Medicine lose nothing, because
+the app takes healing tests to be those the character makes to recover. An exported `.chum5` leaves this
+out.
+
 ### Spirits and sprites
 
 Your tradition decides which spirit goes with each spell category: a spirit of fire is a combat

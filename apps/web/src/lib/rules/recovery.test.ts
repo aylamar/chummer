@@ -23,7 +23,7 @@ const DAY = '2077-05-01';
 /** The runner of the book's example (SR5 209): Body 2 and Willpower 4. */
 const patient = (o: Partial<Patient> = {}): Patient => ({
 	...{ physical: 0, stun: 0, edge: 0, dice: { physical: 4, stun: 6 } },
-	...{ sleepDice: 8, insomnia: null, ...o }
+	...{ sleepDice: 8, insomnia: null, less: [], ...o }
 });
 const insomnia = (level: 'Basic' | 'Full') => ({ id: 'q', level });
 const rolled = (hits: number, glitch: HealingRoll['glitch'] = 'none', extra = 0) => ({

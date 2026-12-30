@@ -81,6 +81,12 @@
 				<p class="font-medium">Rest alone will not heal this.</p>
 			{/if}
 		</div>
+		{#each r.less as p, i (i)}
+			<p class="wrap-anywhere" data-testid="healing-less">
+				{-p.value}
+				{p.value === -1 ? 'die is' : 'dice are'} already taken off each healing test: {p.label}.
+			</p>
+		{/each}
 		{#if !r.since}
 			<p>
 				Healing takes rest: an hour for each test against Stun damage, and a full day for each test

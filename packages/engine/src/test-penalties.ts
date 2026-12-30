@@ -6,7 +6,7 @@ import type { PoolPart } from './formulas.ts';
 export interface TestPenalty {
 	/** What it is from, such as "Cram withdrawal". */
 	label: string;
-	kind: 'Physical' | 'Mental' | 'Social';
+	kind: 'Physical' | 'Mental' | 'Social' | 'Healing';
 	/** Below 0. */
 	value: number;
 }
@@ -19,7 +19,7 @@ const KIND: Record<string, TestPenalty['kind']> = {
 /**
  * What a test with an attribute loses, one line for each penalty. The attribute says whether the test
  * is Physical or Mental; one with Magic, Resonance or Edge is neither. A Social Test uses a Social
- * skill, so it can also be a Mental one.
+ * skill, so it can also be a Mental one. Healing Tests use no skill: see healingParts.
  */
 export function penaltyParts(
 	penalties: readonly TestPenalty[] | undefined,
@@ -32,5 +32,9 @@ export function penaltyParts(
 		)
 		.map(({ label, value }) => ({ label, value }));
 }
+
+/** What the tests to recover from damage by resting lose. */
+export const healingParts = (penalties: readonly TestPenalty[]): PoolPart[] =>
+	penalties.filter((p) => p.kind === 'Healing').map(({ label, value }) => ({ label, value }));
 
 export const penaltySum = (parts: readonly PoolPart[]) => parts.reduce((n, p) => n + p.value, 0);

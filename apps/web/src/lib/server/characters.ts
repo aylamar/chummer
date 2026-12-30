@@ -325,6 +325,7 @@ export async function duplicateCharacter(
 		// Characters go by their alias, if they have one.
 		doc.identity[doc.identity.alias.trim() ? 'alias' : 'name'] = name;
 		doc.condition = { ...doc.condition, physical: 0, stun: 0, edge: 0 };
+		delete doc.stayingAt;
 	} else if (doc.identity?.name) doc.identity.name = `${doc.identity.name} (copy)`;
 	else if (doc.identity?.alias) doc.identity.alias = `${doc.identity.alias} (copy)`;
 	const newId = randomUUID();

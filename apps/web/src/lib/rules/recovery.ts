@@ -3,7 +3,7 @@
 // (recovery on the sheet). The tests are from Natural Recovery (SR5 207-209), Insomnia from SR5 81-82
 // and the Edge a good night brings back from SR5 57. Nobody rolls here: a player or the GM says how
 // it went, and the day a character will be well is an estimate from average rolls.
-import type { Character, Sheet } from '@chummer/engine';
+import { healingParts, type Character, type PoolPart, type Sheet } from '@chummer/engine';
 import { addDays, daysBetween, isDate } from '#lib/campaign-dates.ts';
 
 export type InsomniaLevel = 'Basic' | 'Full';
@@ -18,6 +18,8 @@ export interface Patient {
 	edge: number;
 	/** Dice to recover from each kind of damage. */
 	dice: { physical: number; stun: number };
+	/** What is taken off both already, and why. */
+	less: PoolPart[];
 	/** Intuition + Willpower. */
 	sleepDice: number;
 	insomnia: { id: string; level: InsomniaLevel } | null;
@@ -74,6 +76,7 @@ export function patientOf(sheet: Sheet): Patient {
 	const { physical, stun, edge } = sheet.condition;
 	return {
 		...{ physical, stun, edge, dice: sheet.recovery },
+		less: healingParts(sheet.testPenalties),
 		sleepDice: attr('INT') + attr('WIL'),
 		insomnia: insomniaOf(sheet)
 	};
@@ -147,6 +150,8 @@ export interface HealingAhead {
 	stun: number;
 	/** Dice for the next test against each. */
 	dice: { physical: number; stun: number };
+	/** What is taken off both already, and why. */
+	less: PoolPart[];
 	/** Since when the character rests; null when it does not. */
 	since: string | null;
 	/** The day of the next test against Physical damage; null while there is none or Stun is in the way. */
@@ -198,6 +203,7 @@ export function recoveryAhead(p: Patient, state: RecoveryState, today: string): 
 		list.push({
 			...{ kind: 'healing', id: 'healing', physical: p.physical, stun: p.stun, next },
 			dice: { physical: p.dice.physical, stun: dice },
+			less: p.less,
 			since: rest?.since ?? null,
 			tests: due ? daysBetween(next, today) + 1 : 0,
 			healed: healedOn(p, state, today),

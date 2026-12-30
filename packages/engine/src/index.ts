@@ -39,6 +39,7 @@ export * from './matrix-actions.ts';
 export * from './vehicles.ts';
 export * from './effects.ts';
 export * from './test-penalties.ts';
+export * from './comfort.ts';
 export * from './drugs.ts';
 export * from './calendar.ts';
 export * from './house-rules.ts';
