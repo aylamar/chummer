@@ -124,6 +124,14 @@ describe.skipIf(!existsSync(dataDir))('addictions with real data (needs pnpm fix
 		expect(moveCraving(doc, s, 'gone', day, day)).toBeUndefined();
 	});
 
+	it('waits from the day a craving comes, not the day after', () => {
+		const doc = runner([['Addiction (Burnout)', 'Bliss']]);
+		const { cravings } = passAddictions(doc, NO_ADDICTIONS, day, day, '2077-05-02');
+		const on = (today: string) =>
+			addictionsAhead(doc, rules, { cravings, drugs: [] }, today)[0].waiting;
+		expect([on(day), on('2077-05-02')]).toEqual([false, true]);
+	});
+
 	it('counts doses, and a dose is a fix', () => {
 		const doc = runner([['Addiction (Mild)', 'Cram']]);
 		let s = takeDrug(doc, rules, NO_ADDICTIONS, 'Cram', day);

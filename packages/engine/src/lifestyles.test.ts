@@ -124,6 +124,41 @@ describe.skipIf(!haveCharacters)('lifestyle costs', () => {
 		expect(lifestyleMonthlyCost(doc, fancy, rules)).toBe(2000 + 1000 + 25);
 	});
 
+	it('prices advanced points by the lifestyle, and services by its base cost', () => {
+		const made = (name: string, fields: Record<string, string>) => ({
+			...{ id: name, name, source: 'SR5', page: '1' },
+			node: { n: 'x', c: Object.entries({ name, ...fields }).map(([n, t]) => ({ n, t })) }
+		});
+		const files = { ...rules.bundle.files };
+		files['lifestyles.xml'] = {
+			lifestyles: [
+				made('Den', {
+					cost: '1000',
+					costforarea: '10',
+					costforcomforts: '30',
+					costforsecurity: '50'
+				})
+			],
+			qualities: [
+				made('Cleaner', { category: 'Entertainment - Service', multiplierbaseonly: '10' }),
+				made('Shows', { category: 'Entertainment - Outing', multiplier: '20', cost: '5' })
+			]
+		} as never;
+		const own = new RulesIndex({ ...rules.bundle, files });
+		const doc = low();
+		const den = { ...doc.lifestyles[0]!, sourceId: 'Den', name: 'Den', baseLifestyle: 'Den' };
+		const cost = (more: object) =>
+			lifestyleMonthlyCost(doc, { ...den, ...more } as typeof den, own);
+		expect(cost({})).toBe(1000);
+		// 10% a point, and what each point costs there: 1300 + 1 × 10 + 2 × 30.
+		expect(cost({ area: 1, comforts: 2 })).toBe(1370);
+		expect(cost({ security: 1 })).toBe(1150);
+		const q = (name: string) => ({ id: name, sourceId: name, name, builtIn: false, free: false });
+		expect(cost({ qualities: [q('Shows')] })).toBe(1205);
+		// CHUMMER: a service that raises the base cost does so before the split, and adds it again after.
+		expect(cost({ qualities: [q('Cleaner')] })).toBe(1100 + 1100);
+	});
+
 	it('applies LifestyleCost improvements: dependents, then metatype, then the rest', () => {
 		const doc = start([
 			{ type: 'addItem', kind: 'lifestyle', name: 'Low' },
@@ -205,7 +240,8 @@ describe.skipIf(!haveCharacters)('lifestyle costs', () => {
 			ctx
 		);
 		const p = lifestylePoints(doc.lifestyles[0]!, rules);
-		expect(p.totalLP).toBe(p.lp * 3);
+		// Its 2 LP and a bonus of 4.
+		expect(p).toMatchObject({ lp: 2, totalLP: 6 });
 	});
 
 	it('uses the copied records of a lifestyle its ruleset does not have', () => {

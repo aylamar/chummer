@@ -69,6 +69,12 @@ test('tap damage boxes, then share the sheet read-only', async ({ page, browser 
 	const link = page.getByTestId('share-links').getByRole('link').first();
 	await expect(link).toBeVisible();
 	const shareUrl = await link.getAttribute('href');
+	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+	await page.getByTestId('share-links').getByRole('button', { name: 'Copy' }).click();
+	await expect(page.getByTestId('share-links').getByText('Copied')).toBeVisible();
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+		new URL(shareUrl!, page.url()).href
+	);
 
 	// Someone without an account sees the sheet with no edit controls.
 	const guest = await browser.newContext();
@@ -611,12 +617,63 @@ test('an account set to real dice starts there, and types in the 2d6 for Overwat
 	const score = page.getByTestId('overwatch-score');
 	const total = page.getByLabel('Your 2d6 for 15 minutes');
 	await total.fill('7');
+	// The page loads again after a save. Whoever types on meanwhile keeps their place.
+	let reload = () => {};
+	const held = new Promise<void>((resolve) => (reload = resolve));
+	await page.route('**/__data.json*', async (route) => {
+		await held;
+		await route.continue();
+	});
+	const loading = page.waitForRequest('**/__data.json*');
 	await page.getByRole('button', { name: '15 minutes: add your 2d6' }).click();
 	await expect(score).toHaveText('7');
 	await expect(total).toHaveValue('');
 	await total.fill('5');
+	const loaded = (await loading).response();
+	reload();
+	await (await loaded)?.finished();
+	await expect(page.locator('input[name="from"][value="7"]')).toHaveCount(1);
+	await page.waitForFunction(() => new Promise((done) => setTimeout(() => done(true), 100)));
+	await expect(total).toBeFocused();
 	await total.press('Enter');
 	await expect(score).toHaveText('12');
 	await page.getByRole('button', { name: /^Roll Hack on the Fly: / }).click();
 	await expect(page.getByTestId('own-dice')).toBeVisible();
+});
+
+test('the arrow keys move between tabs, and an item leads to what is fitted to it', async ({
+	page
+}) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	await importOne(page, 'Blindfire.chum5');
+	const tab = (name: string) => page.getByRole('tab', { name, exact: true });
+	await tab('Overview').click();
+	await page.keyboard.press('ArrowRight');
+	await expect(tab('Skills')).toBeFocused();
+	await expect(tab('Skills')).toHaveAttribute('aria-selected', 'true');
+	await page.keyboard.press('Home');
+	await page.keyboard.press('ArrowLeft');
+	const last = page.getByRole('tab').last();
+	await expect(last).toBeFocused();
+	await page.keyboard.press('ArrowRight');
+	await expect(tab('Overview')).toHaveAttribute('aria-selected', 'true');
+
+	await tab('Gear').click();
+	const panel = page.getByRole('tabpanel');
+	// A search opens the cyberlimb that the part is in.
+	await panel.getByRole('searchbox').fill('Customized Agility');
+	await expect(panel.getByRole('button', { name: /^Customized Agility/ }).first()).toBeVisible();
+	await panel.getByRole('searchbox').fill('Colt Inception');
+	await panel.getByText('Colt Inception', { exact: true }).first().click();
+	await panel.getByRole('button', { name: 'About Colt Inception' }).click();
+	const info = page.getByRole('dialog');
+	await expect(info).toHaveAccessibleName('Colt Inception');
+	await info
+		.getByRole('region', { name: 'Fitted to it' })
+		.getByRole('button', { name: /^Laser Sight/ })
+		.click();
+	await expect(info).toHaveAccessibleName('Laser Sight');
+	await page.keyboard.press('Escape');
+	await panel.getByRole('searchbox').fill('no such thing');
+	await expect(panel).toContainText('Nothing matches');
 });

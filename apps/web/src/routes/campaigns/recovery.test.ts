@@ -137,7 +137,8 @@ it('follows bad and good nights', async () => {
 		]
 	});
 	expect(await answer({ op: 'forget', date: '2077-05-01' })).toEqual(ok);
-	expect((await insomnia())!.days).toHaveLength(2);
+	const { days } = (await insomnia())!;
+	expect(days.map((d) => d.date)).toEqual(['2077-05-02', '2077-05-03']);
 });
 
 it('takes bonus dice from the player and the GM', async () => {

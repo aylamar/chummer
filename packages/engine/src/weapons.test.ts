@@ -36,7 +36,7 @@ describe.skipIf(!haveCharacters)('weapon statistics (Weapon.cs)', () => {
 			skill,
 			rating: 0,
 			wirelessOn: true,
-			node: node('weapon', name),
+			node: over.node ?? node('weapon', name),
 			accessories: [],
 			attr: (a) => (a === 'STR' ? 4 : 3),
 			physicalLimit: 5,
@@ -84,7 +84,8 @@ describe.skipIf(!haveCharacters)('weapon statistics (Weapon.cs)', () => {
 				acc('Smartgun System, External', { wirelessOn: true })
 			]
 		});
-		expect(s.rc).toMatch(/^\d+( \(\d+\))?$/);
+		// The gun's 2 and the vent's 2, plus 3 for STR 4; the pad's 1 only when deployed.
+		expect(s.rc).toBe('7 (8)');
 		// Accuracy 5: the better of the smartgun (+2) and the laser sight (+1).
 		expect(s.accuracy).toBe('7');
 		expect(s.modes).toEqual(['SA', 'BF', 'FA']);
@@ -117,7 +118,7 @@ describe.skipIf(!haveCharacters)('weapon statistics (Weapon.cs)', () => {
 		const improved = stats('Ares Predator V', 'Heavy Pistols', 'Pistols', {
 			accessories: [acc('Special Modification: Improved Ammunition Capacity')]
 		});
-		expect(improved.capacity).toBeGreaterThan(15);
+		expect(improved.capacity).toBe(23);
 	});
 
 	it('adds category damage and AP improvements and more lethal gameplay', () => {
@@ -213,6 +214,8 @@ describe.skipIf(!haveCharacters)('weapon statistics (Weapon.cs)', () => {
 		expect(predator()).toBe('5');
 		expect(predator(imp('WeaponAccuracy', '[contains]predator'))).toBe('6');
 		expect(predator(imp('WeaponAccuracy', '[contains]Colt'))).toBe('5');
+		const off = { ...imp('WeaponAccuracy', '[contains]predator'), enabled: false };
+		expect(predator(off)).toBe('5');
 		expect(
 			predator(imp('WeaponSkillAccuracy', 'Pistols'), imp('WeaponSkillAccuracy', 'Ares Predator V'))
 		).toBe('7');
@@ -370,5 +373,136 @@ describe.skipIf(!haveCharacters)('weapon statistics (Weapon.cs)', () => {
 		expect(fist.formulas.rc).toBeUndefined();
 		const knife = stats('Combat Knife', 'Blades', 'Blades');
 		expect(lines(knife, 'damage')).toEqual(['STR 4 + 2 6']);
+	});
+
+	/** A made-up record, with only the fields that a test is about. A nested object is a bonus node. */
+	type Fields = Record<string, string | Record<string, string>>;
+	const record = (fields: Fields): XmlNodeJson => ({
+		n: 'x',
+		c: Object.entries(fields).map(([n, v]) =>
+			typeof v === 'string'
+				? { n, t: v }
+				: { n, c: Object.entries(v).map(([k, t]) => ({ n: k, t })) }
+		)
+	});
+	const made = (weapon: Fields, over: Partial<WeaponStatsInput> = {}) =>
+		stats('Ares Predator V', 'Heavy Pistols', 'Pistols', { node: record(weapon), ...over });
+	const part = (name: string, fields: Fields, over: Partial<AccessoryInput> = {}) => ({
+		...{ name, rating: 0, equipped: true, wirelessOn: true, node: record(fields) },
+		...over
+	});
+	const loaded = (fields: Fields) => ({ node: record(fields), rating: 0, children: [] });
+	const unlimited = {
+		...{ moreLethalGameplay: false, unarmedImprovementsApplyToWeapons: false },
+		restrictRecoil: false
+	};
+
+	describe('recoil compensation: the weapon, its parts, and 3 for STR 4', () => {
+		const rc = (weapon: string, over: Partial<WeaponStatsInput> = {}) =>
+			made({ rc: weapon }, over).rc;
+		const stock = part('Stock', { rc: '1', rcgroup: '1' });
+		const bipod = part('Bipod', { rc: '2', rcdeployable: 'True', rcgroup: '1' });
+		const strap = part('Strap', { rc: '1', rcdeployable: 'True', rcgroup: '1' });
+
+		it('shows what must be deployed in brackets', () => {
+			expect(rc('2')).toBe('5');
+			expect(rc('1(3)')).toBe('4 (6)');
+			expect(rc('(2)')).toBe('3 (5)');
+			expect(rc('2', { accessories: [stock, bipod] })).toBe('6 (8)');
+		});
+		it('counts the best part of each group, or all of them by a house rule', () => {
+			expect(rc('2', { accessories: [stock, strap, bipod] })).toBe('6 (8)');
+			expect(rc('2', { accessories: [bipod, strap, stock] })).toBe('6 (8)');
+			expect(rc('2', { accessories: [stock, strap, bipod], settings: unlimited })).toBe('6 (9)');
+			expect(rc('2', { accessories: [{ ...stock, equipped: false }] })).toBe('5');
+		});
+		it('adds what wireless and the rounds bring', () => {
+			const vent = part('Vent', { wirelessweaponbonus: { rc: '1' } });
+			expect(rc('0', { accessories: [vent] })).toBe('4');
+			expect(rc('0', { accessories: [vent], wirelessOn: false })).toBe('3');
+			expect(rc('0', { accessories: [{ ...vent, wirelessOn: false }] })).toBe('3');
+			expect(rc('0', { ammo: loaded({ weaponbonus: { rc: '2' } }) })).toBe('5');
+		});
+	});
+
+	it('adds wireless accuracy to the same sight, and replaces accuracy', () => {
+		const accuracy = (...accessories: AccessoryInput[]) =>
+			made({ accuracy: '4' }, { accessories }).accuracy;
+		const smartgun = part('Smartgun', { accuracy: '1', wirelessweaponbonus: { accuracy: '1' } });
+		const sight = part('Laser Sight', { wirelessweaponbonus: { accuracy: '1' } });
+		const grip = part('Grip', { wirelessweaponbonus: { accuracy: '1' } });
+		expect(accuracy(smartgun)).toBe('6');
+		expect(accuracy({ ...smartgun, wirelessOn: false })).toBe('5');
+		// Sights do not add up; a grip does.
+		expect(accuracy(sight, smartgun)).toBe('6');
+		expect(accuracy(sight, smartgun, grip)).toBe('7');
+		expect(accuracy(smartgun, sight)).toBe('6');
+		expect(accuracy(part('Aim', { wirelessweaponbonus: { accuracyreplace: '9' } }))).toBe('9');
+		const rounds = loaded({ weaponbonus: { accuracyreplace: 'Physical' } });
+		expect(made({ accuracy: '4' }, { ammo: rounds }).accuracy).toBe('5');
+	});
+
+	it('reads the notations for damage', () => {
+		expect(made({ damage: '(min({STR},2)+1)P' }).damage).toBe('3P');
+		expect(made({ damage: '4(M)' }).damage).toBe('4M');
+		expect(made({ damage: '{STR}P or S' }).damage).toBe('4P or S');
+		expect(made({ damage: 'As Drug/Toxin' }).damage).toBe('As Drug/Toxin');
+	});
+
+	it('punches harder: physical damage, AP and a doubled smashing blow', () => {
+		const imp = (type: 'UnarmedDVPhysical' | 'UnarmedDV' | 'UnarmedAP', value: number) =>
+			improvement({ type, source: 'Power', sourceName: 'Killing Hands', value });
+		const improvements = [imp('UnarmedDVPhysical', 0), imp('UnarmedDV', 1), imp('UnarmedAP', -2)];
+		const node = record({ damage: '({STR})S', ap: '-' });
+		const fight = (name: string, more: Partial<WeaponStatsInput> = {}) =>
+			stats(name, 'Unarmed', 'Unarmed Combat', { node, improvements, ...more });
+		expect(fight('Unarmed Attack')).toMatchObject({ damage: '5P', ap: '-2' });
+		expect(fight('Unarmed Attack', { improvements: [] })).toMatchObject({ damage: '4S', ap: '-' });
+		// Other unarmed weapons get none of it, unless a house rule says so.
+		expect(fight('Shock Gloves')).toMatchObject({ damage: '4S', ap: '-' });
+		const settings = { ...unlimited, unarmedImprovementsApplyToWeapons: true };
+		expect(fight('Shock Gloves', { settings })).toMatchObject({ damage: '5S', ap: '-2' });
+		const smash = fight('Unarmed Attack (Smashing Blow)');
+		expect(smash.damage).toBe('8S');
+		expect(smash.formulas.damage?.parts.map((p) => p.value)).toEqual([4, 4]);
+	});
+
+	it('takes the flechette bonus of rounds in a weapon that fires them anyway', () => {
+		const ammo = loaded({
+			weaponbonus: { damage: '2', damagetype: '(f)', ap: '5' },
+			flechetteweaponbonus: { damage: '1' }
+		});
+		const shot = (damage: string) => made({ damage, ap: '0' }, { ammo });
+		expect(shot('9P(f)')).toMatchObject({ damage: '10P(f)', ap: '-' });
+		expect(shot('9P')).toMatchObject({ damage: '11(f)', ap: '+5' });
+		expect(made({ damage: '9P', ap: '1' }).ap).toBe('+1');
+	});
+
+	it('holds more rounds by percent, and fires in other modes', () => {
+		const accessories = [part('Big Clip', { ammobonus: '50', firemode: 'FA' })];
+		const gun = made({ ammo: '10(c) or 2x20(d)', mode: 'SA/BF' }, { accessories });
+		expect(gun).toMatchObject({ ammo: '15(c) or 2x30(d)', modes: ['SA', 'BF', 'FA'] });
+		const drum = [part('Drum', { ammoreplace: '30(d)', firemodereplace: 'SS' })];
+		expect(made({ ammo: '10(c)', mode: 'SA/BF' }, { accessories: drum })).toMatchObject({
+			...{ ammo: '30(d)', modes: ['SS'] }
+		});
+	});
+
+	it('shoots further with parts, wireless and a multiplier', () => {
+		const far = (weapon: Fields, over: Partial<WeaponStatsInput> = {}) => {
+			const r = made({ range: 'Heavy Pistols', ...weapon }, over).ranges!;
+			return [r.category, r.short, r.extreme];
+		};
+		expect(far({})).toEqual(['Heavy Pistols', 5, 60]);
+		expect(far({ rangemultiply: '2' })).toEqual(['Heavy Pistols', 10, 120]);
+		const barrel = part('Barrel', { rangebonus: '10', wirelessweaponbonus: { rangebonus: '10' } });
+		const wireless = { wirelessweaponbonus: { rangebonus: '30' } };
+		expect(far(wireless, { accessories: [barrel] })).toEqual(['Heavy Pistols', 7.5, 90]);
+		expect(far(wireless, { accessories: [barrel], wirelessOn: false })).toEqual([
+			...['Heavy Pistols', 5.5, 66]
+		]);
+		expect(far({ wirelessweaponbonus: { userange: 'Tasers' } })[0]).toBe('Tasers');
+		expect(far({}, { accessories: [part('Kit', { replacerange: 'Tasers' })] })[0]).toBe('Tasers');
+		expect(made({ range: 'No Such Range' }).ranges).toBeUndefined();
 	});
 });

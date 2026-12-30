@@ -2,6 +2,7 @@
 // Form submissions that leave the page as it is when they fail. SvelteKit's own handling swaps the
 // whole page for its error page, which loses the sheet to one dropped connection.
 import type { SubmitFunction } from '$app/forms';
+import { keepFocus } from './keep-focus.ts';
 
 export const NOT_SAVED = 'Not saved. Check your connection and try again.';
 
@@ -30,8 +31,15 @@ export function keepPage(options: {
 				if (result.type === 'error') options.onerror();
 				else if (result.type === 'failure' && options.failed)
 					options.failed(String(result.data?.message ?? NOT_SAVED));
-				// Without `navigate: false` an answer moves to the action's address, which has no `?tab=`.
-				else await update({ reset: options.reset ?? true, navigate: false });
+				else {
+					// Without `navigate: false` an answer moves to the action's address, which has no `?tab=`.
+					const refocus = keepFocus();
+					try {
+						await update({ reset: options.reset ?? true, navigate: false });
+					} finally {
+						refocus();
+					}
+				}
 				if (result.type === 'success') options.done?.();
 			} finally {
 				saving.count--;
