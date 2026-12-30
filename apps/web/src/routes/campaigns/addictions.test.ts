@@ -18,6 +18,8 @@ import {
 	seedRules,
 	signedIn
 } from '#lib/server/test-app.ts';
+import { loadForEdit } from '#lib/server/edit.ts';
+import { gmScreen } from '#lib/server/gm-screen.ts';
 import * as page from './[id]/calendar/+page.server.ts';
 import * as version from '../api/campaigns/[id]/calendar/+server.ts';
 
@@ -58,7 +60,7 @@ const dose = async () => {
 		.select({ version: schema.characters.version })
 		.from(schema.characters)
 		.where(eq(schema.characters.id, grit));
-	await editCharacter(db, storage, people.player.user, grit, {
+	return editCharacter(db, storage, people.player.user, grit, {
 		version,
 		commands: [{ type: 'useDose', id: 'd1' }]
 	});
@@ -119,6 +121,21 @@ it('shows cravings to the player and the GM, who answer them', async () => {
 	expect(await stamp('other')).toBe(before.other);
 	expect(await answer({ op: 'withdrawal' }, 'gm')).toEqual(ok);
 	expect(await seen()).toMatchObject([{ withdrawal: '2077-05-10', days: [] }]);
+	const social = { label: 'Severe Cram addiction', kind: 'Social', value: -2 };
+	const lost = [{ label: 'Cram withdrawal', kind: 'Mental', value: -4 }, social];
+	const editor = () => loadForEdit(db, storage, people.player.user, grit);
+	expect((await editor()).sheet.testPenalties).toEqual(lost);
+	const screen = await gmScreen(db, storage, people.gm.user, campaign);
+	const row = screen!.characters.find((c) => c.id === grit)!;
+	expect(row.penalties).toEqual(lost);
+	expect(row.pools.find((p) => p.name === 'Memory')!.formulas![0].parts).toContainEqual({
+		label: 'Cram withdrawal',
+		value: -4
+	});
+	// A dose ends withdrawal, and what the save answers with already shows it.
+	expect((await dose()).sheet.testPenalties).toEqual([social]);
+	expect((await editor()).sheet.testPenalties).toEqual([social]);
+	expect(await answer({ op: 'withdrawal' }, 'gm')).toEqual(ok);
 	expect(await answer({ op: 'fix' })).toEqual(ok);
 	expect(await answer({ op: 'date', date: '2077-05-20' }, 'gm')).toEqual(ok);
 	expect(await seen()).toMatchObject([

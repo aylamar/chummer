@@ -320,7 +320,7 @@ describe('computeArmor', () => {
 			armor: [armor('vest', '9', 9, { modIds: ['mod1'] }), armor('coat', '11', 11)]
 		});
 		// Vest: 9 + 2 + 3 = 14; coat: 11 + 2 = 13.
-		expect(computeArmor(input)).toEqual({ value: 14, fromEquippedArmorImprovements: 3 });
+		expect(computeArmor(input)).toMatchObject({ value: 14, fromEquippedArmorImprovements: 3 });
 		expect(computeArmor(input, 'FireArmor').value).toBe(18);
 		expect(computeArmor(base({ improvements: [imp('Armor', 2)] })).value).toBe(2);
 		expect(computeArmor(base(), 'None' as ImprovementType).value).toBe(0);

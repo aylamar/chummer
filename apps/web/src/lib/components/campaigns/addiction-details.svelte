@@ -17,9 +17,9 @@
 		Psychological: 'Logic + Willpower',
 		Both: 'Body + Willpower and Logic + Willpower, one test each'
 	};
-	const dice = $derived(DICE[a.type as keyof typeof DICE] ?? 'Body or Logic + Willpower');
+	const dice = $derived(DICE[a.type as keyof typeof DICE]);
 	const TESTS = { Physiological: 'Physical', Psychological: 'Mental', Both: 'Mental and Physical' };
-	const tests = $derived(TESTS[a.type as keyof typeof TESTS] ?? 'Mental or Physical');
+	const tests = $derived(TESTS[a.type as keyof typeof TESTS]);
 	const what = $derived(a.kind === 'craving' ? a.substance || 'the habit' : a.name);
 </script>
 
@@ -58,7 +58,7 @@
 		{#if a.withdrawal}
 			<p class="font-medium">
 				In withdrawal since {mediumDate(a.withdrawal)}: −{level.penalty} dice on {tests} tests until the
-				next fix.
+				next fix. The sheet already has it taken off.
 			</p>
 		{:else}
 			<p class={[a.waiting && 'font-medium']}>

@@ -12,8 +12,9 @@ import {
 	type MatrixAttribute,
 	type MatrixDevice
 } from './matrix.ts';
-import type { PoolPart } from './sheet.ts';
+import type { PoolPart } from './formulas.ts';
 import type { SkillValues } from './skills.ts';
+import { penaltyParts, type TestPenalty } from './test-penalties.ts';
 
 /** Grid Overwatch finds the character at this Overwatch Score (SR5 p. 232). */
 export const CONVERGENCE = 40;
@@ -83,6 +84,7 @@ export interface MatrixActionsInput {
 	improvements: readonly Improvement[];
 	woundModifier: number;
 	sustainingPenalty: number;
+	testPenalties?: readonly TestPenalty[];
 }
 
 /**
@@ -273,6 +275,7 @@ export function matrixActions(input: MatrixActionsInput): MatrixPlay {
 		if (input.woundModifier) parts.push({ label: 'Wounds', value: input.woundModifier });
 		if (input.sustainingPenalty)
 			parts.push({ label: 'Sustaining', value: input.sustainingPenalty });
+		parts.push(...penaltyParts(input.testPenalties, attribute));
 		const pool = Math.max(
 			0,
 			parts.reduce((n, p) => n + p.value, 0)

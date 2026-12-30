@@ -115,8 +115,8 @@
 	{#if s.characters.length}
 		<GmTable campaignId={s.id} characters={s.characters} label="Character" onattack={attack} />
 		<p class="text-xs text-muted-foreground">
-			Dice pools are the full number of dice to roll. What wounds and sustaining take off is already
-			included.
+			Dice pools are the full number of dice to roll. What wounds, sustaining and addictions take
+			off is already included.
 		</p>
 	{/if}
 	{#if !s.characters.length && !s.broken.some((c) => !c.npc)}

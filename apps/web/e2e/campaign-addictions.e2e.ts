@@ -92,6 +92,23 @@ test('a player follows an addiction on the calendar', async ({ browser }, info) 
 	if (phone) await expectNoZoom(page);
 	await details.getByRole('button', { name: 'Failed, in withdrawal' }).click();
 	await expect(details).toContainText('In withdrawal since May 8, 2077: −4 dice on Mental tests');
+	// The sheet has it taken off, and says why.
+	const calendar = page.url();
+	await page.goto(sheet);
+	await expect(page.getByTestId('test-penalties').first()).toContainText(
+		'-4 on Mental tests: Cram withdrawal'
+	);
+	await page.getByRole('tab', { name: 'Skills' }).click();
+	await page
+		.getByRole('button', { name: /Etiquette/ })
+		.first()
+		.click();
+	const roller = page.getByRole('dialog');
+	await expect(roller).toContainText('Cram withdrawal');
+	await expect(roller).toContainText('Severe Cram addiction');
+	await accessible(page);
+	await page.goto(calendar);
+	await list.getByRole('button', { name: /Cram craving/ }).click();
 	await details.getByRole('button', { name: 'Got a fix' }).click();
 	await expect(details).toContainText('The next craving is on Saturday, May 15, 2077.');
 	await page.context().close();

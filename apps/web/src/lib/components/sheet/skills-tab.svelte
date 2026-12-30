@@ -2,6 +2,7 @@
 	import { skillLimit, type Sheet, type SheetSkill } from '@chummer/engine';
 	import { FilterBar, Select } from '#lib/components/ui/index.ts';
 	import { matches } from '../search.ts';
+	import { poolFormula } from '../formula/formula.svelte.ts';
 	import ItemName from './item-name.svelte';
 	import PoolValue from './pool-value.svelte';
 	import PoolRow from './pool-row.svelte';
@@ -89,6 +90,10 @@
 								With {x.name}
 								<PoolValue
 									roll={{ dice: x.pool, label: `${s.name} (${x.name})`, ...skillLimit(s) }}
+									formulas={poolFormula(
+										[...s.breakdown, { label: 'Specialization', value: x.pool - s.pool }],
+										x.pool
+									)}
 								/>
 							</p>
 						{/each}

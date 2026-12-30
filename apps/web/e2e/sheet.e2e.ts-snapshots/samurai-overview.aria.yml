@@ -1,6 +1,7 @@
 - tabpanel "Overview":
   - heading "Condition" [level=3]
-  - text: /Physical 0 \/ \d+/
+  - text: Physical 0 /
+  - 'button /Explain Physical boxes: \d+/'
   - button "Physical box 1"
   - button "Physical box 2"
   - button "Physical box 3 -1"
@@ -22,7 +23,8 @@
   - button /Physical box \d+/
   - button /Physical box \d+/
   - button /Physical box \d+/
-  - text: /Stun 0 \/ \d+/
+  - text: Stun 0 /
+  - 'button /Explain Stun boxes: \d+/'
   - button "Stun box 1"
   - button "Stun box 2"
   - button "Stun box 3 -1"
@@ -43,11 +45,14 @@
   - button "Edge point 6"
   - heading "Limits and initiative" [level=3]
   - term: Physical limit
-  - definition: "9"
+  - definition:
+    - 'button "Explain Physical limit: 9"'
   - term: Mental limit
-  - definition: "4"
+  - definition:
+    - 'button "Explain Mental limit: 4"'
   - term: Social limit
-  - definition: "4"
+  - definition:
+    - 'button "Explain Social limit: 4"'
   - term: Initiative
   - definition:
     - 'button "Roll Initiative: 9 + 1d6"'
@@ -101,10 +106,12 @@
     - 'button "Roll Edge: 6"'
   - definition: max
   - term: ESS · Essence
-  - definition: /\d+\.\d+/
+  - definition:
+    - 'button /Explain Essence: \d+\.\d+/'
   - heading "Other values" [level=3]
   - term: Armor
-  - definition: /\d+/
+  - definition:
+    - 'button /Explain Armor: \d+/'
   - term: Composure
   - definition:
     - 'button "Roll Composure: 5"'
@@ -120,11 +127,16 @@
   - term: Dodge
   - definition:
     - 'button "Roll Dodge: 9"'
+  - term: Damage resistance
+  - definition:
+    - 'button /Roll Damage resistance: \d+/'
   - term: Movement
-  - definition: /\d+\/\d+ m/
+  - definition:
+    - 'button /Explain Movement: \d+\/\d+ m/'
   - term: Street cred
   - definition: "0"
   - term: Notoriety
-  - definition: "3"
+  - definition:
+    - 'button "Explain Notoriety: 3"'
   - term: Public awareness
   - definition: "0"

@@ -157,8 +157,7 @@
 			</form>
 		{/if}
 		<p class="text-xs text-muted-foreground">
-			Add the dice that a medic's care gives. First aid and magic heal at once: change the boxes on
-			the sheet for those.
+			Add the dice that a medic's care gives, and take off those that withdrawal costs. First aid and magic heal at once: change the boxes on the sheet for those.
 		</p>
 	{:else}
 		<p class="wrap-anywhere">

@@ -20,6 +20,7 @@ const runner = {
 	overwatch: null,
 	wounds: 0,
 	sustaining: 0,
+	penalties: [],
 	armor: 12,
 	initiative: '9 + 1d6',
 	astral: null,
@@ -29,6 +30,7 @@ const runner = {
 	],
 	typedWeapons: [],
 	weapons: [],
+	formulas: {},
 	gremlins: 0,
 	fight: { modes: {}, down: false, edge: 3, reaction: 4, intuition: 5 }
 } satisfies GmCharacter;
@@ -56,4 +58,10 @@ it('says what a character is short of', () => {
 it('says when the ruleset of a character is gone', () => {
 	expect(page({})).not.toContain('Its ruleset was deleted');
 	expect(page({ hasRuleset: false })).toContain('Its ruleset was deleted');
+});
+
+it('explains the numbers that have a formula', () => {
+	const armor = [{ parts: [{ label: 'Lined Coat', value: 12 }], total: 12 }];
+	expect(page({})).not.toContain('Explain');
+	expect(page({ formulas: { armor } })).toContain('aria-label="Explain Razor: Armor: 12"');
 });
