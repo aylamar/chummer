@@ -26,6 +26,7 @@
 		kind,
 		parentId = undefined,
 		startGrade = 'Standard',
+		wishing = false,
 		onback,
 		onbuy
 	}: {
@@ -36,6 +37,8 @@
 		parentId?: string;
 		/** The grade ware starts at. */
 		startGrade?: string;
+		/** Opened from the wishlist: it goes there, and cannot be bought here. */
+		wishing?: boolean;
 		onback: () => void;
 		onbuy: (command: AnyCommand) => Promise<boolean>;
 	} = $props();
@@ -116,21 +119,20 @@
 		editor.career?.balances.nuyen ?? (pool ? Number((pool.available - pool.used).toFixed(2)) : 0)
 	);
 	const short = $derived(quote ? quote.cost - have : 0);
-	const reason = $derived(
-		problem
-			? problem
-			: !creating && short > 0
-				? `Needs ${nuyen(short)} more`
-				: prompt && !answer.trim()
-					? 'Fill in the choice first'
-					: undefined
+	// What keeps it off the wishlist too; being short of nuyen does not.
+	const incomplete = $derived(
+		problem ? problem : prompt && !answer.trim() ? 'Fill in the choice first' : undefined
 	);
-	const ready = $derived(!!quote && !pricing && !reason && !editor.busy);
+	const reason = $derived(
+		incomplete ?? (!creating && !wishing && short > 0 ? `Needs ${nuyen(short)} more` : undefined)
+	);
+	const priced = $derived(!!quote && !pricing && !editor.busy);
+	const ready = $derived(priced && !reason);
 	let failed = $state(false);
-	async function submit() {
-		if (!ready) return;
+	async function submit(wish = wishing) {
+		if (!priced || (wish ? incomplete : reason)) return;
 		const buy = command(answer.trim());
-		failed = !(await onbuy(creating ? buy.item : buy));
+		failed = !(await onbuy(wish ? { ...buy, type: 'addWish' } : creating ? buy.item : buy));
 	}
 	const ratings = $derived(
 		quote?.rating
@@ -277,14 +279,25 @@
 		</dl>
 		{#if problem || failed}
 			<p class="text-sm text-destructive" role="alert">{problem || editor.error}</p>
-		{:else if short > 0}
+		{:else if short > 0 && !wishing}
 			<p class="text-sm text-destructive">
 				{creating ? `This is ${nuyen(short)} over your nuyen.` : `You need ${nuyen(short)} more.`}
 			</p>
 		{/if}
 		<Button type="submit" class="w-full" blocked={reason} disabled={!ready}>
-			{creating ? 'Add' : 'Buy'}
-			{record.name}
+			{creating || wishing ? 'Add' : 'Buy'}
+			{record.name}{wishing ? ' to the wishlist' : ''}
 		</Button>
+		{#if !wishing}
+			<Button
+				variant="outline"
+				class="w-full"
+				blocked={incomplete}
+				disabled={!priced}
+				onclick={() => void submit(true)}
+			>
+				Add to the wishlist
+			</Button>
+		{/if}
 	</div>
 </form>

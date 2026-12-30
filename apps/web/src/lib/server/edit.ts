@@ -6,8 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { numberOf, type RulesIndex } from '@chummer/data';
 import {
-	applyCareerCommands,
-	applyCommands,
+	applyAnyCommand,
 	balances,
 	startCareer,
 	startingNuyenOptions,
@@ -31,13 +30,15 @@ import {
 	hardProblems,
 	newCharacter,
 	parseCharacter,
+	planWishes,
 	purchase,
 	purchaseChoices,
 	type BuildCheck,
 	type Character,
-	type Command,
 	type Improvement,
-	type Sheet
+	type WishPlan,
+	type Sheet,
+	withWish
 } from '@chummer/engine';
 import { bookAgain } from './campaign-catchup.ts';
 import { campaignOf, heldContacts, karmaForTraining, rulesetLock } from './campaign-access.ts';
@@ -59,7 +60,7 @@ import type { PackStorage } from './rules/storage.ts';
 import { addCharacterNotes, renameCharacterFolder } from './notes.ts';
 import { recordVersion, versionToRestore, versionToUndo, type VersionKind } from './history.ts';
 import { QuotaError, requireRoom, trimHistory } from './quota.ts';
-import { improvementsFor, rulesFor } from './sheets.ts';
+import { improvementsFor, improvementsReader, rulesFor } from './sheets.ts';
 import type { AppDb } from './users.ts';
 
 export class EditError extends Error {
@@ -157,9 +158,10 @@ export async function quotePurchase(
 	const row = await getCharacter(db, viewer, id);
 	if (!row) throw new EditError('Character not found.', 404);
 	const rules = await rulesFor(db, storage, row);
-	const doc = parseCharacter(row.doc);
 	const ctx = { rules, newId: randomUUID };
 	try {
+		// What it is fitted to may only be on the wishlist so far.
+		const doc = withWish(parseCharacter(row.doc), buy.item.parentId, ctx);
 		const { next, cost, id: itemId } = purchase(doc, buy, ctx);
 		const quote: PurchaseQuote = { cost, ...purchaseChoices(doc, buy.item, ctx) };
 		if (buy.item.kind === 'cyberware' || buy.item.kind === 'bioware') {
@@ -177,6 +179,24 @@ export async function quotePurchase(
 		if (e instanceof CommandError) throw new EditError(e.message, 400);
 		throw e;
 	}
+}
+
+/** Price the character's wishlist and try out what is ticked on it. Nothing is saved. */
+export async function planPurchases(
+	db: AppDb,
+	storage: PackStorage,
+	viewer: Viewer,
+	id: string
+): Promise<WishPlan & { version: number }> {
+	const row = await getCharacter(db, viewer, id);
+	if (!row) throw new EditError('Character not found.', 404);
+	const rules = await rulesFor(db, storage, row);
+	const plan = planWishes(
+		parseCharacter(row.doc),
+		{ rules, newId: randomUUID },
+		await improvementsReader(db, row.id, rules)
+	);
+	return { ...plan, version: row.version };
 }
 
 export interface WareGrades {
@@ -390,17 +410,14 @@ export const MAX_EDIT_MS = 2000;
 async function applyAll(
 	doc: Character,
 	commands: AnyCommand[],
-	ctx: Parameters<typeof applyCareerCommands>[2]
+	ctx: Parameters<typeof applyAnyCommand>[2]
 ): Promise<Character> {
-	const career = doc.created;
 	let busy = 0;
 	for (const command of commands) {
 		if (busy > MAX_EDIT_MS)
 			throw new EditError('That is too much to change at once. Make fewer changes at a time.', 400);
 		const start = performance.now();
-		doc = career
-			? applyCareerCommands(doc, [command], ctx)
-			: applyCommands(doc, [command as Command], ctx);
+		doc = applyAnyCommand(doc, command, ctx);
 		busy += performance.now() - start;
 		await new Promise((done) => setImmediate(done));
 	}

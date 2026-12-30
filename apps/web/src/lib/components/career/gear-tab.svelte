@@ -12,6 +12,7 @@
 	import InventorySection from './inventory-section.svelte';
 	import LifestylesSection from './lifestyles-section.svelte';
 	import MatrixSection from './matrix-section.svelte';
+	import WishlistSection from './wishlist-section.svelte';
 
 	let {
 		editor,
@@ -27,6 +28,7 @@
 	let picked = $state('all');
 	const chips = $derived([
 		{ id: 'all', label: 'All' },
+		{ id: 'wishlist', label: 'Wishlist', count: editor.doc.wishlist.length || undefined },
 		...inventoryGroups(editor.doc)
 			.map((g) => ({ id: g.id, label: g.title, count: g.items.length }))
 			.filter((c) => c.count),
@@ -57,7 +59,9 @@
 			}
 		}
 	/>
-	{#if searching || section === 'all' || !['matrix', 'drugs', 'lifestyles'].includes(section)}
+	{#if !searching && section === 'wishlist'}
+		<WishlistSection {editor} />
+	{:else if searching || section === 'all' || !['matrix', 'drugs', 'lifestyles'].includes(section)}
 		<InventorySection {editor} {query} only={searching ? 'all' : section} {onbuy} />
 	{/if}
 	{#if show('matrix') || (searching && devices.length)}

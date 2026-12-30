@@ -38,6 +38,34 @@ describe('describeChange', () => {
 		);
 	});
 
+	it('says what happened to the wishlist', () => {
+		const wishlist = [
+			{ id: 'w1', name: 'Doberman' },
+			{ id: 'w2', name: 'Gecko Tips' }
+		];
+		const said = (cmd: AnyCommand, nuyen = 0, created = true) =>
+			describeChange(
+				[cmd],
+				{ doc: { ...doc, wishlist } as never, balances: { karma: 0, nuyen } },
+				{ doc, balances: created ? { karma: 0, nuyen: 0 } : undefined }
+			);
+		const item = { type: 'addItem', kind: 'vehicle', name: 'Doberman' } as const;
+		expect(said({ type: 'addWish', item })).toBe('Added Doberman to the wishlist.');
+		expect(said({ type: 'updateWish', id: 'w1', planned: true })).toBe('Put Doberman in the plan.');
+		expect(said({ type: 'updateWish', id: 'w1', planned: false })).toBe(
+			'Took Doberman out of the plan.'
+		);
+		expect(said({ type: 'updateWish', id: 'w1', rating: 2 })).toBe(
+			'Changed Doberman on the wishlist.'
+		);
+		expect(said({ type: 'removeWish', id: 'w1' })).toBe('Took Doberman off the wishlist.');
+		expect(said({ type: 'buyWishes', ids: ['w1'] }, 5000)).toBe('Bought Doberman for 5,000¥.');
+		expect(said({ type: 'buyWishes', ids: ['w1', 'w2'] })).toBe('Bought 2 things for free.');
+		expect(said({ type: 'buyWishes', ids: ['w1', 'w2'] }, 0, false)).toBe(
+			'Added 2 things from the wishlist.'
+		);
+	});
+
 	it('finds the name of a nested item that is gone', () => {
 		expect(say({ type: 'removeItem', kind: 'gear', id: 'g2' })).toBe('Removed Refill.');
 		expect(say({ type: 'updateItem', kind: 'gear', id: 'g1', equipped: false })).toBe(

@@ -2,7 +2,8 @@
 // Records of the character's ruleset for the pickers: ?kind=quality&q=ambi&category=Positive.
 // Answers with { records, total, categories }.
 import { error, json } from '@sveltejs/kit';
-import { parseCharacter, requirementView } from '@chummer/engine';
+import { randomUUID } from 'node:crypto';
+import { CommandError, parseCharacter, requirementView, withWish } from '@chummer/engine';
 import { getCharacter } from '#lib/server/characters.ts';
 import { db } from '#lib/server/db/index.ts';
 import { listRecordPage, PICKER_KINDS, type PickerKind } from '#lib/server/records.ts';
@@ -19,7 +20,15 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 	const kind = url.searchParams.get('kind') as PickerKind;
 	if (!PICKER_KINDS.includes(kind)) error(400, 'Unknown kind');
 	const rules = await rulesFor(db, packStorage, row);
-	const doc = parseCharacter(row.doc);
+	const parentId = url.searchParams.get('parentId') ?? undefined;
+	let doc = parseCharacter(row.doc);
+	try {
+		// What the item is fitted to may only be on the wishlist so far.
+		doc = withWish(doc, parentId, { rules, newId: randomUUID });
+	} catch (e) {
+		if (e instanceof CommandError) error(400, e.message);
+		throw e;
+	}
 	const improvements = await improvementsFor(db, row.id, doc, rules);
 	const page = listRecordPage(rules, kind, {
 		q: url.searchParams.get('q') ?? '',
@@ -28,7 +37,7 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 		doc,
 		improvements,
 		view: requirementView(doc, rules, { improvements }),
-		parentId: url.searchParams.get('parentId') ?? undefined
+		parentId
 	});
 	const descriptions = await descriptionsOf(
 		db,

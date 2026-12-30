@@ -96,6 +96,22 @@ function one(cmd: AnyCommand, before: Moment, after: Moment): string {
 			const amount = cmd.kind === 'Karma' ? karma : nuyen;
 			return `${cmd.amount < 0 ? 'Spent' : 'Added'} ${amount(Math.abs(cmd.amount))}`;
 		}
+		case 'addWish':
+			return `Added ${cmd.item.name} to the wishlist`;
+		case 'updateWish': {
+			const what = name(cmd.id);
+			if (cmd.planned !== undefined)
+				return cmd.planned ? `Put ${what} in the plan` : `Took ${what} out of the plan`;
+			return `Changed ${what} on the wishlist`;
+		}
+		case 'removeWish':
+			return `Took ${name(cmd.id)} off the wishlist`;
+		case 'buyWishes': {
+			const what = cmd.ids.length === 1 ? name(cmd.ids[0]) : `${cmd.ids.length} things`;
+			return after.balances
+				? `Bought ${what}${spent || ' for free'}`
+				: `Added ${what} from the wishlist`;
+		}
 		case 'editExpense':
 			return 'Changed the log entry';
 		case 'undoExpense':

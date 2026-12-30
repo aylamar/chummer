@@ -21,6 +21,7 @@ import * as descriptions from '../api/descriptions/+server.ts';
 import { POST as edit } from '../api/characters/[id]/edit/+server.ts';
 import { POST as quote } from '../api/characters/[id]/quote/+server.ts';
 import { GET as records } from '../api/characters/[id]/records/+server.ts';
+import { GET as wishlist } from '../api/characters/[id]/wishlist/+server.ts';
 import { POST as story } from '../api/characters/[id]/story/+server.ts';
 import { GET as bundle } from '../api/rulesets/[id]/bundle/+server.ts';
 import * as rules from '../rules/+page.server.ts';
@@ -97,7 +98,7 @@ describe('who may open a character', () => {
 		}
 	);
 
-	it.each(Object.entries({ edit, quote, records, story, bundle, ...descriptions }))(
+	it.each(Object.entries({ edit, quote, records, wishlist, story, bundle, ...descriptions }))(
 		'%s answers 401 without a login',
 		async (_, handler) => {
 			expect(await call(handler, { params: { id }, json: {} })).toMatchObject({ error: 401 });
@@ -351,6 +352,28 @@ describe('the editor', () => {
 		expect(await body(await asAlice(quote, { json: { item } }))).toMatchObject({ cost: 500 });
 		expect(status(await asAlice(quote, { json: {} }))).toBe(400);
 		expect(status(await asAlice(quote, { json: { item: { ...item, name: 'Nope' } } }))).toBe(400);
+	});
+
+	it('prices the wishlist, and lists what fits something on it', async () => {
+		const { state } = (await asAlice(career.load)) as { state: { version: number } };
+		const { version } = state;
+		const wish = (name: string) => ({
+			type: 'addWish',
+			item: { type: 'addItem', kind: 'gear', name, rating: 2 }
+		});
+		const saved = (await body(
+			await asAlice(edit, { json: { version, commands: [wish('Medkit')] } })
+		)) as { doc: { wishlist: { id: string }[] }; version: number };
+		const [{ id: wished }] = saved.doc.wishlist;
+		expect(await body(await asAlice(wishlist))).toMatchObject({
+			cost: 500,
+			version: saved.version,
+			wishes: [{ id: wished }]
+		});
+		expect(status(await call(wishlist, { ...bob, params: { id } }))).toBe(404);
+		const fits = (parentId: string) =>
+			asAlice(records, { url: `/?kind=gear&parentId=${parentId}` });
+		expect(await body(await fits(wished))).toMatchObject({ total: 1 });
 	});
 
 	it('lists records for the pickers, with their descriptions', async () => {

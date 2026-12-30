@@ -18,6 +18,7 @@ export * from './sheet.ts';
 export * from './collect.ts';
 export * from './lifemodules.ts';
 export * from './career.ts';
+export * from './wishlist.ts';
 export * from './expenses.ts';
 export * from './availability.ts';
 export * from './build.ts';

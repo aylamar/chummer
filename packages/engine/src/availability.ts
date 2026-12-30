@@ -4,7 +4,13 @@
 // Port of TotalAvailTuple and CheckRestrictedGear in Chummer/Backend/Equipment: Gear.cs, Armor.cs,
 // ArmorMod.cs, Weapon.cs, WeaponAccessory.cs, Cyberware.cs, Vehicle.cs, VehicleMod.cs and
 // WeaponMount.cs.
-import { parseAvailability, standardRound, type Scope } from '@chummer/expr';
+import {
+	formatAvailability,
+	parseAvailability,
+	standardRound,
+	type Availability,
+	type Scope
+} from '@chummer/expr';
 import { numberOf, textOf, type ItemKind } from '@chummer/data';
 import type { Character, Cyberware, Gear, Weapon } from './character.ts';
 import { considered, valueOf } from './improvement.ts';
@@ -91,14 +97,15 @@ const orGear = / or Gear$/i;
 
 /**
  * An item's availability with its grade and the parts that add to it ("+2"), and whether it is
- * itself such a part. Port of TotalAvailTuple, without the letter (R or F), which limits nothing.
+ * itself such a part. Its letter is the worst of its own and its parts'. Port of TotalAvailTuple.
  */
-function totalAvailability(item: Item, ctx: ItemCostContext) {
+function totalAvailability(item: Item, ctx: ItemCostContext): Availability {
 	const { it, kind } = item;
 	const node = itemRecord(ctx.rules, kind, it);
 	const text = (textOf(node, 'avail') ?? '').replace(orGear, '');
 	const { rating, scope } = valuesFor(item, ctx);
-	const { addToParent } = parseAvailability(text, rating, scope);
+	const { addToParent, suffix: own } = parseAvailability(text, rating, scope);
+	let suffix = own;
 	let bonus = standardRound(
 		valueOf(ctx.improvements ?? [], 'Availability', {
 			improvedName: it.sourceId || textOf(node, 'id'),
@@ -111,11 +118,32 @@ function totalAvailability(item: Item, ctx: ItemCostContext) {
 	for (const part of item.parts) {
 		if (!countsForParent(part, item)) continue;
 		const total = totalAvailability(part, ctx);
+		if (total.suffix === 'F' || !suffix) suffix = total.suffix;
 		// WeaponMount.cs: a mount's options always add to it, with or without a "+".
 		if (total.addToParent || (kind === 'weaponMount' && part.kind === 'weaponMount'))
 			bonus += total.value;
 	}
-	return { value: parseAvailability(text, rating, scope, bonus).value, addToParent };
+	return { value: parseAvailability(text, rating, scope, bonus).value, suffix, addToParent };
+}
+
+/**
+ * How rare an item the character owns is with its grade and parts, as Chummer shows it: "12R", or
+ * "+2" for a part that adds to what it is in. Undefined when there is no such item.
+ */
+export function itemAvailability(
+	doc: Character,
+	id: string,
+	ctx: ItemCostContext
+): string | undefined {
+	const find = (list: readonly Item[]): Item | undefined => {
+		for (const x of list) {
+			const hit = x.it.id === id ? x : find(x.parts);
+			if (hit) return hit;
+		}
+		return undefined;
+	};
+	const item = find(itemTree(doc));
+	return item && formatAvailability(totalAvailability(item, ctx));
 }
 
 /** The gear that an item with an availability of "12R or Gear" is as rare as. */

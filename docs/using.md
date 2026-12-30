@@ -78,6 +78,26 @@ In career mode the page has:
 What you pick from a list is not bought or learned yet. The next step shows what it costs and what
 you have left after it. A greyed-out button says why when you point at it, or tap it on a phone.
 
+### Plan purchases with a wishlist
+
+**Gear** has a **Wishlist** button beside **All**, in play and in the builder. Put things on the list
+with the buttons there, or with **Add to the wishlist** in the last step of any purchase. You do not
+need the nuyen for that.
+
+- Each thing shows its price and availability, with its grade and what is ticked for it.
+- **Buy** beside a thing buys only that one. A mod for something else on the list has to wait for that
+  thing, or be ticked with it.
+- Tick several things to try them out together. **Ticked together** shows the total, the nuyen you would have left,
+  the Essence, and what changes on your sheet, such as Reaction or Magic.
+- Open a thing to change its rating, quantity or grade, or to add what goes on it: mods for a drone,
+  accessories for a weapon, parts for a cyberlimb. The drone's own numbers include its ticked mods.
+- What is not ticked stays on the list for later, with its price.
+- **Buy the ticked things** pays for those and leaves the rest on the list. In play each thing gets its
+  own entry in the nuyen log. In the builder the buttons say **Add**.
+
+The list warns when something would hold more than it has room for, or when no Essence would be left.
+It does not make the availability test for you. A list holds up to 50 things.
+
 ## Take notes
 
 **Notes**, in the main menu, has all your notes. Only you can see them, not your GM or the admins,
