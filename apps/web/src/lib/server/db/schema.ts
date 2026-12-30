@@ -373,6 +373,22 @@ export const campaignNotes = pgTable(
 	(t) => [index('campaign_notes_campaign_idx').on(t.campaignId, t.date)]
 );
 
+/** When the group of a campaign meets to play, in the real world. */
+export const campaignSessions = pgTable(
+	'campaign_sessions',
+	{
+		id: text('id').primaryKey(),
+		campaignId: text('campaign_id')
+			.notNull()
+			.references(() => campaigns.id, { onDelete: 'cascade' }),
+		startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+		/** Such as where they meet. */
+		details: text('details').notNull().default(''),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [index('campaign_sessions_campaign_idx').on(t.campaignId, t.startsAt)]
+);
+
 /**
  * People that the characters of a campaign may know, kept by its GM. Characters that have one on their
  * sheet hold a copy, with a loyalty of their own, which follows the changes here (campaign-contacts.ts).

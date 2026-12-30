@@ -2,6 +2,7 @@
 import { error, redirect } from '@sveltejs/kit';
 import { campaignCalendar, deleteEntry, saveEntry } from '#lib/server/campaign-calendar.ts';
 import { campaignAction, text } from '#lib/server/campaign-form.ts';
+import { deleteSession, saveSession } from '#lib/server/campaign-sessions.ts';
 import { advance, setToday } from '#lib/server/campaign-time.ts';
 import type { Viewer } from '#lib/server/characters.ts';
 import { db } from '#lib/server/db/index.ts';
@@ -50,5 +51,13 @@ export const actions: Actions = {
 	advance: move((me, id, form) => advance(db, packStorage, me, id, text(form, 'unit'))),
 	event: save('event'),
 	note: save('note'),
-	delete: campaignAction((me, id, form) => deleteEntry(db, me, id, text(form, 'id')))
+	delete: campaignAction((me, id, form) => deleteEntry(db, me, id, text(form, 'id'))),
+	session: campaignAction((me, id, form) =>
+		saveSession(db, me, id, {
+			id: text(form, 'id'),
+			startsAt: text(form, 'startsAt'),
+			details: text(form, 'details')
+		})
+	),
+	deleteSession: campaignAction((me, id, form) => deleteSession(db, me, id, text(form, 'id')))
 };
