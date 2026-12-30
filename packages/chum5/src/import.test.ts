@@ -170,11 +170,13 @@ describe('chum5Text', () => {
 		).toThrow(ImportError);
 		expect(() => importChum5('<notcharacter />')).toThrow('no <character>');
 		expect(() => importChum5('<character><oops></character>')).toThrow('not valid XML');
-		expect(() =>
-			importChum5(
-				'<character><buildmethod>Karma</buildmethod><contacts><contact><guid>z</guid><connection>x</connection></contact></contacts></character>'
-			)
-		).not.toThrow();
+	});
+
+	it('reads a contact whose connection is no number as 1', () => {
+		const { character } = importChum5(
+			'<character><buildmethod>Karma</buildmethod><contacts><contact><guid>z</guid><connection>x</connection></contact></contacts></character>'
+		);
+		expect(character.contacts).toMatchObject([{ connection: 1, loyalty: 1 }]);
 	});
 });
 

@@ -8,6 +8,7 @@
 	import { Button } from '#lib/components/ui/index.ts';
 	import type { Editor, PickedRecord } from './editor.svelte.ts';
 	import LearnPicker from '../career/learn-picker.svelte';
+	import PromptSheet from './prompt-sheet.svelte';
 	import RecordPicker from './record-picker.svelte';
 
 	let { editor }: { editor: Editor } = $props();
@@ -23,8 +24,16 @@
 		const kind = picker;
 		picker = null;
 		if (!kind) return;
-		void editor.send([{ type: 'addItem', kind, name: r.name, sourceId: r.id }]);
+		const p = r.prompt;
+		if (!p || (p.kind === 'choice' && p.options.length === 1)) add(kind, r);
+		else asking = { ...r, kind };
 	}
+	/** A picked record that needs a choice first, such as what an Immunity is against. */
+	let asking = $state<(PickedRecord & { kind: 'critterPower' | 'aiProgram' }) | null>(null);
+	const add = (kind: 'critterPower' | 'aiProgram', r: PickedRecord, extra?: string) =>
+		void editor.send([
+			{ type: 'addItem', kind, name: r.name, sourceId: r.id, ...(extra ? { extra } : {}) }
+		]);
 	const remove = (kind: 'critterPower' | 'aiProgram', id: string) =>
 		void editor.send([{ type: 'removeItem', kind, id }]);
 </script>
@@ -123,5 +132,9 @@
 		characterId={editor.id}
 		kind={picker ?? 'critterPower'}
 		onpick={picked}
+	/>
+	<PromptSheet
+		bind:record={() => asking, (r) => !r && (asking = null)}
+		onanswer={(r: PickedRecord, choice: string) => asking && add(asking.kind, r, choice)}
 	/>
 {/if}

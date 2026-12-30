@@ -114,6 +114,13 @@ it('goes back to the page that was open last while it is there', async () => {
 	await deleteCampaign(db, ann.user, campaign);
 	expect(await enter()).toBe('/');
 	expect(await back('/notes/trash')).toBe('/notes/trash');
+	expect(await back('/notes/gone')).toBe('/');
+	expect(await back('/notes')).toBe('/notes');
+	// A player can open the campaign, but not the pages that are for its GM.
+	const gm = await signedIn('gamemaster');
+	const theirs = await createCampaign(db, gm.user, { ...settings, visibility: 'public' });
+	expect(await back(`/campaigns/${theirs}/calendar`)).toBe(`/campaigns/${theirs}/calendar`);
+	for (const below of ['gm', 'time']) expect(await back(`/campaigns/${theirs}/${below}`)).toBe('/');
 });
 
 it('remembers pages only while the start page needs them', async () => {

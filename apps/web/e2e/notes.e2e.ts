@@ -18,6 +18,34 @@ async function newNote(page: Page, title: string) {
 	await page.getByLabel('Title', { exact: true }).fill(title);
 }
 
+test('format lines and words with the buttons, and take it off again', async ({ page }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	await newNote(page, unique('Formatting'));
+	const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
+	const lines = () => text(page).locator('.cm-line').allTextContents();
+	await text(page).click();
+	await page.keyboard.type('ammo\nmedkit');
+	await page.keyboard.press('ControlOrMeta+a');
+	await press('Numbered list');
+	expect(await lines()).toEqual(['1. ammo', '2. medkit']);
+	// One kind of list replaces the other, and pressed again it goes away.
+	await press('Bulleted list');
+	expect(await lines()).toEqual(['- ammo', '- medkit']);
+	await press('Bulleted list');
+	expect(await lines()).toEqual(['ammo', 'medkit']);
+	await page.keyboard.press('ControlOrMeta+a');
+	await press('Bold');
+	await press('Bold');
+	expect(await lines()).toEqual(['ammo', 'medkit']);
+
+	// A link leaves the address selected, ready to type over.
+	await text(page).fill('Stuffer Shack');
+	await page.keyboard.press('ControlOrMeta+a');
+	await press('Link');
+	await page.keyboard.type('https://example.com');
+	expect(await lines()).toEqual(['[Stuffer Shack](https://example.com)']);
+});
+
 test('write a note that saves itself, and go back to an earlier version', async ({ page }) => {
 	await login(page, ADMIN.username, ADMIN.password);
 	const title = unique('Ares run');
@@ -50,6 +78,17 @@ test('write a note that saves itself, and go back to an earlier version', async 
 	await expect(panel).toHaveCount(0);
 	await expect(text(page)).toContainText('# Meet');
 
+	// The keyboard saves by hand too, which adds an entry, as the restore did.
+	await text(page).fill('Kept');
+	await page.keyboard.press('ControlOrMeta+s');
+	await expect(status(page)).toHaveText('Saved');
+	await page.getByRole('button', { name: 'Note history' }).click();
+	await expect(versions).toHaveCount(4);
+	await versions.first().click();
+	await expect(panel.getByTestId('note-text')).toContainText('Kept');
+	await page.keyboard.press('Escape');
+	await expect(panel).toHaveCount(0);
+
 	// What was typed just before leaving is saved too.
 	await text(page).fill('Last words');
 	await page.goBack();
@@ -70,7 +109,8 @@ test('keep what was typed while the server is away, and merge what another devic
 	const other = await context.newPage();
 	await other.goto(page.url());
 	await other.getByRole('button', { name: 'Write' }).click();
-	await expect(text(other)).toHaveText('first');
+	// The other window's cursor, with its name, may be in the text as well.
+	await expect(text(other)).toHaveText(/^first/);
 
 	await page.route('**/api/notes/*', (r) => r.abort());
 	await text(page).press('End');

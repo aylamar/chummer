@@ -212,6 +212,19 @@ describe('derivedFormulas', () => {
 			'Score: INT 4 | Home node 6 = 10',
 			'Dice: A.I. 4 = 4'
 		]);
+		// A node slower than its own Logic does not limit it; nor is a tie the node's.
+		const slow = { ...homeNode, dataProcessing: 1, pilot: 2, sensor: 4 };
+		expect(text(formulas({ ai: true, homeNode: slow }).limitMental)).toEqual([
+			'(LOG 3 × 2 + INT 4 + WIL 4) ÷ 3, rounded up 5 = 5'
+		]);
+		expect(text(formulas({ ai: true, homeNode: slow }).limitSocial)[0]).toContain(
+			"home node's Data Processing 2 "
+		);
+		// Without one it has no body, and people never go by a device's.
+		expect(text(formulas({ ai: true }).damageResistance)).toEqual([
+			"Home node's Body 0 | Armor 0 = 0"
+		]);
+		expect(text(formulas({ homeNode }).limitSocial)[0]).toContain('CHA 3 × 2');
 		expect(text(formulas({ ai: true }).physicalCM)).toEqual([
 			'Base 8 | DEP 5 ÷ 2, rounded up 3 = 11'
 		]);

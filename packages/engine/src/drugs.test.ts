@@ -163,11 +163,11 @@ describe.skipIf(!haveCharacters)('drugs (Drugs.cs)', () => {
 			}
 		]);
 		const s = sheet(doc).drugs[0]!;
-		expect(s.limits.Social).toBeGreaterThan(0);
-		expect(s.initiativeDice).toBeGreaterThan(0);
+		expect(s.limits.Social).toBe(1);
+		expect(s.initiativeDice).toBe(1);
 		expect(s.speed).toBe(-3);
 		expect(s.duration).toBe(1);
-		expect(s.infos.length).toBeGreaterThan(0);
+		expect(s.infos).toEqual(['Ingestion']);
 		expect(s.cost).toBeCloseTo((75 + 40 + 50 + 50 + 50) * 0.9);
 		doc = applyCommands(
 			doc,

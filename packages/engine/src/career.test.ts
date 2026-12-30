@@ -417,9 +417,6 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 
 	it('learns spells and buys gear, refusing what it cannot afford', () => {
 		let doc = mage();
-		expect(() =>
-			applyCareerCommand(doc, { type: 'learnSpell', name: 'Manabolt' }, ctx)
-		).not.toThrow();
 		doc = applyCareerCommands(
 			doc,
 			[

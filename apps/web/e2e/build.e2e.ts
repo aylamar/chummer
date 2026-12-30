@@ -510,6 +510,20 @@ test('install A.I. programs', async ({ page }) => {
 	await tab(page, 'Qualities');
 	await pick(page, 'Add program', 'Browse');
 	await expect(page.getByTestId('ai-programs')).toContainText('Browse');
+	const powers = page.getByTestId('critter-powers');
+	await page.getByRole('button', { name: 'Add power' }).click();
+	await page.getByRole('dialog').getByRole('textbox').fill('Immunity');
+	await page
+		.getByRole('dialog')
+		.getByRole('button', { name: /^Immunity/ })
+		.first()
+		.click();
+	const ask = page.getByRole('dialog', { name: /Immunity/ });
+	await ask.getByRole('combobox').fill('Fire');
+	await ask.getByRole('button', { name: 'Add Immunity' }).click();
+	await expect(powers).toContainText('Immunity (Fire)');
+	await powers.getByRole('button', { name: 'Remove Immunity' }).click();
+	await expect(powers).not.toContainText('Immunity');
 
 	// In play it lives in a device, and the sheet's Matrix tab moves it to another.
 	await tab(page, 'Gear');
@@ -772,4 +786,29 @@ test('a custom tradition picks its spirits, and the sheet shows their stats', as
 	await expect(stats).toContainText(/BOD\s*3/);
 	await stats.getByRole('button', { name: 'Roll Spirit of Fire: Perception: 5' }).click();
 	await expect(page.getByRole('dialog')).toContainText('Spirit of Fire: Perception');
+});
+
+test('a technomancer learns a complex form, and a change made elsewhere is not overwritten', async ({
+	page
+}) => {
+	await start(page, 'Streams', 'Point buy (karma)');
+	await tab(page, 'Qualities');
+	await pick(page, 'Add quality', 'Technomancer');
+	await tab(page, 'Resonance');
+	await pick(page, 'Add complex form', 'Cleaner');
+	await expect(page.getByTestId('items-complexForm')).toContainText('Cleaner');
+
+	// The same character, open in another window.
+	const other = await page.context().newPage();
+	await other.goto(page.url());
+	await tab(other, 'Resonance');
+	await pick(other, 'Add complex form', 'Editor');
+	await other.close();
+	await page.getByRole('button', { name: 'Remove Cleaner' }).click();
+	const reload = page.getByRole('alert').getByRole('button', { name: 'Reload' });
+	await reload.click();
+	await tab(page, 'Resonance');
+	const forms = page.getByTestId('items-complexForm');
+	await expect(forms).toContainText('Editor');
+	await expect(forms).toContainText('Cleaner');
 });

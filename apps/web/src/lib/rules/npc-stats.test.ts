@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { compileRuleset, RulesIndex } from '@chummer/data';
 import { buildSheet, newCharacter, type Formula } from '@chummer/engine';
-import { withNpcStats, type NpcStats } from './npc-stats.ts';
+import { npcNumbers, readNpcStats, weaponLine, withNpcStats, type NpcStats } from './npc-stats.ts';
 
 const typed = (numbers: NpcStats['numbers']): NpcStats => ({
 	quick: false,
@@ -116,4 +116,80 @@ describe('formulas of an NPC', () => {
 		expect(f.memory).toBeUndefined();
 		expect(f.limitPhysical).toBeUndefined();
 	});
+});
+
+describe('the numbers typed for an NPC', () => {
+	const read = (fields: Record<string, string>, quick = false) =>
+		readNpcStats((name) => fields[name] ?? '', quick);
+
+	it('are read from the form, and say what is out of range', () => {
+		expect(read({ 'number:initiative': ' 9 ', 'number:armor': '0', 'number:edge': '' })).toEqual({
+			stats: typed({ initiative: 9, armor: 0 })
+		});
+		// The attributes are for quick NPCs only.
+		expect(read({ 'attribute:BOD': '3' })).toEqual({ stats: typed({}) });
+		for (const bad of ['-1', '101', '1.5', 'x'])
+			expect(read({ 'number:edge': bad })).toEqual({
+				problem: 'Edge is a whole number from 0 to 100.'
+			});
+		expect(read({ 'number:edge': '100' })).toEqual({ stats: typed({ edge: 100 }) });
+	});
+
+	it('of a quick NPC need an initiative and boxes, typed or from attributes', () => {
+		expect(read({}, true)).toMatchObject({
+			problem: expect.stringContaining('initiative') as string
+		});
+		const body = { 'attribute:REA': '4', 'attribute:INT': '3' };
+		expect(read(body, true)).toMatchObject({
+			problem: expect.stringContaining('physical boxes') as string
+		});
+		expect(read({ ...body, 'attribute:BOD': '5' }, true)).toEqual({
+			stats: { ...typed({}), quick: true, attributes: { REA: 4, INT: 3, BOD: 5 } }
+		});
+		expect(read({ 'number:initiative': '9', 'number:physical': '10' }, true)).toHaveProperty(
+			'stats'
+		);
+	});
+
+	it('follow from the attributes where nothing is typed', () => {
+		const attributes = { BOD: 5, REA: 4, WIL: 2, LOG: 1, INT: 3, CHA: 6 };
+		expect(npcNumbers({ attributes, numbers: { armor: 9, memory: 12 } })).toEqual({
+			...{ initiative: 7, physical: 11, stun: 9, dodge: 7, damageResistance: 14 },
+			...{ composure: 8, judgeIntentions: 9, memory: 12, armor: 9 }
+		});
+		expect(npcNumbers({ attributes: { REA: 4 }, numbers: {} }).initiative).toBeUndefined();
+	});
+
+	it('of weapons need a name, and lose dice to wounds', () => {
+		expect(read({ 'weapon:0:damage': '8P' })).toEqual({ problem: 'Give each weapon a name.' });
+		expect(read({ 'weapon:0:name': 'Colt', 'weapon:0:dice': '201' })).toMatchObject({
+			problem: expect.stringContaining('from 0 to 200') as string
+		});
+		const both = read({
+			...{ 'weapon:0:name': 'Colt', 'weapon:0:dice': '10', 'weapon:0:damage': '8P' },
+			...{ 'weapon:2:name': 'Fists' }
+		});
+		const { weapons } = (both as { stats: NpcStats }).stats;
+		expect(weapons.map((w) => [w.name, w.dice])).toEqual([
+			['Colt', 10],
+			['Fists', null]
+		]);
+		expect(weapons.map((w) => weaponLine(w, -2))).toEqual(['8 dice, 8P', '']);
+		expect(weaponLine(weapons[0], -12)).toBe('0 dice, 8P');
+	});
+});
+
+it('goes by the boxes typed, and an initiative never falls below 0', () => {
+	const doc = newCharacter({ buildMethod: 'Karma', metatype: { name: 'Human' } });
+	doc.condition.physical = 9;
+	const rules = new RulesIndex(compileRuleset({ base: {} }).bundle);
+	const own = buildSheet(doc, { rules, improvements: [] });
+	const { derived } = withNpcStats(own, typed({ stun: 14, astral: 1, matrix: 2, initiative: 1 }));
+	expect(derived).toMatchObject({
+		...{ woundModifier: -3, stunCM: 14, physicalCM: own.derived.physicalCM },
+		...{ initiativeValue: 0, astralInitiativeValue: 0, matrixInitiativeHotValue: 0 }
+	});
+	// A quick NPC has only what was typed for it.
+	const quick = withNpcStats(own, { ...typed({ initiative: 9 }), quick: true });
+	expect(quick.derived).toMatchObject({ armor: 0, stunCM: 0, memory: 0, initiativeDice: 1 });
 });
