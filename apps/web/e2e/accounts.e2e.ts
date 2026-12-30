@@ -223,6 +223,18 @@ test('the start page, dice and calendar settings are kept with the account', asy
 	await page.reload();
 	await expect(page.getByLabel('Weeks start on')).toHaveValue('monday');
 	await expect(page.getByLabel('Dice', { exact: true })).toHaveValue('own');
+	await page.goto('/campaigns/new');
+	await page.getByLabel('Name', { exact: true }).fill(`Weeks ${username}`);
+	await page.getByRole('button', { name: 'Start campaign' }).click();
+	await expect(page.getByTestId('invite-url')).toBeVisible();
+	await page.goto(`${new URL(page.url()).pathname}/calendar`);
+	await expect(page.getByTestId('sessions')).toBeVisible();
+	// The month is a list on phones. May 1, 2077 is a Saturday.
+	const month = page.getByTestId('month');
+	if (!info.project.use.isMobile) {
+		await expect(month.getByRole('columnheader').first()).toHaveText('Mon');
+		await expect(month.locator('time').first()).toHaveAttribute('datetime', '2077-04-26');
+	}
 	const seen = page.waitForResponse((r) => (r.request().postData() ?? '').includes('"/rules"'));
 	await page.goto('/rules');
 	await seen;

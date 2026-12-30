@@ -289,6 +289,7 @@ function basics(before: Character, after: Character): string[] {
 	] as const)
 		field(label, before.priorities?.[k], after.priorities?.[k]);
 	for (const [k, label] of NUMBERS) field(label, before[k], after[k]);
+	field('Staying at', before.stayingAt, after.stayingAt);
 	field('Tradition', before.tradition?.name, after.tradition?.name);
 	if (before.settings !== after.settings) out.push('Gameplay option changed');
 	for (const key of new Set([

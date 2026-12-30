@@ -160,6 +160,8 @@ describe('describeChange', () => {
 		[{ type: 'setReputation' }, 'Changed the reputation'],
 		[{ type: 'sustain', objectId: 'g1' }, 'Sustaining Medkit'],
 		[{ type: 'updateSustained' }, 'Changed the sustained spell'],
+		[{ type: 'stayAt', lifestyle: 'Low' }, 'Staying at a Low lifestyle'],
+		[{ type: 'stayAt', lifestyle: null }, 'Back to the lifestyle they need'],
 		[{ type: 'addLimitModifier', name: ' ' }, 'Added the limit modifier'],
 		[{ type: 'removeLimitModifier', id: 'none' }, 'Removed the limit modifier'],
 		[{ type: 'addCustomImprovement' }, 'Added the improvement'],

@@ -19,6 +19,7 @@ import type { AddictionState } from '../../rules/addictions.ts';
 import type { WaitingAward } from '../../rules/awards.ts';
 import type { CombatUndo, Mode, Seen } from '../../rules/initiative.ts';
 import type { NpcStats } from '../../rules/npc-stats.ts';
+import type { RecoveryState } from '../../rules/recovery.ts';
 import type { TrainingItem } from '../../rules/training.ts';
 import { user } from './auth.schema';
 import type { Choices } from '../../settings.ts';
@@ -319,6 +320,11 @@ export const campaignCharacters = pgTable(
 			.$type<AddictionState>()
 			.notNull()
 			.default({ cravings: {}, drugs: [] }),
+		/** The rest it takes to heal, and how it slept with Insomnia (rules/recovery.ts). */
+		recovery: jsonb('recovery')
+			.$type<RecoveryState>()
+			.notNull()
+			.default({ rest: null, care: null, nights: [] }),
 		/** Counts changes to the columns above, for pages that watch for changes. */
 		revision: integer('revision').notNull().default(0),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
@@ -379,6 +385,22 @@ export const campaignNotes = pgTable(
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => [index('campaign_notes_campaign_idx').on(t.campaignId, t.date)]
+);
+
+/** When the group of a campaign meets to play, in the real world. */
+export const campaignSessions = pgTable(
+	'campaign_sessions',
+	{
+		id: text('id').primaryKey(),
+		campaignId: text('campaign_id')
+			.notNull()
+			.references(() => campaigns.id, { onDelete: 'cascade' }),
+		startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+		/** Such as where they meet. */
+		details: text('details').notNull().default(''),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [index('campaign_sessions_campaign_idx').on(t.campaignId, t.startsAt)]
 );
 
 /**

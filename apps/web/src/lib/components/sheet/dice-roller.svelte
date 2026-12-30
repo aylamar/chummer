@@ -117,12 +117,14 @@
 	/** What the counted dice were rolled with, so that a corrected number changes the result. */
 	let counted = $state.raw<{ options: DiceOptions; glitched: boolean } | null>(null);
 	let ownTotal = $state<number | null>(null);
+	/** Whether the numbers were changed to ones that cannot be, so the result is of the old ones. */
+	let miscounted = $state(false);
 	/** What the pool comes to with the dice from Edge. */
 	const ownPool = $derived(Math.max(0, pool) + (push ? edge : 0));
 	const clear = () => {
 		result = initiative = rolledLimit = rolledAttack = defense = null;
 		ownHits = ownOnes = ownTotal = counted = null;
-		edgeUsed = false;
+		edgeUsed = miscounted = false;
 		error = '';
 	};
 	let shown = $state<HTMLElement>();
@@ -213,9 +215,11 @@
 	function recount() {
 		if (!counted) return;
 		error = '';
+		miscounted = false;
 		try {
 			result = countDice(counted.options, ownHits ?? 0, ownOnes ?? 0, counted.glitched);
 		} catch (e) {
+			miscounted = true;
 			error = e instanceof Error ? e.message : String(e);
 		}
 	}
@@ -547,6 +551,22 @@
 						{/each}
 					</ul>
 					<p class="text-sm text-muted-foreground">Sum {result.sum}</p>
+				{/if}
+				{#if request.record}
+					{@const { label, run } = request.record}
+					<Button
+						type="button"
+						class="w-full"
+						blocked={miscounted && 'Correct the hits and ones first'}
+						disabled={busy}
+						onclick={() => {
+							const rolled = result!;
+							open = false;
+							run(rolled, own);
+						}}
+					>
+						{label(result)}
+					</Button>
 				{/if}
 				{#if edge > 0 && !edgeUsed && (own ? result.hits < rolledDice : result.dice.some((d) => !d.hit && !d.bubble))}
 					<Button

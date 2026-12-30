@@ -180,8 +180,22 @@
     {
       "idx": 25,
       "version": "7",
-      "when": 1798651382630,
-      "tag": "0025_account_settings",
+      "when": 1798651388347,
+      "tag": "0025_campaign_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798656634144,
+      "tag": "0026_recovery",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798664508940,
+      "tag": "0027_account_settings",
       "breakpoints": true
     }
   ]

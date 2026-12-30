@@ -257,6 +257,10 @@ function one(cmd: AnyCommand, before: Moment, after: Moment): string {
 			return `Stopped sustaining ${name(
 				before.doc.sustained.find((x) => x.id === cmd.id)?.objectId ?? cmd.id
 			)}`;
+		case 'stayAt':
+			return cmd.lifestyle
+				? `Staying at a ${cmd.lifestyle} lifestyle`
+				: 'Back to the lifestyle they need';
 		case 'addLimitModifier':
 		case 'removeLimitModifier':
 			return cmd.type === 'addLimitModifier'

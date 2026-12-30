@@ -2,8 +2,8 @@
 // The calendar of a campaign: the day it is in the game, the events that the GM and players make, the
 // GM's notes about the campaign in general, which have no date, and what the characters train.
 // Events and notes are private to whoever made them until they share them; the GM does not see the
-// private ones of players either. Pay, lifestyle costs and addictions show to the character's player
-// and the GM. NPCs do not train, so nothing here tells of them.
+// private ones of players either. Pay, lifestyle costs, addictions, healing and Insomnia show to
+// the character's player and the GM. NPCs do not train, so nothing here tells of them.
 import { createHash, randomUUID } from 'node:crypto';
 import {
 	and,
@@ -31,9 +31,11 @@ import {
 } from '#lib/campaign-dates.ts';
 import { addictionDays, type Ahead } from '#lib/rules/addictions.ts';
 import { dueDays, type UpcomingDue } from '#lib/rules/dues.ts';
+import { recoveryDays, type RecoveryAhead } from '#lib/rules/recovery.ts';
 import { trainingEnds, type TrainingMode } from '#lib/rules/training.ts';
 import { campaignFor } from './campaign-access.ts';
-import { aheadFor } from './campaign-time.ts';
+import { plannedSessions, type CampaignSession } from './campaign-sessions.ts';
+import { aheadFor, type RollerNeeds } from './campaign-time.ts';
 import { CampaignError } from './campaigns.ts';
 import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
@@ -95,6 +97,15 @@ export type CalendarAddiction = Ahead & {
 	days: string[];
 };
 
+/** What a character has to recover from. */
+export type CalendarRecovery = RecoveryAhead & {
+	roller: RollerNeeds;
+	characterId: string;
+	character: string;
+	/** What to show on days that the month's weeks cover. */
+	days: ReturnType<typeof recoveryDays>;
+};
+
 interface Entry {
 	id: string;
 	title: string;
@@ -122,6 +133,8 @@ export interface CampaignCalendar {
 	start: string;
 	/** The day it is in the campaign. */
 	today: string;
+	/** When the group meets next, in the real world. */
+	sessions: CampaignSession[];
 	/** The month shown, as YYYY-MM. */
 	month: string;
 	/** The first day of the viewer's weeks. */
@@ -137,6 +150,8 @@ export interface CampaignCalendar {
 	dues: CalendarDue[];
 	/** Cravings and Addiction Tests, seen by the same people. */
 	addictions: CalendarAddiction[];
+	/** Damage that heals and Insomnia, seen by the same people. */
+	recovery: CalendarRecovery[];
 	/** Whether the GM's private events and notes are left out, for an admin who has not asked for spoilers. */
 	spoilerFree: boolean;
 	stamp: string;
@@ -178,7 +193,8 @@ async function open(db: AppDb, viewer: Viewer, id: string) {
 		.leftJoin(schema.user, eq(schema.user.id, characters.ownerId))
 		.where(and(eq(members.campaignId, id), eq(members.status, 'member')))
 		.orderBy(asc(characters.name), asc(characters.id));
-	return { ...c, viewer, party, all: await seesHidden(db, viewer, c) };
+	const sessions = await plannedSessions(db, id);
+	return { ...c, viewer, party, sessions, all: await seesHidden(db, viewer, c) };
 }
 type Open = NonNullable<Awaited<ReturnType<typeof open>>>;
 
@@ -214,7 +230,7 @@ function trainingOf(c: Open): CalendarTraining[] {
 	return list.sort((a, b) => (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : 0));
 }
 
-/** Changes when the dues and addictions that the viewer sees may, without working them out. */
+/** Changes when the dues, addictions and recovery that the viewer sees may, without working them out. */
 const duesKey = (c: Open) => {
 	const seen = c.party.filter((m) => isGm(c) || m.ownerId === c.viewer.id);
 	return seen.length ? [c.pay, seen.map((m) => [m.id, m.version, m.revision, m.rulesetId])] : [];
@@ -272,7 +288,7 @@ async function stampOf(db: AppDb, c: Open) {
 		.from(entries)
 		.where(readable(c));
 	const others = createHash('sha256')
-		.update(JSON.stringify([peopleOf(c), trainingOf(c), duesKey(c)]))
+		.update(JSON.stringify([peopleOf(c), trainingOf(c), duesKey(c), c.sessions]))
 		.digest('base64url');
 	return [c.name, c.startDate, c.today, n.count, n.last, others].join('|');
 }
@@ -331,6 +347,7 @@ export async function campaignCalendar(
 		people: peopleOf(c),
 		start: c.startDate,
 		today: c.today,
+		sessions: c.sessions,
 		month: at,
 		weekStart,
 		events: events.map((e) => view(c, e)),
@@ -341,6 +358,10 @@ export async function campaignCalendar(
 		addictions: ahead.addictions.map((a) => ({
 			...a,
 			days: addictionDays(a, c.today, days[0], days.at(-1)!)
+		})),
+		recovery: ahead.recovery.map((r) => ({
+			...r,
+			days: recoveryDays(r).filter((d) => d.date >= days[0] && d.date <= days.at(-1)!)
 		})),
 		spoilerFree: c.manages && !c.all,
 		stamp

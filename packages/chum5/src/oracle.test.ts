@@ -242,7 +242,9 @@ function compareCharacter(
 		['composure', d.composure],
 		['judgeintentions', d.judgeIntentions],
 		['memory', d.memory],
-		['liftandcarry', d.liftAndCarry]
+		['liftandcarry', d.liftAndCarry],
+		['stunrecovery', sheet.recovery.stun],
+		['physicalrecovery', sheet.recovery.physical]
 	];
 	for (const [key, mine] of pairs) {
 		const want = text(derived, key);

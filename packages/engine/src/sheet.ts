@@ -80,6 +80,7 @@ import { valueOf, type Improvement } from './improvement.ts';
 import { attributeName } from './describe.ts';
 import type { ImprovementType } from './improvement-types.ts';
 import { cyberlimbTotals, limbAttributeTotal, type LimbContext, type LimbWare } from './limbs.ts';
+import { comfortOf, type Comfort } from './comfort.ts';
 import { penaltyParts, penaltySum, type TestPenalty } from './test-penalties.ts';
 import { computeSkill, relevantImprovements, type SkillInput, type SkillValues } from './skills.ts';
 
@@ -305,6 +306,8 @@ export interface Sheet {
 	/** How the numbers above and the other totals are worked out. */
 	formulas: Formulas;
 	condition: { physical: number; stun: number; edge: number };
+	/** Dice to recover from damage by resting, before testPenalties on Healing (healingParts). */
+	recovery: { physical: number; stun: number };
 	skills: SheetSkill[];
 	knowledgeSkills: SheetSkill[];
 	/**
@@ -380,6 +383,8 @@ export interface Sheet {
 	sustainingPenalty: number;
 	/** Dice lost on some tests only, such as in withdrawal; already taken off the pools. */
 	testPenalties: TestPenalty[];
+	/** With Creature of Comfort: the lifestyle it needs, and the one it is staying at. */
+	comfort: Comfort | null;
 	/** Purchase options the character's bonuses allow. */
 	purchase: { blackMarketDiscount: boolean; stolenAllowance: number };
 	drugs: DrugStats[];
@@ -1114,6 +1119,32 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		}
 		return s;
 	};
+	/** The improvements to a recovery pool. CHUMMER: Essence is rounded down when it is added. */
+	const recoveryBonus = (value: ImprovementType, essence: ImprovementType) =>
+		standardRound(valueOf(list, value, { created }).value) +
+		(valueOf(list, essence, { created }).used.length ? Math.trunc(derived.essence) : 0);
+	// Port of Chummer/Backend/Characters/Character.cs: StunCMNaturalRecovery and
+	// PhysicalCMNaturalRecovery. Wounds do not lower them.
+	const stunRecovery = () =>
+		// Matrix damage of an A.I. does not heal by itself.
+		doc.ai
+			? 0
+			: attrTotal('BOD') +
+				attrTotal('WIL') +
+				recoveryBonus('StunCMRecovery', 'AddESStoStunCMRecovery');
+	const physicalRecovery = () => {
+		let pool = 2 * attrTotal('BOD');
+		if (doc.ai) {
+			// CHUMMER: 0 with a vehicle as the home node. Here only gear can be one.
+			skillNamed('Software');
+			const software = skillInputs.get('Software');
+			pool = software
+				? computeSkill({ ...software, attribute: 'DEP' }, skillCtx).pool
+				: attrTotal('DEP') - 1;
+			if (!Number.isFinite(pool)) pool = 0;
+		}
+		return pool + recoveryBonus('PhysicalCMRecovery', 'AddESStoPhysicalCMRecovery');
+	};
 	/** What poolFor adds up. */
 	const partsFor = (name: string, spec?: string): PoolPart[] => {
 		const s = skillNamed(name);
@@ -1688,6 +1719,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		derived,
 		formulas,
 		condition: { ...doc.condition },
+		recovery: { physical: physicalRecovery(), stun: stunRecovery() },
 		skills,
 		knowledgeSkills,
 		skillGroups: doc.skillGroups.map((g) => ({
@@ -1739,6 +1771,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		}),
 		sustainingPenalty: sustainPenalty,
 		testPenalties,
+		comfort: comfortOf(doc),
 		purchase: {
 			blackMarketDiscount: list.some((i) => i.type === 'BlackMarketDiscount' && i.enabled),
 			stolenAllowance: valueOf(list, 'Nuyen', { created, improvedName: 'Stolen' }).value

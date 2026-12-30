@@ -10,6 +10,7 @@ import {
 	balances,
 	CommandError,
 	expenseDate,
+	gremlinsRating,
 	parseCharacter,
 	type AnyCommand,
 	type Character
@@ -56,6 +57,13 @@ import {
 	type TrainingMode,
 	type TrainingPlan
 } from '#lib/rules/training.ts';
+import {
+	passRecovery,
+	patientOf,
+	recovers,
+	recoveryAhead,
+	type Patient
+} from '#lib/rules/recovery.ts';
 import { awardCommands, awardText, withAwards, type WaitingAward } from '#lib/rules/awards.ts';
 import { managedCampaign, runs } from './campaign-access.ts';
 import { recordBooking } from './campaign-catchup.ts';
@@ -64,7 +72,7 @@ import { getCharacter, logBroken, type CharacterRow, type Viewer } from './chara
 import * as schema from './db/schema.ts';
 import { editCharacter } from './edit.ts';
 import type { PackStorage } from './rules/storage.ts';
-import { rulesFor } from './sheets.ts';
+import { edgeOf, rulesFor, sheetFor } from './sheets.ts';
 import type { AppDb } from './users.ts';
 
 const { campaigns, campaignCharacters: members, characters } = schema;
@@ -129,9 +137,16 @@ async function membersOf(db: AppDb, storage: PackStorage, campaignId: string, ow
 	return list;
 }
 
+/** What the dice roller has to know of a character to spend Edge on a test. */
+export interface RollerNeeds {
+	edge: { total: number; spent: number };
+	gremlins: number;
+}
+
 /**
- * What day jobs will pay and lifestyles will cost, and the cravings and Addiction Tests to come, for
- * everyone in a campaign or for one player's characters. The caller checks who may see it.
+ * What day jobs will pay and lifestyles will cost, the cravings and Addiction Tests to come, and
+ * what there is to recover from, for everyone in a campaign or for one player's characters. The
+ * caller checks who may see it.
  */
 export async function aheadFor(
 	db: AppDb,
@@ -146,14 +161,36 @@ export async function aheadFor(
 			const found = unlessBroken(row.id, () => run(doc, rules, member)) ?? [];
 			return found.map((x) => ({ ...x, characterId: row.id, character: row.name }));
 		});
+	/** The dice to recover need the whole sheet, so only for those who have something to recover from. */
+	const patients = new Map<Member, { patient: Patient; roller: RollerNeeds }>();
+	for (const { row, member, skipped, doc } of list)
+		if (!skipped && doc && recovers(doc))
+			try {
+				const sheet = await sheetFor(db, storage, row);
+				const edge = { total: edgeOf(sheet), spent: sheet.condition.edge };
+				patients.set(member, {
+					patient: patientOf(sheet),
+					roller: { edge, gremlins: gremlinsRating(sheet) }
+				});
+			} catch (e) {
+				logBroken(row.id, e);
+			}
 	return {
 		dues: each((doc, rules, m) => upcomingDues(doc, rules, m, c.today, ratesOf(c.pay))),
-		addictions: each((doc, rules, m) => addictionsAhead(doc, rules, m.addictions, c.today))
+		addictions: each((doc, rules, m) => addictionsAhead(doc, rules, m.addictions, c.today)),
+		recovery: each((_doc, _rules, m) => {
+			const found = patients.get(m);
+			if (!found) return [];
+			const { patient, roller } = found;
+			return recoveryAhead(patient, m.recovery, c.today).map((r) => ({ ...r, roller }));
+		})
 	};
 }
 
-/** What the campaign keeps about a character: the money side, its training and its addictions. */
-type State = TimeState & Pick<Member, 'training' | 'busy' | 'awards' | 'addictions'>;
+/** What the campaign keeps about a character: the money side, its training and its health. */
+type State = TimeState & Pick<Member, 'training' | 'busy' | 'awards' | 'addictions' | 'recovery'>;
+/** The part of it that waits to be confirmed. */
+type Booked = Omit<State, 'addictions' | 'recovery'>;
 
 interface Waiting {
 	/** Karma and nuyen from the GM that going back to an earlier version took away. */
@@ -170,7 +207,7 @@ interface Waiting {
 function waitingOn(
 	doc: Character,
 	rules: RulesIndex,
-	state: Omit<State, 'addictions'>,
+	state: Booked,
 	today: string,
 	rates: PayRates
 ): Waiting {
@@ -195,7 +232,7 @@ function waitingOn(
 export function gmTasks(
 	doc: Character,
 	rules: RulesIndex,
-	state: Omit<State, 'addictions'>,
+	state: Booked,
 	c: { today: string; pay: unknown }
 ) {
 	const waiting = waitingOn(doc, rules, state, c.today, ratesOf(c.pay));
@@ -229,7 +266,8 @@ function pass(
 		awards,
 		...countTime(doc, rules, state, from, to, c.rates, leftOut),
 		...train(state, start, to, c.mode, leftOut),
-		addictions: passAddictions(doc, state.addictions, from, start, to, leftOut)
+		addictions: passAddictions(doc, state.addictions, from, start, to, leftOut),
+		recovery: passRecovery(doc, state.recovery, start, to, leftOut)
 	};
 }
 
@@ -315,6 +353,7 @@ const saveState = (tx: AppDb, characterId: string, s: State) =>
 			busy: s.busy,
 			awards: s.awards,
 			addictions: s.addictions,
+			recovery: s.recovery,
 			revision: sql`${members.revision} + 1`
 		})
 		.where(eq(members.characterId, characterId));

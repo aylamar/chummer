@@ -141,6 +141,8 @@ namespace Chummer.Tests
             Safe(w, "judgeintentions", () => Num(c.JudgeIntentions));
             Safe(w, "memory", () => Num(c.Memory));
             Safe(w, "liftandcarry", () => Num(c.LiftAndCarry));
+            Safe(w, "stunrecovery", () => Num(c.StunCMNaturalRecovery));
+            Safe(w, "physicalrecovery", () => Num(c.PhysicalCMNaturalRecovery));
             Safe(w, "surprise", () => Num(c.Surprise));
             w.WriteEndElement();
 
