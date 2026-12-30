@@ -441,6 +441,8 @@ export const spirit = z.object({
 	services: int.default(0),
 	bound: z.boolean().default(true),
 	fettered: z.boolean().default(false),
+	/** The optional powers picked for it. Chummer has no place for them in its files. */
+	optionalPowers: z.array(z.string()).optional(),
 	notes: optStr,
 	/** Another character in the app that plays this spirit (Chummer's linked character file). */
 	linkedCharacter: optStr

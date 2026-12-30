@@ -38,6 +38,13 @@ import {
 import { matrixDevices, type MatrixDevice } from './matrix.ts';
 import { drugStats, type DrugStats } from './drugs.ts';
 import { sustainingPenalty } from './effects.ts';
+import {
+	spiritForm,
+	spiritType,
+	traditionSpirits,
+	type SpiritType,
+	type TraditionSpirit
+} from './spirits.ts';
 import { vehicleStats, type VehicleStats } from './vehicles.ts';
 import {
 	attributeEssence,
@@ -295,11 +302,20 @@ export interface Sheet {
 		spirits: {
 			id: string;
 			name: string;
+			/** The type, such as "Spirit of Fire", when `name` is the spirit's own name. */
+			type: string;
 			kind: string;
 			force: number;
 			services: number;
 			bound: boolean;
+			fettered: boolean;
+			/** The optional powers picked for it. */
+			optionalPowers: string[];
 		}[];
+		/** The spirits or sprites the character can call, and the spell categories they cover. */
+		callable: TraditionSpirit[];
+		/** The rules for every type in `spirits` and `callable`; see spiritStats. */
+		spiritTypes: SpiritType[];
 		/** Metamagics; `free` ones come from a quality or tradition (addmetamagic). */
 		metamagics: (SheetItem & { free?: boolean })[];
 	};
@@ -1375,6 +1391,17 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			};
 		});
 		const mentor = doc.mentorSpirits[0]?.name;
+		const callable =
+			doc.magician || kind === 'Technomancer' ? traditionSpirits(doc, rules, list) : [];
+		const form = spiritForm(doc, rules);
+		const types = new Map<string, SpiritType>();
+		for (const [of, name] of [
+			...callable.map((s) => [kind === 'Technomancer' ? 'Sprite' : 'Spirit', s.name] as const),
+			...doc.spirits.map((s) => [s.kind, s.name] as const)
+		]) {
+			const type = types.has(name) ? undefined : spiritType(rules, of, name, form);
+			if (type) types.set(name, type);
+		}
 		magic = {
 			kind,
 			tradition: doc.tradition?.name,
@@ -1396,11 +1423,16 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			spirits: doc.spirits.map((s) => ({
 				id: s.id,
 				name: s.crittername || s.name,
+				type: s.name,
 				kind: s.kind,
 				force: s.force,
 				services: s.services,
-				bound: s.bound
+				bound: s.bound,
+				fettered: s.fettered,
+				optionalPowers: s.optionalPowers ?? []
 			})),
+			callable,
+			spiritTypes: [...types.values()],
 			metamagics: [
 				...doc.metamagics.map(base),
 				// Port of AddImprovementCollection.addmetamagic: granted metamagics, at grade -1.

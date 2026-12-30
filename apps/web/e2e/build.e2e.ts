@@ -427,6 +427,15 @@ test('bind a spirit and bond a focus', async ({ page }) => {
 	await settled(page);
 	await expect(page.getByTestId('spirits')).toContainText('Spirit of Air');
 	await raise(page, 'Spirit of Air services', 2);
+	// One optional power for every 3 points of Force.
+	await expect(page.getByLabel('Spirit type')).toContainText('Spirit of Fire (Combat)');
+	const powers = page.getByRole('group', { name: 'Optional powers of Spirit of Air' });
+	await expect(powers).toBeHidden();
+	await raise(page, 'Spirit of Air Force', 2);
+	await powers.getByRole('button', { name: 'Energy Aura' }).click();
+	await settled(page);
+	await expect(powers).toContainText('1 of 1 picked');
+	await expect(powers.getByRole('button', { name: 'Fear' })).toBeDisabled();
 	await expect(page.getByTestId('points-bar')).toBeVisible();
 
 	await tab(page, 'Gear');
@@ -621,4 +630,28 @@ test('pay from stolen gear, and add a skill group, a specialization and doses', 
 	await page.getByLabel('Knowledge skill name').fill('Seattle Gangs');
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page.getByRole('group', { name: /^Seattle Gangs/ }).first()).toBeVisible();
+});
+
+test('a custom tradition picks its spirits, and the sheet shows their stats', async ({ page }) => {
+	await start(page, 'Own path', 'Point buy (karma)');
+	await tab(page, 'Qualities');
+	await pick(page, 'Add quality', 'Magician');
+	await tab(page, 'Magic');
+	await pick(page, 'Choose tradition', 'Custom');
+	const spirits = page.getByTestId('tradition-spirits');
+	await spirits.getByLabel('Manipulation').selectOption('Spirit of Fire');
+	await settled(page);
+	await expect(page.getByLabel('Spirit type')).toContainText('Spirit of Fire (Manipulation)');
+
+	await page.goto(page.url().replace(/\/build.*$/, ''));
+	await page.getByRole('tab', { name: 'Magic' }).click();
+	const row = page.getByTestId('callable-spirits');
+	await expect(row).toContainText('Manipulation');
+	await page.getByRole('button', { name: 'Raise Force to summon at' }).click();
+	await row.getByRole('button', { name: /^Spirit of Fire/ }).click();
+	const stats = row.getByTestId('spirit-stats');
+	// Force 2: BOD F+1, and INT F+1 with a rating of 2.
+	await expect(stats).toContainText(/BOD\s*3/);
+	await stats.getByRole('button', { name: 'Roll Spirit of Fire: Perception: 5' }).click();
+	await expect(page.getByRole('dialog')).toContainText('Spirit of Fire: Perception');
 });

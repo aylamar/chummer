@@ -41,8 +41,29 @@ To go back to creation, restore a version from before the move: see
 - **Attacks:** on the **Gear** tab, tap a weapon's dice pool. See [attack with a weapon](#attack-with-a-weapon).
 - **Items:** tap an item's name to see what it does. **Group by** sorts long lists by type,
   legality, location or whether the item is equipped.
+- **Spirits and sprites:** the **Magic** or **Resonance** tab lists the ones you have bound or
+  registered, and the ones you can call. See [spirits and sprites](#spirits-and-sprites).
 - **Notes** about the character are on the **Notes** tab. Tap one to read or change it without leaving
   the sheet. See [Take notes](#take-notes).
+
+### Spirits and sprites
+
+Your tradition decides which spirit goes with each spell category: a spirit of fire is a combat
+spirit for one magician and a manipulation spirit for another. The category is under each spirit's
+name in **Spirits you can summon**.
+
+- Tap a spirit to see its attributes, initiative, limits, powers and weaknesses. Its dice pools can
+  be tapped to roll them.
+- Set the **Force** at the top of the list to compare spirits before you summon one. Technomancers
+  have the same list for sprites, with **Level**.
+- To add a spirit, choose **Edit**, pick its type and choose **Bind** (**Register** for a sprite). Set
+  its Force and services there too.
+- Strong spirits get optional powers, usually one for every 3 points of Force. Pick them under the
+  spirit on the same page.
+- With the **Custom** tradition, choose the spirit for each spell category on that page first.
+
+The dice are for an unhurt spirit. Take off its wounds with **Add a bonus or deduction**. Optional
+powers are not part of Chummer's files, so an exported `.chum5` leaves them out.
 
 ### Attack with a weapon
 
