@@ -2,6 +2,7 @@
 // The character sheet: every value the sheet shows, computed from the character's choices, the
 // rules records and the improvements. Ties together computeAttribute, computeSkill,
 // computeDerived and wareEssence the way Chummer's Character class does.
+import { weaponClips } from './ammo.ts';
 import { legalityOf, type Legality } from './legality.ts';
 import { earned } from './expenses.ts';
 import { armorCapacityRemaining } from './capacity.ts';
@@ -1187,7 +1188,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			ammo: stats.ammo,
 			capacity: stats.capacity,
 			requireAmmo: stats.requireAmmo,
-			clips: w.clips.map((c) => ({ rounds: c.rounds, ammo: c.ammo?.name })),
+			clips: weaponClips(rules, w).map((c) => ({ rounds: c.rounds, ammo: c.ammo?.name })),
 			activeClip: w.activeClip,
 			...(stats.ranges ? { ranges: stats.ranges } : {}),
 			...(stats.alternateRanges ? { alternateRanges: stats.alternateRanges } : {}),

@@ -126,7 +126,9 @@ test('roll a skill pool with the dice roller', async ({ page }) => {
 	await roller.getByLabel(/Push the limit/).check();
 	await expect(roller.getByTestId('dice-result')).toHaveCount(0);
 	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
-	await expect(roller.getByTestId('dice-result')).toHaveText(/\d+ hits?, limit ignored/);
+	await expect(roller.getByTestId('dice-result')).toHaveText(
+		/\d+ hits?, limit ignored|critical glitch/
+	);
 	await expect(roller.getByRole('button', { name: /Reroll misses/ })).toHaveCount(0);
 	await page.keyboard.press('Escape');
 	await page.getByRole('tab', { name: 'Overview' }).click();
@@ -210,7 +212,7 @@ test('imported mugshots become portraits, and more can be added', async ({ page,
 	await importOne(page, 'Glessner.chum5');
 	const main = page.getByTestId('main-portrait');
 	await expect(main).toBeVisible();
-	expect(await main.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+	await expect(main).not.toHaveJSProperty('naturalWidth', 0);
 	await page.getByRole('button', { name: 'More', exact: true }).click();
 	const portraits = page.getByTestId('portraits');
 	await expect(portraits.getByRole('img')).toHaveCount(1);
@@ -245,7 +247,7 @@ test('imported mugshots become portraits, and more can be added', async ({ page,
 	await view.goto((await link.getAttribute('href'))!);
 	const shared = view.getByRole('img', { name: /^Portrait of / });
 	await expect(shared).toBeVisible();
-	expect(await shared.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+	await expect(shared).not.toHaveJSProperty('naturalWidth', 0);
 	await guest.close();
 });
 
@@ -324,6 +326,32 @@ test('fire, reload and sustain from the sheet, and take it back', async ({ page 
 	await list.getByRole('button', { name: 'Stop sustaining Improved Invisibility' }).click();
 	await expect(list).toHaveCount(0);
 	await expect(page.getByRole('status')).toHaveText('Stopped sustaining Improved Invisibility.');
+});
+
+test('an adept and a technomancer see their powers, forms and sprites', async ({ page }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	await importOne(page, 'Soma (Career).chum5');
+	await page.getByRole('tab', { name: 'Magic' }).click();
+	const panel = page.getByRole('tabpanel');
+	const section = (title: string) =>
+		panel.locator('section').filter({ has: page.getByRole('heading', { name: title }) });
+	await expect(panel).toContainText(/Power points\s*[\d.]+ of \d+/);
+	const powers = section('Adept powers').getByRole('listitem');
+	expect(await powers.count()).toBeGreaterThan(5);
+	await expect(powers.first()).toContainText(/[\d.]+ PP/);
+
+	await importOne(page, 'Serpent.chum5');
+	await page.getByRole('tab', { name: 'Resonance' }).click();
+	await expect(section('Sprites').getByRole('listitem').first()).toContainText(
+		/Force \d+ · \d+\s+tasks/
+	);
+	await expect(section('Echoes').getByRole('listitem')).toHaveCount(1);
+	const forms = section('Complex forms').locator('details');
+	expect(await forms.count()).toBeGreaterThan(1);
+	await expect(forms.first()).toContainText(/Target .+ · FV /);
+	await forms.first().locator('summary').click();
+	await forms.first().getByRole('button', { name: 'Resist fading' }).click();
+	await expect(page.getByTestId('dice-roller')).toContainText(/off the fading of \d+/);
 });
 
 test('damage from any tab, and the story written on the sheet', async ({ page, isMobile }) => {

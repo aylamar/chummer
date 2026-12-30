@@ -78,6 +78,16 @@ it('saves once the typing stops, and during long typing', async () => {
 	expect(posts).toHaveLength(3);
 });
 
+it('says that the title changed once it is saved, not while it is only here', async () => {
+	s.onrenamed = vi.fn();
+	s.connect();
+	s.rename('Heist');
+	Source.last.send({ type: 'sync', state: note().state, access: 'owner', peers: [] });
+	expect(s.onrenamed).not.toHaveBeenCalled();
+	await s.save();
+	expect(s.onrenamed).toHaveBeenCalledTimes(1);
+});
+
 it('says when the title changed, here or elsewhere', async () => {
 	s.onrenamed = vi.fn();
 	s.rewrite('a');

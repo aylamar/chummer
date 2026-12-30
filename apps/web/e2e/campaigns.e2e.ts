@@ -255,6 +255,8 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 
 		// The player shares an event of their own with the GM, who cannot change it.
 		await player.getByRole('link', { name: 'Today' }).click();
+		// The month that is loading would close a panel opened now.
+		await expect(player.getByRole('heading', { name: 'May 2077' })).toBeVisible();
 		await player.getByRole('button', { name: 'Add an event', exact: true }).click();
 		const mine = player.getByRole('dialog');
 		await mine.getByLabel('Title').fill('Settle a debt');

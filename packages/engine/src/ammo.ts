@@ -67,9 +67,24 @@ export function clipCapacity(doc: Character, rules: RulesIndex, w: Weapon): numb
 	return m ? Number(m[1]) : 0;
 }
 
-/** Port of Weapon.cs: AmmoSlots (clips the weapon holds at once). */
+/** Port of Weapon.cs: AmmoSlots and GetClipProvidingAccessories (its own clips, and spare ones). */
 function clipCount(rules: RulesIndex, w: Weapon): number {
-	return Math.max(1, numberOf(weaponNode(rules, w), 'ammoslots', 1));
+	const spare = w.accessories.map((a) =>
+		numberOf(rules.find('accessory', a.sourceId, a.name)?.node, 'ammoslots')
+	);
+	return spare.reduce((n, x) => n + x, Math.max(1, numberOf(weaponNode(rules, w), 'ammoslots', 1)));
+}
+
+/**
+ * The weapon's clips, with empty ones for those never loaded. A clip whose accessory is gone goes too,
+ * once it is empty.
+ */
+export function weaponClips(rules: RulesIndex, w: Weapon): Weapon['clips'] {
+	const clips = [...w.clips];
+	const count = Math.max(clipCount(rules, w), w.activeClip + 1);
+	while (clips.length < count) clips.push({ rounds: 0 });
+	while (clips.length > count && !clips.at(-1)!.rounds) clips.pop();
+	return clips;
 }
 
 const sameAmmo = (a: Gear, b: Gear) =>
@@ -106,8 +121,7 @@ export function applyAmmoCommand(
 	const hit = allWeapons(doc).find((x) => x.weapon.id === cmd.id);
 	if (!hit) throw new AmmoError('Unknown weapon.');
 	const { weapon: w, stock } = hit;
-	const count = clipCount(ctx.rules, w);
-	while (w.clips.length < count) w.clips.push({ rounds: 0 });
+	w.clips = weaponClips(ctx.rules, w);
 	const index = (n: number | undefined) => {
 		const i = n ?? w.activeClip;
 		if (!Number.isInteger(i) || i < 0 || i >= w.clips.length)

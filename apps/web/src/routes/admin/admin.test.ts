@@ -215,6 +215,35 @@ describe('rules data', () => {
 		expect(await act('compile', { id: 'nope' })).toMatchObject({ status: 400 });
 	});
 
+	it('says what of the custom data went wrong', async () => {
+		const xml = (body: string) => `<chummer><gears>${body}</gears></chummer>`;
+		await act('upload', {
+			file: file(
+				'house.zip',
+				zip({
+					'house/amend_a_gear.xml': xml('<gear><name>Nothing</name><cost>1</cost></gear>'),
+					'house/amend_b_gear.xml': '<chummer>',
+					'house/custom_a_nofile.xml': xml('')
+				})
+			)
+		});
+		const { packs } = await page();
+		const basePackId = packs.find((p) => p.kind === 'base')!.id;
+		const customPackIds = packs.find((p) => p.kind === 'custom')!.id;
+		const name = 'Broken';
+		await act('saveRuleset', { name, basePackId, customPackIds, defaultBuildMethod: 'Karma' });
+		const broken = (await page()).rulesets.find((r) => r.name === name)!;
+		expect(broken.report).toMatchObject({
+			parseErrors: [],
+			unmatched: ["house/amend_a_gear.xml: unmatched /chummer/gears/gear[name = 'Nothing']"],
+			orphans: ['house/custom_a_nofile.xml'],
+			customParseErrors: [expect.stringMatching(/^house\/amend_b_gear\.xml: Unclosed <chummer>/)],
+			ignoredSettings: []
+		});
+		await act('deleteRuleset', { id: broken.id as string });
+		await act('deletePack', { id: customPackIds });
+	});
+
 	it('keeps, replaces or removes the settings file of a ruleset', async () => {
 		const read = await act('readSettings', { settings });
 		expect(read).toMatchObject({ ok: true, draft: { name: 'My Table' } });

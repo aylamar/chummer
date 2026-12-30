@@ -26,12 +26,15 @@
 	let sharing = $state(false);
 
 	onMount(() => {
-		note.onrenamed = () => onrenamed?.();
+		const renamed = onrenamed;
+		note.onrenamed = renamed;
 		note.connect();
 		return () => {
-			note.onrenamed = undefined;
 			note.disconnect();
-			void note.save();
+			// A title typed just before closing is saved now, and the list behind has to hear of it.
+			void note.save().then((saved) => {
+				if (saved && note.onrenamed === renamed) note.onrenamed = undefined;
+			});
 		};
 	});
 	const status = $derived(

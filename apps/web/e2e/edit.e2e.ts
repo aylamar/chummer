@@ -174,6 +174,8 @@ test('Back closes an open panel, and Done returns to the tab Edit was tapped on'
 	await selected('Gear');
 
 	await page.getByRole('tab', { name: 'Contacts' }).click();
+	// The address keeps the tab a moment after the tap; Back returns to that address.
+	await expect(page).toHaveURL(/[?&]tab=contacts/);
 	await page.getByRole('link', { name: /^Karma \d/ }).click();
 	await expect(page.getByTestId('karma-log')).toBeVisible();
 	await done();

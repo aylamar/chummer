@@ -136,6 +136,36 @@ describe.skipIf(!haveCharacters)('weapon clips (Weapon.Reload)', () => {
 		expect(doc.gear).toEqual([]);
 	});
 
+	it('gives a weapon the clips of its accessories, until they are gone', () => {
+		let doc = armed();
+		const { id } = doc.weapons[0]!;
+		const fit = { type: 'addItem', kind: 'accessory', name: 'Spare Clip', parentId: id } as const;
+		const clips = () =>
+			buildSheet(doc, { rules, improvements: collectImprovements(doc, rules).improvements })
+				.weapons[0]!.clips;
+		expect(clips()).toHaveLength(1);
+		doc = applyCommands(doc, [fit, fit], ctx);
+		expect(clips()).toEqual([{ rounds: 0 }, { rounds: 0 }, { rounds: 0 }]);
+		const apds = doc.gear.find((g) => g.name === 'Ammo: APDS')!;
+		doc = applyCommands(
+			doc,
+			[
+				{ type: 'setActiveClip', id, clip: 2 },
+				{ type: 'reloadWeapon', id, gearId: apds.id },
+				{ type: 'setActiveClip', id, clip: 0 },
+				...doc.weapons[0]!.accessories.filter((a) => a.name === 'Spare Clip').map(
+					(a) => ({ type: 'removeItem', kind: 'accessory', id: a.id }) as const
+				)
+			],
+			ctx
+		);
+		// What is still loaded stays in reach, and an empty clip goes.
+		expect(clips().map((c) => c.rounds)).toEqual([0, 0, 15]);
+		doc = applyCommand(doc, { type: 'unloadWeapon', id, clip: 2 }, ctx);
+		expect(clips()).toEqual([{ rounds: 0 }]);
+		expect(doc.gear.find((g) => g.name === 'Ammo: APDS')!.qty).toBe(20);
+	});
+
 	it('loads vehicle weapons from the vehicle’s own gear, even inside a container', () => {
 		const doc = armed();
 		const rounds = doc.gear.find((g) => g.name === 'Ammo: Regular Ammo')!;
