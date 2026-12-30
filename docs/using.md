@@ -279,6 +279,8 @@ While a character is in a campaign:
   done, your own pay, lifestyle costs and [addictions](#addictions), and the events that are shared
   with you. Choose one for its details. **Add event** makes your own. Only you see it, not even the GM, unless you pick **Everyone in the campaign** or **Specific
   people**.
+- When your GM has planned your next game, its real date and time show on the campaign's page and under
+  **Session nights** on its calendar, in your own time zone.
 - When a month has passed, your sheet asks you to confirm your day job's pay and what your lifestyles
   cost. **Confirm** adds both to your nuyen log. **Later** leaves it waiting, with a notice on the
   sheet. If you do not answer, your GM can do it for you.
@@ -508,7 +510,17 @@ out for a computer. On a phone the month is a list.
 - Notes without a date are listed under **About the campaign**, for example people, places and house
   rules. Give one a date to turn it into an event. Only you and admins can write these.
 
-The date also shows in the career editor of each character, above the player's own calendar.
+**Session nights** at the top of the calendar are the real dates you meet to play. They are separate
+from the in-game days below them.
+
+- **Add session** plans one, up to two years ahead. Type the time in your own time zone. Everyone sees it
+  in theirs. **Details** can say where you meet.
+- If a session is already planned, a new one starts out a week after the last, with the same details.
+- The pencil changes a session or deletes it. Only you and admins can plan them.
+- Every player in the campaign sees all of them, and the next one on the campaign's page. A session
+  drops off the list six hours after it starts.
+
+The in-game date also shows in the career editor of each character, above the player's own calendar.
 
 #### Addictions
 

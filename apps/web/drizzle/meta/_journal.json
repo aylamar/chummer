@@ -176,6 +176,13 @@
       "when": 1798649162912,
       "tag": "0024_addictions",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798651388347,
+      "tag": "0025_campaign_sessions",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
 	The campaign's calendar: events on its days, what the characters train, are paid, have to pay
-	and crave, and the GM's notes without a date. The GM moves the date; everyone makes events and picks who sees them. A click opens the
+	and crave, and the GM's notes without a date. Apart from the in-game days, when the group meets
+	to play. The GM moves the date; everyone makes events and picks who sees them. A click opens the
 	details. A month laid out for a computer, and a list on phones.
 -->
 <script lang="ts">
@@ -35,6 +36,8 @@
 	import CampaignNav from '#lib/components/campaigns/campaign-nav.svelte';
 	import DeleteEntry from '#lib/components/campaigns/delete-entry.svelte';
 	import EntryForm from '#lib/components/campaigns/entry-form.svelte';
+	import SessionForm from '#lib/components/campaigns/session-form.svelte';
+	import SessionWhen from '#lib/components/campaigns/session-when.svelte';
 	import { FormState } from '#lib/components/form-state.svelte.ts';
 	import { watchChanges } from '#lib/components/live.ts';
 	import Section from '#lib/components/sheet/section.svelte';
@@ -46,7 +49,9 @@
 		CampaignEvent,
 		CampaignNote
 	} from '#lib/server/campaign-calendar.ts';
+	import type { CampaignSession } from '#lib/server/campaign-sessions.ts';
 	import { nuyen } from '#lib/rules/numbers.ts';
+	import { weekLater } from '#lib/session-time.ts';
 	import { cn } from '#lib/utils.ts';
 	import type { PageProps } from './$types';
 
@@ -150,7 +155,16 @@
 		};
 		draft = date ? { ...blank, date } : { ...blank, date: null };
 	};
+	/** The session night that the GM plans or changes. */
+	let session = $state.raw<CampaignSession | null>(null);
+	/** Many groups meet weekly, so a new one starts out a week after the last. */
+	const planSession = () => {
+		const last = c.sessions.at(-1);
+		const startsAt = last ? weekLater(last.startsAt).toISOString() : '';
+		session = { id: '', startsAt, details: last?.details ?? '' };
+	};
 	const close = () => {
+		session = null;
 		openedId = '';
 		trainingId = '';
 		openDue = '';
@@ -158,6 +172,7 @@
 		draft = null;
 	};
 	const panelTitle = $derived.by(() => {
+		if (session) return session.id ? 'Change session' : 'New session';
 		if (!draft)
 			return (
 				opened?.title ??
@@ -370,6 +385,51 @@
 		{/if}
 	</div>
 
+	<section
+		class="rounded-xl border border-dashed bg-card p-4"
+		aria-labelledby="sessions-heading"
+		data-testid="sessions"
+	>
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<div>
+				<h2 id="sessions-heading" class="font-semibold">Session nights</h2>
+				<p class="text-xs text-muted-foreground">
+					When you meet in real life, in your own time zone.
+				</p>
+			</div>
+			{#if c.manages}
+				<Button size="sm" variant="outline" type="button" onclick={planSession}>
+					<PlusIcon class="size-4" /> Add session
+				</Button>
+			{/if}
+		</div>
+		<ul class="mt-3 grid gap-x-6 gap-y-3 text-sm md:grid-cols-2 xl:grid-cols-3">
+			{#each c.sessions as s (s.id)}
+				<li class="flex items-start justify-between gap-2">
+					<div class="min-w-0">
+						<SessionWhen at={s.startsAt} />
+						{#if s.details}
+							<p class="mt-1 wrap-anywhere whitespace-pre-line">{s.details}</p>
+						{/if}
+					</div>
+					{#if c.manages}
+						<Button
+							size="sm"
+							variant="ghost"
+							type="button"
+							aria-label="Change session"
+							onclick={() => (session = s)}
+						>
+							<PencilIcon class="size-4" />
+						</Button>
+					{/if}
+				</li>
+			{:else}
+				<li class="text-muted-foreground">None planned.</li>
+			{/each}
+		</ul>
+	</section>
+
 	<div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_18rem] xl:items-start">
 		<section class="space-y-3" aria-labelledby="month">
 			<div class="flex flex-wrap items-center gap-2">
@@ -529,12 +589,21 @@
 </div>
 
 <Sheet
-	open={!!draft || !!opened || !!trained || !!due || !!addiction}
+	open={!!session || !!draft || !!opened || !!trained || !!due || !!addiction}
 	onOpenChange={(o) => !o && close()}
 	title={panelTitle}
 	description={!draft && opened?.date ? eventTime(opened, longDate) : undefined}
 >
-	{#if draft}
+	{#if session}
+		<div class="space-y-6">
+			<SessionForm {session} ondone={close} />
+			{#if session.id}
+				<div class="border-t pt-4">
+					<DeleteEntry id={session.id} kind="session" ondone={close} />
+				</div>
+			{/if}
+		</div>
+	{:else if draft}
 		<EntryForm entry={draft} people={c.people} forGm={c.forGm} ondone={close} />
 	{:else if opened}
 		<div class="space-y-4 text-sm">
