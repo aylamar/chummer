@@ -25,6 +25,7 @@ export * from './build.ts';
 export * from './priority-options.ts';
 export * from './commands.ts';
 export * from './mentors.ts';
+export * from './spirits.ts';
 export * from './prompts.ts';
 export * from './foci.ts';
 export * from './capacity.ts';

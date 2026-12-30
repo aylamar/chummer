@@ -22,6 +22,13 @@ import {
 } from './character.ts';
 import type { Improvement } from './improvement.ts';
 import { collectImprovements } from './collect.ts';
+import {
+	optionalPowerCount,
+	SPIRIT_CATEGORIES,
+	spiritOptions,
+	spiritType,
+	type SpiritCategory
+} from './spirits.ts';
 import { lifeModuleChoices, lifeModuleNode, lifeModulePrompts } from './lifemodules.ts';
 import { resolveMentorChoices } from './mentors.ts';
 import { answerPrompt, itemPrompt } from './prompts.ts';
@@ -186,6 +193,8 @@ export type Command =
 	/** Take back the highest grade, with its metamagics or echoes. */
 	| { type: 'removeInitiationGrade'; technomancer?: boolean }
 	| { type: 'setTradition'; name: string }
+	/** The spirit a custom tradition has for a spell category, or '' for none. */
+	| { type: 'setTraditionSpirit'; category: SpiritCategory; name: string }
 	/** Mystic adepts: power points bought with karma. */
 	| { type: 'setPowerPoints'; value: number }
 	/** Life module build: add a module or one of its versions by id. `choice` answers its prompt. */
@@ -222,6 +231,8 @@ export type Command =
 			force?: number;
 			services?: number;
 			fettered?: boolean;
+			/** The optional powers picked when it was summoned. */
+			optionalPowers?: string[];
 			/** A character id, or null to unlink. */
 			linkedCharacter?: string | null;
 	  }
@@ -877,6 +888,17 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			};
 			break;
 		}
+		case 'setTraditionSpirit': {
+			const custom = spiritOptions(doc, rules).custom;
+			if (!doc.tradition || !custom.length)
+				throw new CommandError('Only a custom tradition picks its spirits.');
+			if (!SPIRIT_CATEGORIES.includes(cmd.category))
+				throw new CommandError('Unknown spell category.');
+			if (cmd.name && !custom.includes(cmd.name))
+				throw new CommandError(`Unknown spirit ${cmd.name}.`);
+			doc.tradition.spirits[cmd.category] = cmd.name || undefined;
+			break;
+		}
 		case 'addSpirit': {
 			const options = spiritOptions(doc, rules, collectImprovements(doc, rules).improvements);
 			if (!options.names.includes(cmd.name))
@@ -902,6 +924,18 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			if (cmd.force !== undefined) s.force = int(cmd.force, 'Force', 1, 20);
 			if (cmd.services !== undefined) s.services = int(cmd.services, 'Services', 1, 50);
 			if (cmd.fettered !== undefined) s.fettered = s.kind === 'Spirit' && !!cmd.fettered;
+			if (cmd.optionalPowers !== undefined) {
+				const type = spiritType(rules, s.kind, s.name);
+				const before = s.optionalPowers ?? [];
+				const picked = [...new Set(cmd.optionalPowers)];
+				if (picked.some((p) => !type?.optionalPowers.includes(p) && !before.includes(p)))
+					throw new CommandError(`${s.name} can't have that power.`);
+				// Lowering the Force can leave too many: they may still be taken off one at a time.
+				const most = type ? optionalPowerCount(type, s.force) : 0;
+				if (picked.length > most && picked.some((p) => !before.includes(p)))
+					throw new CommandError(`${s.name} gets ${most} optional powers.`);
+				s.optionalPowers = picked.length ? picked : undefined;
+			}
 			if (cmd.linkedCharacter !== undefined) setLink(s, cmd.linkedCharacter);
 			break;
 		}
@@ -1859,41 +1893,6 @@ function mentorQuality(doc: Character, rules: RulesIndex, handler: string) {
 				handler
 			)
 	);
-}
-
-/**
- * The spirits a magician can bind (the tradition's spirits) or the sprites a technomancer can
- * register (the stream's), as Chummer's spirit list offers them.
- */
-export function spiritOptions(
-	doc: Character,
-	rules: RulesIndex,
-	improvements?: readonly Improvement[]
-): { kind: 'Spirit' | 'Sprite'; names: string[] } {
-	const sprite = doc.resEnabled && !doc.magEnabled;
-	const file = sprite ? 'streams.xml' : 'traditions.xml';
-	const records = rules.bundle.files[file]?.traditions ?? [];
-	const t = doc.tradition;
-	const rec =
-		(t && records.find((r) => r.id.toLowerCase() === t.sourceId || r.name === t.name)) ??
-		(sprite ? (records.find((r) => r.name === 'Default') ?? records[0]) : undefined);
-	const names = new Set<string>();
-	for (const c of childNode(rec?.node, 'spirits')?.c ?? []) if (c.t) names.add(c.t.trim());
-	for (const v of Object.values(t?.spirits ?? {})) if (v) names.add(v);
-	// CHUMMER: Chummer's spirit list control is not in the ported source. Following the
-	// improvement names, AddSpirit adds a spirit type and LimitSpiritCategory keeps only the
-	// limited types.
-	if (!sprite && improvements) {
-		for (const i of improvements)
-			if (i.type === 'AddSpirit' && i.enabled !== false && i.improvedName)
-				names.add(i.improvedName);
-		const limits = improvements.filter(
-			(i) => i.type === 'LimitSpiritCategory' && i.enabled !== false && i.improvedName
-		);
-		if (limits.length)
-			for (const n of [...names]) if (!limits.some((i) => i.improvedName === n)) names.delete(n);
-	}
-	return { kind: sprite ? 'Sprite' : 'Spirit', names: [...names] };
 }
 
 /**

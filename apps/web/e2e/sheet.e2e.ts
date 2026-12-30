@@ -403,7 +403,7 @@ test('an adept and a technomancer see their powers, forms and sprites', async ({
 	await importOne(page, 'Serpent.chum5');
 	await page.getByRole('tab', { name: 'Resonance' }).click();
 	await expect(section('Sprites').getByRole('listitem').first()).toContainText(
-		/Force \d+ · \d+\s+tasks/
+		/Level \d+ · \d+ tasks?/
 	);
 	await expect(section('Echoes').getByRole('listitem')).toHaveCount(1);
 	const forms = section('Complex forms').locator('details');

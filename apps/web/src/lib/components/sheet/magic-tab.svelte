@@ -1,12 +1,16 @@
 <script lang="ts">
 	import type { Sheet } from '@chummer/engine';
 	import { Button } from '#lib/components/ui/index.ts';
+	import DisclosureRow from '#lib/components/ui/disclosure-row.svelte';
+	import { categoryNames } from '#lib/rules/spirits.ts';
+	import Stepper from '../build/stepper.svelte';
 	import CastControls from './cast-controls.svelte';
 	import ItemName from './item-name.svelte';
 	import PoolValue from './pool-value.svelte';
 	import PoolRow from './pool-row.svelte';
 	import Section from './section.svelte';
 	import { getSheetActions } from './sheet-actions.svelte.ts';
+	import SpiritStats from './spirit-stats.svelte';
 
 	let { sheet }: { sheet: Sheet } = $props();
 	const getActions = getSheetActions();
@@ -25,6 +29,11 @@
 		chosen[id] ??
 		sheet.sustained.find((s) => s.objectId === id)?.force ??
 		Math.max(1, Math.trunc(magic));
+	const strength = $derived(isTechno ? 'Level' : 'Force');
+	const services = (n: number) => (isTechno ? 'task' : 'service') + (n === 1 ? '' : 's');
+	let pickedForce = $state<number>();
+	/** The Force to show the spirits the character can summon at: Magic until one is picked. */
+	const callForce = $derived(pickedForce ?? Math.min(20, Math.max(1, Math.trunc(magic))));
 	const attrs = (s?: string) => s?.replace(/[{}]/g, '') ?? '';
 </script>
 
@@ -171,15 +180,54 @@
 
 	{#if m.spirits.length}
 		<Section title={isTechno ? 'Sprites' : 'Spirits'} count={m.spirits.length}>
-			<ul class="text-sm">
+			<ul class="divide-y text-sm" data-testid="sheet-spirits">
 				{#each m.spirits as s (s.id)}
-					<li class="flex justify-between gap-2 border-b py-2 last:border-b-0">
-						<span>{s.name}</span>
-						<span class="text-muted-foreground">
-							Force {s.force} · {s.services}
-							{isTechno ? 'tasks' : 'services'}{s.bound ? '' : ' · unbound'}
-						</span>
-					</li>
+					{@const type = m.spiritTypes.find((t) => t.name === s.type)}
+					<DisclosureRow
+						title={s.name}
+						subtitle={[
+							s.name !== s.type && s.type,
+							`${strength} ${s.force}`,
+							`${s.services} ${services(s.services)}`,
+							!s.bound && 'unbound',
+							s.fettered && 'fettered'
+						]
+							.filter(Boolean)
+							.join(' · ')}
+					>
+						{#if type}
+							<SpiritStats {type} force={s.force} name={s.name} picked={s.optionalPowers} />
+						{:else}
+							<p class="text-muted-foreground">The ruleset has no stats for a {s.type}.</p>
+						{/if}
+					</DisclosureRow>
+				{/each}
+			</ul>
+		</Section>
+	{/if}
+
+	{#if m.callable.length}
+		<Section title={isTechno ? 'Sprites you can compile' : 'Spirits you can summon'}>
+			<div class="flex items-center gap-2 pb-2 text-sm">
+				<span aria-hidden="true">{strength}</span>
+				<Stepper
+					label="{strength} to {isTechno ? 'compile' : 'summon'} at"
+					value={callForce}
+					min={1}
+					max={20}
+					onchange={(v: number) => (pickedForce = v)}
+				/>
+			</div>
+			<ul class="divide-y text-sm" data-testid="callable-spirits">
+				{#each m.callable as s (s.name)}
+					{@const type = m.spiritTypes.find((t) => t.name === s.name)}
+					<DisclosureRow title={s.name} subtitle={categoryNames(s.categories)}>
+						{#if type}
+							<SpiritStats {type} force={callForce} />
+						{:else}
+							<p class="text-muted-foreground">The ruleset has no stats for a {s.name}.</p>
+						{/if}
+					</DisclosureRow>
 				{/each}
 			</ul>
 		</Section>

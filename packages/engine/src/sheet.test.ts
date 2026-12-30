@@ -16,7 +16,7 @@ import {
 	weaponSkillName
 } from './sheet.ts';
 import { itemPrompt } from './prompts.ts';
-import { spiritOptions } from './commands.ts';
+import { spiritOptions } from './spirits.ts';
 import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
 
 const imp = (type: ImprovementType, value: number, f: Partial<Improvement> = {}): Improvement =>

@@ -134,6 +134,10 @@ describe('describeChange', () => {
 		[{ type: 'addInitiationGrade' }, 'Added a grade'],
 		[{ type: 'removeInitiationGrade' }, 'Removed the last grade'],
 		[{ type: 'setTradition', name: 'Hermetic' }, 'Changed the tradition to Hermetic'],
+		[
+			{ type: 'setTraditionSpirit', category: 'health', name: 'Plant Spirit' },
+			"Changed the tradition's health spirit"
+		],
 		[{ type: 'setPowerPoints' }, 'Raised power points'],
 		[{ type: 'addLifeModule' }, 'Added the life module'],
 		[{ type: 'clearHouseRules' }, 'Changed the house rules'],

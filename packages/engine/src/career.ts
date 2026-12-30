@@ -126,6 +126,7 @@ export const FREE_CAREER_COMMANDS = [
 	'removeContact',
 	'addKnowledgeSkill',
 	'setTradition',
+	'setTraditionSpirit',
 	// Summoning and binding in play cost services and reagents, not karma.
 	'addSpirit',
 	'updateSpirit',

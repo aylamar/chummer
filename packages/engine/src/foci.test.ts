@@ -5,7 +5,8 @@ import { checkBuild } from './build.ts';
 import { applyCareerCommands, balances } from './career.ts';
 import { newCharacter, type Character, type Gear } from './character.ts';
 import { collectImprovements } from './collect.ts';
-import { applyCommands, CommandError, spiritOptions, type Command } from './commands.ts';
+import { applyCommands, CommandError, type Command } from './commands.ts';
+import { spiritOptions } from './spirits.ts';
 import { focusBindingKarma, spiritKarma } from './foci.ts';
 import type { Improvement } from './improvement.ts';
 import { buildSheet } from './sheet.ts';
@@ -88,7 +89,8 @@ describe.skipIf(!haveCharacters)('spirits and foci in the builder', () => {
 				'Spirit of Man',
 				'Spirit of Water',
 				'Spirit of Earth'
-			]
+			],
+			custom: []
 		});
 		expect(() =>
 			mage([{ type: 'addSpirit', name: 'Spirit of Beasts', force: 1, services: 1 }])
