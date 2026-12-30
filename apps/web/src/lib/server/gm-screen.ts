@@ -23,7 +23,7 @@ import { gmTasks } from './campaign-time.ts';
 import { logBroken, type Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import type { PackStorage } from './rules/storage.ts';
-import { canProject, edgeOf, rulesFor, sheetFor } from './sheets.ts';
+import { edgeOf, rulesFor, sheetFor } from './sheets.ts';
 import { seesHidden } from './spoilers.ts';
 import type { AppDb } from './users.ts';
 
@@ -257,6 +257,8 @@ export async function gmScreen(
 function inPlay(sheet: Sheet, stats: NpcStats | null) {
 	const d = sheet.derived;
 	const f = sheet.formulas;
+	const fight = fightNumbers(sheet, stats);
+	const { astral } = fight.modes;
 	const perception = sheet.skills.find((s) => s.name === 'Perception');
 	const known = stats?.quick ? npcNumbers(stats) : undefined;
 	const penalties = { wounds: d.woundModifier, sustaining: sheet.sustainingPenalty };
@@ -275,7 +277,7 @@ function inPlay(sheet: Sheet, stats: NpcStats | null) {
 		sustaining: sheet.sustainingPenalty,
 		armor: d.armor,
 		initiative: `${d.initiativeValue} + ${d.initiativeDice}d6`,
-		astral: canProject(sheet) ? `${d.astralInitiativeValue} + ${d.astralInitiativeDice}d6` : null,
+		astral: astral ? `${astral.value} + ${astral.dice}d6` : null,
 		pools: [
 			{ name: 'Dodge', dice: pool('dodge', d.dodge), formulas: f.dodge },
 			{
@@ -309,6 +311,6 @@ function inPlay(sheet: Sheet, stats: NpcStats | null) {
 					.sort((a, b) => Number(b.equipped) - Number(a.equipped))
 					.map((w) => sheetAttack(w, penalties)),
 		gremlins: gremlinsRating(sheet),
-		fight: fightNumbers(sheet)
+		fight
 	};
 }

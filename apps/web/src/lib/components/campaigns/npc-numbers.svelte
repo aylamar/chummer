@@ -74,7 +74,8 @@
 		{quick
 			? 'Only initiative and physical boxes are needed.'
 			: 'What you type counts instead of the sheet.'}
-		Type them without wounds, which are taken off by themselves.
+		Type them without wounds, which are taken off by themselves. Astral and Matrix initiative are for
+		those who project or go into VR, and let you pick that initiative in a fight.
 	</p>
 	<div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
 		{#each NPC_NUMBER_KEYS as key (key)}

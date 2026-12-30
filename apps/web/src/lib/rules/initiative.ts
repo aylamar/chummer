@@ -7,7 +7,7 @@
 /** What each pass takes off everyone's score. */
 export const PASS_COST = 10;
 
-export const MODES = ['physical', 'astral', 'cold', 'hot'] as const;
+export const MODES = ['physical', 'astral', 'ar', 'cold', 'hot'] as const;
 /** Where a fighter acts, which decides the initiative they use. */
 export type Mode = (typeof MODES)[number];
 export const isMode = (v: string): v is Mode => MODES.includes(v as Mode);

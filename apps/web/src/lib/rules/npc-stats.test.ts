@@ -55,7 +55,21 @@ describe('formulas of an NPC', () => {
 					key
 				).toBe(total);
 			}
-		expect(f.initiative?.map((x) => x.total)).toEqual([d.initiativeValue, d.initiativeDice]);
+		for (const key of [
+			...(['initiative', 'astralInitiative', 'matrixInitiative'] as const),
+			...(['matrixInitiativeCold', 'matrixInitiativeHot'] as const)
+		]) {
+			if (!f[key]) continue;
+			const totals = [d[`${key}Value`], d[`${key}Dice`]];
+			expect(
+				f[key].map((x) => x.total),
+				key
+			).toEqual(totals);
+			expect(
+				f[key].map((x) => x.parts.reduce((n, p) => n + p.value, 0)),
+				key
+			).toEqual(totals);
+		}
 		return sheet;
 	};
 
@@ -77,15 +91,28 @@ describe('formulas of an NPC', () => {
 		expect(lines(f.memory)[0]).toContain('Wounds -1');
 	});
 
+	it('tell the initiatives apart', () => {
+		const { formulas: f } = checked(typed({ initiative: 12, dice: 3, astral: 9, physical: 3 }));
+		expect(lines(f.initiative)).toEqual([
+			'Typed in 12 | Wounds and sustaining -1 = 11',
+			'Typed in 3 = 3'
+		]);
+		expect(lines(f.matrixInitiative)).toEqual(lines(f.initiative));
+		expect(lines(f.astralInitiative)[0]).toBe('Typed in 9 | Wounds and sustaining -1 = 8');
+		expect(lines(f.matrixInitiativeHot)[0]).toContain('Wounds -1');
+	});
+
 	it('of a quick NPC are only about what is known', () => {
 		const { formulas: f } = checked({
 			quick: true,
 			attributes: { REA: 4, INT: 3 },
-			numbers: { physical: 10, armor: 6 },
+			numbers: { physical: 10, armor: 6, matrix: 8 },
 			weapons: []
 		});
 		expect(lines(f.initiative)[0]).toMatch(/^From its attributes 7/);
 		expect(lines(f.armor)).toEqual(['Typed in 6 = 6']);
+		expect(lines(f.matrixInitiativeCold)[0]).toMatch(/^Typed in 8/);
+		expect(f.astralInitiative).toBeUndefined();
 		expect(f.memory).toBeUndefined();
 		expect(f.limitPhysical).toBeUndefined();
 	});

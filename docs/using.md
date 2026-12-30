@@ -393,6 +393,8 @@ Then, for both kinds:
 - You can add several at once, for example four gangers. Each has its own damage. **Copy** adds one more.
 - **Stats** changes the typed-in stats. For an NPC with a full sheet, what you type there counts instead
   of the sheet, and an empty field goes by the sheet again.
+- Type an **Astral** or **Matrix initiative** for an NPC that projects or goes into VR. You can then pick
+  it in a fight. It rolls 3 dice, or 4 in hot sim.
 - Type stats without wounds. The screen takes them off initiative, dice pools and weapon dice by itself.
 - To use an NPC in another campaign of yours, choose **Copy a character or NPC of yours** there and
   pick it.
@@ -426,8 +428,12 @@ reload and shows the same on every device.
   to anything else, type the score and choose **Set**.
 - When wounds or anything else change the initiative on a sheet, the score changes with it. Whoever
   has a full condition monitor is marked as down and passed over.
-- Pick **Astral** or a **Matrix** initiative when someone goes there. The app rolls the dice they gain
-  or lose and changes the score.
+- The menu under someone's initiative switches between **Physical**, **Astral** and **Matrix** with AR,
+  cold sim or hot sim, before the roll or during the fight. It has what the character can use: astral
+  for those who can project, and Matrix for those with a commlink, deck or living persona, and for A.I.s
+  with a home node. Astral perception goes at the physical initiative.
+- Switching during a fight changes the score, and the app rolls the dice they gain or lose. If the
+  player rolls instead, type the new score and choose **Set**.
 - **Seize** puts someone first until the turn ends. Take the point of Edge off in the table below.
 - **Act now** lets someone act out of turn, for example after a delayed action. Whoever was acting is
   done.
