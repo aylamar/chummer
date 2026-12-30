@@ -9,7 +9,8 @@ import {
 	nextVersion,
 	parseCommit,
 	publishedNotes,
-	releaseNotes
+	releaseNotes,
+	writeDraft
 } from './release.mjs';
 
 const commits = (...messages) => messages.map(parseCommit);
@@ -101,6 +102,28 @@ test('the draft keeps what someone wrote above the changes', () => {
 	const bare = next.body.replace(/<!--.*?-->\s*/g, '');
 	assert.equal(nextDraft('0.1.0', fix, { ...next, body: bare }, 'me/app').body, next.body);
 	assert.equal(nextDraft('0.1.0', fix, { ...next, body: own }, 'me/app').body, next.body);
+});
+
+test('updating the draft does not take back a release published meanwhile', () => {
+	const next = { tag_name: 'v0.7.1', name: 'v0.7.1', body: 'new', target_commitish: 'abc' };
+	const old = { id: 5, tag_name: 'v0.7.0', name: 'v0.7.0', body: 'old', draft: true };
+	const calls = [];
+	const api = (draft) => (method, path, body) => {
+		calls.push([method, path, body]);
+		return { draft };
+	};
+
+	assert.equal(writeDraft(api(true), 'releases', undefined, next), true);
+	assert.deepEqual(calls.splice(0), [['POST', 'releases', { ...next, draft: true }]]);
+
+	assert.equal(writeDraft(api(true), 'releases', old, next), true);
+	assert.deepEqual(calls.splice(0), [['PATCH', 'releases/5', next]]);
+
+	assert.equal(writeDraft(api(false), 'releases', old, next), false);
+	assert.deepEqual(calls, [
+		['PATCH', 'releases/5', next],
+		['PATCH', 'releases/5', { tag_name: 'v0.7.0', name: 'v0.7.0', body: 'old' }]
+	]);
 });
 
 test('the changelog link follows a version changed just before publishing', () => {

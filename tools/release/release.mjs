@@ -157,10 +157,28 @@ function saveDraft(commit) {
 	const next = nextDraft(previous, commits, draft, repo ?? 'aylamar/chummer');
 	console.log(next ? `${next.tag_name}\n\n${next.body}` : 'Nothing to release.');
 	if (!next || !repo) return;
-	const path = `repos/${repo}/releases${draft ? `/${draft.id}` : ''}`;
 	// The tag goes on this commit, which passed every check, whatever is merged before publishing.
-	const body = JSON.stringify({ ...next, target_commitish: commit, draft: true });
-	run('gh', ['api', '-X', draft ? 'PATCH' : 'POST', path, '--input', '-'], body);
+	const api = (method, path, body) =>
+		JSON.parse(run('gh', ['api', '-X', method, path, '--input', '-'], JSON.stringify(body)));
+	if (!writeDraft(api, `repos/${repo}/releases`, draft, { ...next, target_commitish: commit }))
+		console.log(
+			`\nNot saved: ${draft.tag_name} was just published. The next merge starts a new draft.`
+		);
+}
+
+/**
+ * Creates the draft or updates it. False when someone published it since it was read. Only a new one
+ * says that it is a draft, because an update that says so would take back a release just published.
+ */
+export function writeDraft(api, path, draft, next) {
+	if (!draft) {
+		api('POST', path, { ...next, draft: true });
+		return true;
+	}
+	if (api('PATCH', `${path}/${draft.id}`, next).draft) return true;
+	const { tag_name, name, body } = draft;
+	api('PATCH', `${path}/${draft.id}`, { tag_name, name, body });
+	return false;
 }
 
 function fixPublished(tag) {

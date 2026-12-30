@@ -305,8 +305,11 @@ jobs:
     permissions:
       contents: write
       packages: write
+    # Every run waits its turn. By default a run that starts waiting cancels the one already waiting,
+    # which may be of a newer commit.
     concurrency:
       group: publish-image
+      queue: max
     steps:
       # With the history and tags, to see what changed since the last release.
       - name: Checkout
