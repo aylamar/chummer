@@ -3,7 +3,13 @@
 // (recovery on the sheet). The tests are from Natural Recovery (SR5 207-209), Insomnia from SR5 81-82
 // and the Edge a good night brings back from SR5 57. Nobody rolls here: a player or the GM says how
 // it went, and the day a character will be well is an estimate from average rolls.
-import { healingParts, penaltySum, type Character, type PoolPart, type Sheet } from '@chummer/engine';
+import {
+	healingParts,
+	penaltySum,
+	type Character,
+	type PoolPart,
+	type Sheet
+} from '@chummer/engine';
 import { addDays, daysBetween, isDate } from '#lib/campaign-dates.ts';
 
 export type InsomniaLevel = 'Basic' | 'Full';
