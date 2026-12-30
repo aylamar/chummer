@@ -8,7 +8,14 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as schema from './db/schema.ts';
 import { createTestDb, type TestDb } from './db/test-db.ts';
-import { createCharacter, editCharacter, EditError, loadForEdit, quotePurchase } from './edit.ts';
+import {
+	createCharacter,
+	editCharacter,
+	EditError,
+	loadForEdit,
+	planPurchases,
+	quotePurchase
+} from './edit.ts';
 import { listRecordPage, listRecords } from './records.ts';
 import { importPackUpload } from './rules/packs.ts';
 import { createRuleset } from './rules/rulesets.ts';
@@ -362,6 +369,42 @@ describe('creating and editing characters', () => {
 				})
 			).essence;
 		expect([await ware('Standard'), await ware('Alphaware')]).toEqual([0.1, 0.08]);
+	});
+
+	it('tries out the wishlist and buys it, in creation', async () => {
+		const id = await createCharacter(t.db, alice, { name: 'W', rulesetId, buildMethod: 'Karma' });
+		const item = { type: 'addItem', kind: 'cyberware', name: 'Datajack' } as const;
+		const wished = await editCharacter(t.db, storage, alice, id, {
+			version: 1,
+			commands: [{ type: 'addWish', item }]
+		});
+		const [wish] = wished.doc.wishlist;
+		expect(await planPurchases(t.db, storage, alice, id)).toMatchObject({
+			version: 2,
+			cost: 1000,
+			essence: { before: 6, after: 5.9 },
+			wishes: [{ id: wish.id, cost: 1000, essence: 0.1 }]
+		});
+		// Something can be priced for a wish before that is bought.
+		const gear = { type: 'addItem', kind: 'gear', name: 'Medkit' } as const;
+		const kit = await editCharacter(t.db, storage, alice, id, {
+			version: 2,
+			commands: [{ type: 'addWish', item: gear }]
+		});
+		const inside = { item: { ...gear, parentId: kit.doc.wishlist[1].id } };
+		expect((await quotePurchase(t.db, storage, alice, id, inside)).cost).toBe(250);
+		// The character may have one datajack, so another does not fit with the wish.
+		const second = { item: { ...item, parentId: wish.id } };
+		await fails(quotePurchase(t.db, storage, alice, id, second), 400);
+		await fails(planPurchases(t.db, storage, bob, id), 404);
+		const bought = await editCharacter(t.db, storage, alice, id, {
+			version: 3,
+			commands: [{ type: 'buyWishes', ids: [wish.id] }]
+		});
+		expect(bought.doc).toMatchObject({
+			wishlist: [{ name: 'Medkit' }],
+			cyberware: [{ id: wish.id }]
+		});
 	});
 
 	it('puts the best match first and says how many there are', async () => {

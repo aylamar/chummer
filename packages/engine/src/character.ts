@@ -537,6 +537,27 @@ export const expense = z.object({
 	undo: z.object({ kind: str, objectId: str, extra: optStr, qty: z.number().optional() }).optional()
 });
 
+/** Something the character may buy later: what the buy command takes, and whether it is ticked. */
+export const wish = z.object({
+	id: str,
+	/** A kind of item bought with nuyen (WISH_KINDS). */
+	kind: str,
+	name: str,
+	sourceId: z.string().default(''),
+	extra: optStr,
+	rating: int.optional(),
+	grade: optStr,
+	qty: int.optional(),
+	/** The item it is fitted to: one the character has, or another wish. */
+	parentId: optStr,
+	discounted: z.boolean().optional(),
+	stolen: z.boolean().optional(),
+	free: z.boolean().optional(),
+	markup: z.number().optional(),
+	/** Counted in the plan's totals and bought with it. */
+	planned: z.boolean().default(true)
+});
+
 /** Custom improvements a user added by hand; they count as choices. */
 export const customImprovement = z.object({
 	id: str,
@@ -735,6 +756,8 @@ export const character = z.object({
 	vehicles: z.array(vehicle).default([]),
 	lifestyles: z.array(lifestyle).default([]),
 	drugs: z.array(drug).default([]),
+	/** What the character wants to buy, in the order it was added: a wish comes after its parent. */
+	wishlist: z.array(wish).default([]),
 	/** Named locations items can be filed under. */
 	locations: z
 		.object({

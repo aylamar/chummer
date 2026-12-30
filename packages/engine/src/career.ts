@@ -40,6 +40,7 @@ import {
 	type CommandContext
 } from './commands.ts';
 import { buildSheet, skillGroupState, type Sheet } from './sheet.ts';
+import type { WishCommand } from './wishlist.ts';
 
 export type CareerCommand =
 	| {
@@ -164,7 +165,7 @@ export const FREE_CAREER_COMMANDS = [
 	'dropSustained'
 ] as const satisfies readonly Command['type'][];
 
-export type AnyCommand = Command | CareerCommand;
+export type AnyCommand = Command | CareerCommand | WishCommand;
 
 export interface CareerContext extends CommandContext {
 	/** Today's date for expense entries, ISO 8601. */

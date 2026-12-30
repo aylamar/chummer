@@ -61,6 +61,15 @@ export async function improvementsFor(
 	doc: Character,
 	rules: RulesIndex
 ): Promise<Improvement[]> {
+	return (await improvementsReader(db, characterId, rules))(doc);
+}
+
+/** improvementsFor any version of one character, such as ones that try out a purchase. */
+export async function improvementsReader(
+	db: AppDb,
+	characterId: string,
+	rules: RulesIndex
+): Promise<(doc: Character) => Improvement[]> {
 	const [row] = await db
 		.select({
 			saved: schema.characterImports.savedImprovements,
@@ -70,10 +79,10 @@ export async function improvementsFor(
 		.where(eq(schema.characterImports.characterId, characterId))
 		.orderBy(desc(schema.characterImports.importedAt))
 		.limit(1);
-	const collected = collectImprovements(doc, rules).improvements;
+	const collected = (doc: Character) => collectImprovements(doc, rules).improvements;
 	if (!row) return collected;
-	const imported = (row.report as { itemIds?: string[] }).itemIds;
-	return mergeImprovements(row.saved as Improvement[], collected, doc, new Set(imported ?? []));
+	const imported = new Set((row.report as { itemIds?: string[] }).itemIds ?? []);
+	return (doc) => mergeImprovements(row.saved as Improvement[], collected(doc), doc, imported);
 }
 
 /**

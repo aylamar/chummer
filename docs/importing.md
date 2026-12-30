@@ -39,7 +39,8 @@ in career mode stays in career mode, with its karma and nuyen balances taken fro
 
 ## Exporting back to Chummer
 
-Open **More** on the sheet and choose **Export .chum5**.
+Open **More** on the sheet and choose **Export .chum5**. The
+[wishlist](using.md#plan-purchases-with-a-wishlist) is not exported, because Chummer has none.
 
 ## Notes
 

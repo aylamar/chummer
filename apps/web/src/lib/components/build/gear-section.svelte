@@ -4,6 +4,7 @@
 	import type { ListKind } from '@chummer/engine';
 	import { nuyen } from '#lib/rules/numbers.ts';
 	import { FilterBar, Select } from '#lib/components/ui/index.ts';
+	import WishlistSection from '../career/wishlist-section.svelte';
 	import { matches } from '../search.ts';
 	import DrugsSection from './drugs-section.svelte';
 	import type { Editor } from './editor.svelte.ts';
@@ -205,6 +206,7 @@
 	let picked = $state('all');
 	const chips = $derived([
 		{ id: 'all', label: 'All' },
+		{ id: 'wishlist', label: 'Wishlist', count: doc.wishlist.length || undefined },
 		...[
 			...sections.map((s) => ({ id: s.kind, label: s.title, count: s.rows.length })),
 			{ id: 'drug', label: 'Drugs', count: sheet.drugs.length }
@@ -263,6 +265,7 @@
 		</div>
 	{/if}
 
+	{#if !searching && section === 'wishlist'}<WishlistSection {editor} />{/if}
 	{#each shown as s (s.kind)}
 		{#if s.kind === 'cyberware' || (s.kind === 'bioware' && section === 'bioware')}
 			<div class="flex items-center justify-end gap-2 text-sm">
