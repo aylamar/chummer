@@ -24,7 +24,7 @@ export interface DerivedSettings {
 	cyberlegMovement?: boolean;
 }
 
-const DEFAULT_SETTINGS: Required<DerivedSettings> = {
+export const DEFAULT_SETTINGS: Required<DerivedSettings> = {
 	minInitiativeDice: 1,
 	maxInitiativeDice: 5,
 	minAstralInitiativeDice: 3,
@@ -212,6 +212,19 @@ function has(list: readonly Improvement[], type: ImprovementType, o: { created?:
 	return valueOf(list, type, o).used.length > 0;
 }
 
+interface ArmorRating {
+	value: number;
+	fromEquippedArmorImprovements: number;
+	/** The worn armor that gives the value; none when only accessories and improvements count. */
+	worn?: ArmorInput;
+	/** Accessories that add to it, before the cap of the character's Strength. */
+	stacked: { name: string; value: number }[];
+	/** What `stacked` really adds. */
+	stackedTotal: number;
+	/** The improvements that count with this armor. */
+	improvements: Improvement[];
+}
+
 /**
  * Armor rating from equipped armor and improvements.
  * Port of Character.cs: GetArmorRatingWithImprovement.
@@ -219,7 +232,7 @@ function has(list: readonly Improvement[], type: ImprovementType, o: { created?:
 export function computeArmor(
 	input: DerivedInput,
 	damageType: ImprovementType = 'Armor'
-): { value: number; fromEquippedArmorImprovements: number } {
+): ArmorRating {
 	const list = input.improvements;
 	const o = { created: input.created };
 	const base = valueOf(list, damageType, o);
@@ -231,16 +244,25 @@ export function computeArmor(
 		used.push(...extra.used);
 	}
 	const armors = (input.armor ?? []).filter((a) => a.equipped);
-	if (!armors.length) return { value: standardRound(baseValue), fromEquippedArmorImprovements: 0 };
+	if (!armors.length)
+		return {
+			value: standardRound(baseValue),
+			fromEquippedArmorImprovements: 0,
+			stacked: [],
+			stackedTotal: 0,
+			improvements: used
+		};
 
 	let general = baseValue;
 	const perArmor = new Map(armors.map((a) => [a, baseValue]));
+	const owners = new Map<Improvement, ArmorInput>();
 	for (const imp of used) {
 		if (imp.source !== 'Armor' && imp.source !== 'ArmorMod') continue;
 		const owner =
 			armors.find((a) => a.id === imp.sourceName) ??
 			armors.find((a) => a.modIds?.includes(imp.sourceName));
 		if (!owner) continue;
+		owners.set(imp, owner);
 		general -= imp.value;
 		for (const a of armors) if (a !== owner) perArmor.set(a, perArmor.get(a)! - imp.value);
 	}
@@ -250,7 +272,8 @@ export function computeArmor(
 		? Number.MAX_SAFE_INTEGER
 		: input.attributeTotal('STR');
 	const stacks = (v: string | undefined) => !!v && (v.startsWith('+') || v.startsWith('-'));
-	const stacking = new Map(armors.map((a) => [a, 0]));
+	const stacking = new Map(armors.map((a) => [a, [] as ArmorRating['stacked']]));
+	const bare: ArmorRating['stacked'] = [];
 	let naked = 0;
 	for (const a of armors) {
 		if (!stacks(a.armorValue) && !stacks(a.armorOverrideValue)) continue;
@@ -258,31 +281,46 @@ export function computeArmor(
 		for (const inner of armors) {
 			if (inner === a || stacks(inner.armorValue)) continue;
 			if (!fit || fit !== inner.name) {
-				if (stacks(a.armorValue)) stacking.set(inner, stacking.get(inner)! + a.totalArmor);
+				if (stacks(a.armorValue)) stacking.get(inner)!.push({ name: a.name, value: a.totalArmor });
 			} else if (stacks(a.armorOverrideValue)) {
-				stacking.set(inner, stacking.get(inner)! + (a.totalOverrideArmor ?? 0));
+				stacking.get(inner)!.push({ name: a.name, value: a.totalOverrideArmor ?? 0 });
 			}
 		}
+		if (stacks(a.armorValue)) bare.push({ name: a.name, value: a.totalArmor });
 		if (naked < strength && stacks(a.armorValue)) naked = Math.min(naked + a.totalArmor, strength);
 	}
-	for (const a of armors) if (stacking.get(a)! > strength) stacking.set(a, strength);
 
 	let highest = 0;
-	let found = false;
-	let fromEquipped = 0;
+	let best: ArmorRating | undefined;
 	for (const a of armors) {
 		if (stacks(a.armorValue)) continue;
-		const v = a.totalArmor + stacking.get(a)! + standardRound(perArmor.get(a)!);
+		const stacked = stacking.get(a)!;
+		const stackedTotal = Math.min(
+			stacked.reduce((n, s) => n + s.value, 0),
+			strength
+		);
+		const v = a.totalArmor + stackedTotal + standardRound(perArmor.get(a)!);
 		if (v > highest) {
 			highest = v;
-			fromEquipped = standardRound(perArmor.get(a)! - general);
-			found = true;
+			best = {
+				value: v,
+				fromEquippedArmorImprovements: standardRound(perArmor.get(a)! - general),
+				worn: a,
+				stacked,
+				stackedTotal,
+				improvements: used.filter((i) => (owners.get(i) ?? a) === a)
+			};
 		}
 	}
-	return {
-		value: found ? highest : naked + standardRound(general),
-		fromEquippedArmorImprovements: fromEquipped
-	};
+	return (
+		best ?? {
+			value: naked + standardRound(general),
+			fromEquippedArmorImprovements: 0,
+			stacked: bare,
+			stackedTotal: naked,
+			improvements: used.filter((i) => !owners.has(i))
+		}
+	);
 }
 
 const MOVEMENT_INDEX = { Ground: 0, Swim: 1, Fly: 2 } as const;

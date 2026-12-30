@@ -3,8 +3,9 @@ import { RulesIndex } from '@chummer/data';
 import { describe, expect, it } from 'vitest';
 import { newCharacter, type Character } from './character.ts';
 import { applyCommand, applyCommands, CommandError, type Command } from './commands.ts';
-import { improvement } from './improvement.ts';
+import { improvement, type Improvement } from './improvement.ts';
 import {
+	lifestyleCost,
 	lifestyleIncrement,
 	lifestyleMonthlyCost,
 	lifestylePoints,
@@ -85,6 +86,34 @@ describe.skipIf(!haveCharacters)('lifestyle costs', () => {
 				rules
 			)
 		).toBe(2000);
+	});
+
+	it('shows how the cost adds up', () => {
+		const lines = (doc: Character, change = {}, imps: Improvement[] = []) => {
+			const l = { ...doc.lifestyles[0]!, ...change };
+			const { cost, formula: f } = lifestyleCost(doc, l, rules, imps, (i) => i.sourceName);
+			expect(cost).toBeCloseTo(lifestyleMonthlyCost(doc, l, rules, imps), 1);
+			return f && `${f.parts.map((p) => `${p.label} ${p.value}`).join(' | ')} = ${f.total}`;
+		};
+		expect(lines(low())).toBeUndefined();
+		expect(lines(withQualities(low(), ['Extra Secure', 'Cramped', 'Special Work Area']))).toBe(
+			'Low 2000 | Extra Secure, +20% 400 | Cramped, -10% -240 | Special Work Area 1000 = 3160'
+		);
+		expect(lines(low(), { roommates: 2, splitCost: true, percentage: 50 })).toBe(
+			'Low 2000 | Roommates, +20% 400 | Split between 3 -1600 | Your share, 50% -400 = 400'
+		);
+		expect(lines(low(), { trustFund: true })).toBe('Low 2000 | Trust fund -2000 = 0');
+		expect(lines(low(), { comforts: 1 })).toBe(
+			'Low 2000 | Comforts, area and security, +10% 200 = 2200'
+		);
+		const cost = (value: number, source: 'Metatype' | 'Quality', sourceName: string) =>
+			improvement({ type: 'LifestyleCost', value, source, sourceName });
+		expect(lines(low(), {}, [cost(100, 'Metatype', 'Troll'), cost(-10, 'Quality', 'Lining')])).toBe(
+			'Low 2000 | Troll, +100% 2000 | Lining, -10% -400 = 3600'
+		);
+		expect(lines(withQualities(low(), ['DocWagon Contract, Basic']))).toBe(
+			'Low 2000 | DocWagon Contract, Basic 416.67 = 2416.67'
+		);
 	});
 
 	it('adds entertainment assets before the split and outings after', () => {

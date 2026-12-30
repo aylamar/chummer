@@ -4,6 +4,7 @@
 	import type { AnyCommand, ListKind } from '@chummer/engine';
 	import { Button, DisclosureRow, Input } from '#lib/components/ui/index.ts';
 	import BuyPanel from '../career/buy-panel.svelte';
+	import ExplainedValue from '../formula/explained-value.svelte';
 	import type { Editor, PickedRecord } from './editor.svelte.ts';
 	import PromptSheet from './prompt-sheet.svelte';
 	import type { Row } from './item-rows.ts';
@@ -231,6 +232,16 @@
 					<div class="flex flex-wrap items-center gap-x-5 gap-y-2">
 						{@render numbersOf(r)}
 					</div>
+					{#if r.explain?.formulas.length}
+						<p class="text-sm">
+							{r.explain.label}
+							<ExplainedValue
+								title="{r.name}: {r.explain.label}"
+								value={r.explain.value}
+								formulas={r.explain.formulas}
+							/>
+						</p>
+					{/if}
 					{@render kidsOf(r)}
 					<div class="flex flex-wrap items-center gap-2">{@render buttonsOf(r)}</div>
 				</DisclosureRow>
