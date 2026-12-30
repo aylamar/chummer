@@ -29,6 +29,7 @@
 		info = {},
 		descriptions = {},
 		editable = false,
+		overwatch = null,
 		editBase = undefined,
 		history = undefined,
 		notes = undefined
@@ -39,6 +40,8 @@
 		/** What people wrote about the items' records, by recordKey. */
 		descriptions?: Record<string, Description>;
 		editable?: boolean;
+		/** The Overwatch Score, or null when the viewer should not know it. */
+		overwatch?: number | null;
 		/** The character's address, when the viewer may edit it. */
 		editBase?: string;
 		/** The character whose history to show, for its owner and admins. */
@@ -136,7 +139,7 @@
 			{:else if tab === 'magic' && sheet.magic}
 				<MagicTab {sheet} />
 			{:else if tab === 'matrix'}
-				<MatrixTab {sheet} {editable} bind:situation />
+				<MatrixTab {sheet} {editable} {overwatch} bind:situation />
 			{:else if tab === 'gear'}
 				<GearTab {sheet} />
 			{:else if tab === 'contacts'}

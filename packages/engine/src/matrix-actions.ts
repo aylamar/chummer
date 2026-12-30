@@ -3,6 +3,7 @@
 // ships the data and the ActionDicePool improvement but shows neither, so the reading of the test
 // expressions here is not a port. The skill pools in them are (Skill.PoolOtherAttribute).
 import { childNode, textOf, type DataRecord, type RulesIndex } from '@chummer/data';
+import type { Character, Cyberware, Gear } from './character.ts';
 import { ATTRIBUTE_TITLES } from './describe.ts';
 import type { Improvement } from './improvement.ts';
 import {
@@ -82,6 +83,24 @@ export interface MatrixActionsInput {
 	improvements: readonly Improvement[];
 	woundModifier: number;
 	sustainingPenalty: number;
+}
+
+/**
+ * Whether the character runs Baby Monitor, which tells its user the Overwatch Score (SR5 p. 245): in
+ * a device, as an A.I.'s own program, or from the echo Resonance [Program].
+ */
+export function runsBabyMonitor(doc: Character): boolean {
+	const name = 'Baby Monitor';
+	const inGear = (list: readonly Gear[]): boolean =>
+		list.some((g) => g.equipped && (g.name === name || inGear(g.children)));
+	const inWare = (list: readonly Cyberware[]): boolean =>
+		list.some((w) => inGear(w.gear) || inWare(w.children));
+	return (
+		inGear(doc.gear) ||
+		inWare(doc.cyberware) ||
+		doc.aiPrograms.some((p) => p.name === name) ||
+		doc.metamagics.some((m) => m.extra === name)
+	);
 }
 
 const NO_PERSONA = 'Needs a commlink, deck or living persona';

@@ -3,6 +3,7 @@
 <script lang="ts" generics="T extends GmCharacter">
 	import Portrait from '#lib/components/portrait.svelte';
 	import { nuyen } from '#lib/rules/numbers.ts';
+	import { CONVERGENCE, OVERWATCH_MAX } from '@chummer/engine';
 	import type { Snippet } from 'svelte';
 	import type { Attack } from '#lib/rules/attack.ts';
 	import type { GmCharacter } from '#lib/server/gm-screen.ts';
@@ -30,6 +31,7 @@
 		/** Rolls an attack with one of its weapons. */
 		onattack: (c: T, a: Attack) => void;
 	} = $props();
+	const matrix = $derived(characters.some((c) => c.overwatch !== null));
 </script>
 
 {#snippet weapon(c: T, a: Attack)}
@@ -56,7 +58,7 @@
 	<table class="w-full text-sm" data-testid={testid}>
 		<thead class="border-b text-left text-xs text-muted-foreground">
 			<tr>
-				<td colspan="6"></td>
+				<td colspan={matrix ? 7 : 6}></td>
 				<th
 					scope="colgroup"
 					colspan={characters[0].pools.length}
@@ -70,6 +72,7 @@
 				<th scope="col" class="text-center">Physical</th>
 				<th scope="col" class="text-center">Stun</th>
 				<th scope="col" class="text-center">Edge left</th>
+				{#if matrix}<th scope="col" class="text-center">Overwatch</th>{/if}
 				<th scope="col" class="text-right">Initiative</th>
 				<th scope="col" class="text-right">Armor</th>
 				{#each characters[0].pools as p, i (p.name)}
@@ -160,6 +163,19 @@
 							<TapCounter character={c} track="edge" value={c.edge.spent} of={c.edge.total} />
 						{/if}
 					</td>
+					{#if matrix}
+						<td>
+							{#if c.overwatch !== null}
+								<TapCounter
+									character={c}
+									track="overwatch"
+									value={c.overwatch}
+									of={CONVERGENCE}
+									max={OVERWATCH_MAX}
+								/>
+							{/if}
+						</td>
+					{/if}
 					<td class="text-right whitespace-nowrap tabular-nums">
 						{c.initiative}
 						{#if c.astral}

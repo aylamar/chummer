@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { childNode, RulesIndex } from '@chummer/data';
-import { newCharacter, type Character } from './character.ts';
+import { newCharacter, parseCharacter, type Character } from './character.ts';
 import { createImprovements } from './bonus.ts';
 import { collectImprovements } from './collect.ts';
 import { applyCommand, applyCommands, type Command } from './commands.ts';
-import { bookActions, matrixActionName, personaDevice } from './matrix-actions.ts';
+import { bookActions, matrixActionName, personaDevice, runsBabyMonitor } from './matrix-actions.ts';
 import type { MatrixDevice } from './matrix.ts';
 import { itemPrompt } from './prompts.ts';
 import { buildSheet } from './sheet.ts';
@@ -217,6 +217,28 @@ describe.skipIf(!haveCharacters)('matrix actions (actions.xml)', () => {
 		expect(actions.find((a) => a.name === 'Edit File')!.pool).toBe(9);
 		expect(actions.find((a) => a.name === 'Matrix Search')!.pool).toBe(7);
 		expect(actions.find((a) => a.name === 'Snoop')!.pool).toBe(5);
+	});
+
+	it('knows who runs Baby Monitor', () => {
+		const doc = decker();
+		expect(runsBabyMonitor(doc)).toBe(false);
+		const loaded = applyCommand(
+			doc,
+			{ type: 'addItem', kind: 'gear', name: 'Baby Monitor', parentId: doc.gear[0]!.id },
+			ctx
+		);
+		expect(runsBabyMonitor(loaded)).toBe(true);
+		const ware = parseCharacter({
+			...doc,
+			cyberware: [{ id: 'c', sourceId: '', name: 'Cyberdeck', gear: loaded.gear }]
+		});
+		expect(runsBabyMonitor({ ...ware, gear: [] })).toBe(true);
+		loaded.gear[0]!.children.at(-1)!.equipped = false;
+		expect(runsBabyMonitor(loaded)).toBe(false);
+		const echo = { id: 'e', sourceId: '', name: 'Resonance [Program]', extra: 'Baby Monitor' };
+		expect(runsBabyMonitor(parseCharacter({ ...doc, metamagics: [echo] }))).toBe(true);
+		const program = { id: 'p', sourceId: '', name: 'Baby Monitor' };
+		expect(runsBabyMonitor(parseCharacter({ ...doc, aiPrograms: [program] }))).toBe(true);
 	});
 
 	it("only lists actions of the ruleset's books", () => {

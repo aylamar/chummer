@@ -320,8 +320,7 @@ export function diffCharacters(before: Character, after: Character): ChangeGroup
 			[
 				['physical', 'Physical damage'],
 				['stun', 'Stun damage'],
-				['edge', 'Edge spent'],
-				['overwatch', 'Overwatch Score']
+				['edge', 'Edge spent']
 			] as const
 		)
 			.filter(([k]) => before.condition[k] !== after.condition[k])

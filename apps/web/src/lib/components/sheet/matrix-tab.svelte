@@ -21,8 +21,15 @@
 	let {
 		sheet,
 		editable = false,
+		overwatch = null,
 		situation = $bindable()
-	}: { sheet: Sheet; editable?: boolean; situation: MatrixSituation } = $props();
+	}: {
+		sheet: Sheet;
+		editable?: boolean;
+		/** Null when the viewer should not know it. */
+		overwatch?: number | null;
+		situation: MatrixSituation;
+	} = $props();
 	const getActions = getSheetActions();
 	const actions = $derived(getActions?.());
 	const matrix = $derived(sheet.matrix);
@@ -79,7 +86,13 @@
 <div class="grid gap-4 md:grid-cols-2">
 	<div class="min-w-0 space-y-4">
 		<Section title="Overwatch Score">
-			<OverwatchScore score={sheet.condition.overwatch} {editable} />
+			{#if overwatch !== null}
+				<OverwatchScore score={overwatch} {editable} />
+			{:else}
+				<p class="text-sm text-muted-foreground" data-testid="overwatch-hidden">
+					The GM keeps the score. A character running the Baby Monitor program knows it.
+				</p>
+			{/if}
 		</Section>
 		<Section title="Situation">
 			<div class="space-y-3 text-sm" data-testid="matrix-situation">

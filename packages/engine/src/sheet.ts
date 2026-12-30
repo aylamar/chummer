@@ -271,7 +271,7 @@ export interface Sheet {
 	attributes: SheetAttribute[];
 	specialAttributes: SheetAttribute[];
 	derived: DerivedValues;
-	condition: { physical: number; stun: number; edge: number; overwatch: number };
+	condition: { physical: number; stun: number; edge: number };
 	skills: SheetSkill[];
 	knowledgeSkills: SheetSkill[];
 	/**

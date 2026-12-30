@@ -4,7 +4,7 @@
   - paragraph: /0 of \d+/
   - button "Raise the Overwatch Score": +
   - 'button /\d+ minutes: \+2d6/'
-  - paragraph: Add the target's hits each time you take an action marked OS. Rebooting your device resets the score.
+  - paragraph: Add the target's hits after each action marked OS. Rebooting the device resets the score.
   - heading "Situation" [level=3]
   - paragraph: Essy Motors DroneMaster
   - paragraph: Attack 0 · Sleaze 0 · Data Processing 4 · Firewall 4

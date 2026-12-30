@@ -78,9 +78,13 @@ Matrix actions from the ruleset's books, each with its dice and limit.
 **Out of reach** lists the actions you can't take now and why, such as a device without Attack.
 **Matrix defense** has the dice for when someone acts against you.
 
-The **Overwatch Score** is yours to count. After an action marked **OS**, add the target's hits. Tap
-**15 minutes: +2d6** as time passes, and **Reset** when you reboot. At 40 the app warns you of
-convergence. Your GM and anyone with a share link to the sheet can see the score too.
+The **Overwatch Score** is the GM's secret. In a campaign only the GM sees and counts it, on this tab or on
+the [GM screen](#the-gm-screen). A player sees and counts it too while their character runs the
+**Baby Monitor** program: it has to be equipped, and so does the device it is in. Without a campaign
+you keep the score yourself. Share links never show it.
+
+After an action marked **OS**, add the target's hits. Tap **15 minutes: +2d6** as time passes, and
+**Reset** when the character reboots. At 40 the app warns of convergence.
 
 ## Change and advance a character
 

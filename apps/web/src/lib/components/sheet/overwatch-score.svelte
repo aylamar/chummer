@@ -5,11 +5,11 @@
 -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { CONVERGENCE, OVERWATCH_MAX, sumDice } from '@chummer/engine';
+	import { CONVERGENCE, OVERWATCH_MAX } from '@chummer/engine';
 	import { Button } from '#lib/components/ui/index.ts';
-	import { d6 } from '#lib/rules/d6.ts';
 	import { cn } from '#lib/utils.ts';
 	import NotSaved from './not-saved.svelte';
+	import { rollOverwatch } from './overwatch-roll.ts';
 	import { Taps } from './taps.svelte.ts';
 
 	let { score, editable = false }: { score: number; editable?: boolean } = $props();
@@ -17,13 +17,6 @@
 	const shown = $derived(taps.shown);
 	const converged = $derived(shown >= CONVERGENCE);
 	let rolled = $state('');
-
-	/** Set what the button submits, just before the form does. */
-	function rollTime(e: MouseEvent & { currentTarget: EventTarget }) {
-		const { total, dice } = sumDice(2, d6);
-		(e.currentTarget as HTMLButtonElement).value = String(Math.min(OVERWATCH_MAX, shown + total));
-		rolled = `Rolled ${dice.join(' + ')}: ${total} more.`;
-	}
 </script>
 
 {#snippet step(sign: string, name: string, to: number, blocked: string | false)}
@@ -71,7 +64,7 @@
 				name="value"
 				value={shown}
 				blocked={shown >= OVERWATCH_MAX && 'The score is at its highest'}
-				onclick={rollTime}
+				onclick={(e: MouseEvent) => (rolled = rollOverwatch(e, shown))}
 			>
 				15 minutes: +2d6
 			</Button>
@@ -92,12 +85,11 @@
 	{#if rolled}<p class="text-sm" data-testid="overwatch-roll">{rolled}</p>{/if}
 	{#if converged}
 		<p class="rounded-md bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
-			Convergence: Grid Overwatch has found you.
+			Convergence: Grid Overwatch has found the character.
 		</p>
 	{/if}
 	<p class="text-xs text-muted-foreground">
-		Add the target's hits each time you take an action marked OS. Rebooting your device resets the
-		score.
+		Add the target's hits after each action marked OS. Rebooting the device resets the score.
 	</p>
 	<NotSaved value={taps.failed} />
 </form>

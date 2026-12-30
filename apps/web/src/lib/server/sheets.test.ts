@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { OVERWATCH_MAX, parseCharacter, type Sheet } from '@chummer/engine';
+import type { Sheet } from '@chummer/engine';
 import { getCharacter, importCharacters } from './characters.ts';
 import * as schema from './db/schema.ts';
 import { createTestDb, type TestDb } from './db/test-db.ts';
@@ -18,7 +18,6 @@ import {
 	redactSharedSheet,
 	listShares,
 	revokeShare,
-	saveDamage,
 	setDamage,
 	sheetFor
 } from './sheets.ts';
@@ -113,51 +112,28 @@ describe('setDamage', () => {
 		expect(await setDamage(t.db, alice, id, 'physical', 3, 11)).toEqual({
 			physical: 3,
 			stun: 0,
-			edge: 0,
-			overwatch: 0
+			edge: 0
 		});
 		expect(await setDamage(t.db, alice, id, 'stun', 99, 10)).toEqual({
 			physical: 3,
 			stun: 10,
-			edge: 0,
-			overwatch: 0
+			edge: 0
 		});
 		expect(await setDamage(t.db, alice, id, 'stun', -2, 10)).toEqual({
 			physical: 3,
 			stun: 0,
-			edge: 0,
-			overwatch: 0
+			edge: 0
 		});
 		expect(await setDamage(t.db, alice, id, 'edge', 9, 2)).toEqual({
 			physical: 3,
 			stun: 0,
-			edge: 2,
-			overwatch: 0
+			edge: 2
 		});
 		const row = (await getCharacter(t.db, alice, id))!;
 		expect(row.version).toBe(5);
 		const sheet = await sheetFor(t.db, storage, row);
 		expect(sheet.condition.physical).toBe(3);
 		expect(sheet.derived.woundModifier).toBe(-1);
-	});
-	it('counts the Overwatch Score', async () => {
-		const tap = (value: string, from?: string) => {
-			const form = new FormData();
-			form.set('track', 'overwatch');
-			form.set('value', value);
-			if (from) form.set('from', from);
-			return saveDamage(t.db, storage, alice, id, form);
-		};
-		const score = async () => parseCharacter((await getCharacter(t.db, alice, id))!.doc).condition;
-		expect(await tap('12')).toBe(true);
-		// Two people looking at 12: both changes count.
-		expect(await tap('15', '12')).toBe(true);
-		expect(await tap('13', '12')).toBe(true);
-		expect(await score()).toMatchObject({ physical: 3, overwatch: 16 });
-		await tap('500');
-		expect(await score()).toMatchObject({ overwatch: OVERWATCH_MAX });
-		await tap('0');
-		expect(await score()).toMatchObject({ overwatch: 0 });
 	});
 	it('refuses other users', async () => {
 		expect(await setDamage(t.db, bob, id, 'physical', 1, 11)).toBeUndefined();

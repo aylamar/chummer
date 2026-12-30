@@ -324,7 +324,7 @@ export async function duplicateCharacter(
 	if (npc) {
 		// Characters go by their alias, if they have one.
 		doc.identity[doc.identity.alias.trim() ? 'alias' : 'name'] = name;
-		doc.condition = { ...doc.condition, physical: 0, stun: 0, edge: 0, overwatch: 0 };
+		doc.condition = { ...doc.condition, physical: 0, stun: 0, edge: 0 };
 	} else if (doc.identity?.name) doc.identity.name = `${doc.identity.name} (copy)`;
 	else if (doc.identity?.alias) doc.identity.alias = `${doc.identity.alias} (copy)`;
 	const newId = randomUUID();
@@ -423,7 +423,9 @@ async function mayEdit(db: AppDb, viewer: Viewer): Promise<SQL | undefined> {
 export async function characterVersion(
 	db: AppDb,
 	viewer: Viewer,
-	id: string
+	id: string,
+	/** For the sheet: also changes with the Overwatch Score, if the viewer sees it. */
+	score?: (row: CharacterRow) => Promise<number | null>
 ): Promise<string | undefined> {
 	const members = schema.campaignCharacters;
 	const [row] = await db
@@ -440,9 +442,11 @@ export async function characterVersion(
 		.leftJoin(schema.campaigns, eq(schema.campaigns.id, members.campaignId))
 		.where(and(eq(schema.characters.id, id), await mayEdit(db, viewer)));
 	if (!row) return undefined;
+	const character = score && (await getCharacter(db, viewer, id));
 	return characterStamp(
 		row.version,
-		row.today === null ? '' : timeStamp(row.today, row.revision ?? 0)
+		row.today === null ? '' : timeStamp(row.today, row.revision ?? 0),
+		character && (await score(character))
 	);
 }
 

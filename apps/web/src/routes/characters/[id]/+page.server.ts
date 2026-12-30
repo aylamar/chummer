@@ -16,6 +16,7 @@ import {
 import { db } from '#lib/server/db/index.ts';
 import { requireUser } from '#lib/server/guards.ts';
 import { characterNotes } from '#lib/server/notes.ts';
+import { overwatchFor } from '#lib/server/overwatch.ts';
 import {
 	addPortrait,
 	listPortraits,
@@ -49,7 +50,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		campaign,
 		player,
 		time,
-		notes
+		notes,
+		overwatch
 	] = await Promise.all([
 		sheetWithInfo(db, packStorage, row),
 		getCharacterImport(db, me, row.id),
@@ -59,7 +61,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		campaignOf(db, row.id),
 		row.ownerId === me.id ? null : ownerName(db, row),
 		characterTime(db, packStorage, me, row),
-		characterNotes(db, me, row)
+		characterNotes(db, me, row),
+		overwatchFor(db, me, row)
 	]);
 	const fighting = campaign && !campaign.npc;
 	return {
@@ -87,6 +90,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		time,
 		/** The notes in its folder, for its player alone. */
 		notes: notes ?? null,
+		/** The Overwatch Score, or null when the viewer should not know it. */
+		overwatch,
 		sheet,
 		info,
 		descriptions,
