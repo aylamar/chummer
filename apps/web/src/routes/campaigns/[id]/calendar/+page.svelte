@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
-	The campaign's calendar: events on its days, what the characters train, are paid, have to pay
-	and crave, and the GM's notes without a date. Apart from the in-game days, when the group meets
+	The campaign's calendar: events on its days, what the characters train, are paid, have to pay,
+	crave and recover from, and the GM's notes without a date. Apart from the in-game days, when the group meets
 	to play. The GM moves the date; everyone makes events and picks who sees them. A click opens the
 	details. A month laid out for a computer, and a list on phones.
 -->
@@ -10,11 +10,13 @@
 	import { enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
 	import BanknoteIcon from '@lucide/svelte/icons/banknote';
+	import BedIcon from '@lucide/svelte/icons/bed';
 	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import DumbbellIcon from '@lucide/svelte/icons/dumbbell';
 	import HouseIcon from '@lucide/svelte/icons/house';
 	import LockIcon from '@lucide/svelte/icons/lock';
+	import MoonIcon from '@lucide/svelte/icons/moon';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import PillIcon from '@lucide/svelte/icons/pill';
 	import PlusIcon from '@lucide/svelte/icons/plus';
@@ -36,6 +38,7 @@
 	import CampaignNav from '#lib/components/campaigns/campaign-nav.svelte';
 	import DeleteEntry from '#lib/components/campaigns/delete-entry.svelte';
 	import EntryForm from '#lib/components/campaigns/entry-form.svelte';
+	import RecoveryDetails from '#lib/components/campaigns/recovery-details.svelte';
 	import SessionForm from '#lib/components/campaigns/session-form.svelte';
 	import SessionWhen from '#lib/components/campaigns/session-when.svelte';
 	import { FormState } from '#lib/components/form-state.svelte.ts';
@@ -45,6 +48,7 @@
 	import type {
 		CalendarAddiction,
 		CalendarDue,
+		CalendarRecovery,
 		CalendarTraining,
 		CampaignEvent,
 		CampaignNote
@@ -75,6 +79,19 @@
 	});
 	const addictionKey = (a: CalendarAddiction) => `${a.characterId}:${a.kind}:${a.id}`;
 	const addictionsOn = (day: string) => c.addictions.filter((a) => a.days.includes(day));
+	/** A test, a night or the end of healing on its day. */
+	const recoveryDay = (
+		recovery: CalendarRecovery,
+		{ date, text }: { date: string; text: string }
+	) => ({
+		id: `${recoveryKey(recovery)}:${date}:${text}`,
+		recovery,
+		date,
+		text
+	});
+	const recoveryKey = (r: CalendarRecovery) => `${r.characterId}:${r.kind}`;
+	const recoveryOn = (day: string) =>
+		c.recovery.flatMap((r) => r.days.filter((d) => d.date === day).map((d) => recoveryDay(r, d)));
 	/** Everything in the month in order, for phones. */
 	const inMonth = $derived(
 		[
@@ -85,12 +102,19 @@
 			),
 			...c.addictions.flatMap((a) =>
 				a.days.filter((day) => monthOf(day) === c.month).map((day) => addictionDay(a, day))
+			),
+			...c.recovery.flatMap((r) =>
+				r.days.filter((d) => monthOf(d.date) === c.month).map((d) => recoveryDay(r, d))
 			)
 		].sort((a, b) => dayOf(a).localeCompare(dayOf(b)))
 	);
 	const dayOf = (
 		x:
-			CampaignEvent | CalendarTraining | ReturnType<typeof dueDay> | ReturnType<typeof addictionDay>
+			| CampaignEvent
+			| CalendarTraining
+			| ReturnType<typeof dueDay>
+			| ReturnType<typeof addictionDay>
+			| ReturnType<typeof recoveryDay>
 	) => ('character' in x ? x.end! : x.date);
 	const move = (months: number) => `?month=${monthOf(addMonths(`${c.month}-01`, months))}`;
 	const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -138,6 +162,26 @@
 			return `In withdrawal since ${mediumDate(a.withdrawal)}`;
 		return a.waiting ? `Due since ${mediumDate(a.next)}` : mediumDate(a.next);
 	};
+	/** The healing or Insomnia whose details are open. */
+	let openRecovery = $state('');
+	const recovery = $derived(c.recovery.find((r) => recoveryKey(r) === openRecovery));
+	const recoveryName = (r: CalendarRecovery) => (r.kind === 'healing' ? 'Healing' : 'Insomnia');
+	const recoveryState = (r: CalendarRecovery) => {
+		if (r.kind === 'insomnia') {
+			const last = r.nights.at(-1);
+			if (r.waiting) return 'Test for tonight';
+			return last
+				? `Slept ${last.slept ? 'well' : 'badly'} on ${mediumDate(last.date)}`
+				: 'Nothing to recover from';
+		}
+		const well = r.healed ? `about ${mediumDate(r.healed)}` : '';
+		if (r.waiting) {
+			const due = r.next ? `Healing test due since ${mediumDate(r.next)}` : 'Tests to make today';
+			return well ? `${due}. Healed ${well}` : due;
+		}
+		if (r.since) return well ? `Healed ${well}` : 'Rest alone will not heal it';
+		return well ? `Not resting. Healed ${well} with rest from today` : 'Not resting';
+	};
 	const names = $derived(new Map(c.people.map((p) => [p.id, p.name])));
 	/** Who sees an entry, for whoever can change it. */
 	const sharing = (e: Entry) => {
@@ -169,15 +213,17 @@
 		trainingId = '';
 		openDue = '';
 		openAddiction = '';
+		openRecovery = '';
 		draft = null;
 	};
 	const panelTitle = $derived.by(() => {
 		if (session) return session.id ? 'Change session' : 'New session';
 		if (!draft)
 			return (
-				opened?.title ??
-				trained?.name ??
-				(due ? dueName(due) : addiction ? addictionName(addiction) : '')
+				(opened?.title ??
+					trained?.name ??
+					(due ? dueName(due) : addiction ? addictionName(addiction) : '')) ||
+				(recovery ? recoveryName(recovery) : '')
 			);
 		return `${draft.id ? 'Change' : 'New'} ${draft.date ? 'event' : 'note'}`;
 	});
@@ -293,6 +339,41 @@
 			<span class="flex items-center gap-1.5 font-medium">
 				<PillIcon class="size-3.5 shrink-0" aria-label="Addiction" />
 				<span class="min-w-0 wrap-anywhere">{a.character}: {addictionName(a)}</span>
+			</span>
+			<span class="block text-xs text-muted-foreground">{text}</span>
+		</button>
+	</li>
+{/snippet}
+
+{#snippet recoveryIcon(r: CalendarRecovery, size: string)}
+	{#if r.kind === 'healing'}
+		<BedIcon class={cn('shrink-0', size)} aria-label="Healing" />
+	{:else}
+		<MoonIcon class={cn('shrink-0', size)} aria-label="Insomnia" />
+	{/if}
+{/snippet}
+
+{#snippet recoveryChip(r: CalendarRecovery, text: string)}
+	<button
+		type="button"
+		class="flex w-full items-start gap-1 rounded bg-muted px-1.5 py-1 text-left text-xs hover:bg-accent"
+		onclick={() => (openRecovery = recoveryKey(r))}
+	>
+		{@render recoveryIcon(r, 'mt-0.5 size-3')}
+		<span class="line-clamp-2 min-w-0 wrap-anywhere">{r.character}: {text}</span>
+	</button>
+{/snippet}
+
+{#snippet recoveryRow(r: CalendarRecovery, name: string, text: string)}
+	<li>
+		<button
+			type="button"
+			class="-mx-2 w-[calc(100%+1rem)] rounded-md px-2 py-2 text-left text-sm hover:bg-accent"
+			onclick={() => (openRecovery = recoveryKey(r))}
+		>
+			<span class="flex items-center gap-1.5 font-medium">
+				{@render recoveryIcon(r, 'size-3.5')}
+				<span class="min-w-0 wrap-anywhere">{r.character}: {name}</span>
 			</span>
 			<span class="block text-xs text-muted-foreground">{text}</span>
 		</button>
@@ -500,6 +581,10 @@
 											{#each addictionsOn(day) as a (addictionKey(a))}{@render addictionChip(
 													a
 												)}{/each}
+											{#each recoveryOn(day) as x (x.id)}{@render recoveryChip(
+													x.recovery,
+													x.text
+												)}{/each}
 										</div>
 									</td>
 								{/each}
@@ -513,6 +598,7 @@
 				{#each inMonth as x (x.id)}
 					{#if 'due' in x}{@render dueRow(x.due, mediumDate(x.date))}
 					{:else if 'addiction' in x}{@render addictionRow(x.addiction, mediumDate(x.date))}
+					{:else if 'recovery' in x}{@render recoveryRow(x.recovery, x.text, mediumDate(x.date))}
 					{:else if 'character' in x}{@render trainingRow(x)}{:else}{@render row(x)}{/if}
 				{:else}
 					<li class="py-3 text-sm text-muted-foreground">Nothing this month.</li>
@@ -560,6 +646,15 @@
 					</ul>
 				</Section>
 			{/if}
+			{#if c.recovery.length}
+				<Section title="Healing and sleep">
+					<ul class="divide-y" data-testid="calendar-recovery">
+						{#each c.recovery as r (recoveryKey(r))}
+							{@render recoveryRow(r, recoveryName(r), recoveryState(r))}
+						{/each}
+					</ul>
+				</Section>
+			{/if}
 			<Section title="About the campaign">
 				<ul class="divide-y" data-testid="undated">
 					{#each c.notes as n (n.id)}
@@ -589,7 +684,7 @@
 </div>
 
 <Sheet
-	open={!!session || !!draft || !!opened || !!trained || !!due || !!addiction}
+	open={!!session || !!draft || !!opened || !!trained || !!due || !!addiction || !!recovery}
 	onOpenChange={(o) => !o && close()}
 	title={panelTitle}
 	description={!draft && opened?.date ? eventTime(opened, longDate) : undefined}
@@ -663,5 +758,10 @@
 		</div>
 	{:else if addiction}
 		<AddictionDetails {addiction} forGm={c.forGm} />
+	{:else if recovery}
+		<!-- What is typed for one character must not stay for another. -->
+		{#key openRecovery}
+			<RecoveryDetails {recovery} today={c.today} forGm={c.forGm} />
+		{/key}
 	{/if}
 </Sheet>

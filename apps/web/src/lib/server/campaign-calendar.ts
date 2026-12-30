@@ -2,8 +2,8 @@
 // The calendar of a campaign: the day it is in the game, the events that the GM and players make, the
 // GM's notes about the campaign in general, which have no date, and what the characters train.
 // Events and notes are private to whoever made them until they share them; the GM does not see the
-// private ones of players either. Pay, lifestyle costs and addictions show to the character's player
-// and the GM. NPCs do not train, so nothing here tells of them.
+// private ones of players either. Pay, lifestyle costs, addictions, healing and Insomnia show to
+// the character's player and the GM. NPCs do not train, so nothing here tells of them.
 import { createHash, randomUUID } from 'node:crypto';
 import {
 	and,
@@ -31,10 +31,11 @@ import {
 } from '#lib/campaign-dates.ts';
 import { addictionDays, type Ahead } from '#lib/rules/addictions.ts';
 import { dueDays, type UpcomingDue } from '#lib/rules/dues.ts';
+import { recoveryDays, type RecoveryAhead } from '#lib/rules/recovery.ts';
 import { trainingEnds, type TrainingMode } from '#lib/rules/training.ts';
 import { campaignFor } from './campaign-access.ts';
 import { plannedSessions, type CampaignSession } from './campaign-sessions.ts';
-import { aheadFor } from './campaign-time.ts';
+import { aheadFor, type RollerNeeds } from './campaign-time.ts';
 import { CampaignError } from './campaigns.ts';
 import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
@@ -94,6 +95,15 @@ export type CalendarAddiction = Ahead & {
 	days: string[];
 };
 
+/** What a character has to recover from. */
+export type CalendarRecovery = RecoveryAhead & {
+	roller: RollerNeeds;
+	characterId: string;
+	character: string;
+	/** What to show on days that the month's weeks cover. */
+	days: ReturnType<typeof recoveryDays>;
+};
+
 interface Entry {
 	id: string;
 	title: string;
@@ -136,6 +146,8 @@ export interface CampaignCalendar {
 	dues: CalendarDue[];
 	/** Cravings and Addiction Tests, seen by the same people. */
 	addictions: CalendarAddiction[];
+	/** Damage that heals and Insomnia, seen by the same people. */
+	recovery: CalendarRecovery[];
 	/** Whether the GM's private events and notes are left out, for an admin who has not asked for spoilers. */
 	spoilerFree: boolean;
 	stamp: string;
@@ -214,7 +226,7 @@ function trainingOf(c: Open): CalendarTraining[] {
 	return list.sort((a, b) => (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : 0));
 }
 
-/** Changes when the dues and addictions that the viewer sees may, without working them out. */
+/** Changes when the dues, addictions and recovery that the viewer sees may, without working them out. */
 const duesKey = (c: Open) => {
 	const seen = c.party.filter((m) => isGm(c) || m.ownerId === c.viewer.id);
 	return seen.length ? [c.pay, seen.map((m) => [m.id, m.version, m.revision, m.rulesetId])] : [];
@@ -340,6 +352,10 @@ export async function campaignCalendar(
 		addictions: ahead.addictions.map((a) => ({
 			...a,
 			days: addictionDays(a, c.today, days[0], days.at(-1)!)
+		})),
+		recovery: ahead.recovery.map((r) => ({
+			...r,
+			days: recoveryDays(r).filter((d) => d.date >= days[0] && d.date <= days.at(-1)!)
 		})),
 		spoilerFree: c.manages && !c.all,
 		stamp

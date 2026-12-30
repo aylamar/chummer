@@ -305,6 +305,8 @@ export interface Sheet {
 	/** How the numbers above and the other totals are worked out. */
 	formulas: Formulas;
 	condition: { physical: number; stun: number; edge: number };
+	/** Dice to recover from damage by resting. */
+	recovery: { physical: number; stun: number };
 	skills: SheetSkill[];
 	knowledgeSkills: SheetSkill[];
 	/**
@@ -1114,6 +1116,32 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		}
 		return s;
 	};
+	/** The improvements to a recovery pool. CHUMMER: Essence is rounded down when it is added. */
+	const recoveryBonus = (value: ImprovementType, essence: ImprovementType) =>
+		standardRound(valueOf(list, value, { created }).value) +
+		(valueOf(list, essence, { created }).used.length ? Math.trunc(derived.essence) : 0);
+	// Port of Chummer/Backend/Characters/Character.cs: StunCMNaturalRecovery and
+	// PhysicalCMNaturalRecovery. Wounds do not lower them.
+	const stunRecovery = () =>
+		// Matrix damage of an A.I. does not heal by itself.
+		doc.ai
+			? 0
+			: attrTotal('BOD') +
+				attrTotal('WIL') +
+				recoveryBonus('StunCMRecovery', 'AddESStoStunCMRecovery');
+	const physicalRecovery = () => {
+		let pool = 2 * attrTotal('BOD');
+		if (doc.ai) {
+			// CHUMMER: 0 with a vehicle as the home node. Here only gear can be one.
+			skillNamed('Software');
+			const software = skillInputs.get('Software');
+			pool = software
+				? computeSkill({ ...software, attribute: 'DEP' }, skillCtx).pool
+				: attrTotal('DEP') - 1;
+			if (!Number.isFinite(pool)) pool = 0;
+		}
+		return pool + recoveryBonus('PhysicalCMRecovery', 'AddESStoPhysicalCMRecovery');
+	};
 	/** What poolFor adds up. */
 	const partsFor = (name: string, spec?: string): PoolPart[] => {
 		const s = skillNamed(name);
@@ -1688,6 +1716,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		derived,
 		formulas,
 		condition: { ...doc.condition },
+		recovery: { physical: physicalRecovery(), stun: stunRecovery() },
 		skills,
 		knowledgeSkills,
 		skillGroups: doc.skillGroups.map((g) => ({

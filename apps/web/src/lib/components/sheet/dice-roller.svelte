@@ -427,6 +427,21 @@
 					{/each}
 				</ul>
 				<p class="text-sm text-muted-foreground">Sum {result.sum}</p>
+				{#if request.record}
+					{@const { label, run } = request.record}
+					<Button
+						type="button"
+						class="w-full"
+						disabled={busy}
+						onclick={() => {
+							const rolled = result!;
+							open = false;
+							run(rolled);
+						}}
+					>
+						{label(result)}
+					</Button>
+				{/if}
 				{#if edge > 0 && !edgeUsed && result.dice.some((d) => !d.hit && !d.bubble)}
 					<Button
 						type="button"

@@ -248,12 +248,6 @@ export async function saveDamage(
 	const row = await getCharacter(db, viewer, id);
 	if (!row) return undefined;
 	const sheet = await sheetFor(db, storage, row);
-	const max =
-		track === 'physical'
-			? sheet.derived.physicalCM + sheet.derived.cmOverflow
-			: track === 'stun'
-				? sheet.derived.stunCM
-				: edgeOf(sheet);
 	const from = form.get('from');
 	const saved = await setDamage(
 		db,
@@ -261,7 +255,7 @@ export async function saveDamage(
 		id,
 		track,
 		Number(form.get('value')),
-		max,
+		mostBoxes(sheet, track),
 		quota,
 		from === null ? undefined : Number(from)
 	);
@@ -270,6 +264,12 @@ export async function saveDamage(
 
 export const edgeOf = (sheet: Sheet) =>
 	sheet.attributes.find((a) => a.abbrev === 'EDG')?.totalValue ?? 0;
+
+/** The most boxes of a track that can be filled. */
+export function mostBoxes(sheet: Sheet, track: DamageTrack): number {
+	const { physicalCM, cmOverflow, stunCM } = sheet.derived;
+	return { physical: physicalCM + cmOverflow, stun: stunCM, edge: edgeOf(sheet) }[track];
+}
 
 /** Whether the character is one who can act on the astral plane. */
 export const canProject = ({ magic }: Sheet) =>

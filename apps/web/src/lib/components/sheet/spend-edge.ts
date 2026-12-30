@@ -4,14 +4,15 @@
 import { deserialize } from '$app/forms';
 import { refreshAll } from '$app/navigation';
 
-/** Resolves to whether it was saved. The GM screen says whose Edge it is. */
-export async function spendEdge(spent: number, characterId?: string): Promise<boolean> {
+/** Resolves to whether it was saved. The GM screen says whose Edge it is, and pages
+ * without the action give the address of one that has it. */
+export async function spendEdge(spent: number, characterId?: string, page = ''): Promise<boolean> {
 	const body = new FormData();
 	body.set('track', 'edge');
 	body.set('from', String(spent));
 	body.set('value', String(spent + 1));
 	if (characterId) body.set('characterId', characterId);
-	const res = await fetch('?/damage', {
+	const res = await fetch(`${page}?/damage`, {
 		method: 'POST',
 		body,
 		headers: { 'x-sveltekit-action': 'true' }
