@@ -28,7 +28,7 @@
 {#if open && roll.dice > 0}
 	<button
 		type="button"
-		class="-my-1 rounded px-1 py-1 font-medium underline decoration-dotted underline-offset-4 hover:bg-accent"
+		class="-mx-1 -my-1 rounded px-1 py-1 font-medium underline decoration-dotted underline-offset-4 hover:bg-accent"
 		aria-label="Roll {roll.label}: {text}"
 		{...explained(roll.label, shown)}
 		onclick={() => open(request)}

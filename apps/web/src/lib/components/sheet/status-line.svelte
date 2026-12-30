@@ -9,7 +9,11 @@
 	import { Sheet as Panel } from '#lib/components/ui/index.ts';
 	import ConditionSection from './condition-section.svelte';
 
-	let { sheet, editable = false }: { sheet: Sheet; editable?: boolean } = $props();
+	let {
+		sheet,
+		editable = false,
+		campaignId = undefined
+	}: { sheet: Sheet; editable?: boolean; campaignId?: string } = $props();
 	const d = $derived(sheet.derived);
 	const edge = $derived(sheet.attributes.find((a) => a.abbrev === 'EDG')?.totalValue ?? 0);
 	/** What tests lose to wounds and sustaining together. */
@@ -37,5 +41,5 @@
 </button>
 
 <Panel bind:open title="Damage and Edge">
-	<ConditionSection {sheet} {editable} />
+	<ConditionSection {sheet} {editable} {campaignId} />
 </Panel>

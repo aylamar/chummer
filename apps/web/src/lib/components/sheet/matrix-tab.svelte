@@ -50,7 +50,7 @@
 				: { type: 'setActiveCommlink', id, active: true }
 		);
 
-	const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
+	const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 	const toggle = (name: MatrixModifierName) =>
 		(situation.on = situation.on.includes(name)
 			? situation.on.filter((n) => n !== name)
@@ -171,7 +171,7 @@
 								aria-pressed={situation.fullDefense}
 								onclick={() => (situation.fullDefense = !situation.fullDefense)}
 							>
-								Full Matrix Defense {signed(matrix.fullDefense.dice)}, −{matrix.fullDefense
+								Full Matrix Defense {signed(matrix.fullDefense.dice)}, -{matrix.fullDefense
 									.initiativeCost} initiative
 							</Button>
 						{/if}

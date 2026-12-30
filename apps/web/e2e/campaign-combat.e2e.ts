@@ -99,7 +99,7 @@ test('the GM runs a fight', async ({ browser }, info) => {
 
 	await test.step('wounds and interrupts change the score', async () => {
 		const score = gm.getByTestId('fighter').filter({ hasText: name }).getByTestId('score');
-		await gm.getByRole('button', { name: `−5 for ${name}` }).click();
+		await gm.getByRole('button', { name: `-5 for ${name}` }).click();
 		await expect(score).toHaveText('19');
 		const more = gm.getByRole('button', { name: `Add physical damage, ${name}` });
 		// High Pain Tolerance puts the first wound off by a box.

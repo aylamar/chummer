@@ -150,7 +150,7 @@
 	{/each}
 	{#if weapons.length < MAX_WEAPONS}
 		<Button size="sm" variant="outline" type="button" onclick={() => weapons.push(blank())}>
-			Add a weapon
+			Add weapon
 		</Button>
 	{/if}
 </fieldset>

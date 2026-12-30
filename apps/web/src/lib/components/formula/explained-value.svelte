@@ -25,7 +25,7 @@
 	<button
 		type="button"
 		class={cn(
-			'-my-1 cursor-help rounded px-1 py-1 underline decoration-muted-foreground/50 decoration-dashed underline-offset-4 hover:bg-accent',
+			'-mx-1 -my-1 cursor-help rounded px-1 py-1 underline decoration-muted-foreground/50 decoration-dashed underline-offset-4 hover:bg-accent',
 			className
 		)}
 		aria-label="Explain {title}: {value}"

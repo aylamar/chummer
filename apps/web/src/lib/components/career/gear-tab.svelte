@@ -67,7 +67,7 @@
 	{#if show('matrix') || (searching && devices.length)}
 		<MatrixSection {editor} {devices} />
 	{/if}
-	{#if show('drugs')}<DrugsSection {editor} />{/if}
+	{#if show('drugs')}<DrugsSection {editor} campaignId={time?.campaign.id} />{/if}
 	{#if show('lifestyles')}
 		<LifestylesSection {editor} {time} onbuy={() => onbuy('lifestyle')} />
 		<LifestylePoints {editor} />

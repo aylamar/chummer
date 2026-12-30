@@ -18,7 +18,7 @@
 		<li>
 			<div class="flex justify-between gap-4 font-medium">
 				<span class="wrap-anywhere">Trained {f.name}</span>
-				<span class="shrink-0 tabular-nums">−{f.karma} karma</span>
+				<span class="shrink-0 tabular-nums">-{f.karma} karma</span>
 			</div>
 			{#if f.problem}
 				<p class="text-xs font-medium text-destructive">

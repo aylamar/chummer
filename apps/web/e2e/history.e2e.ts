@@ -43,7 +43,7 @@ test('see what changed and restore an earlier version', async ({ page }) => {
 
 	await rows.nth(0).getByRole('button').first().click();
 	await expect(rows.nth(0)).toContainText('Nuyen left: 8,855¥ → 8,000¥');
-	await expect(rows.nth(0)).toContainText('Logged Bribe (−855¥)');
+	await expect(rows.nth(0)).toContainText('Logged Bribe (-855¥)');
 	await rows.nth(2).getByRole('button').first().click();
 	const { violations } = await new AxeBuilder({ page }).analyze();
 	expect(violations.filter((v) => /serious|critical/.test(v.impact ?? ''))).toEqual([]);

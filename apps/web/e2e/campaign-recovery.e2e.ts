@@ -87,7 +87,13 @@ test('a player follows healing and Insomnia on the calendar', async ({ browser }
 	await page.keyboard.press('Escape');
 	await expect(month.getByRole('button', { name: /Healed \(estimate\)/ })).toHaveCount(1);
 
-	await list.getByRole('button', { name: /Insomnia/ }).click();
+	// The sheet leads here, and the healing to the test that comes before it.
+	await page.goto(sheet);
+	await page.getByRole('link', { name: "campaign's calendar" }).first().click();
+	await expect(page).toHaveURL(/calendar#recovery$/);
+	await list.getByRole('button', { name: /Healing/ }).click();
+	await expect(page.getByRole('dialog')).toContainText('Munin');
+	await details.getByRole('button', { name: 'Open Insomnia' }).click();
 	await expect(details).toContainText('against a threshold of 4');
 	await details.getByRole('button', { name: 'Slept badly' }).click();
 	await expect(details).toContainText('No Edge comes back before May 2, 2077.');
@@ -121,7 +127,7 @@ test('a player follows healing and Insomnia on the calendar', async ({ browser }
 	const roller = page.getByTestId('dice-roller');
 	await expect(roller.getByTestId('dice-parts')).toContainText('Street doc');
 	await expect(roller.getByTestId('dice-parts')).toContainText('Creature of Comfort in Medium -1');
-	await roller.getByRole('button', { name: 'Add a bonus or deduction' }).click();
+	await roller.getByRole('button', { name: 'Add bonus or deduction' }).click();
 	await roller.getByLabel('Dice for the new one').fill('80');
 	await expect(roller.getByTestId('dice-parts')).toContainText(`Dice to roll${plain + 84}`);
 	await roller.getByRole('button', { name: 'Roll', exact: true }).click();

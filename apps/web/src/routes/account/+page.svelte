@@ -31,11 +31,7 @@
 		</form>
 	</div>
 	<h2 class="pt-2 text-lg font-semibold">Settings</h2>
-	<Card class="space-y-3">
-		<div>
-			<h3 id="theme-heading" class="font-semibold">Theme</h3>
-			<p class="text-sm text-muted-foreground">Used on every device you log in on.</p>
-		</div>
+	<Card>
 		<ThemeSetting saved={data.user?.settings.theme ?? null} />
 	</Card>
 	{#if data.user}

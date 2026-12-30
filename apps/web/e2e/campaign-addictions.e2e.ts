@@ -55,7 +55,6 @@ test('a player follows an addiction on the calendar', async ({ browser }, info) 
 	await page.getByLabel('Name', { exact: true }).fill(`Habits ${username}`);
 	await page.getByRole('button', { name: 'Start campaign' }).click();
 	const invite = (await page.getByTestId('invite-url').textContent())!.trim();
-	const home = page.url();
 	await page.goto(new URL(invite).pathname);
 	await page.getByRole('button', { name: 'Continue' }).click();
 	await page.getByRole('button', { name: /^Join/ }).click();
@@ -70,11 +69,12 @@ test('a player follows an addiction on the calendar', async ({ browser }, info) 
 		'true'
 	);
 
-	await page.goto(`${home}/calendar`);
+	await drugs.getByRole('link', { name: "campaign's calendar" }).click();
+	await expect(page).toHaveURL(/calendar#addictions$/);
 	const list = page.getByTestId('calendar-addictions');
 	const details = page.getByTestId('addiction-details');
-	await expect(list).toContainText('Cram Addiction Test');
-	await list.getByRole('button', { name: /Cram Addiction Test/ }).click();
+	await expect(list).toContainText('Cram Addiction test');
+	await list.getByRole('button', { name: /Cram Addiction test/ }).click();
 	await expect(details).toContainText('Logic + Willpower against a threshold of 3');
 	await accessible(page);
 	await page.keyboard.press('Escape');
@@ -91,7 +91,7 @@ test('a player follows an addiction on the calendar', async ({ browser }, info) 
 	await accessible(page);
 	if (phone) await expectNoZoom(page);
 	await details.getByRole('button', { name: 'Failed, in withdrawal' }).click();
-	await expect(details).toContainText('In withdrawal since May 8, 2077: −4 dice on Mental tests');
+	await expect(details).toContainText('In withdrawal since May 8, 2077: -4 dice on Mental tests');
 	// The sheet has it taken off, and says why.
 	const calendar = page.url();
 	await page.goto(sheet);

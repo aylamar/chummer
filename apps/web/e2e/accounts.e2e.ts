@@ -173,6 +173,7 @@ test('a theme chosen on the account page follows the account to other devices', 
 	await expect(page.getByText('Campaign spoilers')).toHaveCount(0);
 	const saved = page.waitForResponse((r) => r.url().includes('?/settings'));
 	await page.getByText('Dark', { exact: true }).click();
+	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
 	await expect(page.locator('html')).toHaveClass(/dark/);
 	await saved;
 

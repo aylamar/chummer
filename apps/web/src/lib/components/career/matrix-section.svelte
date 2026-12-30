@@ -33,7 +33,7 @@
 		];
 	};
 	const summary = (d: MatrixDevice) =>
-		`DR ${d.deviceRating} · A ${d.attack} · S ${d.sleaze} · D ${d.dataProcessing} · F ${d.firewall} · Damage ${d.matrixCMFilled}/${d.matrixCM}`;
+		`DR ${d.deviceRating} · A ${d.attack} · S ${d.sleaze} · DP ${d.dataProcessing} · F ${d.firewall} · Matrix damage ${d.matrixCMFilled}/${d.matrixCM}`;
 </script>
 
 {#if devices.length}

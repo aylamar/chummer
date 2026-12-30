@@ -30,6 +30,7 @@
 		editable = false,
 		overwatch = null,
 		editBase = undefined,
+		campaignId = undefined,
 		history = undefined,
 		notes = undefined
 	}: {
@@ -43,6 +44,8 @@
 		overwatch?: number | null;
 		/** The character's address, when the viewer may edit it. */
 		editBase?: string;
+		/** The campaign whose calendar keeps track of the character's healing. */
+		campaignId?: string;
 		/** The character whose history to show, for its owner and admins. */
 		history?: { characterId: string; version: number; inCampaign: boolean };
 		/** The player's notes about the character, for the player. */
@@ -114,7 +117,7 @@
 				</Button>
 			{/if}
 		</div>
-		{#if tab !== 'overview'}<StatusLine {sheet} {editable} />{/if}
+		{#if tab !== 'overview'}<StatusLine {sheet} {editable} {campaignId} />{/if}
 	</div>
 	<!-- On wide screens damage, limits and initiative stay beside every tab. The overview has them
 		in the same place itself. -->
@@ -132,7 +135,7 @@
 			class="min-w-0 scroll-mt-40 xl:scroll-mt-32"
 		>
 			{#if tab === 'overview'}
-				<OverviewTab {sheet} {editable} />
+				<OverviewTab {sheet} {editable} {campaignId} />
 			{:else if tab === 'skills'}
 				<SkillsTab {sheet} />
 			{:else if tab === 'magic' && sheet.magic}
@@ -155,7 +158,7 @@
 				class="hidden space-y-4 xl:sticky xl:top-[7.75rem] xl:block xl:max-h-[calc(100dvh-8.5rem)] xl:overflow-y-auto"
 				data-testid="sheet-rail"
 			>
-				<ConditionSection {sheet} {editable} />
+				<ConditionSection {sheet} {editable} {campaignId} />
 				<LimitsSection {sheet} />
 			</aside>
 		{/if}

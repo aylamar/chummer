@@ -26,7 +26,7 @@
 		conditions: Conditions;
 	} = $props();
 
-	const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
+	const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 	const columns = $derived(
 		attack
 			? 'grid-cols-[minmax(0,1fr)_3.5rem_3.5rem_3.5rem_2.25rem]'
@@ -112,6 +112,6 @@
 		variant="outline"
 		onclick={() => (modifiers = [...modifiers, newModifier(modifiers)])}
 	>
-		Add a bonus or deduction
+		Add bonus or deduction
 	</Button>
 </section>

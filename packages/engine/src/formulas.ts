@@ -268,7 +268,7 @@ export function derivedFormulas(
 	// Port of PhysicalCM and StunCM: 8 boxes and half the attribute.
 	const boxes = (total: number, abbrev: string, bonus: ImprovementType) =>
 		one(total, [
-			{ label: 'Everyone', value: 8 },
+			{ label: 'Base', value: 8 },
 			{ label: `${say(abbrev)} ÷ 2, rounded up`, value: Math.ceil(attr(abbrev) / 2) },
 			...imps(bonus)
 		]);
@@ -301,7 +301,7 @@ export function derivedFormulas(
 	];
 	const ownScore = [at('INT'), at('REA'), ...imps('Initiative'), ...wounds];
 	const ownDice = [
-		{ label: 'Everyone', value: settings.minInitiativeDice },
+		{ label: 'Base', value: settings.minInitiativeDice },
 		...imps('InitiativeDice', 'InitiativeDiceAdd')
 	];
 	const aiInitiative = initiative(

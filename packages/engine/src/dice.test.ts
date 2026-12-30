@@ -116,7 +116,8 @@ describe('dice roller (DiceRoller.cs)', () => {
 	});
 
 	it('refuses more hits and ones than there are dice, unless sixes rolled again', () => {
-		expect(() => countDice({ dice: 4 }, 4, 1)).toThrow('only 4 dice');
+		expect(() => countDice({ dice: 4 }, 4, 1)).toThrow('There are only 4 dice');
+		expect(() => countDice({ dice: 1 }, 2, 0)).toThrow('There is only 1 die:');
 		expect(countDice({ dice: 4, ruleOf6: true }, 5, 1).hits).toBe(5);
 		expect(() => countDice({ dice: 4 }, 1.5, 0)).toThrow('whole numbers');
 		expect(() => countDice({ dice: 0 }, 0, 0)).toThrow('between 1 and 200');

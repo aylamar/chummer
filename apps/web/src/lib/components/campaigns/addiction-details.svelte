@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- A craving or an Addiction Test on the campaign's calendar: what the rules ask, and how it went. -->
+<!-- A craving or an Addiction test on the campaign's calendar: what the rules ask, and how it went. -->
 <script lang="ts">
 	import LockIcon from '@lucide/svelte/icons/lock';
 	import { enhance } from '$app/forms';
@@ -25,7 +25,6 @@
 
 {#snippet answer(op: string, label: string, main = false)}
 	<Button
-		size="sm"
 		variant={main ? 'default' : 'outline'}
 		type="submit"
 		name="op"
@@ -57,7 +56,7 @@
 		</p>
 		{#if a.withdrawal}
 			<p class="font-medium">
-				In withdrawal since {mediumDate(a.withdrawal)}: −{level.penalty} dice on {tests} tests until the
+				In withdrawal since {mediumDate(a.withdrawal)}: -{level.penalty} dice on {tests} tests until the
 				next fix. The sheet already has it taken off.
 			</p>
 		{:else}
@@ -66,14 +65,14 @@
 				{longDate(a.next)}.
 			</p>
 			<p>
-				Without a fix, make a Withdrawal Test with {dice}{a.threshold
+				Without a fix, make a Withdrawal test with {dice}{a.threshold
 					? ` against a threshold of ${a.threshold}`
-					: ''}. Failing it means withdrawal: −{level.penalty}
+					: ''}. Failing it means withdrawal: -{level.penalty}
 				dice on {tests} tests until the next fix.
 			</p>
 		{/if}
 		{#if level.social}
-			<p>Social Tests are at −{level.social} dice at any time.</p>
+			<p>Social tests are at -{level.social} dice at any time.</p>
 		{/if}
 		{#if a.quit}
 			<p class="text-muted-foreground">
@@ -123,7 +122,7 @@
 			{a.character} takes {a.name}, last on {mediumDate(a.last)}. Its Addiction Rating is {a.rating}.
 		</p>
 		<p class={[a.waiting && 'font-medium']}>
-			{a.waiting ? 'An Addiction Test is due since' : 'The Addiction Test is on'}
+			{a.waiting ? 'An Addiction test is due since' : 'The Addiction test is on'}
 			{longDate(a.next)}, with {dice} against a threshold of {a.threshold}.
 		</p>
 		{#if a.off}
@@ -145,7 +144,7 @@
 			{#if a.waiting}
 				{@render answer('done', 'Test made', true)}
 			{:else}
-				{@render answer('taken', 'Took it today', true)}
+				{@render answer('taken', 'Took it today')}
 				{@render answer('done', 'Stop tracking')}
 			{/if}
 		</form>

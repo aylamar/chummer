@@ -85,7 +85,7 @@ describe('diffCharacters', () => {
 				}
 			)
 		).toEqual([
-			'Attributes: Body −1',
+			'Attributes: Body -1',
 			'Attributes: Agility +3',
 			'Skills: Pistols +1',
 			'Skills: Added Pistols (Revolvers)',

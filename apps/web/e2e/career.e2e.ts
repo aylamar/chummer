@@ -360,7 +360,7 @@ test('manage gear, contacts, reputation and notes in play', async ({ page }) => 
 	await calendar.getByLabel('Start week').fill('52');
 	await calendar.getByRole('button', { name: 'Start the calendar' }).click();
 	await expect(calendar.getByTestId('calendar-week')).toHaveCount(1);
-	await calendar.getByRole('button', { name: 'Add a week' }).click();
+	await calendar.getByRole('button', { name: 'Add week' }).click();
 	await expect(calendar.getByTestId('calendar-week').first()).toContainText('2081, week 1');
 	await calendar.getByLabel('Notes for 2081, week 1').fill('Ran the Ares job');
 	const noted = page.waitForResponse((r) => r.url().endsWith('/edit') && r.ok());

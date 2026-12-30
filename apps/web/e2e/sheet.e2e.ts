@@ -244,11 +244,11 @@ test('attack with a weapon, with bonuses and deductions', async ({ page }) => {
 	const aim = roller.getByRole('button', { name: /^Take Aim/ });
 	await aim.click();
 	await aim.click();
-	const called = roller.getByRole('button', { name: /^Called shot −4/ });
+	const called = roller.getByRole('button', { name: /^Called shot -4/ });
 	await called.click();
 	await expect(called).toHaveAttribute('aria-pressed', 'true');
 	await called.click();
-	await roller.getByRole('button', { name: 'Add a bonus or deduction' }).click();
+	await roller.getByRole('button', { name: 'Add bonus or deduction' }).click();
 	const other = roller.getByTestId('modifier').last();
 	await other.getByLabel('Bonus or deduction').fill('Tracer rounds');
 	await other.getByLabel(/^Dice for/).fill('60');

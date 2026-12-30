@@ -211,7 +211,7 @@ function npcFormulas(sheet: Sheet, d: Sheet['derived'], s: NpcStats, more: numbe
 		const second =
 			(body && typed('dice', count)?.[0]) ||
 			(!(body && s.quick) && dice) ||
-			typedFormula(count, count, 'Everyone');
+			typedFormula(count, count, 'Base');
 		return [
 			{ ...first, label: 'Score' },
 			{ ...second, label: 'Dice' }

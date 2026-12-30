@@ -11,7 +11,14 @@
 	import RecordPicker from './record-picker.svelte';
 	import Stepper from './stepper.svelte';
 
-	let { editor }: { editor: Editor } = $props();
+	let {
+		editor,
+		campaignId = undefined
+	}: {
+		editor: Editor;
+		/** The campaign whose calendar counts the doses. */
+		campaignId?: string;
+	} = $props();
 	const doc = $derived(editor.doc);
 	const sheet = $derived(editor.sheet);
 	const career = $derived(doc.created);
@@ -95,7 +102,9 @@
 
 <section class="space-y-3" data-testid="drugs" aria-labelledby="drugs-heading">
 	<div class="flex flex-wrap items-center justify-between gap-2">
-		<h2 id="drugs-heading" class="text-sm font-semibold">Drugs</h2>
+		<h2 id="drugs-heading" class="text-sm font-semibold">
+			Drugs <span class="font-normal text-muted-foreground">({sheet.drugs.length})</span>
+		</h2>
 		<div class="flex flex-wrap items-center gap-2">
 			<Select aria-label="Drug grade" class="h-9" bind:value={grade}>
 				{#each options.grades as g (g)}
@@ -155,7 +164,7 @@
 			{/if}
 			<div class="flex flex-wrap gap-2">
 				<Select aria-label="Block or enhancer" class="h-9 min-w-40 flex-1" bind:value={partPick}>
-					<option value="">Add a block or enhancer</option>
+					<option value="">Add block or enhancer</option>
 					{#each extras as c (c.id)}
 						<option value={c.name}>{c.name} · {c.category} ({c.cost}¥)</option>
 					{/each}
@@ -186,13 +195,23 @@
 	{/if}
 
 	{#if sheet.drugs.length}
+		{#if career && campaignId}
+			<p class="text-xs text-muted-foreground">
+				Doses count toward the Addiction test on the
+				<a class="underline underline-offset-2" href="/campaigns/{campaignId}/calendar#addictions">
+					campaign's calendar
+				</a>.
+			</p>
+		{/if}
 		<ul class="space-y-2">
 			{#each sheet.drugs as d (d.id)}
 				<li class="space-y-1 rounded-lg border p-3 text-sm" data-testid="drug-{d.name}">
 					<div class="flex flex-wrap items-center gap-2">
 						<p class="flex-1 font-medium">
 							{d.name}
-							<span class="text-xs text-muted-foreground">{d.grade} · {d.category}</span>
+							<span class="text-xs text-muted-foreground">
+								{[d.grade, ...(d.category === 'Drugs' ? [] : [d.category])].join(' · ')}
+							</span>
 						</p>
 						{#if career}
 							<Button
@@ -235,7 +254,7 @@
 						<span>Addiction {d.addictionRating}/{d.addictionThreshold}</span>
 						<span>Speed {time(d.speed)}</span>
 						{#if duration(d)}<span>Lasts {duration(d)}</span>{/if}
-						{#if d.vectors}<span>{d.vectors}</span>{/if}
+						{#if d.vectors}<span>{d.vectors.split(/,\s*/).join(', ')}</span>{/if}
 					</div>
 					{#if effects(d).length}
 						<p class="text-xs" data-testid="drug-effects">{effects(d).join(' · ')}</p>

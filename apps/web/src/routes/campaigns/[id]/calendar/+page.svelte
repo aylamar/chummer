@@ -72,7 +72,7 @@
 	});
 	const dueKey = (d: CalendarDue) => `${d.characterId}:${d.id}`;
 	const duesOn = (day: string) => c.dues.filter((d) => d.days.includes(day));
-	/** A craving or an Addiction Test on one of its days. */
+	/** A craving or an Addiction test on one of its days. */
 	const addictionDay = (addiction: CalendarAddiction, date: string) => ({
 		id: `${addictionKey(addiction)}:${date}`,
 		addiction,
@@ -149,14 +149,14 @@
 	let openDue = $state('');
 	const due = $derived(c.dues.find((d) => dueKey(d) === openDue));
 	const dueName = (d: CalendarDue) => (d.kind === 'pay' ? 'Pay' : d.name);
-	const dueAmount = (d: CalendarDue) => `${d.kind === 'pay' ? '+' : '−'}${nuyen(d.amount)}`;
+	const dueAmount = (d: CalendarDue) => `${d.kind === 'pay' ? '+' : '-'}${nuyen(d.amount)}`;
 	const waiting = (d: CalendarDue) =>
 		`${d.waiting} ${d.unit}${d.waiting === 1 ? '' : 's'} to be confirmed`;
-	/** The craving or Addiction Test whose details are open. */
+	/** The craving or Addiction test whose details are open. */
 	let openAddiction = $state('');
 	const addiction = $derived(c.addictions.find((a) => addictionKey(a) === openAddiction));
 	const addictionName = (a: CalendarAddiction) =>
-		a.kind === 'drug' ? `${a.name} Addiction Test` : `${a.substance || 'Addiction'} craving`;
+		a.kind === 'drug' ? `${a.name} Addiction test` : `${a.substance || 'Addiction'} craving`;
 	const addictionState = (a: CalendarAddiction) => {
 		if (a.kind === 'craving' && a.withdrawal)
 			return `In withdrawal since ${mediumDate(a.withdrawal)}`;
@@ -226,6 +226,13 @@
 				(recovery ? recoveryName(recovery) : '')
 			);
 		return `${draft.id ? 'Change' : 'New'} ${draft.date ? 'event' : 'note'}`;
+	});
+
+	/** When the event is, or whose training, pay, craving or healing it is. */
+	const panelDescription = $derived.by(() => {
+		if (session || draft) return undefined;
+		if (opened) return opened.date ? eventTime(opened, longDate) : undefined;
+		return (trained ?? due ?? addiction ?? recovery)?.character;
 	});
 
 	let picking = $state(false);
@@ -638,7 +645,7 @@
 				</Section>
 			{/if}
 			{#if c.addictions.length}
-				<Section title="Addictions">
+				<Section title="Addictions" id="addictions" class="scroll-mt-20">
 					<ul class="divide-y" data-testid="calendar-addictions">
 						{#each c.addictions as a (addictionKey(a))}
 							{@render addictionRow(a, addictionState(a))}
@@ -647,7 +654,7 @@
 				</Section>
 			{/if}
 			{#if c.recovery.length}
-				<Section title="Healing and sleep">
+				<Section title="Healing and sleep" id="recovery" class="scroll-mt-20">
 					<ul class="divide-y" data-testid="calendar-recovery">
 						{#each c.recovery as r (recoveryKey(r))}
 							{@render recoveryRow(r, recoveryName(r), recoveryState(r))}
@@ -687,7 +694,7 @@
 	open={!!session || !!draft || !!opened || !!trained || !!due || !!addiction || !!recovery}
 	onOpenChange={(o) => !o && close()}
 	title={panelTitle}
-	description={!draft && opened?.date ? eventTime(opened, longDate) : undefined}
+	description={panelDescription}
 >
 	{#if session}
 		<div class="space-y-6">
@@ -761,7 +768,12 @@
 	{:else if recovery}
 		<!-- What is typed for one character must not stay for another. -->
 		{#key openRecovery}
-			<RecoveryDetails {recovery} today={c.today} forGm={c.forGm} />
+			<RecoveryDetails
+				{recovery}
+				today={c.today}
+				forGm={c.forGm}
+				oninsomnia={() => (openRecovery = `${recovery.characterId}:insomnia`)}
+			/>
 		{/key}
 	{/if}
 </Sheet>

@@ -184,7 +184,9 @@ export function countDice(o: DiceOptions, hits: number, ones: number, glitched =
 		throw new DiceError('Hits and ones must be whole numbers.');
 	// With the rule of six there can be more dice on the table than in the pool.
 	if (!o.ruleOf6 && hits + ones > o.dice)
-		throw new DiceError(`There are only ${o.dice} dice: check the hits and ones.`);
+		throw new DiceError(
+			`${o.dice === 1 ? 'There is only 1 die' : `There are only ${o.dice} dice`}: check the hits and ones.`
+		);
 	return finish([], o, hits, glitched || ones >= glitchThreshold(o, hits, o.dice));
 }
 

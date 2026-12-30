@@ -94,7 +94,7 @@ name in **Spirits you can summon**.
   the same page.
 - With the **Custom** tradition, choose the spirit for each spell category on that page first.
 
-The dice are for an unhurt spirit. Take off its wounds with **Add a bonus or deduction**. Optional
+The dice are for an unhurt spirit. Take off its wounds with **Add bonus or deduction**. Optional
 powers are not part of Chummer's files, so an exported `.chum5` leaves them out.
 
 ### Attack with a weapon
@@ -105,7 +105,7 @@ wounds and sustained spells take off is already included.
 1. Pick the range, light and weather. They do not add up: only the worst counts, or one step worse if
    two are equally bad.
 2. Tap what else applies, such as **Called shot** or **Running**. Tap it again to take it off.
-   **Take Aim** and **Recoil** count one die for each tap. **Add a bonus or deduction** is for
+   **Take Aim** and **Recoil** count one die for each tap. **Add bonus or deduction** is for
    everything else. Every number can be changed, and each one can also change the damage or AP.
 3. Check the list of what adds up to the dice, then choose **Roll**.
 4. Type the **Target's hits** to see whether it hits, and for how much damage.
@@ -449,7 +449,7 @@ reload and shows the same on every device.
    a new combat turn starts and everyone rolls again.
 
 - **Back** takes back the last step, up to 20 of them.
-- **−5** and **−10** take an interrupt action off a score, such as Block or Full Defense. To change it
+- **-5** and **-10** take an interrupt action off a score, such as Block or Full Defense. To change it
   to anything else, type the score and choose **Set**.
 - When wounds or anything else change the initiative on a sheet, the score changes with it. Whoever
   has a full condition monitor is marked as down and passed over.
@@ -529,7 +529,7 @@ out for a computer. On a phone the month is a list.
 - Day-job pay and lifestyle costs show on the days they fall due, and under **Pay and lifestyles**.
   You see everyone's, and players only those of their own characters. What is paid by the day, such as
   a hospital stay, shows on the first day only.
-- Cravings and Addiction Tests show the same way, under **Addictions**. See [Addictions](#addictions).
+- Cravings and Addiction tests show the same way, under **Addictions**. See [Addictions](#addictions).
 - Wounded characters and those with Insomnia show under **Healing and sleep**. See
   [Healing and Insomnia](#healing-and-insomnia).
 - Notes without a date are listed under **About the campaign**, for example people, places and house
@@ -566,8 +566,8 @@ and either can answer it. The other players see nothing of it.
 - The sheet, the career editor and the GM screen take these off by themselves. Point at a number, or tap
   it, to see which addiction it is from. They are also listed under the damage boxes.
 - The craving also shows from when the character has gone without for long enough to try to quit.
-- **Addiction Tests** come from taking drugs. Choose **Take a dose** at a drug in the career editor, and the test shows
-  11 weeks later, less the drug's Addiction Rating. Each week without another dose lowers the threshold
+- **Addiction tests** come from taking drugs. Choose **Take a dose** at a drug in the career editor, which
+  also links to the calendar, and the test shows 11 weeks later, less the drug's Addiction Rating. Each week without another dose lowers the threshold
   by 1, and at 0 there is no test. If the character is already addicted to that drug, the dose is a fix
   too.
 - After the test, choose **Test made**. If it failed, add or change the quality on the sheet yourself.
@@ -581,10 +581,11 @@ The calendar shows when a wounded character should be back on their feet. The pl
 this, and either can record how it goes. The other players see nothing of it.
 
 - A character with damage on the sheet is listed under **Healing and sleep**, with the day it would be
-  healed. **Start resting** puts that day on the calendar as **Healed (estimate)**.
+  healed. **Condition** on the sheet links there. **Start resting** puts that day on the calendar as
+  **Healed (estimate)**.
 - The day is an **estimate**: it takes average rolls without glitches, and counts the bonus dice. It
   moves with every test you record.
-- **Bonus dice** at the top add to every healing test until the character is healed, for example for a
+- **Bonus dice** add to every healing test until the character is healed, for example for a
   doctor's care or a good clinic. Say what they are for, and choose **Save bonus**. Each hit on a medic's
   Medicine test gives 1 die. Type a negative number for what takes dice off, and 0 to remove the bonus.
   A [Creature of Comfort](#stay-below-the-lifestyle-you-need) loses its dice here without that.
