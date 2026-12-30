@@ -271,8 +271,8 @@ While a character is in a campaign:
   who made each change, and you can restore an earlier version.
 - An open sheet updates by itself a few seconds after the GM changes something.
 - **Calendar** on the campaign's page shows the in-game date, what everyone is training and when it will be
-  done, your own pay, lifestyle costs and [addictions](#addictions), and the events that are shared
-  with you. Choose one for its details. **Add event** makes your own. Only you see it, not even the GM, unless you pick **Everyone in the campaign** or **Specific
+  done, your own pay, lifestyle costs, [addictions](#addictions) and
+  [healing](#healing-and-insomnia), and the events that are shared with you. Choose one for its details. **Add event** makes your own. Only you see it, not even the GM, unless you pick **Everyone in the campaign** or **Specific
   people**.
 - When a month has passed, your sheet asks you to confirm your day job's pay and what your lifestyles
   cost. **Confirm** adds both to your nuyen log. **Later** leaves it waiting, with a notice on the
@@ -499,6 +499,8 @@ out for a computer. On a phone the month is a list.
   You see everyone's, and players only those of their own characters. What is paid by the day, such as
   a hospital stay, shows on the first day only.
 - Cravings and Addiction Tests show the same way, under **Addictions**. See [Addictions](#addictions).
+- Wounded characters and those with Insomnia show under **Healing and sleep**. See
+  [Healing and Insomnia](#healing-and-insomnia).
 - Notes without a date are listed under **About the campaign**, for example people, places and house
   rules. Give one a date to turn it into an event. Only you and admins can write these.
 
@@ -524,6 +526,37 @@ and either can answer it. The other players see nothing of it.
 - Undoing a dose on the sheet does not take it off the calendar. **Stop tracking** does.
 - Moving the date does not stop for cravings. They wait on the calendar, and only the latest one has to
   be answered. For a character that is left out of the time, all of this moves on by the same days.
+
+#### Healing and Insomnia
+
+The calendar shows when a wounded character should be back on their feet. The player and the GM see
+this, and either can record how it goes. The other players see nothing of it.
+
+- A character with damage on the sheet is listed under **Healing and sleep**, with the day it would be
+  healed. **Start resting** puts that day on the calendar as **Healed (estimate)**.
+- The day is an **estimate**: it takes average rolls, no glitches and no medic. It moves with every
+  test you record. The app does not roll these tests. Roll them yourself.
+- **Stun damage** heals first. Roll Body + Willpower for every hour of rest, with one die less each
+  time. If the dice run out, the app starts over the next day, as the rules do not say.
+- **Physical damage** heals once the Stun damage is gone. Roll twice the Body for every full day of
+  rest. After several days, record one test for each.
+- Type the hits, or pick a glitch, and choose **Record test**. The boxes on the sheet change with it. A glitch
+  makes that day's healing take two days, and a critical glitch also adds the boxes you type.
+- Moving the date counts as rest. If the character got up instead, choose **Stop resting** first, or
+  **Change the date** of the next test. For a character that is left out of the time, all of this
+  moves on by the same days.
+- First aid, magic and anything else that heals at once goes on the sheet as before, and the estimate
+  follows.
+
+**Insomnia** gets its own entry for a character with that quality. Roll Intuition + Willpower against 4
+before a night's rest, then choose **Slept well** or **Slept badly**. The calendar keeps the last 60
+nights.
+
+- A good night gives back 1 spent Edge on the sheet.
+- After a bad night no Edge comes back for up to 24 hours. With **Insomnia (Basic)**, tests against Stun
+  damage take two hours each. With **Insomnia (Full)**, no Stun damage heals until the next night, which also
+  holds up Physical damage. The estimate takes the chance of bad nights into account.
+- Insomnia does not slow the healing of Physical damage by itself.
 
 #### Pay and lifestyle costs
 

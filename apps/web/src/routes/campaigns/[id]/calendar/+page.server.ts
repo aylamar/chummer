@@ -4,6 +4,8 @@ import { answerAddiction } from '#lib/server/campaign-addictions.ts';
 import { campaignCalendar, deleteEntry, saveEntry } from '#lib/server/campaign-calendar.ts';
 import { campaignAction, text } from '#lib/server/campaign-form.ts';
 import { advance, setToday } from '#lib/server/campaign-time.ts';
+import { answerRecovery } from '#lib/server/campaign-recovery.ts';
+import { storageQuota } from '#lib/server/storage-quota.ts';
 import type { Viewer } from '#lib/server/characters.ts';
 import { db } from '#lib/server/db/index.ts';
 import { requireUser } from '#lib/server/guards.ts';
@@ -59,6 +61,24 @@ export const actions: Actions = {
 			op: text(form, 'op'),
 			date: text(form, 'date')
 		})
+	),
+	recovery: campaignAction((me, id, form) =>
+		answerRecovery(
+			db,
+			packStorage,
+			me,
+			id,
+			{
+				characterId: text(form, 'characterId'),
+				op: text(form, 'op'),
+				stamp: text(form, 'stamp'),
+				hits: text(form, 'hits'),
+				glitch: text(form, 'glitch'),
+				extra: text(form, 'extra'),
+				date: text(form, 'date')
+			},
+			storageQuota()
+		)
 	),
 	delete: campaignAction((me, id, form) => deleteEntry(db, me, id, text(form, 'id')))
 };

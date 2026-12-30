@@ -19,6 +19,7 @@ import type { AddictionState } from '../../rules/addictions.ts';
 import type { WaitingAward } from '../../rules/awards.ts';
 import type { CombatUndo, Mode, Seen } from '../../rules/initiative.ts';
 import type { NpcStats } from '../../rules/npc-stats.ts';
+import type { RecoveryState } from '../../rules/recovery.ts';
 import type { TrainingItem } from '../../rules/training.ts';
 import { user } from './auth.schema';
 
@@ -317,6 +318,11 @@ export const campaignCharacters = pgTable(
 			.$type<AddictionState>()
 			.notNull()
 			.default({ cravings: {}, drugs: [] }),
+		/** The rest it takes to heal, and how it slept with Insomnia (rules/recovery.ts). */
+		recovery: jsonb('recovery')
+			.$type<RecoveryState>()
+			.notNull()
+			.default({ rest: null, nights: [] }),
 		/** Counts changes to the columns above, for pages that watch for changes. */
 		revision: integer('revision').notNull().default(0),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
