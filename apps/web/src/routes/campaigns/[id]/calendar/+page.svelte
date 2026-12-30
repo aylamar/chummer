@@ -1,16 +1,18 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
-	The campaign's calendar: events on its days, what the characters train, and the GM's notes without
-	a date. The GM moves the date; everyone makes events and picks who sees them. A click opens the
+	The campaign's calendar: events on its days, what the characters train, are paid and have to pay,
+	and the GM's notes without a date. The GM moves the date; everyone makes events and picks who sees them. A click opens the
 	details. A month laid out for a computer, and a list on phones.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
+	import BanknoteIcon from '@lucide/svelte/icons/banknote';
 	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import DumbbellIcon from '@lucide/svelte/icons/dumbbell';
+	import HouseIcon from '@lucide/svelte/icons/house';
 	import LockIcon from '@lucide/svelte/icons/lock';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import PlusIcon from '@lucide/svelte/icons/plus';
@@ -36,10 +38,12 @@
 	import Section from '#lib/components/sheet/section.svelte';
 	import { Alert, Button, Input, Sheet } from '#lib/components/ui/index.ts';
 	import type {
+		CalendarDue,
 		CalendarTraining,
 		CampaignEvent,
 		CampaignNote
 	} from '#lib/server/campaign-calendar.ts';
+	import { nuyen } from '#lib/rules/numbers.ts';
 	import { cn } from '#lib/utils.ts';
 	import type { PageProps } from './$types';
 
@@ -47,14 +51,26 @@
 	const c = $derived(data.calendar);
 	const weeks = $derived(monthWeeks(c.month));
 	const on = (day: string) => c.events.filter((e) => eventDuring(e, day));
-	/** Events and trainings of the month in order, for phones. */
+	/** A due on one of its days. */
+	const dueDay = (due: CalendarDue, date: string) => ({
+		id: `${dueKey(due)}:${date}`,
+		due,
+		date
+	});
+	const dueKey = (d: CalendarDue) => `${d.characterId}:${d.id}`;
+	const duesOn = (day: string) => c.dues.filter((d) => d.days.includes(day));
+	/** Everything in the month in order, for phones. */
 	const inMonth = $derived(
 		[
 			...c.events.filter((e) => eventDuring(e, `${c.month}-01`, `${c.month}-31`)),
-			...c.training.filter((t) => t.end && monthOf(t.end) === c.month)
+			...c.training.filter((t) => t.end && monthOf(t.end) === c.month),
+			...c.dues.flatMap((d) =>
+				d.days.filter((day) => monthOf(day) === c.month).map((day) => dueDay(d, day))
+			)
 		].sort((a, b) => dayOf(a).localeCompare(dayOf(b)))
 	);
-	const dayOf = (x: CampaignEvent | CalendarTraining) => ('character' in x ? x.end! : x.date);
+	const dayOf = (x: CampaignEvent | CalendarTraining | ReturnType<typeof dueDay>) =>
+		'character' in x ? x.end! : x.date;
 	const move = (months: number) => `?month=${monthOf(addMonths(`${c.month}-01`, months))}`;
 	const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -84,6 +100,13 @@
 		if (t.done >= t.days) return 'Done';
 		return t.paused ? 'Paused' : 'Not going on';
 	};
+	/** The pay or lifestyle whose details are open. */
+	let openDue = $state('');
+	const due = $derived(c.dues.find((d) => dueKey(d) === openDue));
+	const dueName = (d: CalendarDue) => (d.kind === 'pay' ? 'Pay' : d.name);
+	const dueAmount = (d: CalendarDue) => `${d.kind === 'pay' ? '+' : '−'}${nuyen(d.amount)}`;
+	const waiting = (d: CalendarDue) =>
+		`${d.waiting} ${d.unit}${d.waiting === 1 ? '' : 's'} to be confirmed`;
 	const names = $derived(new Map(c.people.map((p) => [p.id, p.name])));
 	/** Who sees an entry, for whoever can change it. */
 	const sharing = (e: Entry) => {
@@ -104,10 +127,11 @@
 	const close = () => {
 		openedId = '';
 		trainingId = '';
+		openDue = '';
 		draft = null;
 	};
 	const panelTitle = $derived.by(() => {
-		if (!draft) return opened?.title ?? trained?.name ?? '';
+		if (!draft) return opened?.title ?? trained?.name ?? (due ? dueName(due) : '');
 		return `${draft.id ? 'Change' : 'New'} ${draft.date ? 'event' : 'note'}`;
 	});
 
@@ -162,6 +186,41 @@
 				<span class="min-w-0 wrap-anywhere">{t.character}: {t.name}</span>
 			</span>
 			<span class="block text-xs text-muted-foreground">{trainingState(t)}</span>
+		</button>
+	</li>
+{/snippet}
+
+{#snippet dueIcon(d: CalendarDue, size: string)}
+	{#if d.kind === 'pay'}
+		<BanknoteIcon class={cn('shrink-0', size)} aria-label="Pay" />
+	{:else}
+		<HouseIcon class={cn('shrink-0', size)} aria-label="Lifestyle due" />
+	{/if}
+{/snippet}
+
+{#snippet dueChip(d: CalendarDue)}
+	<button
+		type="button"
+		class="flex w-full items-start gap-1 rounded bg-muted px-1.5 py-1 text-left text-xs hover:bg-accent"
+		onclick={() => (openDue = dueKey(d))}
+	>
+		{@render dueIcon(d, 'mt-0.5 size-3')}
+		<span class="line-clamp-2 min-w-0 wrap-anywhere">{d.character}: {dueName(d)}</span>
+	</button>
+{/snippet}
+
+{#snippet dueRow(d: CalendarDue, text: string)}
+	<li>
+		<button
+			type="button"
+			class="-mx-2 w-[calc(100%+1rem)] rounded-md px-2 py-2 text-left text-sm hover:bg-accent"
+			onclick={() => (openDue = dueKey(d))}
+		>
+			<span class="flex items-center gap-1.5 font-medium">
+				{@render dueIcon(d, 'size-3.5')}
+				<span class="min-w-0 wrap-anywhere">{d.character}: {dueName(d)}</span>
+			</span>
+			<span class="block text-xs text-muted-foreground">{dueAmount(d)}, {text}</span>
 		</button>
 	</li>
 {/snippet}
@@ -318,6 +377,7 @@
 										<div class="space-y-1">
 											{#each on(day) as n (n.id)}{@render chip(n, day)}{/each}
 											{#each doneOn(day) as t (t.id)}{@render trainingChip(t)}{/each}
+											{#each duesOn(day) as d (dueKey(d))}{@render dueChip(d)}{/each}
 										</div>
 									</td>
 								{/each}
@@ -329,7 +389,8 @@
 
 			<ul class="divide-y rounded-xl border bg-card px-4 py-1 md:hidden" data-testid="month-list">
 				{#each inMonth as x (x.id)}
-					{#if 'character' in x}{@render trainingRow(x)}{:else}{@render row(x)}{/if}
+					{#if 'due' in x}{@render dueRow(x.due, mediumDate(x.date))}
+					{:else if 'character' in x}{@render trainingRow(x)}{:else}{@render row(x)}{/if}
 				{:else}
 					<li class="py-3 text-sm text-muted-foreground">Nothing this month.</li>
 				{/each}
@@ -355,6 +416,15 @@
 					{/each}
 				</ul>
 			</Section>
+			{#if c.dues.length}
+				<Section title="Pay and lifestyles">
+					<ul class="divide-y" data-testid="calendar-dues">
+						{#each c.dues as d (dueKey(d))}
+							{@render dueRow(d, d.waiting ? waiting(d) : mediumDate(d.next))}
+						{/each}
+					</ul>
+				</Section>
+			{/if}
 			<Section title="About the campaign">
 				<ul class="divide-y" data-testid="undated">
 					{#each c.notes as n (n.id)}
@@ -384,7 +454,7 @@
 </div>
 
 <Sheet
-	open={!!draft || !!opened || !!trained}
+	open={!!draft || !!opened || !!trained || !!due}
 	onOpenChange={(o) => !o && close()}
 	title={panelTitle}
 	description={!draft && opened?.date ? eventTime(opened, longDate) : undefined}
@@ -424,6 +494,25 @@
 					The day moves if the training is paused, reordered or given another time.
 				</p>
 			{/if}
+		</div>
+	{:else if due}
+		<div class="space-y-4 text-sm" data-testid="due-details">
+			<p class="flex items-start gap-1.5 text-muted-foreground">
+				<LockIcon class="mt-0.5 size-4 shrink-0" />
+				{c.forGm ? 'Only you and the player see this.' : 'Only you and the GM see this.'}
+			</p>
+			<p class="wrap-anywhere">
+				{due.character}
+				{due.kind === 'pay' ? `is paid for ${due.name}` : 'pays for this lifestyle'}:
+				{nuyen(due.amount)} a {due.unit}.
+			</p>
+			<p>Next on {longDate(due.next)}.</p>
+			{#if due.waiting}
+				<p class="font-medium">{waiting(due)}.</p>
+			{/if}
+			<Button size="sm" variant="outline" href="/characters/{due.characterId}">
+				Open {due.character}
+			</Button>
 		</div>
 	{/if}
 </Sheet>

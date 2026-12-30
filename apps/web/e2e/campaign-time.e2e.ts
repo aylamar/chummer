@@ -71,6 +71,23 @@ test('a month passes, and the player confirms pay and rent', async ({ browser },
 
 	await test.step('the GM sees the costs before the month passes', async () => {
 		await gm.goto(`${home}/calendar`);
+		const dues = gm.getByTestId('calendar-dues');
+		await dues.getByRole('button', { name: /: Pay/ }).click();
+		await expect(gm.getByTestId('due-details')).toContainText('2,500¥ a month');
+		await accessible(gm);
+		await gm.keyboard.press('Escape');
+		// They are on their days too, and come round again each month.
+		const phone = test.info().project.name === 'phone';
+		const month = gm.getByTestId(phone ? 'month-list' : 'month');
+		await gm.getByRole('link', { name: 'Next month' }).click();
+		await gm.getByRole('link', { name: 'Next month' }).click();
+		await expect(gm.getByRole('heading', { name: 'July 2077' })).toBeVisible();
+		await month
+			.getByRole('button', { name: /Lifestyle due/ })
+			.first()
+			.click();
+		await expect(gm.getByTestId('due-details')).toContainText('Next on Tuesday, June 1, 2077.');
+		await gm.keyboard.press('Escape');
 		await gm.getByRole('button', { name: 'Next month' }).click();
 		await expect(gm.getByRole('heading', { name: /^Move on to .*June 1, 2077/ })).toBeVisible();
 		const table = gm.getByTestId('dues');
@@ -85,6 +102,12 @@ test('a month passes, and the player confirms pay and rent', async ({ browser },
 		await expect(gm.getByRole('heading', { name: 'Downtime' })).toBeVisible();
 		await expect(gm.getByRole('button', { name: /^Apply for/ })).toBeVisible();
 		await accessible(gm);
+		await gm.goto(`${home}/calendar`);
+		await expect(dues.getByRole('button', { name: /: Pay/ })).toContainText(
+			'+2,500¥, 1 month to be confirmed'
+		);
+		await gm.goBack();
+		await expect(gm.getByRole('heading', { name: 'Downtime' })).toBeVisible();
 	});
 
 	await test.step('the open editor asks the player, who puts it off and then confirms', async () => {

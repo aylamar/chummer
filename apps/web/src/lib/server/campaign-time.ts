@@ -39,7 +39,8 @@ import {
 	JOBS,
 	type Dues,
 	type PayRates,
-	type TimeState
+	type TimeState,
+	upcomingDues
 } from '#lib/rules/dues.ts';
 import {
 	asksFor,
@@ -90,14 +91,23 @@ function unlessBroken<T>(id: string, run: () => T): T | null {
 	}
 }
 
-/** The characters in a campaign, with what is needed to count their time. */
-async function membersOf(db: AppDb, storage: PackStorage, campaignId: string) {
+/**
+ * The characters in a campaign, or those of one player in it, with what is needed to count their
+ * time.
+ */
+async function membersOf(db: AppDb, storage: PackStorage, campaignId: string, ownerId?: string) {
 	const rows = await db
 		.select({ member: members, row: characters, player: schema.user.username })
 		.from(members)
 		.innerJoin(characters, eq(characters.id, members.characterId))
 		.leftJoin(schema.user, eq(schema.user.id, characters.ownerId))
-		.where(and(eq(members.campaignId, campaignId), eq(members.status, 'member')))
+		.where(
+			and(
+				eq(members.campaignId, campaignId),
+				eq(members.status, 'member'),
+				ownerId ? eq(characters.ownerId, ownerId) : undefined
+			)
+		)
 		.orderBy(asc(characters.name), asc(characters.id));
 	const list: {
 		member: Member;
@@ -116,6 +126,26 @@ async function membersOf(db: AppDb, storage: PackStorage, campaignId: string) {
 			rules: await rulesFor(db, storage, r.row)
 		});
 	return list;
+}
+
+/**
+ * What day jobs will pay and lifestyles will cost, for everyone in a campaign or for one player's
+ * characters. The caller checks who may see it.
+ */
+export async function duesAhead(
+	db: AppDb,
+	storage: PackStorage,
+	c: { id: string; today: string; pay: unknown },
+	ownerId?: string
+) {
+	const list = await membersOf(db, storage, c.id, ownerId);
+	return list.flatMap(({ row, member, skipped, doc, rules }) => {
+		if (skipped || !doc) return [];
+		const dues = unlessBroken(row.id, () =>
+			upcomingDues(doc, rules, member, c.today, ratesOf(c.pay))
+		);
+		return (dues ?? []).map((d) => ({ ...d, characterId: row.id, character: row.name }));
+	});
 }
 
 /** What the campaign keeps about a character: the money side, and its training. */

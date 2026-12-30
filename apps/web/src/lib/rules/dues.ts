@@ -11,7 +11,14 @@ import {
 	lifestylePurchased,
 	type Character
 } from '@chummer/engine';
-import { addUnits, daysBetween, isDate, monthsEnded, type Unit } from '#lib/campaign-dates.ts';
+import {
+	addUnits,
+	daysBetween,
+	isDate,
+	monthOf,
+	monthsEnded,
+	type Unit
+} from '#lib/campaign-dates.ts';
 
 /** Nuyen a month by hours a week, and what each level of fame multiplies it by. */
 export interface PayRates {
@@ -256,3 +263,69 @@ export const dropDues = (doc: Character, state: TimeState, dues: Dues): TimeStat
 		)
 	}
 });
+
+/** Pay or a lifestyle, and when it comes round again. */
+export interface UpcomingDue {
+	/** The lifestyle's id; 'pay' for the day job. */
+	id: string;
+	kind: 'pay' | 'lifestyle';
+	/** The lifestyle, or the qualities that the pay comes from. */
+	name: string;
+	/** Nuyen for one unit. */
+	amount: number;
+	unit: Unit;
+	/** The next day it falls due, after today. */
+	next: string;
+	/** How many units already wait to be confirmed. */
+	waiting: number;
+}
+
+/** What day jobs will pay and lifestyles will cost, if what is due by then is paid. */
+export function upcomingDues(
+	doc: Character,
+	rules: RulesIndex,
+	state: TimeState,
+	today: string,
+	rates: PayRates
+): UpcomingDue[] {
+	const { pay, monthly, lifestyles } = duesOf(doc, rules, state, today, rates);
+	// Months counted before the date was set back do not pay again.
+	const counted = state.settled && state.settled > today ? state.settled : today;
+	return [
+		...(monthly
+			? [
+					{
+						id: 'pay',
+						kind: 'pay' as const,
+						name: monthlyPay(doc, rates).from,
+						amount: monthly,
+						unit: 'month' as const,
+						// A month pays once the next one begins.
+						next: move(`${monthOf(counted)}-01`, 'month', 1),
+						waiting: pay?.months.length ?? 0
+					}
+				]
+			: []),
+		...lifestyles
+			.filter((l) => l.cost && !l.purchased)
+			.map((l) => ({
+				id: l.id,
+				kind: 'lifestyle' as const,
+				name: l.name,
+				amount: l.cost,
+				unit: l.unit,
+				next: l.next,
+				waiting: l.due
+			}))
+	];
+}
+
+/** The days from one to another on which it falls due. Of something paid by the day only the first. */
+export function dueDays(d: Pick<UpcomingDue, 'next' | 'unit'>, from: string, to: string): string[] {
+	const days: string[] = [];
+	for (let n = 0, day = d.next; day <= to && day < LAST; day = move(d.next, d.unit, ++n)) {
+		if (day >= from) days.push(day);
+		if (d.unit === 'day') break;
+	}
+	return days;
+}
