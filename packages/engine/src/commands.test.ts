@@ -272,6 +272,8 @@ describe.skipIf(!haveCharacters)('every command', () => {
 			{ type: 'updateItem', kind: 'gear', id: 'nope', qty: 1 },
 			{ type: 'removeItem', kind: 'gear', id: 'nope' },
 			{ type: 'setTradition', name: 'Nope' },
+			{ type: 'bondStackedFocus', id: 'nope' },
+			{ type: 'removeSpecialization', skill: 'Pistols', name: 'Revolvers' },
 			{ type: 'updateContact', id: 'nope' },
 			{ type: 'updateContact', id: 'c1', notes: 'x'.repeat(20_001) },
 			{ type: 'updateContact', id: 'c1', linkedCharacter: 'x'.repeat(65) },

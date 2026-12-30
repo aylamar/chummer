@@ -14,6 +14,7 @@ import {
 	joinCampaign,
 	removeFromCampaign
 } from '#lib/server/campaigns.ts';
+import { MAX_CHARACTER_BYTES } from '#lib/server/characters.ts';
 import * as schema from '#lib/server/db/schema.ts';
 import { editCharacter, loadForEdit } from '#lib/server/edit.ts';
 import { PackStorage } from '#lib/server/rules/storage.ts';
@@ -266,4 +267,17 @@ it('refuses what makes no sense and those who may not', async () => {
 		}))
 	);
 	expect(await save()).toMatchObject(says(/200 contacts/));
+});
+
+it('changes nothing when one of the characters cannot take the change', async () => {
+	await save();
+	const { id } = await only();
+	await give(id, grit);
+	const doc = parseCharacter((await rowOf(grit)).doc);
+	doc.identity.background = 'x'.repeat(MAX_CHARACTER_BYTES);
+	await db.update(schema.characters).set({ doc }).where(eq(schema.characters.id, grit));
+	expect(await save({ id, role: 'Fixer and smuggler' })).toMatchObject(
+		says(/because of Grit: .*too large/)
+	);
+	expect(await only()).toMatchObject({ role: 'Fixer' });
 });
