@@ -180,8 +180,8 @@ history.
 **More** beside the character's name (three dots on a phone) opens **Share and manage**:
 
 - **Create share link** makes a link that shows the sheet to anyone who has it, without an account.
-  They cannot change anything. Your notes, your own name, and the notes on items, contacts
-  and custom improvements are left out; the character's concept, description and background are shown.
+  They cannot change anything. Your notes, your own name, the notes on items, contacts
+  and custom improvements, and what your GM wrote about contacts are left out; the character's concept, description and background are shown.
   **Revoke** turns a link off.
 - **Tags** sort your characters, for example by campaign. The **Characters** page filters by them.
 - **Change ruleset** moves the character to another ruleset; see [below](#change-the-ruleset).
@@ -230,6 +230,8 @@ While a character is in a campaign:
 - When a month has passed, your sheet asks you to confirm your day job's pay and what your lifestyles
   cost. **Confirm** adds both to your nuyen log. **Later** leaves it waiting, with a notice on the
   sheet. If you do not answer, your GM can do it for you.
+- **Contacts** on the campaign's page lists the people the GM keeps for everyone. See
+  [Contacts of the campaign](#contacts-of-the-campaign).
 - Raising attributes and skills takes training, unless the GM turned that off. See [Train](#train).
 - The other players see its name, metatype and portrait, and nothing else. When they
   [share notes](#share-notes), they also see your username.
@@ -396,6 +398,29 @@ themselves.
 
 **Admins** who are not the GM see the turn order as players do, also on the GM screen, which leaves out
 all NPCs for them. See [Campaign spoilers](self-hosting.md#campaign-spoilers) to change that.
+
+#### Contacts of the campaign
+
+**Contacts** in the row of links lists the fixers, street docs and others that your players know. You
+describe each once, and every player sees it.
+
+- **Add contact** asks for a name, role, location and connection, and for what players see. **Your
+  notes** are for you alone.
+- Choose a contact and **Add to the sheet** to give it to a character, with a loyalty from 1 to 6.
+  Players can do this for their own characters. In the editor, **From the campaign** under **Contacts**
+  opens the same list.
+- **Change contact** also changes it on every sheet that has it, and adds an entry to the **History**
+  of those characters. Loyalty, notes, and whether it is an enemy, family or blackmailed are each
+  character's own.
+- If a sheet already has a contact of the same name, that one becomes the campaign's contact. It keeps
+  its loyalty and notes.
+- Untick **Show to every player** for someone only part of the group knows. Then only players who have
+  the contact on a sheet see it.
+- When you delete a contact, or a character leaves the campaign, the character keeps it as an ordinary
+  contact.
+
+A contact with dice pools and damage of its own is an [NPC](#npcs). The two are separate, so a contact
+of the campaign does not show on the GM screen. A campaign can have 200 contacts.
 
 #### The calendar
 

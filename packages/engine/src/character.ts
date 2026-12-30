@@ -428,7 +428,14 @@ export const contact = z.object({
 	free: z.boolean().default(false),
 	notes: optStr,
 	/** Another character in the app that plays this contact (Chummer's linked character file). */
-	linkedCharacter: optStr
+	linkedCharacter: optStr,
+	/**
+	 * The contact of a campaign that this is. The app keeps the name, role, location, connection, group
+	 * and `about` the same as there; the rest is the character's own.
+	 */
+	campaignContact: optStr,
+	/** What the GM says about a campaign's contact. */
+	about: optStr
 });
 
 export const spirit = z.object({

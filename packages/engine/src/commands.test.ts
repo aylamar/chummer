@@ -154,6 +154,20 @@ describe.skipIf(!haveCharacters)('every command', () => {
 	const ctx = { rules, newId: () => `c-${++n}` };
 	const human = { name: 'Human', category: 'Metahuman' };
 
+	it('has a contact of the campaign once', () => {
+		const start = newCharacter({ buildMethod: 'Karma', metatype: human });
+		const add: Command = { type: 'addContact', name: 'Fixer', campaignContact: 'shared-1' };
+		const run = (d: Character, cmds: Command[]) => applyCommands(d, cmds, ctx);
+		const doc = run(start, [add, { type: 'addContact', name: 'Fence' }]);
+		expect(doc.contacts[0]).toMatchObject({ name: 'Fixer', campaignContact: 'shared-1' });
+		const fence = { type: 'updateContact', id: doc.contacts[1]!.id } as const;
+		expect(() => run(doc, [add])).toThrow(CommandError);
+		expect(() => run(doc, [{ ...fence, campaignContact: 'shared-1' }])).toThrow(CommandError);
+		expect(() => run(doc, [{ ...fence, campaignContact: 'not an id' }])).toThrow(CommandError);
+		const both = run(doc, [{ ...fence, campaignContact: 'shared-2' }]);
+		expect(both.contacts[1]!.campaignContact).toBe('shared-2');
+	});
+
 	it('edits identity, talents, groups, knowledge, items and contacts', () => {
 		let d = newCharacter({ buildMethod: 'SumtoTen', metatype: human });
 		d = applyCommands(

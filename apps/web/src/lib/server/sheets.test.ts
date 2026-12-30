@@ -195,7 +195,12 @@ describe('share links', () => {
 				notes: 'owner secret',
 				gameNotes: 'gm'
 			},
-			contacts: [{ id: 'c1', name: 'Fixer', notes: 'owes me a favour', linkedCharacter: 'x1' }],
+			contacts: [
+				{
+					...{ id: 'c1', name: 'Fixer', notes: 'owes me a favour', linkedCharacter: 'x1' },
+					...{ campaignContact: 'k1', about: 'for the players' }
+				}
+			],
 			gear: [{ name: 'Bag', notes: 'hid it', children: [{ name: 'Key', notes: 'hid it' }] }],
 			customImprovements: [{ name: 'Luck', notes: 'hid it' }]
 		} as unknown as Sheet;
