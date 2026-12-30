@@ -41,6 +41,16 @@ test('the GM runs a fight', async ({ browser }, info) => {
 	const other = await context.newPage();
 	await other.goto(`${home}/gm`);
 
+	await test.step('the GM counts the Overwatch Score', async () => {
+		const counter = gm.getByTestId('overwatch-counter');
+		await gm.getByRole('button', { name: `Raise the Overwatch Score, ${name}` }).click();
+		await expect(counter).toContainText('1 / 40');
+		await gm.getByRole('button', { name: /^15 min: / }).click();
+		await expect(counter).toContainText(/Rolled \d \+ \d: \d+ more/);
+		const more = Number((await counter.innerText()).match(/: (\d+) more/)![1]);
+		await expect(counter).toContainText(`${1 + more} / 40`);
+	});
+
 	const dialog = gm.getByRole('dialog');
 	await gm.getByRole('button', { name: 'Add NPCs' }).click();
 	await dialog.getByLabel('Name', { exact: true }).fill('Guard');

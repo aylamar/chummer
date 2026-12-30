@@ -35,8 +35,8 @@
 	setSheetActions(() => actions);
 	onMount(() =>
 		watchChanges({
-			url: () => `/api/characters/${c.id}/version`,
-			shown: () => characterStamp(c.version, data.time?.stamp ?? ''),
+			url: () => `/api/characters/${c.id}/version?sheet`,
+			shown: () => characterStamp(c.version, data.time?.stamp ?? '', data.overwatch),
 			busy: () => actions.busy,
 			refresh: async () => {
 				await refreshAll();
@@ -170,6 +170,7 @@
 		info={data.info}
 		descriptions={data.descriptions}
 		editable
+		overwatch={data.overwatch}
 		editBase="/characters/{c.id}"
 		notes={data.notes ? { characterId: c.id, items: data.notes } : undefined}
 		history={{ characterId: c.id, version: c.version, inCampaign: !!c.campaign && !c.campaign.npc }}

@@ -23,6 +23,7 @@ import { getCharacter, getOwnCharacter, type CharacterRow, type Viewer } from '.
 import { withNpcStats } from '#lib/rules/npc-stats.ts';
 import * as schema from './db/schema.ts';
 import { descriptionsOf } from './descriptions.ts';
+import { saveOverwatch } from './overwatch.ts';
 import { recordVersion } from './history.ts';
 import { trimHistory } from './quota.ts';
 import type { Description } from '#lib/rules/descriptions.ts';
@@ -228,7 +229,7 @@ export async function setDamage(
 }
 
 /**
- * Save a tap on a damage or Edge tracker, posted as `track`, `value` and `from` (see setDamage).
+ * Save a tap on a damage, Edge or Overwatch Score tracker, posted as `track`, `value` and `from` (see setDamage).
  * Returns undefined when the character is not found, and false for a form that makes no sense.
  */
 export async function saveDamage(
@@ -240,6 +241,7 @@ export async function saveDamage(
 	quota?: number
 ): Promise<boolean | undefined> {
 	const track = form.get('track');
+	if (track === 'overwatch') return saveOverwatch(db, viewer, id, form);
 	if (track !== 'physical' && track !== 'stun' && track !== 'edge') return false;
 	const row = await getCharacter(db, viewer, id);
 	if (!row) return undefined;

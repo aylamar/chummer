@@ -136,12 +136,19 @@ const hasAny = (
 	valueOf(list, type, { improvedName: name, includeNonImproved: !!name, created: ctx?.created })
 		.used.length > 0;
 
-/** Compute ratings and the dice pool of a skill. */
-export function computeSkill(skill: SkillInput, ctx: SkillContext): SkillValues {
+/**
+ * Compute ratings and the dice pool of a skill. `useAttribute` is the one the pool uses in place of
+ * the skill's own (Skill.PoolOtherAttribute).
+ */
+export function computeSkill(
+	skill: SkillInput,
+	ctx: SkillContext,
+	useAttribute = skill.attribute
+): SkillValues {
 	const list = ctx.improvements;
 	const s = ctx.settings ?? {};
 	const o = { created: ctx.created };
-	const relevant = relevantImprovements(skill, list);
+	const relevant = relevantImprovements(skill, list, useAttribute);
 
 	// Port of RatingMaximum.
 	const otherMax = relevant.filter((i) => i.type === 'Skill').reduce((n, i) => n + i.max, 0);
@@ -226,10 +233,10 @@ export function computeSkill(skill: SkillInput, ctx: SkillContext): SkillValues 
 	)
 		defaultModifier = 0;
 
-	// Port of PoolOtherAttribute with the linked attribute.
+	// Port of PoolOtherAttribute.
 	const poolModifiers = bonus(false);
 	let pool: number;
-	const attr = ctx.attributeTotal(skill.attribute);
+	const attr = ctx.attributeTotal(useAttribute);
 	const penalties = (ctx.woundModifier ?? 0) + (ctx.sustainingPenalty ?? 0);
 	if (skill.nativeLanguage) pool = Infinity;
 	// Port of Skill.Enabled: a SkillDisable improvement (e.g. a tradition's) disables the skill.

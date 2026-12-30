@@ -20,7 +20,7 @@ export interface DescribeOptions {
 	nameOf?: (file: string, id: string) => string | undefined;
 }
 
-const ATTRIBUTES: Record<string, string> = {
+export const ATTRIBUTE_TITLES: Record<string, string> = {
 	BOD: 'Body',
 	AGI: 'Agility',
 	REA: 'Reaction',
@@ -37,7 +37,7 @@ const ATTRIBUTES: Record<string, string> = {
 	ESS: 'Essence',
 	INI: 'Initiative'
 };
-export const attributeName = (a: string) => ATTRIBUTES[a] ?? a;
+export const attributeName = (a: string) => ATTRIBUTE_TITLES[a] ?? a;
 
 /** "a, b or c" */
 function orList(items: string[]): string {
@@ -235,7 +235,7 @@ for (const a of ['BOD', 'AGI', 'REA', 'STR', 'CHA', 'INT', 'LOG', 'WIL'])
 	tag(`decrease${a.toLowerCase()}resist`, (n, d) =>
 		d
 			.dice(innerText(n), 'to resist spells that decrease %')
-			.map((text) => ({ text, item: ATTRIBUTES[a]! }))
+			.map((text) => ({ text, item: ATTRIBUTE_TITLES[a]! }))
 	);
 
 /** Plain modifiers: "+2" and the text. */
@@ -616,7 +616,8 @@ tag('swapskillspecattribute', (n) => [
 	`${textIn(n, 'limittoskill') ?? 'The skill'} (${textIn(n, 'spec') ?? ''}) uses ${attributeName(textIn(n, 'attribute') ?? '')}`
 ]);
 tag('actiondicepool', (n, d) =>
-	d.dice(textIn(n, 'val'), `on the ${textIn(n, 'name') ?? d.choice('chosen')} action`)
+	// Codeslinger has no value in the data; it gives 2 dice (see matrix-actions.ts).
+	d.dice(textIn(n, 'val') ?? '2', `on the ${textIn(n, 'name') ?? d.choice('chosen')} action`)
 );
 
 // Weapons.

@@ -1,0 +1,64 @@
+- tabpanel "Matrix":
+  - heading "Overwatch Score" [level=3]
+  - button "Lower the Overwatch Score" [disabled]: −
+  - paragraph: /0 of \d+/
+  - button "Raise the Overwatch Score": +
+  - 'button /\d+ minutes: \+2d6/'
+  - paragraph: Add the target's hits after each action marked OS. Rebooting the device resets the score.
+  - heading "Situation" [level=3]
+  - paragraph: Essy Motors DroneMaster
+  - paragraph: Attack 0 · Sleaze 0 · Data Processing 4 · Firewall 4
+  - button "Hot sim +2"
+  - button "Running silent −2"
+  - button "Public grid −2"
+  - text: Noise, after noise reduction
+  - group "Noise":
+    - button "Lower Noise" [disabled]: −
+    - text: "0"
+    - button "Raise Noise": +
+  - heading "Matrix defense" [level=3]
+  - group: Dice for when someone acts against you
+  - heading /Matrix actions\(\d+\)/ [level=3]
+  - search:
+    - searchbox "Search actions"
+    - group "Show":
+      - button /All \d+/ [pressed]
+      - button /Data Processing \d+/
+      - button /Out of reach \d+/
+  - group: Change Icon Simple –
+  - group: Detect Target Lock Free · Data Processing 4
+  - 'button "Roll Detect Target Lock: 3"'
+  - group: Edit File Complex · Data Processing 4
+  - 'button "Roll Edit File: 3"'
+  - group: Enter/Exit Host Complex –
+  - group: Full Matrix Defense Interrupt –
+  - group: Grid Hop Complex –
+  - group: I Am the Firewall (Complex) Complex · Data Processing 4
+  - 'button "Roll I Am the Firewall (Complex): 4"'
+  - group: I Am the Firewall (Interrupt) Interrupt · Data Processing 4
+  - 'button "Roll I Am the Firewall (Interrupt): 4"'
+  - group: Intervene Interrupt · Data Processing 4
+  - 'button "Roll Intervene: 4"'
+  - group: Invite Mark Simple –
+  - group: Load Program Free –
+  - group: Matrix Perception Complex · Data Processing 4
+  - 'button "Roll Matrix Perception: 4"'
+  - group: Matrix Search Complex · Data Processing 4
+  - 'button "Roll Matrix Search: 4"'
+  - group: Reboot Device Complex · Data Processing 4
+  - 'button "Roll Reboot Device: 3"'
+  - group: Send Message Simple –
+  - group: Swap Two Programs Free –
+  - group: Switch Interface Mode Simple –
+  - group: Switch Two Matrix Attributes Free –
+  - group: Tag Simple · Data Processing 4
+  - 'button "Roll Tag: 3"'
+  - group: Terminate Data Transfer Free · Data Processing 4
+  - 'button "Roll Terminate Data Transfer: 3"'
+  - group: Trace Icon Complex · Data Processing 4
+  - 'button "Roll Trace Icon: 4"'
+  - group: Trackback Extended · Data Processing 4
+  - 'button "Roll Trackback: 4"'
+  - group: Transfer Data Simple · Data Processing 4
+  - 'button "Roll Transfer Data: 3"'
+  - group: Unload Program Free –

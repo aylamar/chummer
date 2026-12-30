@@ -126,6 +126,11 @@ export const characters = pgTable(
 		doc: jsonb('doc').notNull(),
 		/** For an NPC: numbers the GM typed, which count instead of the sheet's. */
 		npcStats: jsonb('npc_stats').$type<NpcStats>(),
+		/**
+		 * How close Grid Overwatch is to finding it in the Matrix. Kept out of `doc`, whose history,
+		 * exports and editors would tell the player what only the GM should know (see overwatch.ts).
+		 */
+		overwatch: integer('overwatch').notNull().default(0),
 		schemaVersion: integer('schema_version').notNull(),
 		/** Raised on every save, for optimistic locking. */
 		version: integer('version').notNull().default(1),

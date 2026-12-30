@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
-	Damage taken or Edge left of one character on the GM screen, changed a point at a time. Quick taps
+	Damage taken, Edge left or the Overwatch Score of one character on the GM screen, changed a point at a time. Quick taps
 	add up, also with those the player makes on their sheet. Works without JavaScript.
 -->
 <script lang="ts">
@@ -8,6 +8,7 @@
 	import { cn } from '#lib/utils.ts';
 	import { blocked, forget } from '../ui/blocked.svelte.ts';
 	import NotSaved from '../sheet/not-saved.svelte';
+	import { rollOverwatch } from '../sheet/overwatch-roll.ts';
 	import { Taps } from '../sheet/taps.svelte.ts';
 
 	let {
@@ -18,13 +19,14 @@
 		max = of
 	}: {
 		character: { id: string; name: string };
-		track: 'physical' | 'stun' | 'edge';
+		track: 'physical' | 'stun' | 'edge' | 'overwatch';
 		/** Boxes filled or Edge spent. */
 		value: number;
 		of: number;
 		/** The most it can reach, with overflow. */
 		max?: number;
 	} = $props();
+	let rolled = $state('');
 	const taps = new Taps(() => value);
 	const used = $derived(Math.min(taps.shown, max));
 	/** Edge shows what is left, so minus spends a point. */
@@ -35,10 +37,15 @@
 					{ sign: '−', name: 'Spend Edge', to: used + 1 },
 					{ sign: '+', name: 'Regain Edge', to: used - 1 }
 				]
-			: [
-					{ sign: '−', name: `Heal ${track}`, to: used - 1 },
-					{ sign: '+', name: `Add ${track} damage`, to: used + 1 }
-				]
+			: track === 'overwatch'
+				? [
+						{ sign: '−', name: 'Lower the Overwatch Score', to: used - 1 },
+						{ sign: '+', name: 'Raise the Overwatch Score', to: used + 1 }
+					]
+				: [
+						{ sign: '−', name: `Heal ${track}`, to: used - 1 },
+						{ sign: '+', name: `Add ${track} damage`, to: used + 1 }
+					]
 	);
 </script>
 
@@ -47,11 +54,15 @@
 		b.to < 0
 			? edge
 				? 'No Edge has been spent'
-				: 'No damage to heal'
+				: track === 'overwatch'
+					? 'The score is 0'
+					: 'No damage to heal'
 			: b.to > max
 				? edge
 					? 'No Edge left'
-					: 'The track is full'
+					: track === 'overwatch'
+						? 'The score is at its highest'
+						: 'The track is full'
 				: undefined}
 	<button
 		type="submit"
@@ -89,5 +100,19 @@
 		</span>
 		{@render step(buttons[1])}
 	</div>
+	{#if track === 'overwatch'}
+		<button
+			type="submit"
+			name="value"
+			value={used}
+			aria-label="15 min: +2d6, {character.name}"
+			title="15 minutes pass in the Matrix"
+			class="mt-1 h-7 w-full rounded-md border text-xs hover:bg-accent"
+			onclick={(e) => (rolled = rollOverwatch(e, used))}
+		>
+			15 min: +2d6
+		</button>
+		{#if rolled}<p class="mt-1 text-xs text-muted-foreground" aria-live="polite">{rolled}</p>{/if}
+	{/if}
 	<NotSaved value={taps.failed} />
 </form>

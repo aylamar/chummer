@@ -4,6 +4,7 @@
 // select again whenever the bonus runs (see createImprovements).
 import { childNode, childNodes, type RulesIndex, type XmlNodeJson } from '@chummer/data';
 import type { Character } from './character.ts';
+import { bookActions } from './matrix-actions.ts';
 import { optionalPowerLabel } from './handlers/rare.ts';
 
 export type ItemPrompt =
@@ -171,6 +172,15 @@ export function itemPrompt(
 						return { kind: 'choice', label: 'Attribute', options: attributeOptions(each[0]!, doc) };
 					break;
 				}
+				case 'actiondicepool': {
+					// Port of AddImprovementCollection.actiondicepool: the actions of the category.
+					if (childNode(c, 'name')) break;
+					const options = bookActions(rules, c.a?.category)
+						.map((r) => r.name)
+						.sort((a, b) => a.localeCompare(b));
+					if (options.length) return { kind: 'choice', label: 'Action', options };
+					break;
+				}
 				case 'blackmarketdiscount': {
 					// Port of AddImprovementCollection.blackmarketdiscount: the categories in
 					// options.xml blackmarketpipelinecategories.
@@ -249,7 +259,7 @@ export function answerPrompt(
 	if (prompt.options.length === 1 && !value) return { extra: prompt.options[0] };
 	if (!prompt.options.includes(value))
 		return prompt.options.length
-			? `Choose a ${prompt.label.toLowerCase()} for ${name}.`
+			? `Choose ${/^[aeiou]/i.test(prompt.label) ? 'an' : 'a'} ${prompt.label.toLowerCase()} for ${name}.`
 			: `${name} has no ${prompt.label.toLowerCase()} to choose here.`;
 	return { extra: value };
 }

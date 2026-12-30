@@ -6,6 +6,7 @@
 	import { Button, TabList } from '#lib/components/ui/index.ts';
 	import { page } from '$app/state';
 	import type { NoteItem } from '#lib/notes.ts';
+	import type { MatrixSituation } from '#lib/rules/matrix-situation.ts';
 	import type { Description } from '#lib/rules/descriptions.ts';
 	import { editLink, tabFrom } from '../edit-links.ts';
 	import { onTabChange } from '../tab-memory.ts';
@@ -17,6 +18,7 @@
 	import { setItemInfo } from './item-info.ts';
 	import LimitsSection from './limits-section.svelte';
 	import MagicTab from './magic-tab.svelte';
+	import MatrixTab from './matrix-tab.svelte';
 	import NotesTab from './notes-tab.svelte';
 	import OverviewTab from './overview-tab.svelte';
 	import SkillsTab from './skills-tab.svelte';
@@ -27,6 +29,7 @@
 		info = {},
 		descriptions = {},
 		editable = false,
+		overwatch = null,
 		editBase = undefined,
 		history = undefined,
 		notes = undefined
@@ -37,6 +40,8 @@
 		/** What people wrote about the items' records, by recordKey. */
 		descriptions?: Record<string, Description>;
 		editable?: boolean;
+		/** The Overwatch Score, or null when the viewer should not know it. */
+		overwatch?: number | null;
 		/** The character's address, when the viewer may edit it. */
 		editBase?: string;
 		/** The character whose history to show, for its owner and admins. */
@@ -63,6 +68,7 @@
 		...(sheet.magic
 			? [{ id: 'magic', label: sheet.magic.kind === 'Technomancer' ? 'Resonance' : 'Magic' }]
 			: []),
+		...(sheet.matrix.persona ? [{ id: 'matrix', label: 'Matrix' }] : []),
 		{ id: 'gear', label: 'Gear' },
 		{ id: 'contacts', label: 'Contacts' },
 		{ id: 'notes', label: 'Notes' },
@@ -78,6 +84,8 @@
 				) ?? 'overview'
 		)
 	);
+	// Kept here so that it lasts while the player looks at other tabs.
+	let situation = $state<MatrixSituation>({ on: [], noise: 0, fullDefense: false });
 	let panel = $state<HTMLElement>();
 	let shownTab = untrack(() => tab);
 	$effect(() => {
@@ -130,6 +138,8 @@
 				<SkillsTab {sheet} />
 			{:else if tab === 'magic' && sheet.magic}
 				<MagicTab {sheet} />
+			{:else if tab === 'matrix'}
+				<MatrixTab {sheet} {editable} {overwatch} bind:situation />
 			{:else if tab === 'gear'}
 				<GearTab {sheet} />
 			{:else if tab === 'contacts'}

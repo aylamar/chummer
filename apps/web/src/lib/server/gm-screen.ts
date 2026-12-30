@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The GM screen: what a GM needs of every character in a campaign during play, on one page.
 import { and, asc, eq, ne } from 'drizzle-orm';
-import { gremlinsRating, parseCharacter, type Sheet } from '@chummer/engine';
+import { gremlinsRating, parseCharacter, runsBabyMonitor, type Sheet } from '@chummer/engine';
 import { sheetAttack, typedAttack, type Attack } from '#lib/rules/attack.ts';
 import { npcNumbers, type NpcStats } from '#lib/rules/npc-stats.ts';
 import { campaignFor } from './campaign-access.ts';
@@ -38,6 +38,8 @@ export interface GmCharacter {
 	physical: { filled: number; boxes: number; overflow: number };
 	stun: { filled: number; boxes: number };
 	edge: { spent: number; total: number };
+	/** The Overwatch Score, for one who can act in the Matrix. Null when the viewer should not see it. */
+	overwatch: number | null;
 	/** Dice lost to wounds and to sustaining, already taken off the pools. */
 	wounds: number;
 	sustaining: number;
@@ -102,12 +104,21 @@ const listed = (id: string, all: boolean) =>
 const stampOf = (
 	today: string,
 	combat: string,
-	rows: { id: string; version: number; status: string; shown: boolean; revision: number }[]
+	rows: {
+		id: string;
+		version: number;
+		status: string;
+		shown: boolean;
+		revision: number;
+		overwatch: number;
+	}[]
 ) =>
 	[
 		today,
 		combat,
-		...rows.map((r) => [r.id, r.version, r.status, r.shown, r.revision].join(':')).sort()
+		...rows
+			.map((r) => [r.id, r.version, r.status, r.shown, r.revision, r.overwatch].join(':'))
+			.sort()
 	].join(' ');
 
 /** Changes whenever the screen would, or what waits to be paid. Undefined for those who may not see it. */
@@ -121,7 +132,8 @@ export async function gmStamp(db: AppDb, viewer: Viewer, id: string): Promise<st
 			version: characters.version,
 			status: members.status,
 			shown: members.shown,
-			revision: members.revision
+			revision: members.revision,
+			overwatch: characters.overwatch
 		})
 		.from(members)
 		.innerJoin(characters, eq(characters.id, members.characterId))
@@ -146,6 +158,7 @@ export async function gmScreen(
 			status: members.status,
 			shown: members.shown,
 			revision: members.revision,
+			overwatch: characters.overwatch,
 			owedPay: members.owedPay,
 			lifestyles: members.lifestyles,
 			settled: members.settled,
@@ -181,9 +194,13 @@ export async function gmScreen(
 		// If it was saved since, the older stamp makes the page look again.
 		const stats = row.npcStats;
 		let numbers: ReturnType<typeof inPlay>;
+		let overwatch: number | null = null;
 		let short = { shortNuyen: 0, shortKarma: 0 };
 		try {
-			numbers = inPlay(await sheetFor(db, storage, row), stats);
+			const sheet = await sheetFor(db, storage, row);
+			numbers = inPlay(sheet, stats);
+			if (sheet.matrix.persona && (all || runsBabyMonitor(parseCharacter(row.doc))))
+				overwatch = row.overwatch;
 			if (!npc && row.career && row.rulesetId) {
 				const rules = await rulesFor(db, storage, row);
 				const doc = parseCharacter(row.doc);
@@ -206,6 +223,7 @@ export async function gmScreen(
 			career: row.career || !!stats?.quick,
 			hasRuleset: !!row.rulesetId,
 			...short,
+			overwatch,
 			...numbers
 		};
 		if (npc) npcs.push({ ...entry, shown: m.shown, stats });

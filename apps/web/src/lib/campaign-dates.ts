@@ -57,8 +57,12 @@ export function monthsEnded(from: string, to: string): string[] {
 
 /** What a page that shows a character's time in its campaign compares to notice changes. */
 export const timeStamp = (today: string, revision: number) => `${today}:${revision}`;
-/** The same for the whole character; `time` is empty outside a campaign. */
-export const characterStamp = (version: number, time: string) => `${version} ${time}`;
+/**
+ * The same for the whole character; `time` is empty outside a campaign. The sheet adds the Overwatch
+ * Score, which is not part of the character, for those who see it.
+ */
+export const characterStamp = (version: number, time: string, overwatch?: number | null) =>
+	`${version} ${time}${typeof overwatch === 'number' ? ` ${overwatch}` : ''}`;
 
 export const monthOf = (date: string) => date.slice(0, 7);
 

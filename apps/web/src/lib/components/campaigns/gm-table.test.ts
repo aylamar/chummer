@@ -17,6 +17,7 @@ const runner = {
 	physical: { filled: 0, boxes: 10, overflow: 3 },
 	stun: { filled: 0, boxes: 10 },
 	edge: { spent: 0, total: 3 },
+	overwatch: null,
 	wounds: 0,
 	sustaining: 0,
 	armor: 12,
