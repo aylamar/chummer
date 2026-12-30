@@ -40,7 +40,9 @@ docker compose up -d    # the app on http://localhost:3000, with Postgres and da
 ```
 
 Rules data is not included. After the first login, an admin uploads a zip of Chummer's `data` folder
-and creates a ruleset from it. The [self-hosting guide](docs/self-hosting.md) goes through each step.
+and creates a ruleset from it. The [self-hosting guide](docs/self-hosting.md) goes through each step,
+and says how to [use your own Postgres server](docs/self-hosting.md#use-your-own-postgres-server)
+instead of the bundled one.
 
 ## Development
 
