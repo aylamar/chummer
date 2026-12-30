@@ -111,7 +111,8 @@
 			modifiers = [];
 			conditions = { ...CLEAR };
 			push = edgeUsed = false;
-			threshold = otherLimit = 0;
+			threshold = request.threshold ?? 0;
+			otherLimit = 0;
 			error = '';
 		});
 	});

@@ -7,6 +7,7 @@ import {
 	buildSheet,
 	characterItemInfo,
 	collectImprovements,
+	OVERWATCH_MAX,
 	parseCharacter,
 	type Character,
 	type Improvement,
@@ -161,7 +162,8 @@ export const redactSharedInfo = (info: Record<string, ItemInfo>): Record<string,
 		Object.entries(info).map(([id, i]) => [id, i.record ? i : { ...i, texts: [] }])
 	);
 
-export type DamageTrack = 'physical' | 'stun' | 'edge';
+export type DamageTrack = 'physical' | 'stun' | 'edge' | 'overwatch';
+const TRACKS: readonly DamageTrack[] = ['physical', 'stun', 'edge', 'overwatch'];
 
 /**
  * Set the boxes filled on a condition monitor. Whoever may edit the character may; the value is
@@ -178,7 +180,7 @@ export async function setDamage(
 	max: number,
 	quota?: number,
 	from?: number
-): Promise<{ physical: number; stun: number; edge: number } | undefined> {
+): Promise<Character['condition'] | undefined> {
 	const saved = await db.transaction(async (tx) => {
 		// Taps can overlap: each waits here for the one before it.
 		await tx
@@ -216,7 +218,7 @@ export async function setDamage(
 }
 
 /**
- * Save a tap on a damage or Edge tracker, posted as `track`, `value` and `from` (see setDamage).
+ * Save a tap on a damage, Edge or Overwatch Score tracker, posted as `track`, `value` and `from` (see setDamage).
  * Returns undefined when the character is not found, and false for a form that makes no sense.
  */
 export async function saveDamage(
@@ -227,8 +229,8 @@ export async function saveDamage(
 	form: FormData,
 	quota?: number
 ): Promise<boolean | undefined> {
-	const track = form.get('track');
-	if (track !== 'physical' && track !== 'stun' && track !== 'edge') return false;
+	const track = TRACKS.find((t) => t === form.get('track'));
+	if (!track) return false;
 	const row = await getCharacter(db, viewer, id);
 	if (!row) return undefined;
 	const sheet = await sheetFor(db, storage, row);
@@ -237,7 +239,9 @@ export async function saveDamage(
 			? sheet.derived.physicalCM + sheet.derived.cmOverflow
 			: track === 'stun'
 				? sheet.derived.stunCM
-				: edgeOf(sheet);
+				: track === 'edge'
+					? edgeOf(sheet)
+					: OVERWATCH_MAX;
 	const from = form.get('from');
 	const saved = await setDamage(
 		db,

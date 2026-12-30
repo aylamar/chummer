@@ -26,7 +26,7 @@ function innerTextOfOwn(node: XmlNodeJson): string {
 
 /**
  * Port of AddImprovementCollection.actiondicepool: dice for one action, the stored choice or the
- * named action. CHUMMER: without either Chummer asks from actions.xml; that list is not offered.
+ * named action. Without either the item asks for one when it is added (see prompts.ts).
  */
 registerHandler('actiondicepool', (node, ctx) => {
 	const action = ctx.forcedValue || textIn(node, 'name') || '';

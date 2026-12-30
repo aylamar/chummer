@@ -24,7 +24,11 @@ const CHARACTERS = [
 		file: 'Miko.chum5',
 		tabs: ['Overview', 'Skills', 'Magic', 'Gear', 'Contacts', 'Notes']
 	},
-	{ role: 'decker', file: 'BLUE.chum5', tabs: ['Overview', 'Skills', 'Gear', 'Contacts', 'Notes'] },
+	{
+		role: 'decker',
+		file: 'BLUE.chum5',
+		tabs: ['Overview', 'Skills', 'Matrix', 'Gear', 'Contacts', 'Notes']
+	},
 	{
 		role: 'samurai',
 		file: 'Gentle Earthquake.chum5',
@@ -90,6 +94,62 @@ test('tap damage boxes, then share the sheet read-only', async ({ page, browser 
 	await guest.close();
 	await page.keyboard.press('Escape');
 	await logout(page);
+});
+
+test('plan and roll a Matrix action, and count the Overwatch Score', async ({ page }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	await importOne(page, 'Rez0luti0n2.0.chum5');
+	await page.getByRole('tab', { name: 'Matrix' }).click();
+	const list = page.getByTestId('matrix-actions');
+	const hack = list.getByRole('button', { name: /^Roll Hack on the Fly: / });
+	const pool = Number(await hack.innerText());
+
+	// The situation counts for every action.
+	await page.getByRole('button', { name: /^Hot sim/ }).click();
+	await page.getByRole('button', { name: 'Raise Noise' }).click();
+	await expect(hack).toHaveText(String(pool + 1));
+	await list.getByText('Hack on the Fly', { exact: true }).click();
+	await expect(list.getByRole('button', { name: /^Roll Hack on the Fly \(2 marks\)/ })).toHaveText(
+		String(pool - 3)
+	);
+
+	await hack.click();
+	const roller = page.getByTestId('dice-roller');
+	await expect(roller).toContainText('Against Intuition + Firewall.');
+	await expect(
+		roller.getByRole('combobox', { name: 'Limit' }).locator('option:checked')
+	).toHaveText(/^Sleaze \(\d+\)$/);
+	await expect(roller.getByLabel('Dice', { exact: true })).toHaveValue(String(pool + 1));
+	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	await expect(roller.getByTestId('dice-result')).toBeVisible();
+	await page.keyboard.press('Escape');
+
+	// The situation stays while another tab is open.
+	await page.getByRole('tab', { name: 'Skills' }).click();
+	await page.getByRole('tab', { name: 'Matrix' }).click();
+	await expect(hack).toHaveText(String(pool + 1));
+	await page.getByRole('searchbox', { name: 'Search actions' }).fill('data spike');
+	await expect(list.locator('details')).toHaveCount(1);
+
+	await page.getByText('Dice for when someone acts against you').click();
+	const defend = page.getByRole('button', { name: /^Roll Willpower \+ Firewall: / });
+	const defense = Number(await defend.innerText());
+	await page.getByRole('button', { name: /^Full Matrix Defense/ }).click();
+	expect(Number(await defend.innerText())).toBeGreaterThan(defense);
+
+	const score = page.getByTestId('overwatch-score');
+	await expect(score).toHaveText('0');
+	const raise = page.getByRole('button', { name: 'Raise the Overwatch Score' });
+	await raise.click();
+	await raise.click();
+	await expect(score).toHaveText('2');
+	await page.getByRole('button', { name: /^15 minutes/ }).click();
+	const more = Number((await page.getByTestId('overwatch-roll').innerText()).match(/: (\d+)/)![1]);
+	await expect(score).toHaveText(String(2 + more));
+	await page.reload();
+	await expect(score).toHaveText(String(2 + more));
+	await page.getByRole('button', { name: 'Reset' }).click();
+	await expect(score).toHaveText('0');
 });
 
 test('roll a skill pool with the dice roller', async ({ page }) => {

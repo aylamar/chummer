@@ -39,6 +39,8 @@ To go back to creation, restore a version from before the move: see
   limits and thresholds, and can spend Edge to push the limit or reroll misses. **Add a bonus or
   deduction** changes the dice and keeps a note of what for.
 - **Attacks:** on the **Gear** tab, tap a weapon's dice pool. See [attack with a weapon](#attack-with-a-weapon).
+- **Matrix:** the **Matrix** tab lists Matrix actions with their dice pools and counts the Overwatch
+  Score. See [act in the Matrix](#act-in-the-matrix).
 - **Items:** tap an item's name to see what it does. **Group by** sorts long lists by type,
   legality, location or whether the item is equipped.
 - **Notes** about the character are on the **Notes** tab. Tap one to read or change it without leaving
@@ -59,6 +61,26 @@ wounds and sustained spells take off is already included.
 
 The app does not keep track of recoil between shots, roll for the target or mark the damage. If the
 target resists, roll that from its own sheet.
+
+### Act in the Matrix
+
+The **Matrix** tab is there for characters with a commlink, a cyberdeck or a living persona. It lists the
+Matrix actions from the ruleset's books, each with its dice and limit.
+
+1. Check the device you act through. If you have several, pick one: it becomes the active device,
+   which also counts for Matrix initiative.
+2. Under **Situation**, turn on what applies, such as **Hot sim** or **Running silent**, and set the noise
+   that is left after noise reduction. This changes the dice of every action until you turn it off or
+   leave the page.
+3. Tap an action's dice to roll it. Tap its name to see the test, what it does, and the dice for more
+   marks at once or with a specialization.
+
+**Out of reach** lists the actions you can't take now and why, such as a device without Attack.
+**Matrix defense** has the dice for when someone acts against you.
+
+The **Overwatch Score** is yours to count. After an action marked **OS**, add the target's hits. Tap
+**15 minutes: +2d6** as time passes, and **Reset** when you reboot. At 40 the app warns you of
+convergence. Your GM and anyone with a share link to the sheet can see the score too.
 
 ## Change and advance a character
 

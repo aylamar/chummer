@@ -22,6 +22,8 @@ export interface RollRequest {
 	initiative?: number;
 	/** The limit the test most likely has. The player can change it before rolling. */
 	limit?: LimitName | NamedLimit;
+	/** Hits needed, when the test says. */
+	threshold?: number;
 	/** What the roll resists: each hit takes one off `value`. */
 	resist?: { what: string; value: number };
 	/** What adds up to `dice`. */

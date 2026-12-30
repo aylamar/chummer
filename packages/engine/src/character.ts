@@ -761,9 +761,11 @@ export const character = z.object({
 			physical: int.default(0),
 			stun: int.default(0),
 			/** Edge points spent; they come back at the end of a session or with a long rest. */
-			edge: int.default(0)
+			edge: int.default(0),
+			/** Overwatch Score: how close Grid Overwatch is to finding the character in the Matrix. */
+			overwatch: int.default(0)
 		})
-		.default({ physical: 0, stun: 0, edge: 0 }),
+		.default({ physical: 0, stun: 0, edge: 0, overwatch: 0 }),
 	streetCred: int.default(0),
 	notoriety: int.default(0),
 	publicAwareness: int.default(0),

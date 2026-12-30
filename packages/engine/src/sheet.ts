@@ -36,6 +36,7 @@ import {
 	type Weapon
 } from './character.ts';
 import { matrixDevices, type MatrixDevice } from './matrix.ts';
+import { matrixActions, type MatrixPlay } from './matrix-actions.ts';
 import { drugStats, type DrugStats } from './drugs.ts';
 import { sustainingPenalty } from './effects.ts';
 import { vehicleStats, type VehicleStats } from './vehicles.ts';
@@ -59,7 +60,7 @@ import { valueOf, type Improvement } from './improvement.ts';
 import { attributeName } from './describe.ts';
 import type { ImprovementType } from './improvement-types.ts';
 import { cyberlimbTotals, limbAttributeTotal, type LimbContext, type LimbWare } from './limbs.ts';
-import { computeSkill, type SkillValues } from './skills.ts';
+import { computeSkill, type SkillInput, type SkillValues } from './skills.ts';
 
 export const CORE_ATTRIBUTES = ['BOD', 'AGI', 'REA', 'STR', 'CHA', 'INT', 'LOG', 'WIL', 'EDG'];
 
@@ -270,7 +271,7 @@ export interface Sheet {
 	attributes: SheetAttribute[];
 	specialAttributes: SheetAttribute[];
 	derived: DerivedValues;
-	condition: { physical: number; stun: number; edge: number };
+	condition: { physical: number; stun: number; edge: number; overwatch: number };
 	skills: SheetSkill[];
 	knowledgeSkills: SheetSkill[];
 	/**
@@ -309,6 +310,8 @@ export interface Sheet {
 	gear: SheetGear[];
 	/** Commlinks, decks and other devices with matrix attributes. */
 	matrixDevices: MatrixDevice[];
+	/** Matrix actions and defenses with their dice. */
+	matrix: MatrixPlay;
 	/** The Overclocker quality: one device attribute can be raised by 1. */
 	overclocker: boolean;
 	/** Named limit modifiers: the user's own and those from items. They only show; Chummer adds
@@ -915,6 +918,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			return false;
 		return true;
 	};
+	const skillInputs = new Map<string, SkillInput>();
 	const activeSkill = (
 		s: Pick<Character['skills'][number], 'sourceId' | 'name' | 'base' | 'karma' | 'specializations'>
 	) => {
@@ -923,21 +927,20 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		const category = textOf(node, 'category') ?? '';
 		const group = textOf(node, 'skillgroup') || undefined;
 		const g = group ? groupRating.get(group) : undefined;
-		const v = computeSkill(
-			{
-				name: s.name,
-				attribute,
-				category,
-				group,
-				basePoints: s.base,
-				karmaPoints: s.karma,
-				groupBase: g?.base,
-				groupKarma: g?.karma,
-				allowDefault: textOf(node, 'default') !== 'False',
-				enabled: movementAllows(s.name, node)
-			},
-			skillCtx
-		);
+		const input: SkillInput = {
+			name: s.name,
+			attribute,
+			category,
+			group,
+			basePoints: s.base,
+			karmaPoints: s.karma,
+			groupBase: g?.base,
+			groupKarma: g?.karma,
+			allowDefault: textOf(node, 'default') !== 'False',
+			enabled: movementAllows(s.name, node)
+		};
+		skillInputs.set(s.name, input);
+		const v = computeSkill(input, skillCtx);
 		// Port of AddImprovementCollection.addskillspecialization and addskillspecializationoption
 		// (with FreeMartialArtSpecialization): specializations improvements give are free.
 		const granted = list
@@ -1029,6 +1032,27 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		const sp = spec ? s.specializations.find((x) => x.name === spec) : undefined;
 		return sp ? sp.pool : s.pool;
 	};
+
+	const matrix = matrixActions({
+		rules,
+		devices,
+		attr: attrTotal,
+		skill: (name, attribute) => {
+			const s = skillNamed(name);
+			const input = skillInputs.get(name);
+			return (
+				s &&
+				input && {
+					values: computeSkill(input, skillCtx, attribute),
+					specializations: s.specializations
+				}
+			);
+		},
+		specializationBonus: specBonus,
+		improvements: list,
+		woundModifier: derived.woundModifier,
+		sustainingPenalty: sustainPenalty
+	});
 
 	// Qualities.
 	// Port of Quality.cs: Suppressed, by a DisableQuality improvement that names the quality or its
@@ -1491,6 +1515,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		cyberware,
 		gear,
 		matrixDevices: devices,
+		matrix,
 		overclocker: list.some((i) => i.type === 'Overclocker' && i.enabled),
 		limitModifiers: [
 			...doc.limitModifiers.map((m) => ({
