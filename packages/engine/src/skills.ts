@@ -2,6 +2,7 @@
 // Skill ratings and dice pools. Port of Chummer/Backend/Skills/Skill.cs.
 import { standardRound } from '@chummer/expr';
 import { valueOf, type Improvement, type ImprovementType } from './improvement.ts';
+import { penaltyParts, penaltySum, type TestPenalty } from './test-penalties.ts';
 
 export interface SkillInput {
 	/** Chummer's DictionaryKey: the name, plus " (specific)" for exotic skills. */
@@ -43,6 +44,7 @@ export interface SkillContext {
 	settings?: SkillSettings;
 	woundModifier?: number;
 	sustainingPenalty?: number;
+	testPenalties?: readonly TestPenalty[];
 	/** Removes the defaulting penalty for this skill (a reflex recorder with the skill). */
 	reflexRecorder?: boolean;
 }
@@ -237,7 +239,10 @@ export function computeSkill(
 	const poolModifiers = bonus(false);
 	let pool: number;
 	const attr = ctx.attributeTotal(useAttribute);
-	const penalties = (ctx.woundModifier ?? 0) + (ctx.sustainingPenalty ?? 0);
+	const penalties =
+		(ctx.woundModifier ?? 0) +
+		(ctx.sustainingPenalty ?? 0) +
+		penaltySum(penaltyParts(ctx.testPenalties, useAttribute, skill.category));
 	if (skill.nativeLanguage) pool = Infinity;
 	// Port of Skill.Enabled: a SkillDisable improvement (e.g. a tradition's) disables the skill.
 	else if (skill.enabled === false || relevant.some((i) => i.type === 'SkillDisable') || attr <= 0)

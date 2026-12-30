@@ -6,6 +6,7 @@ import {
 	ESSENCE_HOLE_ID,
 	roundAwayFromZero,
 	wareEssence,
+	wareEssenceFormula,
 	type WareEssence
 } from './essence.ts';
 import { computeEssence } from './derived.ts';
@@ -165,5 +166,55 @@ describe.skipIf(!haveCharacters)('essence matches Chummer for the sample charact
 		}
 		expect(rows).toEqual([]);
 		expect(matched).toBe(files.length);
+	});
+});
+
+describe('wareEssenceFormula', () => {
+	const lines = (w: Partial<WareEssence>, improvements: Improvement[] = [], settings = {}) => {
+		const ctx = { improvements, settings, nameOf: (i: Improvement) => i.sourceName };
+		const f = wareEssenceFormula(ware(w), ctx);
+		if (f) expect(f.total).toBeCloseTo(wareEssence(ware(w), ctx), 6);
+		return f && `${f.parts.map((p) => `${p.label} ${p.value}`).join(' | ')} = ${f.total}`;
+	};
+
+	it('has none for what costs as much as listed', () => {
+		expect(lines({ ess: '0.2' })).toBeUndefined();
+	});
+	it('names the rating, the grade and what changes the cost', () => {
+		expect(lines({ ess: 'Rating * 0.1', rating: 3 })).toBe('Rating 3 × 0.1 0.3 = 0.3');
+		expect(lines({ ess: 'FixedValues(2,3,5)', rating: 2 })).toBe('Rating 2 3 = 3');
+		expect(lines({ ess: '1', grade: 'Alphaware', gradeEssence: 0.8, suite: true })).toBe(
+			'As listed 1 | Alphaware grade, -20% -0.2 | Suite, -10% -0.1 = 0.7'
+		);
+		expect(
+			lines({ ess: '1', essenceDiscount: 10 }, [
+				imp('CyberwareEssCost', 90, { sourceName: 'Biocompatability' }),
+				imp('CyberwareTotalEssMultiplier', 50, { sourceName: 'Half' })
+			])
+		).toBe(
+			'As listed 1 | Biocompatability, -10% -0.1 | Discount, -10% -0.09 | Half, -50% -0.405 | Rounding 0.005 = 0.41'
+		);
+	});
+	it('stops at 0, and follows the setting for the modifier', () => {
+		expect(lines({ ess: '1' }, [imp('CyberwareEssCost', -50)])).toBe(
+			'As listed 1 | x, -150% -1.5 | Never below 0 0.5 = 0'
+		);
+		expect(lines({ ess: '1' }, [], { essenceModifierPostExpression: '{Modifier} * 2' })).toBe(
+			'As listed 1 | Rule for essence modifiers 1 = 2'
+		);
+	});
+	it('adds parts, and takes prototype transhuman ware off again', () => {
+		const child = ware({ ess: '0.3', name: 'Part', addToParentEss: true });
+		expect(lines({ ess: '1', children: [child, ware({ ess: '9' })] })).toBe(
+			'As listed 1 | Part 0.3 = 1.3'
+		);
+		expect(lines({ ess: '1', prototypeTranshuman: true }, [imp('PrototypeTranshuman', 1)])).toBe(
+			'As listed 1 | Prototype Transhuman -1 = 0'
+		);
+	});
+	it('names an essence hole', () => {
+		expect(
+			wareEssence(ware({ sourceId: ESSENCE_HOLE_ID, rating: 37 }), { improvements: [] }, [])
+		).toBe(0.37);
 	});
 });

@@ -38,6 +38,11 @@ To go back to creation, restore a version from before the move: see
 - **Dice:** tap a dice pool to roll it, or **Roll dice** (the dice at the top on a phone) for any number of dice. The roller handles
   limits and thresholds, and can spend Edge to push the limit or reroll misses. **Add a bonus or
   deduction** changes the dice and keeps a note of what for.
+- **How a number is worked out:** point at a calculated number, such as Armor, a limit, a vehicle's
+  Handling, the Essence of an implant or the cost of a lifestyle, to see what adds up to it. On a
+  phone, tap a number with a dashed line under it. A tap on a dice pool opens the roller, which shows
+  the same. For a weapon's damage, AP, accuracy and recoil compensation on a phone, tap the weapon
+  first. A number of an item without a line under it is simply what the item's book lists.
 - **Attacks:** on the **Gear** tab, tap a weapon's dice pool. See [attack with a weapon](#attack-with-a-weapon).
 - **Matrix:** the **Matrix** tab lists Matrix actions with their dice pools and counts the Overwatch
   Score. See [act in the Matrix](#act-in-the-matrix).
@@ -381,6 +386,7 @@ and most used dice pools. It is laid out for a computer. On a phone the table sc
   moment, both count.
 - The dice pools are the full number of dice to roll, not limits. What wounds and sustained spells
   take off is already included.
+- Point at initiative, armor or a pool to see what adds up to it.
 - Tap a weapon under a name to [attack with it](#attack-with-a-weapon). **Weapons** opens the list for
   those with a full sheet. Edge spent on the roll is taken off that character. Players do not see your
   rolls.
@@ -537,8 +543,15 @@ and either can answer it. The other players see nothing of it.
   moderate, every week when severe and every day when it is burnout. They count from the day you first
   move the date on. If that is wrong, choose the craving, then **Change the date**.
 - When a craving is due, choose it and say how it went: **Got a fix**, **Passed the test** or **Failed,
-  in withdrawal**. Withdrawal lasts until the next fix. Its dice penalty shows there, but is not taken
-  off the dice pools on the sheet.
+  in withdrawal**. Withdrawal lasts until the next fix. A single dose counts as a fix at every level.
+- **Withdrawal** takes dice off Mental tests, Physical tests or both, by what the drug does: 2 when
+  mild, 4 when moderate or severe and 6 when it is burnout. What the rules do not know as a drug, such
+  as gambling, counts as Mental. Defense counts as Physical. Tests with Magic or Resonance, resisting
+  damage or drain, and initiative lose nothing.
+- **Social skills** lose 2 dice when severe and 3 at burnout, in withdrawal or not. This also holds
+  outside a campaign.
+- The sheet, the career editor and the GM screen take these off by themselves. Point at a number, or tap
+  it, to see which addiction it is from. They are also listed under the damage boxes.
 - The craving also shows from when the character has gone without for long enough to try to quit.
 - **Addiction Tests** come from taking drugs. Choose **Take a dose** at a drug in the career editor, and the test shows
   11 weeks later, less the drug's Addiction Rating. Each week without another dose lowers the threshold

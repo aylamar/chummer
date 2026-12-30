@@ -8,10 +8,10 @@ import { earned } from './expenses.ts';
 import { armorCapacityRemaining } from './capacity.ts';
 import { createImprovements, valueToDec } from './bonus.ts';
 import { buildSettings } from './build.ts';
-import { weaponStats, type WeaponRanges } from './weapons.ts';
+import { weaponStats, type WeaponRanges, type WeaponStats } from './weapons.ts';
 import {
 	lifestyleIncrement,
-	lifestyleMonthlyCost,
+	lifestyleCost,
 	lifestylePoints,
 	type LifestyleIncrement,
 	type LifestylePoints
@@ -51,13 +51,26 @@ import {
 	attributeEssence,
 	computeDerived,
 	type ArmorInput,
+	type DerivedInput,
 	type DerivedValues
 } from './derived.ts';
+import {
+	attributeFormula,
+	closeParts,
+	derivedFormulas,
+	improvementNamer,
+	improvementParts,
+	type Formula,
+	type Formulas,
+	type Namer,
+	type PoolPart
+} from './formulas.ts';
 import { essenceLossImprovements, isEssenceLoss } from './essence-loss.ts';
 import { redliner } from './redliner.ts';
 import {
 	roundAwayFromZero,
 	wareEssence,
+	wareEssenceFormula,
 	wareEssencePrototypeInvariant,
 	type WareEssence,
 	type EssenceContext,
@@ -67,7 +80,8 @@ import { valueOf, type Improvement } from './improvement.ts';
 import { attributeName } from './describe.ts';
 import type { ImprovementType } from './improvement-types.ts';
 import { cyberlimbTotals, limbAttributeTotal, type LimbContext, type LimbWare } from './limbs.ts';
-import { computeSkill, type SkillInput, type SkillValues } from './skills.ts';
+import { penaltyParts, penaltySum, type TestPenalty } from './test-penalties.ts';
+import { computeSkill, relevantImprovements, type SkillInput, type SkillValues } from './skills.ts';
 
 export const CORE_ATTRIBUTES = ['BOD', 'AGI', 'REA', 'STR', 'CHA', 'INT', 'LOG', 'WIL', 'EDG'];
 
@@ -92,16 +106,15 @@ export interface SheetContext {
 	rules: RulesIndex;
 	improvements: readonly Improvement[];
 	settings?: SheetSettings;
-}
-
-export interface PoolPart {
-	label: string;
-	value: number;
+	/** Dice lost on some tests for reasons Chummer does not know, such as withdrawal. */
+	testPenalties?: readonly TestPenalty[];
 }
 
 export interface SheetAttribute extends AttributeValues {
 	/** Augmentations shown as "+n". */
 	augmented: number;
+	/** How the total adds up. */
+	formula?: Formula;
 }
 
 export interface SheetSkill {
@@ -153,6 +166,7 @@ export interface SheetSpell extends SheetItem {
 	dv: string;
 	descriptors: string;
 	pool: number;
+	breakdown: PoolPart[];
 }
 
 export interface SheetPower extends SheetItem {
@@ -165,6 +179,7 @@ export interface SheetComplexForm extends SheetItem {
 	duration: string;
 	fv: string;
 	pool: number;
+	breakdown: PoolPart[];
 }
 
 export interface SheetWeapon extends SheetItem {
@@ -191,6 +206,8 @@ export interface SheetWeapon extends SheetItem {
 	skill: string;
 	pool: number;
 	breakdown: PoolPart[];
+	/** How the damage, AP, accuracy and recoil compensation add up. */
+	formulas: WeaponStats['formulas'];
 	accessories: string[];
 }
 
@@ -199,6 +216,8 @@ export interface SheetArmor extends SheetItem {
 	equipped: boolean;
 	location?: string;
 	mods: string[];
+	/** How the rating adds up. */
+	formula: Formula;
 	/** Armor capacity left, when the armor has a capacity. */
 	capacityLeft?: number;
 }
@@ -208,6 +227,8 @@ export interface SheetWare extends SheetItem {
 	grade: string;
 	rating: number;
 	essence: number;
+	/** How the Essence adds up, unless it is simply as listed. */
+	formula?: Formula;
 	location?: string;
 	children: SheetWare[];
 }
@@ -236,6 +257,7 @@ export interface SheetVehicle extends SheetItem {
 	matrixCM: number;
 	matrixCMFilled: number;
 	autosofts: VehicleStats['autosofts'];
+	formulas: VehicleStats['formulas'];
 	location?: string;
 	mods: string[];
 	weapons: SheetWeapon[];
@@ -248,6 +270,8 @@ export interface SheetLifestyle extends SheetItem {
 	months: number;
 	/** What one of them costs. */
 	cost: number;
+	/** How the cost adds up, unless it is simply as listed. */
+	formula?: Formula;
 	increment: LifestyleIncrement;
 	styleType: Character['lifestyles'][number]['styleType'];
 	/** Advanced lifestyle points (comforts, area, security and LP). */
@@ -278,6 +302,8 @@ export interface Sheet {
 	attributes: SheetAttribute[];
 	specialAttributes: SheetAttribute[];
 	derived: DerivedValues;
+	/** How the numbers above and the other totals are worked out. */
+	formulas: Formulas;
 	condition: { physical: number; stun: number; edge: number };
 	skills: SheetSkill[];
 	knowledgeSkills: SheetSkill[];
@@ -352,6 +378,8 @@ export interface Sheet {
 	}[];
 	/** Dice lost to sustaining (negative or 0). */
 	sustainingPenalty: number;
+	/** Dice lost on some tests only, such as in withdrawal; already taken off the pools. */
+	testPenalties: TestPenalty[];
 	/** Purchase options the character's bonuses allow. */
 	purchase: { blackMarketDiscount: boolean; stolenAllowance: number };
 	drugs: DrugStats[];
@@ -509,6 +537,7 @@ export function prototypeTranshumanAllowance(improvements: readonly Improvement[
 
 export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	const { rules } = ctx;
+	const testPenalties = [...(ctx.testPenalties ?? [])];
 	let list = ctx.improvements;
 	const created = doc.created;
 	const o = { created };
@@ -518,6 +547,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		...fromRules,
 		...ctx.settings
 	};
+	const nameOf = improvementNamer(doc);
 	const record = (kind: ItemKind, it: { sourceId?: string; name: string; snapshot?: unknown }) =>
 		(rules.find(kind, it.sourceId ?? '', it.name)?.node ??
 			(it.snapshot as XmlNodeJson | undefined)) as XmlNodeJson | undefined;
@@ -626,6 +656,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		const node = ware(w).node;
 		return {
 			sourceId: w.sourceId,
+			name: w.name,
+			grade: w.grade,
 			ess: textOf(node, 'ess') ?? '0',
 			rating: w.rating,
 			minRating: numeric(textOf(node, 'minrating'), w.rating),
@@ -644,7 +676,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		improvements: list,
 		created,
 		attributeTotal: attrTotal,
-		settings
+		settings,
+		nameOf
 	};
 	const essenceOf = (w: Cyberware) => wareEssence(toEssence(w), essenceCtx);
 
@@ -680,46 +713,54 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	const computeOne = (abbrev: string): SheetAttribute => {
 		const choice = doc.attributes[abbrev as keyof Character['attributes']] ?? { base: 0, karma: 0 };
 		const limbAttr = abbrev === 'AGI' || abbrev === 'STR' ? abbrev : undefined;
-		const v = computeAttribute(
-			{
-				abbrev,
-				metatypeMin: limit(abbrev, 'min', 1),
-				metatypeMax: limit(abbrev, 'max', 6),
-				metatypeAugMax: limit(abbrev, 'aug', 10),
-				base: choice.base,
-				karma: choice.karma,
-				shapeshifter: doc.metatype.category === 'Shapeshifter'
-			},
-			{
-				improvements: list,
-				created,
-				critter: doc.critter,
-				ai: doc.ai,
-				metatypeCategory: doc.metatype.category,
-				depthTotal: abbrev === 'EDG' && doc.ai ? attrTotal('DEP') : undefined,
-				cyberlimbs:
-					limbAttr && !settings.dontUseCyberlimbCalculation
-						? (m) => {
-								const limbCtx: LimbContext = {
-									maxLimbs,
-									excludeLimbSlots: settings.excludeLimbSlots,
-									bonusCap: settings.cyberlimbAttributeBonusCap,
-									...m,
-									bonus:
-										redlinerBonus +
-										standardRound(
-											valueOf(list, 'CyberlimbAttributeBonus', { created, improvedName: limbAttr })
-												.value
-										)
-								};
-								limbContexts.set(limbAttr, limbCtx);
-								return cyberlimbTotals(limbs, limbAttr, limbCtx);
-							}
-						: undefined
-			}
-		);
+		let limbCount = 0;
+		const input = {
+			abbrev,
+			metatypeMin: limit(abbrev, 'min', 1),
+			metatypeMax: limit(abbrev, 'max', 6),
+			metatypeAugMax: limit(abbrev, 'aug', 10),
+			base: choice.base,
+			karma: choice.karma,
+			shapeshifter: doc.metatype.category === 'Shapeshifter'
+		};
+		const v = computeAttribute(input, {
+			improvements: list,
+			created,
+			critter: doc.critter,
+			ai: doc.ai,
+			metatypeCategory: doc.metatype.category,
+			depthTotal: abbrev === 'EDG' && doc.ai ? attrTotal('DEP') : undefined,
+			cyberlimbs:
+				limbAttr && !settings.dontUseCyberlimbCalculation
+					? (m) => {
+							const limbCtx: LimbContext = {
+								maxLimbs,
+								excludeLimbSlots: settings.excludeLimbSlots,
+								bonusCap: settings.cyberlimbAttributeBonusCap,
+								...m,
+								bonus:
+									redlinerBonus +
+									standardRound(
+										valueOf(list, 'CyberlimbAttributeBonus', { created, improvedName: limbAttr })
+											.value
+									)
+							};
+							limbContexts.set(limbAttr, limbCtx);
+							const totals = cyberlimbTotals(limbs, limbAttr, limbCtx);
+							limbCount = totals.count;
+							return totals;
+						}
+					: undefined
+		});
 		totals.set(abbrev, v.totalValue);
-		return { ...v, augmented: v.totalValue - v.value };
+		return {
+			...v,
+			augmented: v.totalValue - v.value,
+			formula: attributeFormula(
+				{ input, values: v, improvements: list, created, limbs: limbCount > 0 },
+				nameOf
+			)
+		};
 	};
 	const specialNames = [
 		...(doc.depEnabled ? ['DEP'] : []),
@@ -774,6 +815,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		: undefined;
 	const cyberware = doc.cyberware.map(function sheetWare(w: Cyberware): SheetWare {
 		const node = ware(w).node;
+		const formula = wareEssenceFormula(toEssence(w), essenceCtx);
 		return {
 			...base({ ...w, category: w.category ?? textOf(node, 'category') }),
 			...restricted(legality.ware(w)),
@@ -781,6 +823,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			grade: w.grade,
 			rating: w.rating,
 			essence: essenceOf(w),
+			...(formula ? { formula } : {}),
 			location: w.location,
 			children: w.children.map(sheetWare)
 		};
@@ -815,14 +858,16 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	const matrixInput = {
 		node: (g: Gear) => record('gear', g),
 		attr: attrTotal,
-		improvements: list
+		improvements: list,
+		nameOf
 	};
 	const devices = matrixDevices(doc, matrixInput);
 	const activeDevice = devices.find((d) => d.active);
 	const homeDevice = doc.ai ? devices.find((d) => d.homeNode) : undefined;
-	const derived = computeDerived({
+	const derivedInput: DerivedInput = {
 		improvements: list,
 		sustainingPenalty: sustainPenalty,
+		testPenalties,
 		...(activeDevice ? { activeCommlinkDataProcessing: activeDevice.dataProcessing } : {}),
 		...(homeDevice
 			? { homeNode: { dataProcessing: homeDevice.dataProcessing, matrixCM: homeDevice.matrixCM } }
@@ -840,7 +885,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			run: textOf(variantNode, 'run') ?? textOf(metaNode, 'run') ?? '4/0/0',
 			sprint: textOf(variantNode, 'sprint') ?? textOf(metaNode, 'sprint') ?? '2/1/0'
 		}
-	});
+	};
+	const derived = computeDerived(derivedInput);
 	totals.set('ESS', derived.essence);
 
 	// Skills.
@@ -875,7 +921,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		created,
 		critter: doc.critter,
 		// Port of Skill.cs: PoolOtherAttribute: wounds and sustaining both cost dice.
-		woundModifier: derived.woundModifier + sustainPenalty
+		woundModifier: derived.woundModifier + sustainPenalty,
+		testPenalties
 	};
 	const toSheetSkill = (
 		id: string,
@@ -883,19 +930,37 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		attribute: string,
 		category: string,
 		specs: { name: string; expertise: boolean; free?: boolean }[],
-		extra: { group?: string; knowledge: boolean; native: boolean; suggested?: string[] }
+		extra: {
+			input: SkillInput;
+			group?: string;
+			knowledge: boolean;
+			native: boolean;
+			suggested?: string[];
+		}
 	): SheetSkill => {
 		const attr = attrTotal(attribute);
+		const pool = Number.isFinite(v.pool) ? v.pool : 0;
 		const breakdown: PoolPart[] = [];
 		if (v.rating > 0) breakdown.push({ label: 'Rating', value: v.rating });
 		else if (v.canDefault) breakdown.push({ label: 'Defaulting', value: v.defaultModifier });
 		breakdown.push({ label: attribute, value: attr });
-		if (v.poolModifiers) breakdown.push({ label: 'Modifiers', value: v.poolModifiers });
-		if (derived.woundModifier && Number.isFinite(v.pool) && v.pool > 0)
-			breakdown.push({ label: 'Wounds', value: derived.woundModifier });
-		if (sustainPenalty && Number.isFinite(v.pool) && v.pool > 0)
-			breakdown.push({ label: 'Sustaining', value: sustainPenalty });
-		const pool = Number.isFinite(v.pool) ? v.pool : 0;
+		breakdown.push(
+			...closeParts(
+				improvementParts(
+					relevantImprovements(extra.input, list).filter((i) => !i.addToRating),
+					nameOf
+				),
+				v.poolModifiers
+			)
+		);
+		const before = breakdown.reduce((n, p) => n + p.value, 0);
+		const others = penaltyParts(testPenalties, attribute, category);
+		const lost = derived.woundModifier + sustainPenalty + penaltySum(others);
+		if (pool > 0 || (before > 0 && before + lost <= 0)) {
+			if (derived.woundModifier) breakdown.push({ label: 'Wounds', value: derived.woundModifier });
+			if (sustainPenalty) breakdown.push({ label: 'Sustaining', value: sustainPenalty });
+			breakdown.push(...others);
+		}
 		return {
 			id,
 			name: v.name,
@@ -913,7 +978,15 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 				pool: pool > 0 ? pool + (s.expertise ? specBonus + 1 : specBonus) : 0
 			})),
 			...(extra.suggested?.length ? { suggestedSpecializations: extra.suggested } : {}),
-			breakdown,
+			breakdown: closeParts(
+				breakdown,
+				pool,
+				before + lost <= 0
+					? 'Never below 0'
+					: v.rating > 0 || v.canDefault
+						? 'Not available'
+						: 'Cannot be used untrained'
+			),
 			knowledge: extra.knowledge,
 			native: extra.native,
 			canDefault: v.canDefault
@@ -988,7 +1061,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			attribute,
 			category,
 			[...s.specializations, ...granted],
-			{ group, knowledge: false, native: false, suggested }
+			{ input, group, knowledge: false, native: false, suggested }
 		);
 	};
 	const skills = doc.skills.map(activeSkill);
@@ -1011,22 +1084,21 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	}
 	const knowledgeSkills = doc.knowledgeSkills.map((k) => {
 		const attribute = KNOWLEDGE_ATTRIBUTE[k.type] ?? 'LOG';
-		const v = computeSkill(
-			{
-				name: k.name,
-				attribute,
-				category: k.type,
-				basePoints: k.base,
-				karmaPoints: k.karma,
-				knowledge: true,
-				// Port of KnowledgeSkill.Type: "Language skills are defaultable by RAW, knowledge
-				// skills are not" (skills.xml agrees: only its languages have <default>True).
-				allowDefault: k.type === 'Language',
-				nativeLanguage: k.native
-			},
-			skillCtx
-		);
+		const input: SkillInput = {
+			name: k.name,
+			attribute,
+			category: k.type,
+			basePoints: k.base,
+			karmaPoints: k.karma,
+			knowledge: true,
+			// Port of KnowledgeSkill.Type: "Language skills are defaultable by RAW, knowledge
+			// skills are not" (skills.xml agrees: only its languages have <default>True).
+			allowDefault: k.type === 'Language',
+			nativeLanguage: k.native
+		};
+		const v = computeSkill(input, skillCtx);
 		return toSheetSkill(k.id, v, attribute, k.type, k.specializations, {
+			input,
 			knowledge: true,
 			native: k.native
 		});
@@ -1041,6 +1113,13 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			skillByName.set(name, s);
 		}
 		return s;
+	};
+	/** What poolFor adds up. */
+	const partsFor = (name: string, spec?: string): PoolPart[] => {
+		const s = skillNamed(name);
+		const sp = spec ? s?.specializations.find((x) => x.name === spec) : undefined;
+		if (!s || s.pool <= 0) return [{ label: name, value: s?.pool ?? 0 }];
+		return closeParts(s.breakdown, sp ? sp.pool : s.pool, `Specialization (${spec})`);
 	};
 	const poolFor = (name: string, spec?: string) => {
 		const s = skillNamed(name);
@@ -1067,7 +1146,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		specializationBonus: specBonus,
 		improvements: list,
 		woundModifier: derived.woundModifier,
-		sustainingPenalty: sustainPenalty
+		sustainingPenalty: sustainPenalty,
+		testPenalties
 	});
 
 	// Qualities.
@@ -1141,7 +1221,9 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 				? limbAttrs[s.attribute] - attrTotal(s.attribute)
 				: 0;
 		let pool = s ? s.pool + limbShift : 0;
-		if (s) breakdown.push({ label: skill, value: pool });
+		// A skill without dice has nothing more to lose.
+		const others = s && s.pool > 0 ? penaltyParts(testPenalties, s.attribute, s.category) : [];
+		if (s) breakdown.push({ label: skill, value: pool - penaltySum(others) }, ...others);
 		// Port of Weapon.GetDicePool: the specialization is looked up by name, then category,
 		// then the weapon's own <spec> and <spec2> (e.g. Semi-Automatics for the Ares Predator V).
 		const specNamed = (n: string | undefined) =>
@@ -1155,9 +1237,9 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			breakdown.push({ label: `Specialization (${spec.name})`, value: spec.pool - s!.pool });
 			pool += spec.pool - s!.pool;
 		}
-		const add = (label: string, value: number) => {
+		const add = (value: number, parts: PoolPart[]) => {
 			if (!value) return;
-			breakdown.push({ label, value });
+			breakdown.push(...closeParts(parts, value));
 			pool += value;
 		};
 		// Port of Weapon.HasWirelessSmartgun.
@@ -1166,15 +1248,18 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			[...w.accessories, ...parentSmartguns].some(
 				(a) => a.name.startsWith('Smartgun') && a.equipped && a.wirelessOn
 			);
-		if (smartgun) add('Smartlink', valueOf(list, 'Smartlink', o).value);
-		add('Category', valueOf(list, 'WeaponCategoryDice', { ...o, improvedName: category }).value);
-		add(
-			'Weapon',
-			valueOf(list, 'WeaponSpecificDice', { ...o, improvedName: w.id }).value +
-				(w.name !== w.id
-					? valueOf(list, 'WeaponSpecificDice', { ...o, improvedName: w.name }).value
-					: 0)
-		);
+		if (smartgun) {
+			const { value } = valueOf(list, 'Smartlink', o);
+			add(value, [{ label: 'Smartlink', value }]);
+		}
+		for (const { value, used } of [
+			valueOf(list, 'WeaponCategoryDice', { ...o, improvedName: category }),
+			valueOf(list, 'WeaponSpecificDice', { ...o, improvedName: w.id }),
+			...(w.name !== w.id
+				? [valueOf(list, 'WeaponSpecificDice', { ...o, improvedName: w.name })]
+				: [])
+		])
+			add(value, improvementParts(used, nameOf));
 		const clip = w.clips[w.activeClip];
 		const stats = weaponStats({
 			name: w.name,
@@ -1205,6 +1290,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			created,
 			settings: weaponSettings,
 			ranges: rangeRecords,
+			nameOf,
 			parentSmartguns: parentSmartguns.map((a) => ({
 				name: a.name,
 				rating: a.rating,
@@ -1240,6 +1326,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			skill,
 			pool: Math.max(0, pool),
 			breakdown,
+			formulas: stats.formulas,
 			accessories: w.accessories.map((a) => a.name)
 		};
 	};
@@ -1249,6 +1336,16 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	]);
 
 	// Armor for the sheet.
+	const armorModParts = (a: Character['armor'][number], total: number): PoolPart[] => {
+		const mods = a.mods
+			.filter((m) => m.equipped)
+			.map((m) => ({
+				label: m.name,
+				value: numeric(textOf(record('armorMod', m), 'armor'), m.rating)
+			}))
+			.filter((p) => p.value);
+		return [{ label: a.name, value: total - mods.reduce((n, p) => n + p.value, 0) }, ...mods];
+	};
 	const armor: SheetArmor[] = doc.armor.map((a, i) => ({
 		...base({ ...a, category: a.category ?? textOf(record('armor', a), 'category') }),
 		...restricted(legality.armor(a)),
@@ -1256,6 +1353,10 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		equipped: a.equipped,
 		location: a.location,
 		mods: a.mods.map((m) => m.name),
+		formula: {
+			parts: armorModParts(a, armorInputs[i]!.totalArmor),
+			total: armorInputs[i]!.totalArmor
+		},
 		capacityLeft: armorCapacityRemaining(a, rules)
 	}));
 
@@ -1312,6 +1413,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			matrixCM: st.matrixCM,
 			matrixCMFilled: st.matrixCMFilled,
 			autosofts: st.autosofts,
+			formulas: st.formulas,
 			location: v.location,
 			mods: v.mods.map((m) => m.name),
 			weapons: [
@@ -1329,7 +1431,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			...base(l),
 			baseLifestyle: l.baseLifestyle,
 			months: l.months,
-			cost: Math.round(lifestyleMonthlyCost(doc, l, rules, list) * 100) / 100,
+			...lifestyleCost(doc, l, rules, list, nameOf),
 			increment: lifestyleIncrement(l, rules),
 			styleType: l.styleType,
 			points: lifestylePoints(l, rules)
@@ -1337,6 +1439,21 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	});
 
 	// Magic and resonance.
+	const { formulas: reputationFormulas, ...reputationTotals } = reputation(
+		doc,
+		rules,
+		list,
+		nameOf
+	);
+	const formulas: Formulas = {
+		...derivedFormulas(
+			derivedInput,
+			derived,
+			nameOf,
+			doc.cyberware.map((w) => w.name)
+		),
+		...reputationFormulas
+	};
 	let magic: Sheet['magic'];
 	if (doc.magEnabled || doc.resEnabled) {
 		const kind: NonNullable<Sheet['magic']>['kind'] = doc.resEnabled
@@ -1351,10 +1468,27 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		const tNode = doc.tradition ? record('tradition', doc.tradition) : undefined;
 		const drainAttributes = doc.tradition?.drain ?? textOf(tNode, 'drain');
 		// Saved characters may write "WIL + CHA" where the data has "{WIL} + {CHA}".
+		const resistance = valueOf(list, doc.resEnabled ? 'FadingResistance' : 'DrainResistance', o);
 		const drainPool = drainAttributes
 			? numeric(drainAttributes.replace(DRAIN_ATTRIBUTE, (_, a: string) => String(attrTotal(a)))) +
-				valueOf(list, doc.resEnabled ? 'FadingResistance' : 'DrainResistance', o).value
+				resistance.value
 			: undefined;
+		if (drainAttributes && drainPool !== undefined)
+			formulas.drain = [
+				{
+					parts: closeParts(
+						[
+							...[...drainAttributes.matchAll(DRAIN_ATTRIBUTE)].map(([, a]) => ({
+								label: a!,
+								value: attrTotal(a!)
+							})),
+							...improvementParts(resistance.used, nameOf)
+						],
+						drainPool
+					),
+					total: drainPool
+				}
+			];
 		const spellSkill = (category: string, alchemical: boolean) =>
 			alchemical ? 'Alchemy' : category === 'Rituals' ? 'Ritual Spellcasting' : 'Spellcasting';
 		const spells: SheetSpell[] = doc.spells.map((s) => {
@@ -1365,10 +1499,18 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			const relevant = spellImprovements(list, s, category, descriptors);
 			const sum = (...types: string[]) =>
 				relevant.filter((i) => types.includes(i.type)).reduce((n, i) => n + i.value, 0);
-			const pool =
-				poolFor(skill, category) +
-				valueOf(list, 'SpellCategory', { ...o, improvedName: category }).value +
-				Math.round(sum('SpellDicePool'));
+			const forCategory = valueOf(list, 'SpellCategory', { ...o, improvedName: category });
+			const pool = poolFor(skill, category) + forCategory.value + Math.round(sum('SpellDicePool'));
+			const breakdown = closeParts(
+				[
+					...partsFor(skill, category),
+					...improvementParts(
+						[...forCategory.used, ...relevant.filter((i) => i.type === 'SpellDicePool')],
+						nameOf
+					)
+				],
+				pool
+			);
 			const damage = textOf(node, 'damage') ?? '';
 			// Port of Spell.DisplayDamage. CHUMMER: Chummer always shows the bonus ("0P"); the sheet
 			// shows it only when there is one.
@@ -1390,7 +1532,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 					s.extended && !/(^|,)\s*Extended Area\s*(,|$)/i.test(descriptors)
 				),
 				descriptors,
-				pool
+				pool,
+				breakdown
 			};
 		});
 		const powers: SheetPower[] = doc.powers.map((p) => {
@@ -1411,9 +1554,23 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 				target: textOf(node, 'target') ?? '',
 				duration: textOf(node, 'duration') ?? '',
 				fv: textOf(node, 'fv') ?? '',
-				pool: poolFor('Software')
+				pool: poolFor('Software'),
+				breakdown: partsFor('Software')
 			};
 		});
+		const powerPoints = valueOf(list, 'AdeptPowerPoints', o);
+		const ownPoints = doc.magician ? doc.magSplitAdept : attrTotal('MAG');
+		if (doc.adept)
+			formulas.powerPoints = [
+				{
+					label: 'Available',
+					parts: [
+						{ label: doc.magician ? 'Magic for adept powers' : 'MAG', value: ownPoints },
+						...improvementParts(powerPoints.used, nameOf)
+					],
+					total: ownPoints + powerPoints.value
+				}
+			];
 		const mentor = doc.mentorSpirits[0]?.name;
 		const callable =
 			doc.magician || kind === 'Technomancer' ? traditionSpirits(doc, rules, list) : [];
@@ -1438,9 +1595,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			powerPoints: doc.adept
 				? {
 						used: powers.reduce((n, p) => n + p.points, 0),
-						available:
-							(doc.magician ? doc.magSplitAdept : attrTotal('MAG')) +
-							valueOf(list, 'AdeptPowerPoints', o).value
+						available: ownPoints + powerPoints.value
 					}
 				: undefined,
 			complexForms,
@@ -1527,10 +1682,11 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		nuyen: sum('Nuyen'),
 		essence: derived.essence,
 		prototypeTranshuman,
-		...reputation(doc, rules, list),
+		...reputationTotals,
 		attributes,
 		specialAttributes,
 		derived,
+		formulas,
 		condition: { ...doc.condition },
 		skills,
 		knowledgeSkills,
@@ -1582,6 +1738,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			return { ...x, name: name ?? '' };
 		}),
 		sustainingPenalty: sustainPenalty,
+		testPenalties,
 		purchase: {
 			blackMarketDiscount: list.some((i) => i.type === 'BlackMarketDiscount' && i.enabled),
 			stolenAllowance: valueOf(list, 'Nuyen', { created, improvedName: 'Stolen' }).value
@@ -1826,8 +1983,9 @@ export function skillGroupList(rules: RulesIndex): { name: string; skills: strin
 export function reputation(
 	doc: Character,
 	rules: RulesIndex,
-	list: readonly Improvement[]
-): Pick<Sheet, 'streetCred' | 'notoriety' | 'publicAwareness' | 'reputation'> {
+	list: readonly Improvement[],
+	nameOf: Namer = improvementNamer(doc)
+): Pick<Sheet, 'streetCred' | 'notoriety' | 'publicAwareness' | 'reputation' | 'formulas'> {
 	const o = { created: doc.created };
 	const v = (type: ImprovementType) => standardRound(valueOf(list, type, o).value);
 	const careerKarma = earned(doc, 'Karma');
@@ -1842,6 +2000,17 @@ export function reputation(
 	// Port of Character.TotalPublicAwareness: an Erased improvement caps it at 1.
 	let publicAwareness = doc.publicAwareness + calculatedAwareness;
 	if (publicAwareness >= 1 && valueOf(list, 'Erased', o).used.length) publicAwareness = 1;
+	const from = (type: ImprovementType) => improvementParts(valueOf(list, type, o).used, nameOf);
+	const formula = (total: number, parts: PoolPart[], rest?: string): Formula[] => [
+		{
+			parts: closeParts(
+				parts.filter((p) => p.value),
+				total,
+				rest
+			),
+			total
+		}
+	];
 	return {
 		streetCred,
 		notoriety,
@@ -1853,6 +2022,41 @@ export function reputation(
 				publicAwareness: doc.publicAwareness
 			},
 			burnt: doc.burntStreetCred
+		},
+		formulas: {
+			streetCred: formula(
+				streetCred,
+				[
+					{
+						label: `Career karma ${careerKarma} ÷ ${divisor}, rounded down`,
+						value: calculatedStreetCred + doc.burntStreetCred
+					},
+					...from('StreetCred'),
+					{ label: 'Burnt', value: -doc.burntStreetCred },
+					{ label: 'Adjusted by hand', value: doc.streetCred }
+				],
+				streetCred ? 'Rounding' : 'Never below 0'
+			),
+			notoriety: formula(notoriety, [
+				...from('Notoriety'),
+				{
+					label: 'Half of the burnt street cred, rounded down',
+					value: -Math.floor(doc.burntStreetCred / 2)
+				},
+				{ label: 'Adjusted by hand', value: doc.notoriety }
+			]),
+			publicAwareness: formula(
+				publicAwareness,
+				[
+					...from('PublicAwareness'),
+					{
+						label: `(Street cred ${streetCred} + notoriety ${notoriety}) ÷ 3, rounded down`,
+						value: calculatedAwareness - v('PublicAwareness')
+					},
+					{ label: 'Adjusted by hand', value: doc.publicAwareness }
+				],
+				'Erased: at most 1'
+			)
 		}
 	};
 }

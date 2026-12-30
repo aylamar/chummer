@@ -4,6 +4,7 @@ import { evaluate, needsEvaluation, processFixedValues } from '@chummer/expr';
 import { textOf, type XmlNodeJson } from '@chummer/data';
 import type { Character, Gear } from './character.ts';
 import { divAwayFromZero } from './derived.ts';
+import { closeParts, type Formula, type Namer, type PoolPart } from './formulas.ts';
 import type { Improvement } from './improvement.ts';
 import type { ImprovementType } from './improvement-types.ts';
 
@@ -37,6 +38,9 @@ export type MatrixCommand =
 	| { type: 'setHomeNode'; id: string; home: boolean }
 	| { type: 'setMatrixDamage'; id: string; filled: number };
 
+/** The values of a device that can have a formula. */
+export type MatrixFormulaKey = MatrixAttribute | 'deviceRating' | 'programLimit' | 'matrixCM';
+
 export interface MatrixDevice {
 	id: string;
 	name: string;
@@ -57,12 +61,16 @@ export interface MatrixDevice {
 	active: boolean;
 	homeNode: boolean;
 	commlink: boolean;
+	/** How the values add up, for those that are not simply as listed for the device. */
+	formulas: Partial<Record<MatrixFormulaKey, Formula[]>>;
 }
 
 export interface MatrixInput {
 	node: (g: Gear) => XmlNodeJson | undefined;
 	attr: (name: string) => number;
 	improvements: readonly Improvement[];
+	/** Names what changes a living persona, for the formulas. */
+	nameOf?: Namer;
 }
 
 /** Port of Gear.cs: IsProgram. */
@@ -130,12 +138,13 @@ const LIVING_PERSONA: Record<string, ImprovementType> = {
 	Firewall: 'LivingPersonaFirewall'
 };
 
-function livingPersonaExtra(type: ImprovementType, input: MatrixInput): string {
-	return input.improvements
-		.filter((i) => i.type === type && i.enabled !== false)
+const livingPersonaImprovements = (type: ImprovementType, input: MatrixInput) =>
+	input.improvements.filter((i) => i.type === type && i.enabled !== false);
+
+const livingPersonaExtra = (type: ImprovementType, input: MatrixInput): string =>
+	livingPersonaImprovements(type, input)
 		.map((i) => i.improvedName)
 		.join('');
-}
 
 function attributeString(g: Gear, name: string, input: MatrixInput): string {
 	const node = input.node(g);
@@ -210,6 +219,69 @@ export function matrixConditionMonitor(g: Gear, input: MatrixInput): number {
 	);
 }
 
+const AS_LISTED = 'As listed';
+
+/** The lines of totalMatrixAttribute. */
+function attributeFormula(g: Gear, name: string, input: MatrixInput): Formula {
+	const total = totalMatrixAttribute(g, name, input);
+	const parts: PoolPart[] = [];
+	const add = (label: string, value: number) => {
+		if (value) parts.push({ label, value });
+	};
+	const persona = g.name === 'Living Persona' ? LIVING_PERSONA[name] : undefined;
+	const extras = persona ? livingPersonaImprovements(persona, input) : [];
+	const values = extras.map((i) => evalInt(i.improvedName, g.rating, input));
+	const own = attributeString(g, name, input);
+	const rating = attributeString(g, 'Device Rating', input);
+	const label = own
+		? // "{CHA}" of a living persona.
+			(/^\{(\w+)\}$/.exec(own)?.[1] ?? AS_LISTED)
+		: name === 'Device Rating' || !rating
+			? 'Without a rating of its own'
+			: 'Device rating as listed';
+	add(label, baseMatrixAttribute(g, name, input) - values.reduce((n, v) => n + v, 0));
+	extras.forEach((i, n) => add(input.nameOf?.(i) ?? 'Improvement', values[n]!));
+	if (g.overclocked && MATRIX_ATTRIBUTE_NAMES[g.overclocked as MatrixAttribute] === name)
+		add('Overclocked', 1);
+	for (const c of g.children)
+		if (c.equipped) add(c.name, totalMatrixAttribute(c, 'Mod ' + name, input));
+	return { parts: closeParts(parts, total, 'Other'), total };
+}
+
+/** The lines of matrixConditionMonitor. */
+function monitorFormula(g: Gear, input: MatrixInput): Formula {
+	const total = matrixConditionMonitor(g, input);
+	const rating = totalMatrixAttribute(g, 'Device Rating', input);
+	const parts: PoolPart[] = [
+		{ label: 'Every device', value: 8 },
+		{ label: `Device rating ${rating} ÷ 2, rounded up`, value: divAwayFromZero(rating, 2) },
+		...g.children
+			.filter((c) => c.equipped)
+			.map((c) => ({ label: c.name, value: bonusMatrixBoxes(c, input) }))
+	];
+	// What the device itself adds.
+	return {
+		parts: closeParts(
+			parts.filter((p) => p.value),
+			total,
+			g.name
+		),
+		total
+	};
+}
+
+function deviceFormulas(g: Gear, input: MatrixInput): MatrixDevice['formulas'] {
+	const out: MatrixDevice['formulas'] = { matrixCM: [monitorFormula(g, input)] };
+	const keep = (key: MatrixFormulaKey, name: string) => {
+		const f = attributeFormula(g, name, input);
+		if (f.parts.length > 1 || f.parts.some((p) => p.label !== AS_LISTED)) out[key] = [f];
+	};
+	keep('deviceRating', 'Device Rating');
+	keep('programLimit', 'Program Limit');
+	for (const a of MATRIX_ATTRIBUTES) keep(a, MATRIX_ATTRIBUTE_NAMES[a]);
+	return out;
+}
+
 const DEVICE_CATEGORIES = new Set([
 	'Commlinks',
 	'Commlink',
@@ -266,7 +338,8 @@ export function matrixDevices(doc: Character, input: MatrixInput): MatrixDevice[
 			...(g.overclocked ? { overclocked: g.overclocked as MatrixAttribute } : {}),
 			active: !!g.activeCommlink,
 			homeNode: !!g.homeNode,
-			commlink: isCommlink(g, input)
+			commlink: isCommlink(g, input),
+			formulas: deviceFormulas(g, input)
 		});
 	});
 	return out;

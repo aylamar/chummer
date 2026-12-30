@@ -4,7 +4,7 @@
 // are from the Addiction quality (SR5 77-78), the tests from Substance Abuse and Addiction
 // (SR5 414-415). Nobody rolls here: a player or the GM says how it went.
 import type { RulesIndex } from '@chummer/data';
-import { drugStats, type Character } from '@chummer/engine';
+import { drugStats, type Character, type TestPenalty } from '@chummer/engine';
 import { addDays, addUnits, daysBetween, isDate, type Unit } from '#lib/campaign-dates.ts';
 
 interface LevelRules {
@@ -228,7 +228,7 @@ export interface AddictionAhead extends Craving {
 	/** What it is to; '' when the quality does not say. */
 	substance: string;
 	level: AddictionLevel;
-	/** Physiological, Psychological or Both; '' when the rules do not know what it is to. */
+	/** Physiological, Psychological or Both. */
 	type: string;
 	/** What a Withdrawal Test has to reach; null when that is not known. */
 	threshold: number | null;
@@ -247,6 +247,39 @@ export interface DrugAhead extends Omit<DrugUse, 'since'> {
 }
 export type Ahead = AddictionAhead | DrugAhead;
 
+/** What the rules do not know as a drug is a habit, such as gambling or BTLs, which is in the mind. */
+const kindOf = (drug: { type: string } | undefined) => drug?.type || 'Psychological';
+
+/**
+ * The dice that addictions take off tests (SR5 77-78). In withdrawal those are Mental or Physical
+ * tests, by what the drug does. A severe or burnout addiction costs dice on Social Tests at any time.
+ */
+export function addictionPenalties(
+	doc: Character,
+	rules: RulesIndex,
+	/** Null outside a campaign, where nobody says whether they are in withdrawal. */
+	state: AddictionState | null
+): TestPenalty[] {
+	return addictionsOf(doc).flatMap((a) => {
+		const { penalty, social } = LEVELS[a.level];
+		const out: TestPenalty[] = [];
+		if (state?.cravings[a.id]?.withdrawal) {
+			const type = kindOf(a.substance ? drugNamed(doc, rules, a.substance) : undefined);
+			const label = `${a.substance || 'Addiction'} withdrawal`;
+			if (type !== 'Physiological') out.push({ label, kind: 'Mental', value: -penalty });
+			if (type !== 'Psychological') out.push({ label, kind: 'Physical', value: -penalty });
+		}
+		// CHUMMER: the quality takes these off for burnout by itself, but its data leaves severe out.
+		if (social && a.level !== 'Burnout')
+			out.push({
+				label: [a.level, a.substance, 'addiction'].filter(Boolean).join(' '),
+				kind: 'Social',
+				value: -social
+			});
+		return out;
+	});
+}
+
 /** The cravings and Addiction Tests that a character has ahead or waiting. */
 export function addictionsAhead(
 	doc: Character,
@@ -259,7 +292,7 @@ export function addictionsAhead(
 		const drug = a.substance ? drugNamed(doc, rules, a.substance) : undefined;
 		return {
 			...{ kind: 'craving', ...a, ...c },
-			type: drug?.type ?? '',
+			type: kindOf(drug),
 			threshold: drug?.threshold || null,
 			// Staying clean takes as many weeks as the Addiction Rating (SR5 415).
 			quit: drug?.rating ? inside(addDays(c.clean, 7 * drug.rating)) : null,
