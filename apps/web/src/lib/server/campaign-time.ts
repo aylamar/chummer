@@ -27,6 +27,7 @@ import {
 	type Unit
 } from '#lib/campaign-dates.ts';
 import { addictionsAhead, passAddictions } from '#lib/rules/addictions.ts';
+import { deliveriesOf } from '#lib/rules/deliveries.ts';
 import {
 	anyDue,
 	canSettle,
@@ -130,7 +131,8 @@ async function membersOf(db: AppDb, storage: PackStorage, campaignId: string, ow
 }
 
 /**
- * What day jobs will pay and lifestyles will cost, and the cravings and Addiction Tests to come, for
+ * What day jobs will pay and lifestyles will cost, the cravings and Addiction Tests to come, and what
+ * was ordered, for
  * everyone in a campaign or for one player's characters. The caller checks who may see it.
  */
 export async function aheadFor(
@@ -148,7 +150,8 @@ export async function aheadFor(
 		});
 	return {
 		dues: each((doc, rules, m) => upcomingDues(doc, rules, m, c.today, ratesOf(c.pay))),
-		addictions: each((doc, rules, m) => addictionsAhead(doc, rules, m.addictions, c.today))
+		addictions: each((doc, rules, m) => addictionsAhead(doc, rules, m.addictions, c.today)),
+		deliveries: each((doc) => deliveriesOf(doc, c.today))
 	};
 }
 
@@ -425,6 +428,8 @@ export interface CharacterTime {
 	today: string;
 	/** Changes with the date and with what waits (timeStamp). */
 	stamp: string;
+	/** Names of what was ordered and has arrived by today, but is not on the character yet. */
+	arrived: string[];
 	/** Until when its lifestyles are paid (paidUntil in rules/dues.ts). */
 	lifestyles: TimeState['lifestyles'];
 	/** Null while it is in creation or without a ruleset. */
@@ -457,10 +462,11 @@ export async function characterTime(
 	const found = await memberOf(db, row.id);
 	if (!found) return null;
 	const { member, campaign } = found;
+	const doc = parseCharacter(row.doc);
 	const waiting = outside(row)
 		? null
 		: waitingOn(
-				parseCharacter(row.doc),
+				doc,
 				await rulesFor(db, storage, row),
 				member,
 				campaign.today,
@@ -470,6 +476,9 @@ export async function characterTime(
 		campaign: { id: campaign.id, name: campaign.name },
 		today: campaign.today,
 		stamp: timeStamp(campaign.today, member.revision),
+		arrived: deliveriesOf(doc, campaign.today)
+			.filter((d) => d.arrived)
+			.map((d) => d.name),
 		lifestyles: member.lifestyles,
 		waiting,
 		mode: campaign.training as TrainingMode,

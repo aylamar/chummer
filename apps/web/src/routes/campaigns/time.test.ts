@@ -527,3 +527,46 @@ it('shows pay and lifestyles on the calendar, to their player and the GM only', 
 	await db.update(schema.characters).set({ career: false }).where(eq(schema.characters.id, grit));
 	expect((await at('gm')).dues).toEqual([]);
 });
+
+it('shows what was ordered on the calendar until the player receives it', async () => {
+	const at = async (who: Who) => {
+		const o = { ...people[who], params: { id: campaign } };
+		return ((await call(calendar.load, o)) as { calendar: CampaignCalendar }).calendar;
+	};
+	const send = async (command: Record<string, unknown>) => {
+		const [{ version }] = await db
+			.select({ version: schema.characters.version })
+			.from(schema.characters)
+			.where(eq(schema.characters.id, grit));
+		const json = { version, commands: [command] };
+		const res = await call(edit.POST, { ...people.player, params: { id: grit }, json });
+		return (res as Response).status;
+	};
+	const echo = await seedCharacter(people.outsider.user, core, 'Echo');
+	await joinCampaign(db, storage, people.outsider.user, campaign, { characterId: echo });
+	await approveRequest(db, storage, people.gm.user, campaign, echo);
+	const before = { player: await at('player'), outsider: await at('outsider') };
+
+	const item = { type: 'addItem', kind: 'gear', name: 'Medkit', rating: 2 };
+	const small = { ...item, rating: 1 };
+	expect(await send({ type: 'order', item, arrives: '2077-05-04' })).toBe(200);
+	expect(await send({ type: 'order', item: small, arrives: '2077-05-02' })).toBe(200);
+	const medkit = { name: 'Medkit R2', parts: [], arrives: '2077-05-04', character: 'Grit' };
+	const seen = await at('player');
+	expect(seen.deliveries).toMatchObject([{ name: 'Medkit R1' }, { ...medkit, arrived: false }]);
+	expect(seen.stamp).not.toBe(before.player.stamp);
+	expect((await at('gm')).deliveries).toEqual(seen.deliveries);
+	// Neither other players nor admins get to know of it, or that something changed.
+	expect(await at('outsider')).toMatchObject({ deliveries: [], stamp: before.outsider.stamp });
+	expect((await at('admin')).deliveries).toEqual([]);
+	expect((await mine())!.arrived).toEqual([]);
+
+	// Nothing is due for it, so the date moves on at once.
+	expect(await move('today', { date: '2077-05-04' })).toEqual(ok);
+	expect((await at('gm')).deliveries).toMatchObject([{ arrived: true }, { arrived: true }]);
+	expect((await mine())!.arrived).toEqual(['Medkit R2', 'Medkit R1']);
+	expect(await send({ type: 'receiveOrder', id: seen.deliveries[1].id })).toBe(200);
+	expect((await docOf()).gear.at(-1)).toMatchObject({ name: 'Medkit', rating: 2 });
+	expect((await at('gm')).deliveries).toMatchObject([{ name: 'Medkit R1' }]);
+	expect((await mine())!.arrived).toEqual(['Medkit R1']);
+});

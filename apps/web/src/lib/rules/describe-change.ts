@@ -2,6 +2,7 @@
 // Says in a few words what an edit did, for example "Raised Influence for 10 karma.", from the
 // commands that were sent and the character before and after them.
 import type { AnyCommand, Character } from '@chummer/engine';
+import { mediumDate } from '#lib/campaign-dates.ts';
 import { ATTRIBUTE_NAMES } from '#lib/components/attribute-names.ts';
 import { formatNumber, nuyen } from './numbers.ts';
 
@@ -112,6 +113,16 @@ function one(cmd: AnyCommand, before: Moment, after: Moment): string {
 				? `Bought ${what}${spent || ' for free'}`
 				: `Added ${what} from the wishlist`;
 		}
+		case 'order':
+			return `Ordered ${cmd.item.name}${spent}`;
+		case 'orderWish':
+			return `Ordered ${name(cmd.id)}${spent}`;
+		case 'updateOrder':
+			return `${name(cmd.id)} now arrives on ${mediumDate(cmd.arrives)}`;
+		case 'receiveOrder':
+			return `Received ${name(cmd.id)}`;
+		case 'cancelOrder':
+			return `Cancelled the order of ${name(cmd.id)}${gained}`;
 		case 'editExpense':
 			return 'Changed the log entry';
 		case 'undoExpense':

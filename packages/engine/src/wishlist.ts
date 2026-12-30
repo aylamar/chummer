@@ -1,13 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The wishlist: things a character may buy later. Ticked ones make up a plan, which is priced and
 // tried out on a copy of the character with the same rules that buy it. Not a port: Chummer has no
-// wishlist (its issue 4411 asks for one), and the .chum5 export leaves it out.
+// wishlist (its issue 4411 asks for one), and the .chum5 export leaves it out. The same goes for
+// orders: wishes that are paid for, and become items once they arrive.
 import type { RulesIndex } from '@chummer/data';
-import { applyCareerCommand, purchase, type AnyCommand, type CareerContext } from './career.ts';
+import {
+	applyCareerCommand,
+	dropOrder,
+	NUYEN_UNDO,
+	purchase,
+	spend,
+	type AnyCommand,
+	type CareerContext
+} from './career.ts';
 import { itemAvailability } from './availability.ts';
 import { overCapacity, vehicleSlots } from './capacity.ts';
 import { wish as wishSchema, type Character } from './character.ts';
 import { collectImprovements } from './collect.ts';
+import { arrivalDay } from './delivery.ts';
 import {
 	applyCommand,
 	CommandError,
@@ -19,6 +29,7 @@ import type { Improvement } from './improvement.ts';
 import { buildSheet, type Sheet, type SheetWare } from './sheet.ts';
 
 export type Wish = Character['wishlist'][number];
+export type Order = Character['orders'][number];
 type AddItem = Extract<Command, { type: 'addItem' }>;
 
 /** What the shop sells for nuyen, and so what can be wished for. */
@@ -54,13 +65,28 @@ export type WishCommand =
 	/** Take a wish off the list, with what was to be fitted to it. */
 	| { type: 'removeWish'; id: string }
 	/** Buy wishes and take them off the list. In play each becomes an expense of its own. */
-	| { type: 'buyWishes'; ids: string[] };
+	| { type: 'buyWishes'; ids: string[] }
+	/** In play: pay for an item now, and get it on the in-game day it arrives. */
+	| { type: 'order'; item: AddItem; free?: boolean; markup?: number; arrives: string }
+	/** The same for a wish, together with what is ticked to be fitted to it. */
+	| { type: 'orderWish'; id: string; arrives: string }
+	/** Change the day an order arrives. */
+	| { type: 'updateOrder'; id: string; arrives: string }
+	/** Put what was ordered on the character. */
+	| { type: 'receiveOrder'; id: string }
+	/** Take the money back and put what was ordered on the wishlist. */
+	| { type: 'cancelOrder'; id: string };
 
 const WISH_COMMANDS: readonly string[] = [
 	'addWish',
 	'updateWish',
 	'removeWish',
-	'buyWishes'
+	'buyWishes',
+	'order',
+	'orderWish',
+	'updateOrder',
+	'receiveOrder',
+	'cancelOrder'
 ] satisfies WishCommand['type'][];
 const isWishCommand = (cmd: AnyCommand): cmd is WishCommand => WISH_COMMANDS.includes(cmd.type);
 
@@ -98,8 +124,13 @@ function wishContext(w: Wish, ctx: CareerContext): CareerContext {
 	};
 }
 
-const getItem = (doc: Character, w: Wish, ctx: CareerContext) =>
-	purchase(doc, wishBuy(w), wishContext(w, ctx));
+function getItem(doc: Character, w: Wish, ctx: CareerContext) {
+	for (const o of doc.orders) {
+		const on = o.wishes.find((x) => x.id === w.parentId);
+		if (on) throw new CommandError(`${on.name} is still on its way.`);
+	}
+	return purchase(doc, wishBuy(w), wishContext(w, ctx));
+}
 
 /** The wishes a wish is to be fitted to, outermost first. */
 function parentWishes(doc: Character, w: Wish): Wish[] {
@@ -137,6 +168,41 @@ function checked(w: Wish): Wish {
 	return read.data;
 }
 
+function findOrder(doc: Character, id: string): Order {
+	const order = doc.orders.find((o) => o.id === id);
+	if (!order) throw new CommandError('That is not on order.');
+	return order;
+}
+
+/** Pay for a wish and what is ticked to be fitted to it, and take them off the wishlist. */
+function placeOrder(doc: Character, id: string, arrives: string, ctx: CareerContext): Character {
+	if (!doc.created) throw new CommandError('Things can be ordered once the character is in play.');
+	const root = findWish(doc, id);
+	if (root.kind === 'lifestyle') throw new CommandError('A lifestyle is not delivered.');
+	const day = arrivalDay(arrives);
+	const parent = parentWishes(doc, root).at(-1);
+	if (parent) throw new CommandError(`Buy or order ${parent.name} first.`);
+	const fitted = withFitted(doc, id);
+	const wishes = doc.wishlist.filter((w) => w === root || (w.planned && fitted.has(w.id)));
+	let cost = 0;
+	let tried = doc;
+	for (const w of wishes) {
+		const got = getItem(tried, w, ctx);
+		tried = got.next;
+		cost += got.cost;
+	}
+	doc.wishlist = doc.wishlist.filter((w) => !wishes.includes(w));
+	doc.orders.push({ id, name: root.name, wishes, arrives: day });
+	if (!wishes.every((w) => w.free))
+		spend(doc, ctx, {
+			type: 'Nuyen',
+			cost: Math.round(cost * 100) / 100,
+			reason: `Ordered ${wishes.map((w) => w.name).join(', ')}`.slice(0, 500),
+			undo: { kind: NUYEN_UNDO[root.kind]!, objectId: id }
+		});
+	return doc;
+}
+
 function applyWishCommand(input: Character, cmd: WishCommand, ctx: CareerContext): Character {
 	const doc = structuredClone(input);
 	switch (cmd.type) {
@@ -144,8 +210,11 @@ function applyWishCommand(input: Character, cmd: WishCommand, ctx: CareerContext
 			const { item } = cmd;
 			if (!(WISH_KINDS as readonly unknown[]).includes(item?.kind))
 				throw new CommandError('That cannot be bought with nuyen.');
-			if (doc.wishlist.length >= MAX_WISHES)
-				throw new CommandError(`A wishlist holds up to ${MAX_WISHES} things.`);
+			// Orders can come back to it.
+			if (doc.wishlist.length + doc.orders.flatMap((o) => o.wishes).length >= MAX_WISHES)
+				throw new CommandError(
+					`A wishlist holds up to ${MAX_WISHES} things, with what is on order.`
+				);
 			const rec = purchaseRecord(item, ctx.rules);
 			const w = checked({
 				id: ctx.newId(),
@@ -213,6 +282,28 @@ function applyWishCommand(input: Character, cmd: WishCommand, ctx: CareerContext
 			next.wishlist = next.wishlist.filter((w) => !ids.has(w.id));
 			return next;
 		}
+		case 'order': {
+			const { item, free, markup, arrives } = cmd;
+			const wished = applyWishCommand(doc, { type: 'addWish', item, free, markup }, ctx);
+			return placeOrder(wished, wished.wishlist.at(-1)!.id, arrives, ctx);
+		}
+		case 'orderWish':
+			return placeOrder(doc, cmd.id, cmd.arrives, ctx);
+		case 'updateOrder':
+			findOrder(doc, cmd.id).arrives = arrivalDay(cmd.arrives);
+			return doc;
+		case 'receiveOrder': {
+			const order = findOrder(doc, cmd.id);
+			const rest = { ...doc, orders: doc.orders.filter((o) => o !== order) };
+			return order.wishes.reduce((d, w) => getItem(d, w, ctx).next, rest);
+		}
+		case 'cancelOrder': {
+			const { id } = findOrder(doc, cmd.id);
+			dropOrder(doc, id);
+			const paid = doc.expenses.findIndex((e) => e.type === 'Nuyen' && e.undo?.objectId === id);
+			if (paid >= 0) doc.expenses.splice(paid, 1);
+			return doc;
+		}
 	}
 }
 
@@ -234,6 +325,8 @@ export interface WishQuote {
 	id: string;
 	/** Nuyen, or nothing when it cannot be bought. */
 	cost?: number;
+	/** The price without a markup, also for something free. Its delivery time depends on it. */
+	list?: number;
 	/** Essence the ware takes, at its grade. */
 	essence?: number;
 	/** How rare it is with its grade and what is ticked for it: "12R", or "+2" for a part that adds. */
@@ -345,8 +438,8 @@ export function planWishes(
 		try {
 			if (w.parentId && failed.has(w.parentId))
 				throw new CommandError('What it is fitted to cannot be bought.');
-			const { next, cost } = getItem(from, w, ctx);
-			quotes.set(w.id, { id: w.id, cost, ...purchaseChoices(from, wishBuy(w).item, ctx) });
+			const { next, cost, list } = getItem(from, w, ctx);
+			quotes.set(w.id, { id: w.id, cost, list, ...purchaseChoices(from, wishBuy(w).item, ctx) });
 			return next;
 		} catch (e) {
 			if (!(e instanceof CommandError)) throw e;

@@ -9,6 +9,7 @@
 	import { spendEdge } from '#lib/components/sheet/spend-edge.ts';
 	import { setDiceRoller, type RollRequest } from '#lib/components/sheet/dice-context.ts';
 	import { characterStamp } from '#lib/campaign-dates.ts';
+	import ArrivedNotice from '#lib/components/campaigns/arrived-notice.svelte';
 	import DuesPrompt from '#lib/components/campaigns/dues-prompt.svelte';
 	import TurnOrder from '#lib/components/campaigns/turn-order.svelte';
 	import ChangeNotice from '#lib/components/build/change-notice.svelte';
@@ -158,6 +159,9 @@
 		</Alert>
 	{/if}
 	{#key c.id}<DuesPrompt characterId={c.id} time={data.time} />{/key}
+	{#if data.time?.arrived.length}
+		<ArrivedNotice names={data.time.arrived} href="/characters/{c.id}/career?tab=gear&from=gear" />
+	{/if}
 	{#if !c.ruleset}
 		<Alert>
 			The ruleset of this character was deleted, so most totals are missing.

@@ -124,7 +124,7 @@ test('ammo by the box, and prices that fail to load', async ({ page, isMobile })
 	await expect(page).toHaveURL(/\/build/);
 	await page.getByRole('tab', { name: 'Gear' }).click();
 	await page.getByRole('button', { name: 'Wishlist', exact: true }).click();
-	await page.getByRole('button', { name: 'Wish for gear' }).click();
+	await page.getByRole('button', { name: 'Add gear to the wishlist' }).click();
 	await wishFor(page, 'Ammo: Regular Ammo', /^Ammo: Regular Ammo/);
 	const wishes = page.getByTestId('wishes');
 	await wishes.getByRole('button', { name: /^Ammo: Regular Ammo/ }).click();

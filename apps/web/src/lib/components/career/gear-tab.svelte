@@ -12,6 +12,7 @@
 	import InventorySection from './inventory-section.svelte';
 	import LifestylesSection from './lifestyles-section.svelte';
 	import MatrixSection from './matrix-section.svelte';
+	import OrdersSection from './orders-section.svelte';
 	import WishlistSection from './wishlist-section.svelte';
 
 	let {
@@ -59,8 +60,9 @@
 			}
 		}
 	/>
+	{#if !searching}<OrdersSection {editor} today={time?.today ?? ''} />{/if}
 	{#if !searching && section === 'wishlist'}
-		<WishlistSection {editor} />
+		<WishlistSection {editor} today={time?.today} />
 	{:else if searching || section === 'all' || !['matrix', 'drugs', 'lifestyles'].includes(section)}
 		<InventorySection {editor} {query} only={searching ? 'all' : section} {onbuy} />
 	{/if}

@@ -567,6 +567,19 @@ export const wish = z.object({
 	planned: z.boolean().default(true)
 });
 
+/**
+ * Something paid for that has not arrived yet: a thing with what is fitted to it. It has the id of
+ * the first wish, which the item gets too, so undoing its expense works before and after it arrives.
+ */
+export const order = z.object({
+	id: str,
+	name: str,
+	/** The thing itself first, then its parts. */
+	wishes: z.array(wish).min(1),
+	/** The in-game day it arrives, as YYYY-MM-DD. */
+	arrives: str
+});
+
 /** Custom improvements a user added by hand; they count as choices. */
 export const customImprovement = z.object({
 	id: str,
@@ -767,6 +780,8 @@ export const character = z.object({
 	drugs: z.array(drug).default([]),
 	/** What the character wants to buy, in the order it was added: a wish comes after its parent. */
 	wishlist: z.array(wish).default([]),
+	/** What was ordered and is still on its way. */
+	orders: z.array(order).default([]),
 	/** Named locations items can be filed under. */
 	locations: z
 		.object({

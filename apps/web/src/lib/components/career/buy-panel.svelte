@@ -12,10 +12,12 @@
 	import { firstAnswer } from '../build/first-answer.ts';
 	import PromptField from '../build/prompt-field.svelte';
 	import Stepper from '../build/stepper.svelte';
+	import OrderForm from './order-form.svelte';
 
 	type Buy = Extract<CareerCommand, { type: 'buy' }>;
 	interface Quote {
 		cost: number;
+		list: number;
 		essence?: number;
 		rating?: { min: number; max: number };
 		box?: number;
@@ -27,6 +29,7 @@
 		parentId = undefined,
 		startGrade = 'Standard',
 		wishing = false,
+		today = undefined,
 		onback,
 		onbuy
 	}: {
@@ -39,6 +42,8 @@
 		startGrade?: string;
 		/** Opened from the wishlist: it goes there, and cannot be bought here. */
 		wishing?: boolean;
+		/** The day it is in the character's campaign, where things can be ordered for delivery. */
+		today?: string;
 		onback: () => void;
 		onbuy: (command: AnyCommand) => Promise<boolean>;
 	} = $props();
@@ -133,6 +138,12 @@
 		if (!priced || (wish ? incomplete : reason)) return;
 		const buy = command(answer.trim());
 		failed = !(await onbuy(wish ? { ...buy, type: 'addWish' } : creating ? buy.item : buy));
+	}
+	const orderable = $derived(!!today && !creating && !wishing && kind !== 'lifestyle');
+	let ordering = $state(false);
+	async function order(arrives: string) {
+		if (!ready) return;
+		failed = !(await onbuy({ ...command(answer.trim()), type: 'order', arrives }));
 	}
 	const ratings = $derived(
 		quote?.rating
@@ -301,3 +312,28 @@
 		{/if}
 	</div>
 </form>
+{#if orderable}
+	<!-- Outside the form above, where Enter buys at once. -->
+	<div class="mt-3 space-y-3">
+		<Button
+			variant="outline"
+			class="w-full"
+			aria-expanded={ordering}
+			onclick={() => (ordering = !ordering)}
+		>
+			Order for delivery
+		</Button>
+		{#if ordering && quote}
+			<OrderForm
+				name={record.name}
+				price={quote.list}
+				avail={record.avail}
+				pool={editor.sheet.skills.find((s) => s.name === 'Negotiation')?.pool}
+				today={today!}
+				blocked={reason}
+				disabled={!priced}
+				onorder={(arrives: string) => void order(arrives)}
+			/>
+		{/if}
+	</div>
+{/if}

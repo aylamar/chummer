@@ -12,6 +12,7 @@
 	import { karmaSetAside } from '#lib/rules/training.ts';
 	import TrainingList from '../campaigns/training-list.svelte';
 	import TrainingOffer from '../campaigns/training-offer.svelte';
+	import ArrivedNotice from '../campaigns/arrived-notice.svelte';
 	import DuesPrompt from '../campaigns/dues-prompt.svelte';
 	import { watchEditor } from '../build/watch-editor.ts';
 	import BuyPanel from './buy-panel.svelte';
@@ -93,6 +94,14 @@
 		await tick();
 		document.getElementById(`${kind}-log`)?.scrollIntoView();
 	}
+	const arrived = $derived(
+		time ? doc.orders.filter((o) => o.arrives <= time.today).map((o) => o.name) : []
+	);
+	async function openOrders() {
+		tab = 'Gear';
+		await tick();
+		document.getElementById('orders-heading')?.scrollIntoView({ block: 'center' });
+	}
 	// On a phone the logs are stacked, so a link to the nuyen log scrolls to it.
 	onMount(() => {
 		if (startTab === 'karma' || startTab === 'nuyen') void openLog(startTab);
@@ -114,6 +123,9 @@
 <div class="space-y-4" aria-busy={editor.busy}>
 	<EditorHeader {editor} fallback="Runner" {tab} {from} />
 	<DuesPrompt characterId={editor.id} {time} />
+	{#if arrived.length}
+		<ArrivedNotice names={arrived} onopen={() => void openOrders()} />
+	{/if}
 	<TrainingOffer {editor} {time} />
 	<!-- The balances, the tabs and any error stay in view on long pages. -->
 	<div
@@ -298,6 +310,7 @@
 				{record}
 				kind={buyKind!}
 				parentId={buyParent?.id}
+				today={time?.today}
 				onback={back}
 				onbuy={async (command: AnyCommand) => {
 					const ok = await editor.send([command]);

@@ -405,7 +405,7 @@ function sheetOf(doc: Character, rules: RulesIndex): Sheet {
 
 const today = () => new Date().toISOString();
 
-function spend(
+export function spend(
 	doc: Character,
 	ctx: CareerContext,
 	entry: {
@@ -432,7 +432,7 @@ function spend(
 	});
 }
 
-const NUYEN_UNDO: Partial<Record<string, string>> = {
+export const NUYEN_UNDO: Partial<Record<string, string>> = {
 	gear: 'AddGear',
 	weapon: 'AddWeapon',
 	armor: 'AddArmor',
@@ -486,13 +486,14 @@ function careerQualityKarma(
 
 /**
  * The character with an item bought, what that costs with the markup, and the item's id. Nothing
- * is paid here, so it also prices an item before it is bought. A free item costs nothing.
+ * is paid here, so it also prices an item before it is bought. A free item costs nothing. `list` is
+ * the price without the markup, also for a free item.
  */
 export function purchase(
 	doc: Character,
 	buy: Pick<Extract<CareerCommand, { type: 'buy' }>, 'item' | 'free' | 'markup'>,
 	ctx: CareerContext
-): { next: Character; cost: number; id: string } {
+): { next: Character; cost: number; list: number; id: string } {
 	const { rules } = ctx;
 	const worth = (d: Character) =>
 		nuyenOfItems(d, rules, { improvements: collectImprovements(d, rules).improvements });
@@ -505,8 +506,19 @@ export function purchase(
 	const markup = buy.markup ?? 0;
 	if (typeof markup !== 'number' || !Number.isFinite(markup) || markup < -99 || markup > 9999)
 		throw new CommandError('Enter a markup from -99% to 9,999%.');
-	const cost = Math.round((worth(next) - worth(doc)) * (100 + markup)) / 100;
-	return { next, cost: buy.free ? 0 : cost, id: ids[0]! };
+	const list = worth(next) - worth(doc);
+	const cost = Math.round(list * (100 + markup)) / 100;
+	return { next, cost: buy.free ? 0 : cost, list: Math.round(list * 100) / 100, id: ids[0]! };
+}
+
+/** Take an order off the list and put what was in it on the wishlist. Says whether there was one. */
+export function dropOrder(doc: Character, id: string): boolean {
+	const order = doc.orders.find((o) => o.id === id);
+	if (!order) return false;
+	doc.orders = doc.orders.filter((o) => o !== order);
+	// First, as wishes come after what they are to be fitted to.
+	doc.wishlist.unshift(...order.wishes);
+	return true;
 }
 
 /** Apply one career-mode command. Creation-only commands are refused. */
@@ -1023,6 +1035,7 @@ export function applyCareerCommand(
 			// from Chummer (whose undo ids point at its own objects) or was already undone by hand.
 			const cannot = () =>
 				new CommandError('That entry cannot be undone here; change the character by hand.');
+			if (dropOrder(doc, objectId)) return doc;
 			switch (kind) {
 				case 'ManualAdd':
 				case 'ManualSubtract':

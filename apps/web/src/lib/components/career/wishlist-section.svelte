@@ -13,8 +13,16 @@
 	import Stepper from '../build/stepper.svelte';
 	import Section from '../sheet/section.svelte';
 	import BuyPanel from './buy-panel.svelte';
+	import OrderForm from './order-form.svelte';
 
-	let { editor }: { editor: Editor } = $props();
+	let {
+		editor,
+		today = undefined
+	}: {
+		editor: Editor;
+		/** The day it is in the character's campaign, where things can be ordered for delivery. */
+		today?: string;
+	} = $props();
 	const doc = $derived(editor.doc);
 	const wishes = $derived(doc.wishlist);
 
@@ -69,6 +77,22 @@
 		const short = (q?.cost ?? 0) - have;
 		return editor.career && short > 0 ? `Needs ${nuyen(short)} more` : undefined;
 	};
+	/** What is ordered along with a wish: itself and what is ticked for it. */
+	const together = (w: Wish): Wish[] => [
+		w,
+		...fittedTo(w.id).flatMap((p) => (p.planned ? together(p) : []))
+	];
+	const sum = (w: Wish, of: 'cost' | 'list') =>
+		together(w).reduce((n, x) => n + (quotes.get(x.id)?.[of] ?? 0), 0);
+	/** Why a wish cannot be ordered now. */
+	const blockedOrder = (w: Wish) => {
+		const bad = together(w).find((x) => quotes.get(x.id)?.problem);
+		if (bad) return `${bad.name} cannot be bought`;
+		const short = sum(w, 'cost') - have;
+		return short > 0 ? `Needs ${nuyen(short)} more` : undefined;
+	};
+	/** The wish whose order is being filled in. */
+	let ordering = $state('');
 	const essence = (n: number) => Number(n.toFixed(2));
 
 	const SHOPS: { kind: WishKind; label: string }[] = [
@@ -112,7 +136,10 @@
 				if (hit) return hit;
 			}
 		};
-		return nameIn([...doc.weapons, ...doc.armor, ...doc.vehicles, ...doc.cyberware, ...doc.gear]);
+		return nameIn([
+			...[...doc.weapons, ...doc.armor, ...doc.vehicles, ...doc.cyberware, ...doc.gear],
+			...doc.orders.flatMap((o) => o.wishes)
+		]);
 	};
 	const titleOf = (w: Wish) => {
 		const rating = quotes.get(w.id)?.rating && (w.rating ?? quotes.get(w.id)!.rating!.min);
@@ -250,7 +277,34 @@
 						>
 							Remove
 						</Button>
+						{#if today && w.kind !== 'lifestyle' && !q?.problem && !wishes.some((p) => p.id === w.parentId)}
+							<Button
+								size="sm"
+								variant="outline"
+								aria-label="Order for delivery: {w.name}"
+								aria-expanded={ordering === w.id}
+								onclick={() => (ordering = ordering === w.id ? '' : w.id)}
+							>
+								Order for delivery
+							</Button>
+						{/if}
 					</div>
+					{#if today && ordering === w.id && !q?.problem && !wishes.some((p) => p.id === w.parentId)}
+						{@const along = together(w).slice(1)}
+						{#if along.length}
+							<p class="text-sm">Ordered with {along.map((p) => p.name).join(', ')}.</p>
+						{/if}
+						<OrderForm
+							name={w.name}
+							price={sum(w, 'list')}
+							avail={q?.avail}
+							pool={editor.sheet.skills.find((s) => s.name === 'Negotiation')?.pool}
+							{today}
+							blocked={blockedOrder(w)}
+							disabled={pricing || failed || editor.busy}
+							onorder={(arrives: string) => void send({ type: 'orderWish', id: w.id, arrives })}
+						/>
+					{/if}
 				</DisclosureRow>
 			</ul>
 		</div>

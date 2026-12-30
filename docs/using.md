@@ -144,8 +144,30 @@ need the nuyen for that.
 - **Buy the ticked things** pays for those and leaves the rest on the list. In play each thing gets its
   own entry in the nuyen log. In the builder the buttons say **Add**.
 
+In a campaign you can also [order things for delivery](#order-gear-for-delivery).
+
 The list warns when something would hold more than it has room for, or when no Essence would be left.
 It does not make the availability test for you. A list holds up to 50 things.
+
+### Order gear for delivery
+
+While a character is in a campaign, gear can take time to arrive. **Order for delivery** is in the last
+step of a purchase, and in the details of a thing on the wishlist. **Buy** still gets it at once.
+
+1. Make the Availability Test at the table: Negotiation + Charisma against the availability. The app
+   shows both, but does not roll.
+2. Enter your **Net hits**, or 0 for a tie. The day it arrives follows from the price: 6 hours up to
+   100¥, 1 day up to 1,000¥, 2 days up to 10,000¥, 1 week up to 100,000¥ and 1 month above that. Net hits
+   divide the time and a tie doubles it. Less than a day is the same day. If the GM says otherwise,
+   change the day under **Arrives**.
+3. Choose **Order**. You pay now. What is ticked on the wishlist for the thing comes with it.
+
+**On order**, at the top of **Gear**, lists what is on its way, and so does the
+[calendar](#the-calendar) of the campaign. Once the day is there, your sheet says so. Choose **Receive**
+to put the thing on your character. Open an order to change the day, to receive it early, or to
+**Cancel order**, which gives the nuyen back and puts the thing on the wishlist.
+
+If the test fails, do not order. The form says how long to wait before you try again.
 
 ## Take notes
 
@@ -271,7 +293,7 @@ While a character is in a campaign:
   who made each change, and you can restore an earlier version.
 - An open sheet updates by itself a few seconds after the GM changes something.
 - **Calendar** on the campaign's page shows the in-game date, what everyone is training and when it will be
-  done, your own pay, lifestyle costs and [addictions](#addictions), and the events that are shared
+  done, your own pay, lifestyle costs, [addictions](#addictions) and [deliveries](#order-gear-for-delivery), and the events that are shared
   with you. Choose one for its details. **Add event** makes your own. Only you see it, not even the GM, unless you pick **Everyone in the campaign** or **Specific
   people**.
 - When a month has passed, your sheet asks you to confirm your day job's pay and what your lifestyles
@@ -499,6 +521,8 @@ out for a computer. On a phone the month is a list.
   You see everyone's, and players only those of their own characters. What is paid by the day, such as
   a hospital stay, shows on the first day only.
 - Cravings and Addiction Tests show the same way, under **Addictions**. See [Addictions](#addictions).
+- Gear that is [on order](#order-gear-for-delivery) shows on the day it arrives, and under **Deliveries**.
+  You see everyone's, and players only their own. Moving the date does not stop for it.
 - Notes without a date are listed under **About the campaign**, for example people, places and house
   rules. Give one a date to turn it into an event. Only you and admins can write these.
 

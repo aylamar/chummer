@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
-	The campaign's calendar: events on its days, what the characters train, are paid, have to pay
-	and crave, and the GM's notes without a date. The GM moves the date; everyone makes events and picks who sees them. A click opens the
+	The campaign's calendar: events on its days, what the characters train, are paid, have to pay,
+	crave and ordered, and the GM's notes without a date. The GM moves the date; everyone makes events and picks who sees them. A click opens the
 	details. A month laid out for a computer, and a list on phones.
 -->
 <script lang="ts">
@@ -14,6 +14,7 @@
 	import DumbbellIcon from '@lucide/svelte/icons/dumbbell';
 	import HouseIcon from '@lucide/svelte/icons/house';
 	import LockIcon from '@lucide/svelte/icons/lock';
+	import PackageIcon from '@lucide/svelte/icons/package';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import PillIcon from '@lucide/svelte/icons/pill';
 	import PlusIcon from '@lucide/svelte/icons/plus';
@@ -41,6 +42,7 @@
 	import { Alert, Button, Input, Sheet } from '#lib/components/ui/index.ts';
 	import type {
 		CalendarAddiction,
+		CalendarDelivery,
 		CalendarDue,
 		CalendarTraining,
 		CampaignEvent,
@@ -70,6 +72,12 @@
 	});
 	const addictionKey = (a: CalendarAddiction) => `${a.characterId}:${a.kind}:${a.id}`;
 	const addictionsOn = (day: string) => c.addictions.filter((a) => a.days.includes(day));
+	const deliveryDay = (delivery: CalendarDelivery) => ({
+		id: delivery.id,
+		delivery,
+		date: delivery.arrives
+	});
+	const deliveriesOn = (day: string) => c.deliveries.filter((d) => d.arrives === day);
 	/** Everything in the month in order, for phones. */
 	const inMonth = $derived(
 		[
@@ -80,12 +88,15 @@
 			),
 			...c.addictions.flatMap((a) =>
 				a.days.filter((day) => monthOf(day) === c.month).map((day) => addictionDay(a, day))
-			)
+			),
+			...c.deliveries.filter((d) => monthOf(d.arrives) === c.month).map(deliveryDay)
 		].sort((a, b) => dayOf(a).localeCompare(dayOf(b)))
 	);
 	const dayOf = (
 		x:
-			CampaignEvent | CalendarTraining | ReturnType<typeof dueDay> | ReturnType<typeof addictionDay>
+			| CampaignEvent
+			| CalendarTraining
+			| ReturnType<typeof dueDay | typeof addictionDay | typeof deliveryDay>
 	) => ('character' in x ? x.end! : x.date);
 	const move = (months: number) => `?month=${monthOf(addMonths(`${c.month}-01`, months))}`;
 	const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -133,6 +144,9 @@
 			return `In withdrawal since ${mediumDate(a.withdrawal)}`;
 		return a.waiting ? `Due since ${mediumDate(a.next)}` : mediumDate(a.next);
 	};
+	/** The delivery whose details are open. */
+	let openDelivery = $state('');
+	const delivery = $derived(c.deliveries.find((d) => d.id === openDelivery));
 	const names = $derived(new Map(c.people.map((p) => [p.id, p.name])));
 	/** Who sees an entry, for whoever can change it. */
 	const sharing = (e: Entry) => {
@@ -155,6 +169,7 @@
 		trainingId = '';
 		openDue = '';
 		openAddiction = '';
+		openDelivery = '';
 		draft = null;
 	};
 	const panelTitle = $derived.by(() => {
@@ -162,7 +177,7 @@
 			return (
 				opened?.title ??
 				trained?.name ??
-				(due ? dueName(due) : addiction ? addictionName(addiction) : '')
+				(due ? dueName(due) : addiction ? addictionName(addiction) : (delivery?.name ?? ''))
 			);
 		return `${draft.id ? 'Change' : 'New'} ${draft.date ? 'event' : 'note'}`;
 	});
@@ -280,6 +295,36 @@
 				<span class="min-w-0 wrap-anywhere">{a.character}: {addictionName(a)}</span>
 			</span>
 			<span class="block text-xs text-muted-foreground">{text}</span>
+		</button>
+	</li>
+{/snippet}
+
+{#snippet deliveryChip(d: CalendarDelivery)}
+	<button
+		type="button"
+		class="flex w-full items-start gap-1 rounded bg-muted px-1.5 py-1 text-left text-xs hover:bg-accent"
+		onclick={() => (openDelivery = d.id)}
+	>
+		<PackageIcon class="mt-0.5 size-3 shrink-0" aria-label="Delivery" />
+		<span class="line-clamp-2 min-w-0 wrap-anywhere">{d.character}: {d.name}</span>
+	</button>
+{/snippet}
+
+{#snippet deliveryRow(d: CalendarDelivery)}
+	<li>
+		<button
+			type="button"
+			class="-mx-2 w-[calc(100%+1rem)] rounded-md px-2 py-2 text-left text-sm hover:bg-accent"
+			onclick={() => (openDelivery = d.id)}
+		>
+			<span class="flex items-center gap-1.5 font-medium">
+				<PackageIcon class="size-3.5 shrink-0" aria-label="Delivery" />
+				<span class="min-w-0 wrap-anywhere">{d.character}: {d.name}</span>
+			</span>
+			<span class="block text-xs text-muted-foreground">
+				{d.arrived ? 'Arrived on' : 'Arrives on'}
+				{mediumDate(d.arrives)}
+			</span>
 		</button>
 	</li>
 {/snippet}
@@ -440,6 +485,7 @@
 											{#each addictionsOn(day) as a (addictionKey(a))}{@render addictionChip(
 													a
 												)}{/each}
+											{#each deliveriesOn(day) as d (d.id)}{@render deliveryChip(d)}{/each}
 										</div>
 									</td>
 								{/each}
@@ -453,6 +499,7 @@
 				{#each inMonth as x (x.id)}
 					{#if 'due' in x}{@render dueRow(x.due, mediumDate(x.date))}
 					{:else if 'addiction' in x}{@render addictionRow(x.addiction, mediumDate(x.date))}
+					{:else if 'delivery' in x}{@render deliveryRow(x.delivery)}
 					{:else if 'character' in x}{@render trainingRow(x)}{:else}{@render row(x)}{/if}
 				{:else}
 					<li class="py-3 text-sm text-muted-foreground">Nothing this month.</li>
@@ -500,6 +547,15 @@
 					</ul>
 				</Section>
 			{/if}
+			{#if c.deliveries.length}
+				<Section title="Deliveries">
+					<ul class="divide-y" data-testid="calendar-deliveries">
+						{#each c.deliveries as d (d.id)}
+							{@render deliveryRow(d)}
+						{/each}
+					</ul>
+				</Section>
+			{/if}
 			<Section title="About the campaign">
 				<ul class="divide-y" data-testid="undated">
 					{#each c.notes as n (n.id)}
@@ -529,7 +585,7 @@
 </div>
 
 <Sheet
-	open={!!draft || !!opened || !!trained || !!due || !!addiction}
+	open={!!draft || !!opened || !!trained || !!due || !!addiction || !!delivery}
 	onOpenChange={(o) => !o && close()}
 	title={panelTitle}
 	description={!draft && opened?.date ? eventTime(opened, longDate) : undefined}
@@ -594,5 +650,30 @@
 		</div>
 	{:else if addiction}
 		<AddictionDetails {addiction} forGm={c.forGm} />
+	{:else if delivery}
+		<div class="space-y-4 text-sm" data-testid="delivery-details">
+			<p class="flex items-start gap-1.5 text-muted-foreground">
+				<LockIcon class="mt-0.5 size-4 shrink-0" />
+				{c.forGm ? 'Only you and the player see this.' : 'Only you and the GM see this.'}
+			</p>
+			<p class="wrap-anywhere">
+				{delivery.character} ordered this{delivery.parts.length
+					? ` with ${delivery.parts.join(', ')}`
+					: ''}. It is paid for.
+			</p>
+			<p>{delivery.arrived ? 'It arrived on' : 'It arrives on'} {longDate(delivery.arrives)}.</p>
+			<p class="text-muted-foreground">
+				{delivery.arrived
+					? 'Receive it on the character’s Gear page to put it on the sheet.'
+					: 'Change the day or cancel the order on the character’s Gear page.'}
+			</p>
+			<Button
+				size="sm"
+				variant="outline"
+				href="/characters/{delivery.characterId}/career?tab=gear&from=gear"
+			>
+				Open {delivery.character}’s gear
+			</Button>
+		</div>
 	{/if}
 </Sheet>

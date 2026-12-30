@@ -140,6 +140,8 @@ async function checkLinks(db: AppDb, row: CharacterRow, commands: unknown[]) {
 /** What buying an item comes to, and what there is to choose about it. */
 export interface PurchaseQuote {
 	cost: number;
+	/** The price without a markup, also for something free. */
+	list: number;
 	/** Essence the ware takes, at its grade. */
 	essence?: number;
 	/** The ratings it comes in, when there is a choice. */
@@ -163,8 +165,8 @@ export async function quotePurchase(
 	try {
 		// What it is fitted to may only be on the wishlist so far.
 		const doc = withWish(parseCharacter(row.doc), buy.item.parentId, ctx);
-		const { next, cost, id: itemId } = purchase(doc, buy, ctx);
-		const quote: PurchaseQuote = { cost, ...purchaseChoices(doc, buy.item, ctx) };
+		const { next, cost, list, id: itemId } = purchase(doc, buy, ctx);
+		const quote: PurchaseQuote = { cost, list, ...purchaseChoices(doc, buy.item, ctx) };
 		if (buy.item.kind === 'cyberware' || buy.item.kind === 'bioware') {
 			const improvements = await improvementsFor(db, row.id, next, rules);
 			const find = (list: Sheet['cyberware']): Sheet['cyberware'][number] | undefined => {

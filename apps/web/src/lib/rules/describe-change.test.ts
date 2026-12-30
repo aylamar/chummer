@@ -58,6 +58,16 @@ describe('describeChange', () => {
 		expect(said({ type: 'updateWish', id: 'w1', rating: 2 })).toBe(
 			'Changed Doberman on the wishlist.'
 		);
+		const arrives = '2077-05-03';
+		expect(said({ type: 'order', item, arrives }, 5000)).toBe('Ordered Doberman for 5,000¥.');
+		expect(said({ type: 'orderWish', id: 'w1', arrives }, 5000)).toBe(
+			'Ordered Doberman for 5,000¥.'
+		);
+		expect(said({ type: 'updateOrder', id: 'w1', arrives })).toBe(
+			'Doberman now arrives on May 3, 2077.'
+		);
+		expect(said({ type: 'receiveOrder', id: 'w1' })).toBe('Received Doberman.');
+		expect(said({ type: 'cancelOrder', id: 'w1' })).toBe('Cancelled the order of Doberman.');
 		expect(said({ type: 'removeWish', id: 'w1' })).toBe('Took Doberman off the wishlist.');
 		expect(said({ type: 'buyWishes', ids: ['w1'] }, 5000)).toBe('Bought Doberman for 5,000¥.');
 		expect(said({ type: 'buyWishes', ids: ['w1', 'w2'] })).toBe('Bought 2 things for free.');

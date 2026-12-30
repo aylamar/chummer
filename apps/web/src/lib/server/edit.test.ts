@@ -353,6 +353,7 @@ describe('creating and editing characters', () => {
 		const item = { type: 'addItem', kind: 'gear', name: 'Medkit', rating: 3, qty: 2 } as const;
 		expect(await quotePurchase(t.db, storage, alice, id, { item })).toEqual({
 			cost: 1500,
+			list: 1500,
 			rating: { min: 1, max: 6 },
 			box: 1
 		});

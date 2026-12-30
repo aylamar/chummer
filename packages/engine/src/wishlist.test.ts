@@ -114,6 +114,81 @@ describe.skipIf(!haveCharacters)('wishlist', () => {
 		expect(plan(sold)).toMatchObject({ cost: 0, wishes: [{ problem: expect.any(String) }] });
 	});
 
+	it('orders a drone with its mods, which arrives later', () => {
+		const arrives = '2077-05-03';
+		let doc = run(start(), wish('vehicle', 'MCT Tunneler (Medium)'));
+		const { id, name } = doc.wishlist[0]!;
+		doc = run(
+			doc,
+			wish('vehicleMod', 'Handling Enhancement', { parentId: id, rating: 1 }),
+			wish('vehicleMod', 'Gecko Tips', { parentId: id }, { planned: false })
+		);
+		const { cost } = plan(run(doc, { type: 'updateWish', id, planned: true }));
+		const mod = named(doc, 'Handling Enhancement').id;
+		expect(() => run(doc, { type: 'orderWish', id: mod, arrives })).toThrow(/Buy or order MCT/);
+		for (const bad of ['', 'soon', '2077-02-30'])
+			expect(() => run(doc, { type: 'orderWish', id, arrives: bad })).toThrow(/Pick the day/);
+
+		const ordered = run(doc, { type: 'orderWish', id, arrives });
+		expect(ordered.orders).toMatchObject([{ id, name, arrives, wishes: [{ id }, { id: mod }] }]);
+		expect(ordered.vehicles).toEqual([]);
+		expect(balances(ordered).nuyen).toBe(100_000 - cost);
+		expect(ordered.expenses.at(-1)!.reason).toBe(`Ordered ${name}, Handling Enhancement`);
+		// What was left for later waits for the drone.
+		expect(plan(ordered).wishes).toMatchObject([{ problem: `${name} is still on its way.` }]);
+
+		const late = run(ordered, { type: 'updateOrder', id, arrives: '2077-06-01' });
+		expect(late.orders[0]!.arrives).toBe('2077-06-01');
+
+		const got = run(late, { type: 'receiveOrder', id });
+		expect(got.orders).toEqual([]);
+		expect(got.vehicles[0]!.id).toBe(id);
+		expect(got.vehicles[0]!.mods.map((m) => m.id)).toContain(mod);
+		expect(balances(got).nuyen).toBe(100_000 - cost);
+		expect(plan(got).of('Gecko Tips').problem).toBeUndefined();
+		expect(() => run(got, { type: 'receiveOrder', id })).toThrow(/not on order/);
+		// Its log entry can be undone before and after it arrives.
+		const index = got.expenses.length - 1;
+		expect(run(got, { type: 'undoExpense', index }).vehicles).toEqual([]);
+
+		for (const back of [
+			run(ordered, { type: 'cancelOrder', id }),
+			run(ordered, { type: 'undoExpense', index })
+		]) {
+			expect(back.orders).toEqual([]);
+			expect(balances(back).nuyen).toBe(100_000);
+			expect(back.wishlist.map((w) => w.name)).toEqual([
+				name,
+				'Handling Enhancement',
+				'Gecko Tips'
+			]);
+		}
+	});
+
+	it('orders from the shop, for the price with its markup', () => {
+		const order = (doc: Character, kind: string, name: string, more = {}) =>
+			run(doc, {
+				type: 'order',
+				item: { type: 'addItem', kind, name },
+				arrives: '2077-05-02',
+				...more
+			} as AnyCommand);
+		const doc = order(start(), 'armor', 'Armor Jacket', { markup: 10 });
+		expect(balances(doc).nuyen).toBe(98_900);
+		expect(doc.wishlist).toEqual([]);
+		const free = order(start(), 'armor', 'Armor Jacket', { free: true });
+		expect(free.expenses).toHaveLength(1);
+		const [{ id }] = free.orders as [Character['orders'][number]];
+		expect(run(free, { type: 'cancelOrder', id }).wishlist).toMatchObject([{ free: true }]);
+		// The delivery time goes by the price it is sold at.
+		const priced = run(start(), wish('armor', 'Armor Jacket', {}, { free: true }));
+		expect(plan(priced).wishes).toMatchObject([{ cost: 0, list: 1000 }]);
+
+		expect(() => order(start(true, 10), 'armor', 'Armor Jacket')).toThrow(/Not enough nuyen/);
+		expect(() => order(start(false), 'armor', 'Armor Jacket')).toThrow(/once the character is in/);
+		expect(() => order(start(), 'lifestyle', 'Low')).toThrow(/not delivered/);
+	});
+
 	it('says how rare things are, with their grade and what is ticked for them', () => {
 		let doc = run(
 			start(),
