@@ -14,6 +14,7 @@
 	<input type="hidden" name="id" value={id} />
 	<Button
 		type="submit"
+		size="sm"
 		variant="destructive"
 		disabled={sending.busy}
 		{...confirmFirst({

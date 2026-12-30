@@ -15,7 +15,7 @@
 
 <div class="space-y-4">
 	<div class="flex flex-wrap items-center justify-between gap-2">
-		<h2 class="text-xl font-semibold">Trash</h2>
+		<h1 class="text-2xl font-semibold">Trash</h1>
 		{#if data.trash.length}
 			<form method="POST" action="/notes?/emptyTrash" use:enhance={sending.submit}>
 				<Button
@@ -69,7 +69,7 @@
 						{...confirmFirst({
 							title: `Delete ${n.title} for good?`,
 							text: 'The note and its history cannot be brought back.',
-							action: 'Delete'
+							action: 'Delete note'
 						})}
 					>
 						Delete

@@ -166,6 +166,8 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 		const pages = gm.getByRole('navigation', { name: 'Pages of this campaign' });
 		await pages.getByRole('link', { name: 'Downtime' }).click();
 		await expect(gm.getByRole('heading', { name: 'Downtime' })).toBeVisible();
+		// The row stays where it is from page to page, and shows the open page on a phone too.
+		await expect(pages.getByRole('link', { name: 'Downtime' })).toBeInViewport({ ratio: 1 });
 		await expect(pages.getByRole('link')).toHaveText([
 			'Campaign',
 			'GM screen',
@@ -183,7 +185,7 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 		await player.goto(gm.url());
 		await expect(player.getByTestId('campaign-date')).toHaveText('Saturday, May 1, 2077');
 		await expect(
-			player.getByRole('button', { name: /^Next (day|week)|^Pick|^Add one/ })
+			player.getByRole('button', { name: /^Next (day|week)|^Pick|^Add note/ })
 		).toHaveCount(0);
 		await gm.getByRole('button', { name: 'Next week' }).click();
 		await expect(gm.getByTestId('campaign-date')).toHaveText('Saturday, May 8, 2077');
@@ -211,10 +213,10 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 			await expect(dialog).toHaveCount(0);
 		};
 		if (phone) {
-			await gm.getByRole('button', { name: 'Add an event', exact: true }).click();
+			await gm.getByRole('button', { name: 'Add event', exact: true }).click();
 			await gm.getByRole('dialog').getByLabel('Date', { exact: true }).fill('2077-05-20');
 		} else {
-			await gm.getByRole('button', { name: 'Add an event on May 20, 2077' }).click();
+			await gm.getByRole('button', { name: 'Add event on May 20, 2077' }).click();
 			await expect(gm.getByRole('dialog').getByLabel('Date', { exact: true })).toHaveValue(
 				'2077-05-20'
 			);
@@ -223,12 +225,12 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 		await write('Meet the fixer', true, 'event');
 		// A second event on the same day, that runs on for two more.
 		if (phone) {
-			await gm.getByRole('button', { name: 'Add an event', exact: true }).click();
+			await gm.getByRole('button', { name: 'Add event', exact: true }).click();
 			await gm.getByRole('dialog').getByLabel('Date', { exact: true }).fill('2077-05-20');
-		} else await gm.getByRole('button', { name: 'Add an event on May 20, 2077' }).click();
+		} else await gm.getByRole('button', { name: 'Add event on May 20, 2077' }).click();
 		await gm.getByRole('dialog').getByLabel('Last day').fill('2077-05-22');
 		await write('Lone Star sweep', false, 'event');
-		await gm.getByRole('button', { name: 'Add one' }).click();
+		await gm.getByRole('button', { name: 'Add note' }).click();
 		await write('Who the traitor is', false, 'note');
 		const month = (page: Page) => page.getByTestId(phone ? 'month-list' : 'month');
 		await expect(month(gm).getByRole('button', { name: 'Meet the fixer' })).toHaveCount(1);
@@ -258,7 +260,7 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 		await player.getByRole('link', { name: 'Today' }).click();
 		// The month that is loading would close a panel opened now.
 		await expect(player.getByRole('heading', { name: 'May 2077' })).toBeVisible();
-		await player.getByRole('button', { name: 'Add an event', exact: true }).click();
+		await player.getByRole('button', { name: 'Add event', exact: true }).click();
 		const mine = player.getByRole('dialog');
 		await mine.getByLabel('Title').fill('Settle a debt');
 		await mine.getByRole('radio', { name: 'Specific people' }).check();
@@ -285,7 +287,6 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 		await expect(month(gm)).toContainText('Meet the new fixer');
 
 		await gm.getByTestId('undated').getByRole('button', { name: 'Who the traitor is' }).click();
-		await gm.getByRole('button', { name: 'Change note' }).click();
 		await gm.getByRole('dialog').getByRole('button', { name: 'Delete note' }).click();
 		await confirm(gm, 'Delete note');
 		await expect(gm.getByRole('dialog')).toHaveCount(0);

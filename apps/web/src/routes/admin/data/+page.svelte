@@ -218,7 +218,7 @@
 			{#each data.rulesets as r (r.id)}
 				<li class="space-y-2 p-3">
 					<div class="flex flex-wrap items-center gap-2">
-						<p class="flex-1 font-medium">
+						<p class="flex-1 basis-40 font-medium">
 							{r.name}
 							{#if r.isDefault}<span
 									class="ml-1 rounded bg-accent px-1.5 py-0.5 text-xs text-accent-foreground"

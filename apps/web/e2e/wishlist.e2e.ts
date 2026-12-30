@@ -56,9 +56,9 @@ test('plan purchases on the wishlist in play, then buy them', async ({ page, isM
 	await expect(total).toHaveText('29,250¥');
 
 	// Left for later, a drone and its mod can be bought alone.
-	await wishes.getByRole('checkbox', { name: 'Plan Wired Reflexes' }).uncheck();
+	await wishes.getByRole('checkbox', { name: 'Tick Wired Reflexes' }).uncheck();
 	await expect(total).toHaveText('0¥');
-	await page.getByRole('button', { name: 'Wish for vehicle or drone' }).click();
+	await page.getByRole('button', { name: 'Add vehicle or drone to the wishlist' }).click();
 	await wishFor(page, 'MCT Fly-Spy (Minidrone)', /^MCT Fly-Spy/);
 	await wishes.getByRole('button', { name: /^MCT Fly-Spy/ }).click();
 	await expect(wishes).toContainText('mod slots used');
@@ -106,7 +106,7 @@ test('the builder has the wishlist too', async ({ page, isMobile }) => {
 	await page.getByRole('tab', { name: 'Gear' }).click();
 	await page.getByRole('button', { name: 'Wishlist', exact: true }).click();
 	await expect(page.getByTestId('wishes')).toContainText('Nothing yet.');
-	await page.getByRole('button', { name: 'Wish for weapon' }).click();
+	await page.getByRole('button', { name: 'Add weapon to the wishlist' }).click();
 	await wishFor(page, 'Combat Knife', /^Combat Knife/);
 	await expect(page.getByTestId('plan-total')).toHaveText('300¥');
 	await page.getByTestId('plan').getByRole('button', { name: 'Add Combat Knife' }).click();

@@ -325,7 +325,7 @@
 					<Button size="sm" variant="ghost" href="/campaigns/{c.id}/calendar">Today</Button>
 				{/if}
 				<Button size="sm" type="button" class="ml-auto" onclick={() => write(c.today)}>
-					<PlusIcon class="size-4" /> Add an event
+					<PlusIcon class="size-4" /> Add event
 				</Button>
 			</div>
 
@@ -368,7 +368,7 @@
 											<button
 												type="button"
 												class="grid size-6 place-items-center rounded text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-accent focus-visible:opacity-100"
-												aria-label="Add an event on {mediumDate(day)}"
+												aria-label="Add event on {mediumDate(day)}"
 												onclick={() => write(day)}
 											>
 												<PlusIcon class="size-4" />
@@ -398,15 +398,18 @@
 		</section>
 
 		<div class="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
-			<Section title="Coming up">
-				<ul class="divide-y" data-testid="upcoming">
-					{#each c.upcoming as n (n.id)}
-						{@render row(n)}
-					{:else}
-						<li class="text-sm text-muted-foreground">Nothing planned.</li>
-					{/each}
-				</ul>
-			</Section>
+			<!-- On a phone the list of the month above already has what is in it. -->
+			<div class={[c.upcoming.every((n) => monthOf(n.date) === c.month) && 'max-md:hidden']}>
+				<Section title="Coming up">
+					<ul class="divide-y" data-testid="upcoming">
+						{#each c.upcoming as n (n.id)}
+							{@render row(n)}
+						{:else}
+							<li class="text-sm text-muted-foreground">Nothing planned.</li>
+						{/each}
+					</ul>
+				</Section>
+			</div>
 			<Section title="Training">
 				<ul class="divide-y" data-testid="calendar-training">
 					{#each c.training as t (t.id)}
@@ -445,7 +448,7 @@
 						class="mt-3"
 						onclick={() => write(null)}
 					>
-						Add one
+						Add note
 					</Button>
 				{/if}
 			</Section>
@@ -476,13 +479,16 @@
 			<p class="wrap-anywhere whitespace-pre-line" data-testid="details">
 				{opened.body || 'No further details.'}
 			</p>
-			{#if opened.mine}
-				<Button size="sm" variant="outline" type="button" onclick={() => (draft = opened)}>
-					<PencilIcon class="size-4" />
-					{opened.date ? 'Change event' : 'Change note'}
-				</Button>
-			{:else if c.manages}
-				<DeleteEntry id={opened.id} kind="event" ondone={close} />
+			{#if opened.mine || c.manages}
+				<div class="flex flex-wrap gap-2 border-t pt-4">
+					{#if opened.mine}
+						<Button size="sm" variant="outline" type="button" onclick={() => (draft = opened)}>
+							<PencilIcon class="size-4" />
+							{opened.date ? 'Change event' : 'Change note'}
+						</Button>
+					{/if}
+					<DeleteEntry id={opened.id} kind={opened.date ? 'event' : 'note'} ondone={close} />
+				</div>
 			{/if}
 		</div>
 	{:else if trained}
