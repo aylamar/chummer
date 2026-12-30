@@ -15,7 +15,7 @@ import { standardRound, tryEvaluate } from '@chummer/expr';
 import type { Character } from './character.ts';
 import type { Improvement } from './improvement.ts';
 import { skillLimit, type LimitName } from './roll-limits.ts';
-import type { PoolPart } from './sheet.ts';
+import type { PoolPart } from './formulas.ts';
 
 export const SPIRIT_CATEGORIES = [
 	'combat',

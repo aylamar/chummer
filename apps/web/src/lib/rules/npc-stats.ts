@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Numbers the GM types for an NPC. A quick NPC has nothing else: only what a fight needs, typed or
 // worked out from a few attributes. On an NPC with a full sheet they replace what the sheet says.
-import { divAwayFromZero, type Sheet } from '@chummer/engine';
+import {
+	closeParts,
+	divAwayFromZero,
+	type Formula,
+	type Formulas,
+	type Sheet
+} from '@chummer/engine';
 
 export const NPC_ATTRIBUTES = ['BOD', 'AGI', 'REA', 'STR', 'WIL', 'LOG', 'INT', 'CHA'] as const;
 export type NpcAttribute = (typeof NPC_ATTRIBUTES)[number];
@@ -153,6 +159,70 @@ function moreWounds(sheet: Sheet, n: NpcStats['numbers']) {
 	);
 }
 
+/** A typed number, and what wounds and sustaining take off it to come to `total`. */
+const typedFormula = (value: number, total = value, label = 'Typed in'): Formula => ({
+	parts: closeParts([{ label, value }], total, 'Wounds and sustaining'),
+	total
+});
+
+/** How the numbers of withNpcStats add up. `more` is what other numbers of boxes do to wounds. */
+function npcFormulas(sheet: Sheet, d: Sheet['derived'], s: NpcStats, more: number): Formulas {
+	const n = npcNumbers(s);
+	const own = s.quick ? {} : sheet.formulas;
+	const typed = (key: keyof NpcStats['numbers'], total: number): Formula[] | undefined =>
+		n[key] === undefined
+			? undefined
+			: [
+					typedFormula(
+						n[key],
+						total,
+						s.numbers[key] === undefined ? 'From its attributes' : 'Typed in'
+					)
+				];
+	/** The sheet's own formula with a line changed, and the total it comes to now. */
+	const fitted = (f: Formula, label: string, by: number, total: number): Formula => ({
+		...f,
+		parts: closeParts(
+			(f.parts.some((p) => p.label === label) ? f.parts : [...f.parts, { label, value: 0 }])
+				.map((p) => (p.label === label ? { label, value: p.value + by } : p))
+				.filter((p) => p.value),
+			total,
+			'Never below 0'
+		),
+		total
+	});
+	const pool = (key: 'dodge' | 'composure' | 'judgeIntentions' | 'memory') =>
+		typed(key, d[key]) ?? own[key]?.map((f) => fitted(f, 'Wounds', more, d[key]));
+	const [score, dice] = own.initiative ?? [];
+	const initiative = [
+		typed('initiative', d.initiativeValue)?.[0] ??
+			(score && fitted(score, 'Wounds', more, d.initiativeValue)),
+		typed('dice', d.initiativeDice)?.[0] ??
+			dice ??
+			typedFormula(d.initiativeDice, d.initiativeDice, 'Everyone')
+	].flatMap((f, i) => (f ? [{ ...f, label: i ? 'Dice' : 'Score' }] : []));
+	return {
+		...own,
+		initiative,
+		...(s.quick ? { matrixInitiativeCold: initiative, matrixInitiativeHot: initiative } : {}),
+		armor: typed('armor', d.armor) ?? own.armor,
+		damageResistance:
+			typed('damageResistance', d.damageResistance) ??
+			own.damageResistance?.map((f) =>
+				fitted(f, 'Armor', d.armor - sheet.derived.armor, d.damageResistance)
+			),
+		physicalCM: typed('physical', d.physicalCM) ?? own.physicalCM,
+		stunCM: typed('stun', d.stunCM) ?? own.stunCM,
+		woundModifier: more
+			? [typedFormula(d.woundModifier, d.woundModifier, 'Boxes filled')]
+			: sheet.formulas.woundModifier,
+		dodge: pool('dodge'),
+		composure: pool('composure'),
+		judgeIntentions: pool('judgeIntentions'),
+		memory: pool('memory')
+	};
+}
+
 /**
  * The sheet with the typed numbers on it, wounds and sustaining taken off. Everything that is worked
  * out from the sheet, such as how far damage goes, then follows them.
@@ -192,15 +262,23 @@ export function withNpcStats(sheet: Sheet, s: NpcStats): Sheet {
 	return {
 		...sheet,
 		derived: d,
-		attributes: sheet.attributes.map((a) => ({
-			...a,
-			totalValue: or(attributes[a.abbrev], a.totalValue)
-		})),
+		formulas: npcFormulas(sheet, d, s, more),
+		attributes: sheet.attributes.map((a) => {
+			const totalValue = or(attributes[a.abbrev], a.totalValue);
+			const typed = s.quick || attributes[a.abbrev] !== undefined;
+			return typed ? { ...a, totalValue, formula: typedFormula(totalValue) } : { ...a, totalValue };
+		}),
 		skills:
 			n.perception === undefined
 				? sheet.skills
 				: sheet.skills.map((k) =>
-						k.name === 'Perception' ? { ...k, pool: pool(n.perception, k.pool) } : k
+						k.name === 'Perception'
+							? {
+									...k,
+									pool: pool(n.perception, k.pool),
+									breakdown: typedFormula(n.perception!, pool(n.perception, k.pool)).parts
+								}
+							: k
 					)
 	};
 }

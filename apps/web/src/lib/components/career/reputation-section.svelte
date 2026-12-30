@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Street cred, notoriety and public awareness: totals, with the player's own adjustments. -->
 <script lang="ts">
+	import ExplainedValue from '../formula/explained-value.svelte';
 	import Stepper from '../build/stepper.svelte';
 	import type { Editor } from '../build/editor.svelte.ts';
 
@@ -24,7 +25,7 @@
 				<span>
 					<span class="font-medium">{r.label}</span>
 					<span class="ml-1 text-lg font-semibold tabular-nums" data-testid="rep-{r.key}">
-						{r.total}
+						<ExplainedValue title={r.label} value={r.total} formulas={sheet.formulas[r.key]} />
 					</span>
 				</span>
 				<Stepper

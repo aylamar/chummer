@@ -16,6 +16,8 @@
 	import GroupByMenu from '../group-by-menu.svelte';
 	import ItemGroups from '../item-groups.svelte';
 	import { countTree, filterTree, matches } from '../search.ts';
+	import ExplainedValue from '../formula/explained-value.svelte';
+	import type { Detail } from '../formula/formula.svelte.ts';
 	import WeaponAmmo from '../weapon-ammo.svelte';
 	import ItemName from './item-name.svelte';
 	import PoolRow from './pool-row.svelte';
@@ -86,15 +88,24 @@
 			a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)
 		);
 	}
-	const weaponDetail = (w: SheetWeapon) =>
-		[
-			`DV ${w.damage}`,
-			`AP ${w.ap}`,
-			w.type === 'Ranged' ? w.mode : `Reach ${w.reach}`,
-			w.type === 'Ranged' && w.rc ? `RC ${w.rc}` : '',
-			`Acc ${w.accuracy}`,
-			w.type === 'Ranged' && w.ammo ? `Ammo ${w.ammo}` : ''
-		]
+	const weaponDetail = (w: SheetWeapon): Detail[] => {
+		const f = w.formulas;
+		const list: Detail[] = [
+			{ label: 'DV', value: w.damage, formula: f.damage },
+			{ label: 'AP', value: w.ap, formula: f.ap }
+		];
+		if (w.type !== 'Ranged') list.push({ label: 'Reach', value: w.reach });
+		else {
+			if (w.mode) list.push({ label: '', value: w.mode });
+			if (w.rc) list.push({ label: 'RC', value: w.rc, formula: f.rc });
+		}
+		list.push({ label: 'Acc', value: w.accuracy, formula: f.accuracy });
+		if (w.type === 'Ranged' && w.ammo) list.push({ label: 'Ammo', value: w.ammo });
+		return list;
+	};
+	const weaponLine = (w: SheetWeapon) =>
+		weaponDetail(w)
+			.map((d) => `${d.label} ${d.value}`.trim())
 			.filter(Boolean)
 			.join(' · ');
 	const short = { day: 'day', week: 'wk', month: 'mo' } as const;
@@ -244,7 +255,13 @@
 					{a.name}{a.mods.length ? ` (${a.mods.join(', ')})` : ''}
 				</ItemName>
 			</span>
-			<span class="tabular-nums">{a.equipped ? '' : 'Not equipped · '}{a.rating}</span>
+			<span class="tabular-nums">
+				{a.equipped ? '' : 'Not equipped · '}<ExplainedValue
+					title="{a.name}: Armor"
+					value={a.rating}
+					formulas={a.formula.parts.length > 1 ? [a.formula] : []}
+				/>
+			</span>
 		</li>
 	{/each}
 {/snippet}
@@ -284,7 +301,7 @@
 							{/if}
 							{#if v.mods.length}<p class="text-xs">Mods: {v.mods.join(', ')}</p>{/if}
 							{#each v.weapons as w (w.id)}
-								<p class="text-xs">{w.name}: {weaponDetail(w)}</p>
+								<p class="text-xs">{w.name}: {weaponLine(w)}</p>
 							{/each}
 						</div>
 					</details>

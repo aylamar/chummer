@@ -3,6 +3,7 @@
 <script lang="ts">
 	import type { Sheet } from '@chummer/engine';
 	import { cn } from '#lib/utils.ts';
+	import ExplainedValue from '../formula/explained-value.svelte';
 	import ConditionMonitor from './condition-monitor.svelte';
 	import EdgeTracker from './edge-tracker.svelte';
 	import Section from './section.svelte';
@@ -27,6 +28,7 @@
 				filled={sheet.condition.physical}
 				threshold={d.cmThreshold}
 				offset={d.physicalCMThresholdOffset}
+				formulas={sheet.formulas.physicalCM}
 				{editable}
 			/>
 			<ConditionMonitor
@@ -36,6 +38,7 @@
 				filled={sheet.condition.stun}
 				threshold={d.cmThreshold}
 				offset={d.stunCMThresholdOffset}
+				formulas={sheet.formulas.stunCM}
 				{editable}
 			/>
 		</div>
@@ -48,7 +51,15 @@
 			)}
 			data-testid="wound-modifier"
 		>
-			{d.woundModifier ? `Wound modifier ${d.woundModifier}` : 'No wound modifier'}
+			{#if d.woundModifier}
+				Wound modifier <ExplainedValue
+					title="Wound modifier"
+					value={d.woundModifier}
+					formulas={sheet.formulas.woundModifier}
+				/>
+			{:else}
+				No wound modifier
+			{/if}
 		</p>
 		{#if edge}
 			<EdgeTracker edge={edge.totalValue} spent={sheet.condition.edge ?? 0} {editable} />

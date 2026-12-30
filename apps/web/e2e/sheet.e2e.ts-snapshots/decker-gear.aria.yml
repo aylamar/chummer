@@ -38,7 +38,7 @@
   - list:
     - listitem:
       - button "Armor Jacket (Nonconductivity, Thermal Damping, Electrochromic Clothing, Gel Packs)"
-      - text: /\d+/
+      - 'button /Explain Armor Jacket: Armor: \d+/'
     - listitem:
       - button "Ballistic Mask"
       - text: "2"

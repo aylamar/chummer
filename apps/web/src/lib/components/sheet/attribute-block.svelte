@@ -3,14 +3,23 @@
 	value used in tests large, what augmentations add, and the natural maximum.
 -->
 <script lang="ts">
-	import type { Sheet } from '@chummer/engine';
+	import type { Formula, Sheet } from '@chummer/engine';
 	import { cn } from '#lib/utils.ts';
+	import ExplainedValue from '../formula/explained-value.svelte';
+	import { explained } from '../formula/formula.svelte.ts';
 	import { getDiceRoller } from './dice-context.ts';
 	import { ATTRIBUTE_NAMES } from '../attribute-names.ts';
 
 	let { sheet }: { sheet: Sheet } = $props();
 
-	type Tile = { abbrev: string; total: string; natural?: number; aug?: number; max?: number };
+	type Tile = {
+		abbrev: string;
+		total: string;
+		natural?: number;
+		aug?: number;
+		max?: number;
+		formulas?: Formula[];
+	};
 	const all = $derived([...sheet.attributes, ...sheet.specialAttributes]);
 	const tile = (abbrev: string): Tile | undefined => {
 		const a = all.find((x) => x.abbrev === abbrev);
@@ -20,7 +29,8 @@
 			total: String(a.totalValue),
 			natural: a.value,
 			aug: a.totalValue - a.value,
-			max: a.totalMaximum
+			max: a.totalMaximum,
+			formulas: a.formula && [a.formula]
 		};
 	};
 	const open = getDiceRoller();
@@ -29,6 +39,7 @@
 		open?.({
 			dice: Number(t.total),
 			label: ATTRIBUTE_NAMES[t.abbrev] ?? t.abbrev,
+			parts: t.formulas?.[0]?.parts,
 			note: wounds
 				? `The attribute alone: the wound modifier of ${wounds} is not included.`
 				: undefined
@@ -42,7 +53,11 @@
 				tiles: [
 					tile('EDG'),
 					...sheet.specialAttributes.map((a) => tile(a.abbrev)),
-					{ abbrev: 'ESS', total: String(Number(sheet.essence.toFixed(2))) }
+					{
+						abbrev: 'ESS',
+						total: String(Number(sheet.essence.toFixed(2))),
+						formulas: sheet.formulas.essence
+					}
 				]
 			}
 		].map((g) => ({ ...g, tiles: g.tiles.filter((t): t is Tile => !!t) }))
@@ -79,12 +94,18 @@
 									type="button"
 									class="after:absolute after:inset-0 after:rounded-lg hover:after:bg-primary/10"
 									aria-label="Roll {ATTRIBUTE_NAMES[t.abbrev] ?? t.abbrev}: {t.total}"
+									{...explained(ATTRIBUTE_NAMES[t.abbrev] ?? t.abbrev, t.formulas)}
 									onclick={() => roll(t)}
 								>
 									{t.total}
 								</button>
 							{:else}
-								{t.total}
+								<ExplainedValue
+									title={ATTRIBUTE_NAMES[t.abbrev] ?? 'Essence'}
+									value={t.total}
+									formulas={t.formulas}
+									class="my-0 py-0 after:absolute after:inset-0 after:rounded-lg"
+								/>
 							{/if}
 						</dd>
 						{#if t.aug}

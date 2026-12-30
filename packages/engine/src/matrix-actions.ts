@@ -12,7 +12,7 @@ import {
 	type MatrixAttribute,
 	type MatrixDevice
 } from './matrix.ts';
-import type { PoolPart } from './sheet.ts';
+import type { PoolPart } from './formulas.ts';
 import type { SkillValues } from './skills.ts';
 
 /** Grid Overwatch finds the character at this Overwatch Score (SR5 p. 232). */

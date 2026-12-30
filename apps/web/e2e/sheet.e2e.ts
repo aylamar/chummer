@@ -3,7 +3,7 @@
 // phone and desktop, damage boxes can be tapped, and share links show a read-only sheet.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { ADMIN, CHARACTERS_DIR, login, logout, importFiles } from './helpers.ts';
 
 test.skip(!existsSync(CHARACTERS_DIR), 'Run pnpm fixtures to get the sample characters');
@@ -77,7 +77,7 @@ test('tap damage boxes, then share the sheet read-only', async ({ page, browser 
 	await expect(view.getByTestId('character-name')).toHaveText('Gentle Earthquake');
 	await expect(view.getByText('Shared character, read only')).toBeVisible();
 	await expect(view.getByTestId('physical-filled')).toHaveText(/^2 \//);
-	await expect(view.getByRole('button', { name: /Physical box/ })).toHaveCount(0);
+	await expect(view.getByRole('button', { name: /^Physical box/ })).toHaveCount(0);
 	await expect(
 		view.getByRole('img', { name: 'Physical box 1, filled', exact: true })
 	).toBeVisible();
@@ -461,4 +461,51 @@ test('damage from any tab, and the story written on the sheet', async ({ page, i
 	await expect(box).toHaveCount(0);
 	await page.goto(`${url}?tab=notes`);
 	await expect(tab.getByRole('paragraph')).toContainText(['Paid the Triad back.']);
+});
+
+test('see how a number is worked out', async ({ page, isMobile }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	await importOne(page, 'Gentle Earthquake.chum5');
+	const hint = page.getByTestId('formula');
+	const panel = page.getByRole('tabpanel');
+	/** With a mouse it is enough to point at it. */
+	const look = (what: Locator) => (isMobile ? what.tap() : what.hover());
+
+	const armor = panel.getByRole('button', { name: /^Explain Armor:/ });
+	await look(armor);
+	await expect(hint).toContainText(new RegExp(`Total\\s*${await armor.innerText()}$`));
+	await expect(hint).toBeInViewport({ ratio: 1 });
+	await page.keyboard.press('Escape');
+	await expect(hint).toHaveCount(0);
+
+	// A dice pool still opens the roller, which shows how the pool adds up. A mouse sees it before.
+	const dodge = panel.getByRole('button', { name: /^Roll Dodge/ });
+	if (!isMobile) {
+		await dodge.hover();
+		await expect(hint).toContainText(/REA.*INT/);
+	}
+	await dodge.click();
+	await expect(hint).toHaveCount(0);
+	const roller = page.getByTestId('dice-roller');
+	await expect(roller.getByTestId('dice-parts')).toContainText(/REA.*INT/);
+	await page.keyboard.press('Escape');
+	await expect(roller).toHaveCount(0);
+	await panel.getByRole('button', { name: /^Roll Initiative/ }).click();
+	await expect(roller.getByTestId('initiative-parts')).toContainText(/Score.*Dice/);
+	await page.keyboard.press('Escape');
+
+	// A weapon's numbers are in its line for a mouse, and in the open row for a finger.
+	await page.getByRole('tab', { name: 'Gear' }).click();
+	const weapons = page.getByTestId('weapons');
+	const damage = weapons
+		.locator('summary:visible')
+		.getByText(/^\s*DV\s/)
+		.first();
+	if (!isMobile) {
+		await damage.hover();
+		await expect(hint).toContainText(/: DV.*Total/);
+	}
+	await damage.click();
+	await look(weapons.getByRole('button', { name: /: AP: / }).filter({ visible: true }));
+	await expect(hint).toContainText(/: AP.*Total/);
 });
