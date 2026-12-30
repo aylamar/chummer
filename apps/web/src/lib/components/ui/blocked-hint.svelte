@@ -7,6 +7,8 @@
 	const EDGE = 8;
 	let box = $state<HTMLElement>();
 	let place = $state<{ left: number; top: number } | null>(null);
+	/** Where the button was when the pop-up was placed. */
+	let from = { left: 0, top: 0 };
 
 	$effect(() => {
 		const shown = hint.shown;
@@ -15,6 +17,7 @@
 			return;
 		}
 		const b = shown.button.getBoundingClientRect();
+		from = b;
 		const { offsetWidth: w, offsetHeight: h } = box;
 		const left = b.left + b.width / 2 - w / 2;
 		const above = b.top - h - GAP;
@@ -23,6 +26,12 @@
 			top: above >= EDGE ? above : b.bottom + GAP
 		};
 	});
+
+	/** Browsers report a scroll late, also one from before the tap, so look whether the button moved. */
+	function scrolled() {
+		const b = hint.shown?.button.getBoundingClientRect();
+		if (b && (Math.abs(b.left - from.left) > 1 || Math.abs(b.top - from.top) > 1)) hideHint();
+	}
 </script>
 
 <svelte:window
@@ -30,7 +39,7 @@
 	onkeydown={(e: KeyboardEvent) => e.key === 'Escape' && hideHint()}
 	onresize={() => hideHint()}
 />
-<svelte:document onscrollcapture={() => hideHint()} />
+<svelte:document onscrollcapture={scrolled} />
 
 {#if hint.shown}
 	<!-- Screen readers get the reason from the button's own description. -->

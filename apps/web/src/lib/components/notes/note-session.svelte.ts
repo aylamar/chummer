@@ -142,6 +142,8 @@ export class NoteSession {
 	}
 
 	private renamed() {
+		// A title typed here counts once the server has it: until then a list would show the old one.
+		if (this.pending.length) return;
 		const title = noteTitle(this.title);
 		if (title === this.listedTitle) return;
 		this.listedTitle = title;

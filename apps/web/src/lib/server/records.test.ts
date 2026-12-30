@@ -93,6 +93,25 @@ describe.skipIf(!existsSync(dir))('listRecords', () => {
 		expect(offered('Adept')).not.toContain('Quickening');
 	});
 
+	it('offers only the metamagic that a tradition sets for the grade', () => {
+		const doc = make(
+			add('quality', 'Magician'),
+			{ type: 'setTradition', name: 'Islam [Islamic Alchemist]' },
+			{ type: 'addInitiationGrade' }
+		);
+		const parentId = doc.initiationGrades[0].id;
+		expect(names('metamagic', { doc }).length).toBeGreaterThan(1);
+		expect(names('metamagic', { doc, parentId })).toEqual(['Fixation']);
+	});
+
+	it('leaves out the spells that a talent cannot learn', () => {
+		const spells = (quality: string) =>
+			listRecords(rules, 'spell', { doc: make(add('quality', quality)), limit: 10_000 });
+		const kinds = (quality: string) => new Set(spells(quality).map((r) => r.category));
+		expect(kinds('Magician').size).toBeGreaterThan(5);
+		expect([...kinds('Adept')]).toEqual(['Rituals']);
+	});
+
 	it('offers a standard lifestyle core qualities, an advanced one any', () => {
 		const doc = make(add('lifestyle', 'Low'));
 		const { id } = doc.lifestyles[0];

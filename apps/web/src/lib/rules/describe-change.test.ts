@@ -82,6 +82,66 @@ describe('describeChange', () => {
 		expect(describeChange([cmd], now, now)).toBe(`${text}.`);
 	});
 
+	const more: [Record<string, unknown> & { type: AnyCommand['type'] }, string][] = [
+		[{ type: 'improveKnowledgeSkill', id: 'g1' }, 'Raised Medkit'],
+		[{ type: 'learnSpecialization', name: 'Revolvers' }, 'Learned the Revolvers specialization'],
+		[{ type: 'learnSpell', name: 'Fireball' }, 'Learned Fireball'],
+		[{ type: 'learnAIProgram', name: 'Browse' }, 'Installed Browse'],
+		[{ type: 'buyPowerPoint' }, 'Bought a power point'],
+		[{ type: 'bondStackedFocus' }, 'Bonded the stacked focus'],
+		[{ type: 'editExpense' }, 'Changed the log entry'],
+		[{ type: 'undoExpense' }, 'Took back the log entry'],
+		[{ type: 'setIdentity', field: 'playerName' }, 'Changed the player name'],
+		[{ type: 'setMetatype', name: 'Elf' }, 'Changed the metatype to Elf'],
+		[{ type: 'setMetatype', name: 'Elf', metavariant: 'Dryad' }, 'Changed the metatype to Dryad'],
+		[
+			{ type: 'setPriority', category: 'special', value: 'B' },
+			'Set the Magic or Resonance priority to B'
+		],
+		[{ type: 'setPriority', category: 'skills', value: 'A' }, 'Set the skills priority to A'],
+		[{ type: 'setTalent', talent: 'Adept' }, 'Chose Adept'],
+		[{ type: 'addSpecialization', name: 'Knives' }, 'Added the Knives specialization'],
+		[{ type: 'removeSpecialization', name: 'Knives' }, 'Removed the Knives specialization'],
+		[{ type: 'addKnowledgeSkill', name: 'Bars' }, 'Added Bars'],
+		[{ type: 'addInitiationGrade' }, 'Added a grade'],
+		[{ type: 'removeInitiationGrade' }, 'Removed the last grade'],
+		[{ type: 'setTradition', name: 'Hermetic' }, 'Changed the tradition to Hermetic'],
+		[{ type: 'setPowerPoints' }, 'Raised power points'],
+		[{ type: 'addLifeModule' }, 'Added the life module'],
+		[{ type: 'clearHouseRules' }, 'Changed the house rules'],
+		[{ type: 'setGameplayOption' }, 'Changed the gameplay option'],
+		[{ type: 'updateContact', id: 'none' }, 'Changed the contact'],
+		[{ type: 'addSpirit', name: 'Spirit of Fire' }, 'Added Spirit of Fire'],
+		[{ type: 'updateSpirit', id: 'g1' }, 'Changed Medkit'],
+		[{ type: 'removeSpirit', id: 'g1' }, 'Removed Medkit'],
+		[{ type: 'unbondFocus', gearId: 'g1' }, 'Unbonded Medkit'],
+		[{ type: 'createStackedFocus' }, 'Stacked the foci'],
+		[{ type: 'unbondStackedFocus' }, 'Unbonded the stacked focus'],
+		[{ type: 'reloadWeapon', id: 'g1' }, 'Reloaded Medkit'],
+		[{ type: 'unloadWeapon', id: 'g1' }, 'Unloaded Medkit'],
+		[{ type: 'setActiveClip', id: 'g1' }, 'Switched the clip of Medkit'],
+		[{ type: 'useDose', id: 'g1' }, 'Took a dose of Medkit'],
+		[{ type: 'setOverclocked', id: 'g1' }, 'Changed Medkit'],
+		[{ type: 'setVehicleDamage', id: 'g1' }, 'Changed the damage on Medkit'],
+		[{ type: 'addLocation', name: 'Van' }, 'Added the location Van'],
+		[{ type: 'removeLocation', name: 'Van' }, 'Removed the location Van'],
+		[{ type: 'setReputation' }, 'Changed the reputation'],
+		[{ type: 'sustain', objectId: 'g1' }, 'Sustaining Medkit'],
+		[{ type: 'updateSustained' }, 'Changed the sustained spell'],
+		[{ type: 'addLimitModifier', name: ' ' }, 'Added the limit modifier'],
+		[{ type: 'removeLimitModifier', id: 'none' }, 'Removed the limit modifier'],
+		[{ type: 'addCustomImprovement' }, 'Added the improvement'],
+		[{ type: 'updateCustomImprovement' }, 'Changed the improvement'],
+		[{ type: 'removeCustomImprovement' }, 'Removed the improvement'],
+		[{ type: 'addCalendarWeek' }, 'Added a week'],
+		[{ type: 'updateCalendarWeek' }, 'Changed the notes of the week'],
+		[{ type: 'removeCalendarWeek' }, 'Removed the week'],
+		[{ type: 'changeCalendarStart' }, 'Moved the calendar']
+	];
+	it.each(more)('names every other change: %o', (cmd, text) => {
+		expect(say(cmd as unknown as AnyCommand)).toBe(`${text}.`);
+	});
+
 	const item = { type: 'updateItem', kind: 'gear', id: 'g1' } as const;
 	const edits: [AnyCommand, string][] = [
 		[{ ...item, rating: 4 }, 'Set Medkit to rating 4'],

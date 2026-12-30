@@ -6,6 +6,7 @@
 	import { refreshAll } from '$app/navigation';
 	import Section from '#lib/components/sheet/section.svelte';
 	import { Alert, Button, Sheet } from '#lib/components/ui/index.ts';
+	import { panels } from '#lib/components/ui/open-panels.ts';
 	import type { NoteContent, NoteItem } from '#lib/notes.ts';
 	import { createsNote } from './note-actions.ts';
 	import NoteEditor from './note-editor.svelte';
@@ -28,6 +29,11 @@
 		} catch {
 			problem = 'The server could not be reached. Try again.';
 		}
+	}
+	async function renamed() {
+		// Closing the panel goes back in the history, which could cancel this.
+		await panels.settled();
+		await refreshAll();
 	}
 	const create = createsNote(
 		(id) => void show(id),
@@ -72,7 +78,7 @@
 <Sheet bind:open title="Note">
 	{#if note}
 		{#key note}
-			<NoteEditor {note} onrenamed={() => void refreshAll()} />
+			<NoteEditor {note} onrenamed={() => void renamed()} />
 		{/key}
 	{/if}
 </Sheet>

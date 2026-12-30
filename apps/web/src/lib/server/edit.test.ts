@@ -29,6 +29,8 @@ const tinyBase = {
 		'<chummer><weapons><weapon><id>55555555-5555-5555-5555-555555555555</id><name>Ares Predator V</name><category>Heavy Pistols</category><damage>8P</damage><ap>-1</ap><accuracy>5 (7)</accuracy><mode>SA</mode><ammo>15(c)</ammo><cost>725</cost><source>SR5</source></weapon><weapon><id>55555555-5555-5555-5555-555555555556</id><name>Stick</name><category>Clubs</category><damage>({STR}+1)P</damage><ap>-</ap><ammo>0</ammo><source>SR5</source></weapon></weapons></chummer>',
 	'data/gear.xml':
 		'<chummer><gears><gear><id>66666666-6666-6666-6666-666666666661</id><name>Medkit</name><category>Biotech</category><rating>6</rating><avail>Rating</avail><cost>Rating * 250</cost><source>SR5</source></gear><gear><id>66666666-6666-6666-6666-666666666662</id><name>Critter Medkit</name><category>Critter Gear</category><rating>6</rating><cost>Rating * 250</cost><source>SR5</source></gear><gear><id>66666666-6666-6666-6666-666666666663</id><name>[Model] Autosoft</name><category>Autosofts</category><cost>500</cost><source>SR5</source></gear></gears></chummer>',
+	'data/cyberware.xml':
+		'<chummer><grades><grade><id>77777777-7777-7777-7777-777777777771</id><name>Standard</name><ess>1</ess><cost>1</cost><avail>0</avail><source>SR5</source></grade><grade><id>77777777-7777-7777-7777-777777777772</id><name>Alphaware</name><ess>0.8</ess><cost>1.2</cost><avail>+2</avail><source>SR5</source></grade></grades><cyberwares><cyberware><id>77777777-7777-7777-7777-777777777773</id><name>Datajack</name><category>Headware</category><ess>0.1</ess><capacity>0</capacity><avail>2</avail><cost>1000</cost><source>SR5</source></cyberware></cyberwares></chummer>',
 	'data/skills.xml':
 		'<chummer><skills><skill><id>33333333-3333-3333-3333-333333333333</id><name>Pistols</name><attribute>AGI</attribute><category>Combat Active</category><default>True</default></skill></skills></chummer>',
 	'data/lifestyles.xml':
@@ -352,6 +354,14 @@ describe('creating and editing characters', () => {
 		await fails(quotePurchase(t.db, storage, bob, id, { item }), 404);
 		const doc = parseCharacter((await getCharacter(t.db, alice, id))!.doc);
 		expect(doc.gear).toEqual([]);
+		// Augmentations say what essence they take, by their grade.
+		const ware = async (grade: string) =>
+			(
+				await quotePurchase(t.db, storage, alice, id, {
+					item: { type: 'addItem', kind: 'cyberware', name: 'Datajack', grade }
+				})
+			).essence;
+		expect([await ware('Standard'), await ware('Alphaware')]).toEqual([0.1, 0.08]);
 	});
 
 	it('puts the best match first and says how many there are', async () => {

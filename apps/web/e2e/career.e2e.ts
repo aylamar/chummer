@@ -214,6 +214,20 @@ test('spend karma, undo it, and buy gear in career mode', async ({ page }) => {
 	await expect(hint).toHaveText('Type or choose a specialization first');
 	await page.keyboard.press('Escape');
 	await expect(hint).toHaveCount(0);
+	// The browser reports a scroll after the tap that follows it. The hint stays until the button moves.
+	await learnFirst.evaluate(async (button: HTMLElement) => {
+		const reported = new Promise((done) => {
+			document.addEventListener('scroll', done, { once: true });
+		});
+		const at = scrollY;
+		scrollBy(0, 40);
+		if (scrollY === at) scrollBy(0, -40);
+		button.click();
+		await reported;
+	});
+	await expect(hint).toBeVisible();
+	await page.evaluate(() => scrollTo(0, scrollY > 40 ? 0 : 200));
+	await expect(hint).toHaveCount(0);
 	await expect(karma).toHaveText('51');
 
 	// Spirits bind for free in play.
@@ -474,4 +488,103 @@ test('buy a cyberdeck and swap two of its attributes', async ({ page }) => {
 		.selectOption('Firewall');
 	await deck.getByRole('button', { name: 'Swap attributes on Erika MCD-1' }).click();
 	await expect(stats).toContainText(/Attack\s*4\s*Sleaze\s*1\s*DP\s*2\s*Firewall\s*3/);
+});
+
+test('sustain a spell, overclock a deck and switch clips in the editor', async ({ page }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	await page.goto('/characters');
+	await importFiles(page, join(CHARACTERS_DIR, 'Glessner.chum5'));
+	const results = page.getByTestId('import-results');
+	await expect(results).toContainText('from Glessner.chum5', { timeout: 60_000 });
+	await results.getByRole('link').first().click();
+	await expect(page.getByTestId('character-name')).toBeVisible();
+	const sheet = page.url().replace(/\?.*/, '');
+	const buy = (kind: string, name: string, qty = 1) => ({
+		type: 'buy',
+		item: { type: 'addItem', kind, name, qty },
+		free: true
+	});
+	const edited = await page.request.post(`/api/characters/${sheet.split('/').at(-1)}/edit`, {
+		headers: { origin: new URL(sheet).origin },
+		data: {
+			version: 1,
+			commands: [
+				{ type: 'addExpense', kind: 'Karma', amount: 50, reason: 'Run' },
+				{ type: 'takeQuality', name: 'Overclocker' },
+				buy('gear', 'Erika MCD-1'),
+				buy('weapon', 'Ares Predator V'),
+				buy('gear', 'Ammo: Regular Ammo', 20)
+			]
+		}
+	});
+	expect([edited.status(), edited.ok() ? '' : await edited.text()]).toEqual([200, '']);
+	await page.goto(`${sheet}/career`);
+
+	await page.getByRole('tab', { name: 'Gear' }).click();
+	const deck = page.getByTestId('matrix-devices').locator('li', { hasText: 'Erika MCD-1' });
+	await deck.getByRole('button', { name: /^Erika MCD-1/ }).click();
+	const stats = deck.getByTestId('matrix-stats');
+	await expect(stats).toContainText(/Attack\s*4\s*Sleaze\s*3/);
+	await deck.getByLabel('Overclocked').selectOption({ label: 'Sleaze' });
+	await expect(stats).toContainText(/Attack\s*4\s*Sleaze\s*4/);
+	await deck.getByLabel('Overclocked').selectOption({ label: 'None' });
+	await expect(stats).toContainText(/Attack\s*4\s*Sleaze\s*3/);
+
+	// A spare clip gives the pistol a second one, with its own rounds.
+	const gun = page.getByTestId('inventory-weapon');
+	await gun.getByRole('button', { name: /^Ares Predator V/ }).click();
+	const clip = gun.getByRole('combobox', { name: 'Clip in use for Ares Predator V' });
+	await expect(gun.getByRole('button', { name: 'Reload Ares Predator V' })).toBeVisible();
+	await expect(clip).toHaveCount(0);
+	await gun.getByRole('button', { name: 'Buy accessory for Ares Predator V' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('textbox').fill('Spare Clip');
+	await dialog
+		.getByRole('button', { name: /^Spare Clip/ })
+		.first()
+		.click();
+	await dialog.getByRole('button', { name: 'Buy Spare Clip' }).click();
+	await expect(dialog).toHaveCount(0);
+	await expect(clip.locator('option')).toHaveText(['Clip 1: 0', 'Clip 2: 0']);
+	await clip.selectOption('1');
+	await expect(page.getByText('Switched the clip of Ares Predator V.')).toBeVisible();
+	await gun
+		.getByRole('combobox', { name: 'Ammunition for Ares Predator V' })
+		.selectOption({ label: 'Ammo: Regular Ammo (20)' });
+	await gun.getByRole('button', { name: 'Reload Ares Predator V' }).click();
+	await expect(clip.locator('option')).toHaveText(['Clip 1: 0', 'Clip 2: 15']);
+	await gun.getByRole('button', { name: 'Unload Ares Predator V' }).click();
+	await expect(clip.locator('option')).toHaveText(['Clip 1: 0', 'Clip 2: 0']);
+
+	// A sustained spell costs dice until it is dropped.
+	await page.getByRole('tab', { name: 'More' }).click();
+	await page.getByRole('tab', { name: 'Effects' }).click();
+	const effects = page.getByTestId('effects');
+	await effects.getByLabel('Spell or form to sustain').selectOption({ index: 1 });
+	await effects.getByRole('button', { name: 'Raise Force to sustain' }).click();
+	const force = await effects
+		.getByRole('group', { name: 'Force to sustain' })
+		.locator('[aria-live]')
+		.innerText();
+	await effects.getByRole('button', { name: 'Sustain', exact: true }).click();
+	await expect(effects.getByTestId('sustaining-penalty')).toHaveText('-2 dice');
+	const spell = effects.getByTestId('sustained').getByRole('listitem');
+	const level = (name: RegExp) => spell.getByRole('group', { name }).locator('[aria-live]');
+	await expect(level(/^Force of/)).toHaveText(force);
+	await spell.getByRole('button', { name: /^Lower Force of/ }).click();
+	await expect(level(/^Force of/)).toHaveText(String(Number(force) - 1));
+	await spell.getByRole('button', { name: /^Raise Net hits of/ }).click();
+	await expect(level(/^Net hits of/)).toHaveText('1');
+	// Someone else's spell does not.
+	await spell.getByRole('checkbox', { name: /^By / }).uncheck();
+	await expect(effects.getByTestId('sustaining-penalty')).toHaveCount(0);
+	await spell.getByRole('button', { name: /^Stop sustaining/ }).click();
+	await expect(spell).toHaveCount(0);
+
+	// The balance chart tells what an entry was, under the finger.
+	await page.getByRole('tab', { name: 'Karma and nuyen' }).click();
+	const chart = page.getByRole('img', { name: /^Karma .*over \d+ entries/ });
+	const { width } = (await chart.boundingBox())!;
+	await chart.click({ position: { x: width - 1, y: 20 } });
+	await expect(page.locator('figure').filter({ has: chart })).toContainText('Overclocker');
 });

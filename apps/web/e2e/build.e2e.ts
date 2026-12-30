@@ -573,3 +573,52 @@ test('choose the rating and quantity of gear while building', async ({ page }) =
 	await expect(page.getByTestId('items-weapon')).toContainText('Katana');
 	await expect(gear).toHaveCount(0);
 });
+
+test('pay from stolen gear, and add a skill group, a specialization and doses', async ({
+	page
+}) => {
+	await start(page, 'Fence', 'Point buy (karma)');
+	await raise(page, 'Karma for nuyen', 1);
+	await tab(page, 'Qualities');
+	await pick(page, 'Add quality', 'Stolen Gear');
+	await tab(page, 'Gear');
+	const stolen = page.getByTestId('purchase-options').getByRole('checkbox', { name: /stolen/ });
+	await expect(page.getByTestId('purchase-options')).toContainText('(0 of 10,000¥ used)');
+	const nuyen = await left(page, 'nuyen').innerText();
+	await stolen.check();
+	await pick(page, 'Add weapon', 'Combat Knife');
+	await expect(page.getByTestId('purchase-options')).toContainText('(300 of 10,000¥ used)');
+	await expect(left(page, 'nuyen')).toHaveText(nuyen);
+	await stolen.uncheck();
+
+	await page.getByRole('button', { name: 'Add drug' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('textbox').fill('Jazz');
+	await dialog.getByRole('button', { name: /^Jazz/ }).first().click();
+	const jazz = page.getByTestId('drug-Jazz');
+	await raise(page, 'Doses of Jazz', 1);
+	await settled(page);
+	await expect(left(page, 'nuyen')).not.toHaveText(nuyen);
+	await jazz.getByRole('button', { name: 'Remove' }).click();
+	await expect(jazz).toHaveCount(0);
+	await expect(left(page, 'nuyen')).toHaveText(nuyen);
+
+	await tab(page, 'Skills');
+	await page.getByLabel('Skill group to add').selectOption('Stealth');
+	await page.getByRole('button', { name: 'Add group' }).click();
+	await expect(
+		page.getByRole('group', { name: 'Stealth group karma' }).locator('[aria-live]')
+	).toHaveText('1');
+	await pick(page, 'Add skill', 'Pistols');
+	const editor = page.getByTestId('skill-editor');
+	await editor.getByRole('button', { name: 'Specialize Pistols' }).click();
+	await expect(page.locator('#spec-options-build option[value="Semi-Automatics"]')).toHaveCount(1);
+	await editor.getByLabel('Specialization', { exact: true }).fill('Semi-Automatics');
+	await editor.getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(editor).toContainText('Semi-Automatics');
+	await editor.getByRole('button', { name: 'Remove Semi-Automatics' }).click();
+	await expect(editor).not.toContainText('Semi-Automatics');
+	await page.getByLabel('Knowledge skill name').fill('Seattle Gangs');
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(page.getByRole('group', { name: /^Seattle Gangs/ }).first()).toBeVisible();
+});

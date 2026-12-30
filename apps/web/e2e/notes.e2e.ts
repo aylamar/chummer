@@ -263,15 +263,33 @@ test('a character keeps its notes on its sheet and in its file', async ({ page }
 	await text(page).fill('Owes the Triad **a favor**.');
 	await panel.getByRole('button', { name: 'Close' }).click();
 	await list.getByRole('button', { name: 'New note' }).click();
-	await panel.getByLabel('Title', { exact: true }).fill('Contacts to call');
-	await expect(status(page)).toHaveText('Saved');
+	// Closing while the list is being loaded again does not lose the new title.
+	const title = panel.getByLabel('Title', { exact: true });
+	await expect(title).toBeVisible();
+	const slow = '**/characters/*/__data.json*';
+	await page.route(slow, async (route) => {
+		await new Promise((done) => setTimeout(done, 300));
+		await route.continue().catch(() => {});
+	});
+	const loading = page.waitForRequest(slow);
+	await title.fill('Contacts to call');
+	await loading;
 	await panel.getByRole('button', { name: 'Close' }).click();
-	await expect(list.getByRole('listitem')).toHaveText(['Notes', 'Game Notes', 'Contacts to call']);
+	// Sooner than the sheet looks for changes by itself.
+	await expect(list.getByRole('listitem')).toHaveText(['Notes', 'Game Notes', 'Contacts to call'], {
+		timeout: 2_000
+	});
+	await page.unroute(slow);
+	// Closing at once, before the title was saved, still shows it in the list.
+	await list.getByRole('button', { name: 'Contacts to call' }).click();
+	await title.fill('Fixers to call');
+	await panel.getByRole('button', { name: 'Close' }).click();
+	await expect(list.getByRole('listitem')).toHaveText(['Notes', 'Game Notes', 'Fixers to call']);
 
 	await page.getByRole('button', { name: 'More' }).click();
 	const download = page.waitForEvent('download');
 	await page.getByRole('link', { name: /Export/ }).click();
 	const xml = readFileSync(await (await download).path(), 'utf8');
 	expect(xml).toMatch(/<gamenotes>\{\\rtf1[^]*Owes the Triad \\b a favor\\b0/);
-	expect(xml).not.toContain('Contacts to call');
+	expect(xml).not.toContain('Fixers to call');
 });
