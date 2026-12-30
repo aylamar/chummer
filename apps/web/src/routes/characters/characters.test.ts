@@ -129,6 +129,8 @@ describe('the character list', () => {
 			data: { message: 'Pick a ruleset.' }
 		});
 		expect(await post({ files: good, rulesetId: 'nope' })).toMatchObject({ status: 400 });
+		// A failure of the database itself is not shown: its message has the query in it.
+		await expect(post({ files: good, rulesetId: 'a\0b' })).rejects.toThrow();
 		expect(await post({ rulesetId, files: [file('bad.chum5', 'nope'), good] })).toMatchObject({
 			results: [
 				{ ok: false, fileName: 'bad.chum5', error: expect.any(String) as unknown },

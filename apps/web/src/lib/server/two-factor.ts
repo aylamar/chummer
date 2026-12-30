@@ -6,7 +6,7 @@ import { APIError } from 'better-auth/api';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import * as schema from './db/schema.ts';
-import { loginLimiter } from './rate-limit.ts';
+import { loginLimiter, usedCodes } from './rate-limit.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = PostgresJsDatabase<any>;
@@ -33,6 +33,14 @@ export function readCode(input: string): { kind: 'app' | 'backup'; code: string 
 	const plain = input.toLowerCase().replace(/[^a-z0-9]/g, '');
 	if (/^\d{6}$/.test(plain)) return { kind: 'app', code: plain };
 	return { kind: 'backup', code: `${plain.slice(0, HALF)}-${plain.slice(HALF)}` };
+}
+
+/** Refuse a code from the app that has logged this account in before. Better Auth takes it again. */
+export function spendCode(userId: string, code: string) {
+	const key = `${userId}|${code}`;
+	if (usedCodes.retryAfter(key) > 0)
+		throw new APIError('UNAUTHORIZED', { code: 'CODE_USED', message: 'Code used before' });
+	usedCodes.fail(key);
 }
 
 /**

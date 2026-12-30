@@ -463,6 +463,7 @@ authenticator app on your phone, such as Google Authenticator, Aegis or 1Passwor
    link or type in the key instead.
 3. Enter the code the app shows and choose **Turn on two-factor login**. Your other devices are
    logged out.
+   Each code works once, so wait for the next one before you log in somewhere else.
 4. Save the ten backup codes somewhere other than your phone. Each one logs you in once without the
    app, through **Use a backup code**. They are not shown again.
 

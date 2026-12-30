@@ -10,6 +10,7 @@ import {
 	duplicateCharacter,
 	getOwnCharacter,
 	importCharacters,
+	ImportRefused,
 	type ImportFile,
 	type Viewer
 } from './characters.ts';
@@ -114,7 +115,8 @@ export async function importNpcs(
 			...input
 		});
 	} catch (e) {
-		throw new CampaignError((e as Error).message);
+		if (e instanceof ImportRefused) throw new CampaignError(e.message);
+		throw e;
 	}
 	const ids = results.flatMap((r) => (r.ok ? [r.id] : []));
 	if (ids.length)

@@ -68,7 +68,8 @@ test('a player sets up two-factor login, uses it, and an admin turns it off', as
 	await page.goto('/characters');
 	await expect(page).toHaveURL(/\/login\?next=/);
 	await password('/rules');
-	await page.getByLabel('Code', { exact: true }).fill(totp(secret));
+	// The code that turned it on is used up, and the next one counts already.
+	await page.getByLabel('Code', { exact: true }).fill(totp(secret, Date.now() + 30_000));
 	await page.getByRole('button', { name: 'Log in' }).click();
 	await expect(page).toHaveURL(/\/rules/);
 	await logout(page);

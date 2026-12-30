@@ -4,6 +4,7 @@ import { wantsSpoilers } from '#lib/server/spoilers.ts';
 import { npcCampaigns } from '#lib/server/campaign-npcs.ts';
 import {
 	importCharacters,
+	ImportRefused,
 	listCharacters,
 	listTags,
 	type ImportOutcome
@@ -69,7 +70,8 @@ export const actions: Actions = {
 			});
 			return { results: results.map(summary) };
 		} catch (e) {
-			return fail(400, { message: (e as Error).message });
+			if (e instanceof ImportRefused) return fail(400, { message: e.message });
+			throw e;
 		}
 	}
 };

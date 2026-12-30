@@ -196,8 +196,8 @@ describe('creating and editing characters', () => {
 		const other = await mk('Fixer');
 		const bobs = await mk('Stranger', bob);
 		const start = await loadForEdit(t.db, storage, alice, id);
-		expect(start.linkableCharacters.map((c) => c.name)).toContain('Fixer');
-		expect(start.linkableCharacters.some((c) => c.id === id || c.id === bobs)).toBe(false);
+		expect(start.linkableCharacters!.map((c) => c.name)).toContain('Fixer');
+		expect(start.linkableCharacters!.some((c) => c.id === id || c.id === bobs)).toBe(false);
 		const added = await editCharacter(t.db, storage, alice, id, {
 			version: 1,
 			commands: [{ type: 'addContact', name: 'Sly' }]

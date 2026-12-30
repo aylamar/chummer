@@ -45,6 +45,7 @@ import {
 	getCharacter,
 	getOwnCharacter,
 	listCharacters,
+	ownsCharacter,
 	MAX_CHARACTER_BYTES,
 	TOO_LARGE,
 	type CharacterRow,
@@ -99,8 +100,11 @@ export interface EditResult {
 	gameplayOptions: ReturnType<typeof gameplayOptions>;
 	/** What each priority letter gives, while building with priorities. */
 	priorityOptions: PriorityOptions | null;
-	/** The user's other characters, which contacts and spirits can link to. */
-	linkableCharacters: { id: string; name: string }[];
+	/**
+	 * The owner's other characters, which contacts and spirits can link to. Null for a GM, who does
+	 * not find out what else the player has.
+	 */
+	linkableCharacters: { id: string; name: string }[] | null;
 }
 
 /** Refuse a ruleset other than the one the character's campaign is locked to. */
@@ -111,7 +115,8 @@ export async function requireAllowedRuleset(db: AppDb, characterId: string, rule
 }
 
 /** The owner's characters other than this one, NPCs aside, for linking contacts and spirits. */
-async function linkableCharacters(db: AppDb, row: CharacterRow) {
+async function linkableCharacters(db: AppDb, viewer: Viewer, row: CharacterRow) {
+	if (!ownsCharacter(viewer, row)) return null;
 	return (await listCharacters(db, { id: row.ownerId }))
 		.filter((c) => c.id !== row.id)
 		.map((c) => ({ id: c.id, name: c.name }));
@@ -278,6 +283,7 @@ export async function createCharacter(
  */
 async function editorState(
 	db: AppDb,
+	viewer: Viewer,
 	row: CharacterRow,
 	made: {
 		version: number;
@@ -304,7 +310,7 @@ async function editorState(
 		settings: buildSettings(doc, rules),
 		gameplayOptions: gameplayOptions(rules),
 		priorityOptions: (!doc.created && priorityOptions(doc, rules)) || null,
-		linkableCharacters: await linkableCharacters(db, row)
+		linkableCharacters: await linkableCharacters(db, viewer, row)
 	};
 }
 
@@ -322,7 +328,14 @@ export async function loadForEdit(
 	const improvements = await improvementsFor(db, row.id, doc, rules);
 	const sheet = buildSheet(doc, { rules, improvements });
 	const build = doc.created ? null : checkBuild(doc, { rules, improvements, sheet });
-	return editorState(db, row, { version: row.version, doc, rules, improvements, sheet, build });
+	return editorState(db, viewer, row, {
+		version: row.version,
+		doc,
+		rules,
+		improvements,
+		sheet,
+		build
+	});
 }
 
 /** Refuse to spend karma that is set aside for training. */
@@ -525,5 +538,5 @@ export async function editCharacter(
 			});
 	});
 	await trimHistory(db, row.ownerId, opts.quota);
-	return editorState(db, row, { version, doc, rules, improvements, sheet, build });
+	return editorState(db, viewer, row, { version, doc, rules, improvements, sheet, build });
 }

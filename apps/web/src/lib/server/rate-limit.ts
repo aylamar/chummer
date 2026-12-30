@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// In-memory limiter for failed logins. One process serves a self-hosted instance, so memory is
+// In-memory limiters for logins and sign-ups. One process serves a self-hosted instance, so memory is
 // enough; a restart clears it.
 
 /** Above this many keys, a new failure first drops the keys whose window has passed. */
@@ -87,3 +87,7 @@ const WINDOW_MS = 15 * 60_000;
 export const loginLimiter = new FailureRateLimiter(10, WINDOW_MS);
 /** 50 failed logins per IP in 15 minutes, whatever the username. */
 export const addressLimiter = new FailureRateLimiter(50, WINDOW_MS);
+/** 10 new accounts per IP in an hour, where anyone can sign up. */
+export const signupLimiter = new FailureRateLimiter(10, 60 * 60_000);
+/** Codes from authenticator apps that logged someone in. Each is good for 90 seconds, but only once. */
+export const usedCodes = new FailureRateLimiter(1, 2 * 60_000);
