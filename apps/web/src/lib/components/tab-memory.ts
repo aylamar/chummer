@@ -3,6 +3,12 @@ import { replaceState } from '$app/navigation';
 import { page } from '$app/state';
 
 /**
+ * A value in the address, such as `?tab=`. After Back, `page.url` is still the address the page was
+ * first opened at, without the tab changes since.
+ */
+export const inAddress = (name: string) => (page.shallow?.url ?? page.url).searchParams.get(name);
+
+/**
  * After the reader changes tab: keep the tab in the address, so reloading or coming back opens it
  * again, and show the new tab from its top when the old one was scrolled down.
  */

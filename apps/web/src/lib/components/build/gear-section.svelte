@@ -60,7 +60,7 @@
 			rows: sheet.weapons.map((w) => ({
 				id: w.id,
 				name: w.name,
-				detail: `DV ${w.damage} · AP ${w.ap} · pool ${w.pool}`,
+				detail: `Pool ${w.pool} · DV ${w.damage} · AP ${w.ap}`,
 				cost: price(w.id),
 				children: doc.weapons
 					.find((x) => x.id === w.id)

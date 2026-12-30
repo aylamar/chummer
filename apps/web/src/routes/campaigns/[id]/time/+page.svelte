@@ -67,17 +67,17 @@
 		<h1 class="mt-1 text-2xl font-semibold">
 			{ahead ? `Move on to ${longDate(t.to)}` : 'Downtime'}
 		</h1>
-		<p class="text-sm text-muted-foreground">
-			{#if ahead}
-				Nothing has happened yet. Today is still {longDate(t.today)}. Once you move the date, each
-				player is asked to confirm, and you can do it for them.
-			{:else}
-				Today is {longDate(t.today)}. What waits here is not on the characters until the player
-				confirms it or you apply it.
-			{/if}
-		</p>
 	</div>
 	<CampaignNav id={t.id} manages />
+	<p class="text-sm text-muted-foreground">
+		{#if ahead}
+			Nothing has happened yet. Today is still {longDate(t.today)}. Once you move the date, each
+			player is asked to confirm, and you can do it for them.
+		{:else}
+			Today is {longDate(t.today)}. What waits here is not on the characters until the player
+			confirms it or you apply it.
+		{/if}
+	</p>
 	{#if sending.problem || form?.message}<Alert>{sending.problem || form?.message}</Alert>{/if}
 	{#if !sending.problem && form && 'done' in form}<Alert variant="success">{form.done}</Alert>{/if}
 	{#if short.length}

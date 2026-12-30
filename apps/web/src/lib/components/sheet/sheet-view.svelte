@@ -4,12 +4,11 @@
 	import { untrack } from 'svelte';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import { Button, TabList } from '#lib/components/ui/index.ts';
-	import { page } from '$app/state';
 	import type { NoteItem } from '#lib/notes.ts';
 	import type { MatrixSituation } from '#lib/rules/matrix-situation.ts';
 	import type { Description } from '#lib/rules/descriptions.ts';
 	import { editLink, tabFrom } from '../edit-links.ts';
-	import { onTabChange } from '../tab-memory.ts';
+	import { inAddress, onTabChange } from '../tab-memory.ts';
 	import ContactsTab from './contacts-tab.svelte';
 	import ConditionSection from './condition-section.svelte';
 	import GearTab from './gear-tab.svelte';
@@ -79,7 +78,7 @@
 		untrack(
 			() =>
 				tabFrom(
-					page.url.searchParams.get('tab'),
+					inAddress('tab'),
 					tabs.map((t) => t.id)
 				) ?? 'overview'
 		)

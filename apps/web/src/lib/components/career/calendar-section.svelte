@@ -54,6 +54,12 @@
 			{longDate(campaignDate)}
 			<span class="text-muted-foreground">
 				({sheetWeek(campaignDate).year}, week {sheetWeek(campaignDate).week}).
+				{#if editor.campaign}
+					This is the character's own log of weeks. Events are on the
+					<a class="underline underline-offset-2" href="/campaigns/{editor.campaign.id}/calendar">
+						campaign's calendar
+					</a>.
+				{/if}
 			</span>
 		</p>
 	{/if}

@@ -4,11 +4,19 @@
 	import { page } from '$app/state';
 	import { cn } from '#lib/utils.ts';
 	import { edgeFade } from './edge-fade.ts';
+	import { scrollRowTo } from './scroll-to.ts';
 
 	let { links, label }: { links: { href: string; label: string }[]; label: string } = $props();
+	let row = $state<HTMLElement>();
+	// Also after going to another page of the section, when the row itself stays.
+	$effect(() => {
+		void page.url.pathname;
+		if (row) scrollRowTo(row, row.querySelector('[aria-current]'));
+	});
 </script>
 
 <nav
+	bind:this={row}
 	class="-mx-4 flex [scrollbar-width:none] gap-1 overflow-x-auto border-b px-4"
 	aria-label={label}
 	{@attach edgeFade}
