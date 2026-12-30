@@ -10,6 +10,7 @@ import {
 	balances,
 	CommandError,
 	expenseDate,
+	gremlinsRating,
 	parseCharacter,
 	type AnyCommand,
 	type Character
@@ -56,7 +57,13 @@ import {
 	type TrainingMode,
 	type TrainingPlan
 } from '#lib/rules/training.ts';
-import { passRecovery, patientOf, recovers, recoveryAhead } from '#lib/rules/recovery.ts';
+import {
+	passRecovery,
+	patientOf,
+	recovers,
+	recoveryAhead,
+	type Patient
+} from '#lib/rules/recovery.ts';
 import { awardCommands, awardText, withAwards, type WaitingAward } from '#lib/rules/awards.ts';
 import { managedCampaign, runs } from './campaign-access.ts';
 import { recordBooking } from './campaign-catchup.ts';
@@ -65,7 +72,7 @@ import { getCharacter, logBroken, type CharacterRow, type Viewer } from './chara
 import * as schema from './db/schema.ts';
 import { editCharacter } from './edit.ts';
 import type { PackStorage } from './rules/storage.ts';
-import { rulesFor, sheetFor } from './sheets.ts';
+import { edgeOf, rulesFor, sheetFor } from './sheets.ts';
 import type { AppDb } from './users.ts';
 
 const { campaigns, campaignCharacters: members, characters } = schema;
@@ -130,6 +137,12 @@ async function membersOf(db: AppDb, storage: PackStorage, campaignId: string, ow
 	return list;
 }
 
+/** What the dice roller has to know of a character to spend Edge on a test. */
+export interface RollerNeeds {
+	edge: { total: number; spent: number };
+	gremlins: number;
+}
+
 /**
  * What day jobs will pay and lifestyles will cost, the cravings and Addiction Tests to come, and
  * what there is to recover from, for everyone in a campaign or for one player's characters. The
@@ -149,11 +162,16 @@ export async function aheadFor(
 			return found.map((x) => ({ ...x, characterId: row.id, character: row.name }));
 		});
 	/** The dice to recover need the whole sheet, so only for those who have something to recover from. */
-	const patients = new Map<Member, ReturnType<typeof patientOf>>();
+	const patients = new Map<Member, { patient: Patient; roller: RollerNeeds }>();
 	for (const { row, member, skipped, doc } of list)
 		if (!skipped && doc && recovers(doc))
 			try {
-				patients.set(member, patientOf(await sheetFor(db, storage, row)));
+				const sheet = await sheetFor(db, storage, row);
+				const edge = { total: edgeOf(sheet), spent: sheet.condition.edge };
+				patients.set(member, {
+					patient: patientOf(sheet),
+					roller: { edge, gremlins: gremlinsRating(sheet) }
+				});
 			} catch (e) {
 				logBroken(row.id, e);
 			}
@@ -161,8 +179,10 @@ export async function aheadFor(
 		dues: each((doc, rules, m) => upcomingDues(doc, rules, m, c.today, ratesOf(c.pay))),
 		addictions: each((doc, rules, m) => addictionsAhead(doc, rules, m.addictions, c.today)),
 		recovery: each((_doc, _rules, m) => {
-			const patient = patients.get(m);
-			return patient ? recoveryAhead(patient, m.recovery, c.today) : [];
+			const found = patients.get(m);
+			if (!found) return [];
+			const { patient, roller } = found;
+			return recoveryAhead(patient, m.recovery, c.today).map((r) => ({ ...r, roller }));
 		})
 	};
 }

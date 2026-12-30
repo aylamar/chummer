@@ -180,8 +180,15 @@
     {
       "idx": 25,
       "version": "7",
-      "when": 1798649889527,
-      "tag": "0025_recovery",
+      "when": 1798651388347,
+      "tag": "0025_campaign_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798656634144,
+      "tag": "0026_recovery",
       "breakpoints": true
     }
   ]

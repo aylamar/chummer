@@ -3,6 +3,7 @@ import { error, redirect } from '@sveltejs/kit';
 import { answerAddiction } from '#lib/server/campaign-addictions.ts';
 import { campaignCalendar, deleteEntry, saveEntry } from '#lib/server/campaign-calendar.ts';
 import { campaignAction, text } from '#lib/server/campaign-form.ts';
+import { deleteSession, saveSession } from '#lib/server/campaign-sessions.ts';
 import { advance, setToday } from '#lib/server/campaign-time.ts';
 import { answerRecovery } from '#lib/server/campaign-recovery.ts';
 import { storageQuota } from '#lib/server/storage-quota.ts';
@@ -75,10 +76,20 @@ export const actions: Actions = {
 				hits: text(form, 'hits'),
 				glitch: text(form, 'glitch'),
 				extra: text(form, 'extra'),
-				date: text(form, 'date')
+				date: text(form, 'date'),
+				dice: text(form, 'dice'),
+				reason: text(form, 'reason')
 			},
 			storageQuota()
 		)
 	),
-	delete: campaignAction((me, id, form) => deleteEntry(db, me, id, text(form, 'id')))
+	delete: campaignAction((me, id, form) => deleteEntry(db, me, id, text(form, 'id'))),
+	session: campaignAction((me, id, form) =>
+		saveSession(db, me, id, {
+			id: text(form, 'id'),
+			startsAt: text(form, 'startsAt'),
+			details: text(form, 'details')
+		})
+	),
+	deleteSession: campaignAction((me, id, form) => deleteSession(db, me, id, text(form, 'id')))
 };

@@ -322,7 +322,7 @@ export const campaignCharacters = pgTable(
 		recovery: jsonb('recovery')
 			.$type<RecoveryState>()
 			.notNull()
-			.default({ rest: null, nights: [] }),
+			.default({ rest: null, care: null, nights: [] }),
 		/** Counts changes to the columns above, for pages that watch for changes. */
 		revision: integer('revision').notNull().default(0),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
@@ -383,6 +383,22 @@ export const campaignNotes = pgTable(
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => [index('campaign_notes_campaign_idx').on(t.campaignId, t.date)]
+);
+
+/** When the group of a campaign meets to play, in the real world. */
+export const campaignSessions = pgTable(
+	'campaign_sessions',
+	{
+		id: text('id').primaryKey(),
+		campaignId: text('campaign_id')
+			.notNull()
+			.references(() => campaigns.id, { onDelete: 'cascade' }),
+		startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+		/** Such as where they meet. */
+		details: text('details').notNull().default(''),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [index('campaign_sessions_campaign_idx').on(t.campaignId, t.startsAt)]
 );
 
 /**

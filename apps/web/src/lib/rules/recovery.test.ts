@@ -134,6 +134,43 @@ describe('healing tests', () => {
 	});
 });
 
+describe('bonus dice', () => {
+	const p = patient({ physical: 4 });
+	const care = (dice: number, reason = 'Street doc') => ({ ...resting, care: { dice, reason } });
+
+	it('count in the test and the estimate', () => {
+		expect(healing(p, care(2))).toMatchObject({
+			...{ dice: { physical: 6, stun: 8 }, healed: '2077-05-03' },
+			parts: [
+				{ label: 'From the sheet', value: 4 },
+				{ label: 'Street doc', value: 2 }
+			]
+		});
+		expect(healing(p, care(-2, ''))).toMatchObject({
+			...{ dice: { physical: 2 }, healed: '2077-05-07' },
+			parts: [{}, { label: 'Bonus', value: -2 }]
+		});
+		expect(healing(p, care(-9))).toMatchObject({ dice: { physical: 0 }, healed: null });
+	});
+	it('do not heal what rest never does', () => {
+		const ai = patient({ stun: 2, dice: { physical: 4, stun: 0 } });
+		expect(healing(ai, care(5))).toMatchObject({ dice: { stun: 0 }, healed: null });
+	});
+	it('last longer against Stun damage, and until all of it is healed', () => {
+		const stun = patient({ stun: 2, physical: 1 });
+		const worn = { ...care(1), rest: { ...resting.rest!, stunTests: 6 } };
+		expect(healing(stun, worn).parts).toEqual([
+			{ label: 'From the sheet', value: 6 },
+			{ label: 'Street doc', value: 1 },
+			{ label: 'Tests made today', value: -6 }
+		]);
+		const { state } = healStun(stun, worn, rolled(2), DAY)!;
+		expect(state.care).toEqual({ dice: 1, reason: 'Street doc' });
+		const last = healPhysical({ ...stun, stun: 0 }, state, rolled(1), '2077-05-02')!;
+		expect(last.state).toMatchObject({ rest: null, care: null });
+	});
+});
+
 describe('Insomnia', () => {
 	const full = patient({ stun: 3, physical: 2, edge: 2, insomnia: insomnia('Full') });
 
@@ -214,6 +251,7 @@ it('counts time as rest, unless the character is left out or has healed', () => 
 		...{ since: '2077-05-08', next: '2077-05-09', stunDay: '2077-05-08' }
 	});
 	expect(passRecovery(well, resting, DAY, '2077-05-08').rest).toBeNull();
+	expect(passRecovery(hurt, NO_RECOVERY, DAY, '2077-05-08')).toEqual(NO_RECOVERY);
 	expect(recovers({ ...hurt, qualities: [] })).toBe(true);
 	expect(recovers({ ...well, qualities: [] })).toBe(false);
 });

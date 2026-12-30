@@ -34,6 +34,9 @@ export interface RecoveryInput {
 	extra: string;
 	/** A night, or the day of the next test. */
 	date: string;
+	/** Bonus dice for the healing tests, and what they are for. */
+	dice: string;
+	reason: string;
 }
 
 /** What an answer changes: what the campaign keeps, and boxes on the character. */
@@ -115,6 +118,12 @@ function next(p: Patient, state: RecoveryState, input: RecoveryInput, today: str
 			return { state: startRest(state, today) };
 		case 'stop':
 			return { state: { ...state, rest: null } };
+		case 'care': {
+			if (!healing) throw new CampaignError(CHANGED, 409);
+			const dice = whole(input.dice.trim() || '0', -30, 30, 'The number of bonus dice');
+			const reason = input.reason.trim().slice(0, 60);
+			return { state: { ...state, care: dice ? { dice, reason } : null } };
+		}
 		case 'date':
 			if (!isDate(input.date)) throw new CampaignError('Pick a date.');
 			if (!rest) throw new CampaignError(CHANGED, 409);

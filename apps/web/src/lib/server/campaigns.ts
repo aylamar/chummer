@@ -5,6 +5,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { and, asc, count, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { campaignFor, CampaignError, runs } from './campaign-access.ts';
+import { plannedSessions, type CampaignSession } from './campaign-sessions.ts';
 import { changeRuleset } from './change-ruleset.ts';
 import type { Viewer } from './characters.ts';
 import { DEFAULT_START, isDate, mediumDate } from '#lib/campaign-dates.ts';
@@ -265,6 +266,8 @@ export interface CampaignView {
 	npcs: ShownNpc[];
 	/** The in-game day, for the GM and players. */
 	today: string | null;
+	/** For the GM and players: when they meet next, in the real world. */
+	nextSession: CampaignSession | null;
 	/** For the GM only. */
 	startDate: string | null;
 	training: string | null;
@@ -352,6 +355,7 @@ export async function viewCampaign(
 						.map((c) => ({ id: c.id, name: c.name, portrait: !!c.portraitId }))
 				: [],
 		today: manager || plays ? row.today : null,
+		nextSession: (manager || plays ? (await plannedSessions(db, id))[0] : null) ?? null,
 		startDate: manager ? row.startDate : null,
 		training: manager ? row.training : null,
 		inviteToken: manager ? row.inviteToken : null
