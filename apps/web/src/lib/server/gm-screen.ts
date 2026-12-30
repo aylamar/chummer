@@ -7,7 +7,8 @@ import {
 	runsBabyMonitor,
 	type Formula,
 	type Formulas,
-	type Sheet
+	type Sheet,
+	type TestPenalty
 } from '@chummer/engine';
 import { sheetAttack, typedAttack, type Attack } from '#lib/rules/attack.ts';
 import { npcNumbers, type NpcStats } from '#lib/rules/npc-stats.ts';
@@ -50,6 +51,8 @@ export interface GmCharacter {
 	/** Dice lost to wounds and to sustaining, already taken off the pools. */
 	wounds: number;
 	sustaining: number;
+	/** Dice lost on some tests only, such as in withdrawal; also taken off. */
+	penalties: TestPenalty[];
 	armor: number;
 	/** Such as "9 + 1d6". */
 	initiative: string;
@@ -275,6 +278,7 @@ function inPlay(sheet: Sheet, stats: NpcStats | null) {
 		edge: { spent: sheet.condition.edge, total: edgeOf(sheet) },
 		wounds: d.woundModifier,
 		sustaining: sheet.sustainingPenalty,
+		penalties: sheet.testPenalties,
 		armor: d.armor,
 		initiative: `${d.initiativeValue} + ${d.initiativeDice}d6`,
 		astral: astral ? `${astral.value} + ${astral.dice}d6` : null,

@@ -148,6 +148,8 @@ export const RULES = {
 		quality(2, 'Day Job (20 hrs)') +
 		quality(3, 'Fame: Local') +
 		'</qualities></chummer>',
+	'data/drugs.xml':
+		'<chummer><drugs><drug><id>77777777-7777-7777-7777-777777777771</id><name>Cram</name><category>Drugs</category><rating>4</rating><threshold>3</threshold><addictiontype>Psychological</addictiontype><cost>10</cost><source>SR5</source></drug></drugs></chummer>',
 	'data/gear.xml':
 		'<chummer><gears><gear><id>66666666-6666-6666-6666-666666666661</id><name>Medkit</name><category>Biotech</category><rating>6</rating><cost>Rating * 250</cost><source>SR5</source></gear></gears></chummer>',
 	'data/skills.xml':

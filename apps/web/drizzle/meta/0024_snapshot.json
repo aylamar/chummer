@@ -1,5 +1,5 @@
 {
-  "id": "c1d88bd0-3447-431c-b938-5f829749591c",
+  "id": "e2856619-24cf-4339-84ea-464a17dc09ad",
   "prevId": "582d30de-be5b-49f3-a712-38894d70927a",
   "version": "7",
   "dialect": "postgresql",
@@ -268,6 +268,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'[]'::jsonb"
+        },
+        "addictions": {
+          "name": "addictions",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"cravings\":{},\"drugs\":[]}'::jsonb"
         },
         "revision": {
           "name": "revision",
@@ -2593,40 +2600,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "theme": {
-          "name": "theme",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "dice": {
-          "name": "dice",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'app'"
-        },
-        "week_start": {
-          "name": "week_start",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'sunday'"
-        },
-        "start": {
-          "name": "start",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'characters'"
-        },
-        "visited": {
-          "name": "visited",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
         }
       },
       "indexes": {},

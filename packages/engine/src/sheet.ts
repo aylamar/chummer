@@ -80,6 +80,7 @@ import { valueOf, type Improvement } from './improvement.ts';
 import { attributeName } from './describe.ts';
 import type { ImprovementType } from './improvement-types.ts';
 import { cyberlimbTotals, limbAttributeTotal, type LimbContext, type LimbWare } from './limbs.ts';
+import { penaltyParts, penaltySum, type TestPenalty } from './test-penalties.ts';
 import { computeSkill, relevantImprovements, type SkillInput, type SkillValues } from './skills.ts';
 
 export const CORE_ATTRIBUTES = ['BOD', 'AGI', 'REA', 'STR', 'CHA', 'INT', 'LOG', 'WIL', 'EDG'];
@@ -105,6 +106,8 @@ export interface SheetContext {
 	rules: RulesIndex;
 	improvements: readonly Improvement[];
 	settings?: SheetSettings;
+	/** Dice lost on some tests for reasons Chummer does not know, such as withdrawal. */
+	testPenalties?: readonly TestPenalty[];
 }
 
 export interface SheetAttribute extends AttributeValues {
@@ -375,6 +378,8 @@ export interface Sheet {
 	}[];
 	/** Dice lost to sustaining (negative or 0). */
 	sustainingPenalty: number;
+	/** Dice lost on some tests only, such as in withdrawal; already taken off the pools. */
+	testPenalties: TestPenalty[];
 	/** Purchase options the character's bonuses allow. */
 	purchase: { blackMarketDiscount: boolean; stolenAllowance: number };
 	drugs: DrugStats[];
@@ -532,6 +537,7 @@ export function prototypeTranshumanAllowance(improvements: readonly Improvement[
 
 export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	const { rules } = ctx;
+	const testPenalties = [...(ctx.testPenalties ?? [])];
 	let list = ctx.improvements;
 	const created = doc.created;
 	const o = { created };
@@ -861,6 +867,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	const derivedInput: DerivedInput = {
 		improvements: list,
 		sustainingPenalty: sustainPenalty,
+		testPenalties,
 		...(activeDevice ? { activeCommlinkDataProcessing: activeDevice.dataProcessing } : {}),
 		...(homeDevice
 			? { homeNode: { dataProcessing: homeDevice.dataProcessing, matrixCM: homeDevice.matrixCM } }
@@ -914,7 +921,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		created,
 		critter: doc.critter,
 		// Port of Skill.cs: PoolOtherAttribute: wounds and sustaining both cost dice.
-		woundModifier: derived.woundModifier + sustainPenalty
+		woundModifier: derived.woundModifier + sustainPenalty,
+		testPenalties
 	};
 	const toSheetSkill = (
 		id: string,
@@ -946,10 +954,12 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			)
 		);
 		const before = breakdown.reduce((n, p) => n + p.value, 0);
-		const lost = derived.woundModifier + sustainPenalty;
+		const others = penaltyParts(testPenalties, attribute, category);
+		const lost = derived.woundModifier + sustainPenalty + penaltySum(others);
 		if (pool > 0 || (before > 0 && before + lost <= 0)) {
 			if (derived.woundModifier) breakdown.push({ label: 'Wounds', value: derived.woundModifier });
 			if (sustainPenalty) breakdown.push({ label: 'Sustaining', value: sustainPenalty });
+			breakdown.push(...others);
 		}
 		return {
 			id,
@@ -1136,7 +1146,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		specializationBonus: specBonus,
 		improvements: list,
 		woundModifier: derived.woundModifier,
-		sustainingPenalty: sustainPenalty
+		sustainingPenalty: sustainPenalty,
+		testPenalties
 	});
 
 	// Qualities.
@@ -1210,7 +1221,9 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 				? limbAttrs[s.attribute] - attrTotal(s.attribute)
 				: 0;
 		let pool = s ? s.pool + limbShift : 0;
-		if (s) breakdown.push({ label: skill, value: pool });
+		// A skill without dice has nothing more to lose.
+		const others = s && s.pool > 0 ? penaltyParts(testPenalties, s.attribute, s.category) : [];
+		if (s) breakdown.push({ label: skill, value: pool - penaltySum(others) }, ...others);
 		// Port of Weapon.GetDicePool: the specialization is looked up by name, then category,
 		// then the weapon's own <spec> and <spec2> (e.g. Semi-Automatics for the Ares Predator V).
 		const specNamed = (n: string | undefined) =>
@@ -1725,6 +1738,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			return { ...x, name: name ?? '' };
 		}),
 		sustainingPenalty: sustainPenalty,
+		testPenalties,
 		purchase: {
 			blackMarketDiscount: list.some((i) => i.type === 'BlackMarketDiscount' && i.enabled),
 			stolenAllowance: valueOf(list, 'Nuyen', { created, improvedName: 'Stolen' }).value
