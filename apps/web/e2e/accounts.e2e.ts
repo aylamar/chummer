@@ -155,3 +155,78 @@ test('admin can disable a user, who then cannot log in', async ({ page }, testIn
 	await expect(page.getByRole('status')).toHaveText('User deleted.');
 	await expect(row).toHaveCount(0);
 });
+
+test('a theme chosen on the account page follows the account to other devices', async ({
+	page,
+	browser
+}, info) => {
+	const username = `theme-${info.project.name}${info.retry}${info.repeatEachIndex}`;
+	await login(page, ADMIN.username, ADMIN.password);
+	await page.request.post('/admin/users?/create', {
+		headers: { origin: new URL(page.url()).origin },
+		form: { username, password: 'theme-password', role: 'user' }
+	});
+	await logout(page);
+	await login(page, username, 'theme-password');
+	await page.goto('/account');
+	await expect(page.getByRole('radio', { name: 'Same as device' })).toBeChecked();
+	await expect(page.getByText('Campaign spoilers')).toHaveCount(0);
+	const saved = page.waitForResponse((r) => r.url().includes('?/settings'));
+	await page.getByText('Dark', { exact: true }).click();
+	await expect(page.locator('html')).toHaveClass(/dark/);
+	await saved;
+
+	const context = await browser.newContext({ colorScheme: 'light' });
+	const other = await context.newPage();
+	await other.goto('/login');
+	await expect(other.locator('html')).not.toHaveClass(/dark/);
+	await login(other, username, 'theme-password');
+	await expect(other.locator('html')).toHaveClass(/dark/);
+	// A full page load has it in the page itself, so nothing flashes.
+	expect(await (await context.request.get('/')).text()).toContain('data-theme="dark"');
+	await other.goto('/account');
+	await expect(other.getByRole('radio', { name: 'Dark' })).toBeChecked();
+	const reset = other.waitForResponse((r) => r.url().includes('?/settings'));
+	await other.getByText('Same as device').click();
+	await expect(other.locator('html')).not.toHaveClass(/dark/);
+	await reset;
+	// This browser still remembers dark, but the account's choice counts.
+	await page.reload();
+	await expect(page.locator('html')).not.toHaveClass(/dark/);
+	await context.close();
+});
+
+test('the start page, dice and calendar settings are kept with the account', async ({
+	page
+}, info) => {
+	const username = `start-${info.project.name}${info.retry}${info.repeatEachIndex}`;
+	await login(page, ADMIN.username, ADMIN.password);
+	await page.request.post('/admin/users?/create', {
+		headers: { origin: new URL(page.url()).origin },
+		form: { username, password: 'start-password', role: 'user' }
+	});
+	await logout(page);
+	await login(page, username, 'start-password');
+	await expect(page).toHaveURL(/\/characters$/);
+	await page.goto('/account');
+	const start = page.getByLabel('After logging in, open');
+	await expect(start.getByRole('option', { name: 'GM screen' })).toHaveCount(0);
+	for (const [label, choice] of [
+		['After logging in, open', 'Where I left off'],
+		['Dice', 'Roll real dice and type in the result'],
+		['Weeks start on', 'Monday']
+	]) {
+		const saved = page.waitForResponse((r) => r.url().includes('?/settings'));
+		await page.getByLabel(label, { exact: true }).selectOption(choice);
+		await saved;
+	}
+	await page.reload();
+	await expect(page.getByLabel('Weeks start on')).toHaveValue('monday');
+	await expect(page.getByLabel('Dice', { exact: true })).toHaveValue('own');
+	const seen = page.waitForResponse((r) => (r.request().postData() ?? '').includes('"/rules"'));
+	await page.goto('/rules');
+	await seen;
+	await logout(page);
+	await login(page, username, 'start-password');
+	await expect(page).toHaveURL(/\/rules$/);
+});

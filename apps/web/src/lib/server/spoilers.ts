@@ -5,26 +5,19 @@
 import { and, eq, exists, ne, not, sql } from 'drizzle-orm';
 import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
+import { getSettings, saveSettings } from './user-settings.ts';
 import type { AppDb } from './users.ts';
 
-const { campaigns, campaignCharacters: members, userSettings: settings } = schema;
+const { campaigns, campaignCharacters: members } = schema;
 
 /** Whether an admin has asked to see what GMs hide. */
 export async function wantsSpoilers(db: AppDb, viewer: Viewer): Promise<boolean> {
 	if (viewer.role !== 'admin') return false;
-	const [row] = await db
-		.select({ spoilers: settings.spoilers })
-		.from(settings)
-		.where(eq(settings.userId, viewer.id));
-	return row?.spoilers ?? false;
+	return (await getSettings(db, viewer.id)).spoilers;
 }
 
-export async function setSpoilers(db: AppDb, viewer: Viewer, spoilers: boolean) {
-	await db
-		.insert(settings)
-		.values({ userId: viewer.id, spoilers })
-		.onConflictDoUpdate({ target: settings.userId, set: { spoilers } });
-}
+export const setSpoilers = (db: AppDb, viewer: Viewer, spoilers: boolean) =>
+	saveSettings(db, viewer.id, { spoilers });
 
 /** Whether the viewer sees what is hidden in a campaign: its GM, and admins who asked to. */
 export const seesHidden = async (db: AppDb, viewer: Viewer, campaign: { gmId: string }) =>

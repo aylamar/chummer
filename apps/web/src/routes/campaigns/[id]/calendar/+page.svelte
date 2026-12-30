@@ -28,7 +28,8 @@
 		monthName,
 		monthOf,
 		monthWeeks,
-		UNITS
+		UNITS,
+		weekdays
 	} from '#lib/campaign-dates.ts';
 	import CampaignNav from '#lib/components/campaigns/campaign-nav.svelte';
 	import DeleteEntry from '#lib/components/campaigns/delete-entry.svelte';
@@ -49,7 +50,7 @@
 
 	let { data, form }: PageProps = $props();
 	const c = $derived(data.calendar);
-	const weeks = $derived(monthWeeks(c.month));
+	const weeks = $derived(monthWeeks(c.month, c.weekStart));
 	const on = (day: string) => c.events.filter((e) => eventDuring(e, day));
 	/** A due on one of its days. */
 	const dueDay = (due: CalendarDue, date: string) => ({
@@ -72,7 +73,6 @@
 	const dayOf = (x: CampaignEvent | CalendarTraining | ReturnType<typeof dueDay>) =>
 		'character' in x ? x.end! : x.date;
 	const move = (months: number) => `?month=${monthOf(addMonths(`${c.month}-01`, months))}`;
-	const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 	onMount(() =>
 		watchChanges({
@@ -333,7 +333,7 @@
 				<table class="w-full table-fixed border-collapse text-sm" data-testid="month">
 					<thead>
 						<tr class="border-b">
-							{#each DAYS as d (d)}
+							{#each weekdays(c.weekStart) as d (d)}
 								<th scope="col" class="px-2 py-1.5 text-left text-xs font-medium">
 									<abbr title={d} class="no-underline">{d.slice(0, 3)}</abbr>
 								</th>

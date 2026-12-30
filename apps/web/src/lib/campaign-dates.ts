@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // In-game dates of a campaign, as YYYY-MM-DD. They are plain calendar days without a time zone, so
 // everything here works in UTC.
+import type { Choices } from './settings.ts';
+
+type WeekStart = Choices['weekStart'];
 
 /** Where a campaign starts unless its GM picks another day. */
 export const DEFAULT_START = '2077-05-01';
@@ -66,14 +69,21 @@ export const characterStamp = (version: number, time: string, overwatch?: number
 
 export const monthOf = (date: string) => date.slice(0, 7);
 
-/** The weeks of a month from Sunday to Saturday, with the days around it that fill them. */
-export function monthWeeks(month: string): string[][] {
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const firstDay = (start: WeekStart) => ({ sunday: 0, monday: 1, saturday: 6 })[start];
+
+/** The names of the days of a week, in order. */
+export const weekdays = (start: WeekStart) =>
+	WEEKDAYS.map((_, i) => WEEKDAYS[(firstDay(start) + i) % 7]);
+
+/** The weeks of a month, with the days around it that fill them. */
+export function monthWeeks(month: string, start: WeekStart = 'sunday'): string[][] {
 	const first = `${month}-01`;
-	let day = addDays(first, -at(first).getUTCDay());
+	let day = addDays(first, -((at(first).getUTCDay() - firstDay(start) + 7) % 7));
 	const weeks: string[][] = [];
 	do {
-		const start = day;
-		weeks.push(Array.from({ length: 7 }, (_, i) => addDays(start, i)));
+		const from = day;
+		weeks.push(Array.from({ length: 7 }, (_, i) => addDays(from, i)));
 		day = addDays(day, 7);
 	} while (monthOf(day) === month);
 	return weeks;

@@ -8,6 +8,8 @@
 	import { cn } from '#lib/utils.ts';
 	import { blocked, forget } from '../ui/blocked.svelte.ts';
 	import NotSaved from '../sheet/not-saved.svelte';
+	import { usesOwnDice } from '../sheet/own-dice.ts';
+	import OverwatchOwn from '../sheet/overwatch-own.svelte';
 	import { rollOverwatch } from '../sheet/overwatch-roll.ts';
 	import { Taps } from '../sheet/taps.svelte.ts';
 
@@ -100,7 +102,9 @@
 		</span>
 		{@render step(buttons[1])}
 	</div>
-	{#if track === 'overwatch'}
+	{#if track === 'overwatch' && usesOwnDice()}
+		<div class="mt-1"><OverwatchOwn score={used} of={character.name} /></div>
+	{:else if track === 'overwatch'}
 		<button
 			type="submit"
 			name="value"

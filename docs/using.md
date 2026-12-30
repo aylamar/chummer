@@ -53,6 +53,13 @@ To go back to creation, restore a version from before the move: see
 - **Notes** about the character are on the **Notes** tab. Tap one to read or change it without leaving
   the sheet. See [Take notes](#take-notes).
 
+### Roll real dice
+
+In the dice roller, choose **Real dice**. It says how many dice to roll. Type in your hits and, for
+glitches, your ones, then choose **Show result**: the app applies the limit, threshold, damage and
+Edge. For initiative, type what your dice add up to. If you always roll your own, set **Dice** in your
+[account settings](#your-account). The Overwatch Score then asks for your 2d6 too.
+
 ### Spirits and sprites
 
 Your tradition decides which spirit goes with each spell category: a spirit of fire is a combat
@@ -560,8 +567,24 @@ character that has the item.
 
 ## Your account
 
-The person icon at the top opens your account, where you can change the theme and your password.
-Changing the password logs out your other devices. If you forget it, ask an admin to reset it.
+The person icon at the top opens your account settings.
+
+**Theme** is **Same as device**, **Light** or **Dark**. Your choice is saved with your account, so it
+is the same on every device you log in on. Until you choose one, each device keeps its own.
+
+The other settings also count on every device:
+
+- **After logging in, open** picks the page you start on: **Home**, **Characters**, your **Last opened
+  character** or **Last opened campaign**, the **GM screen** if you run a campaign, or **Where I left
+  off**. If that page is gone, Home opens instead. A link you followed still opens first.
+- **Dice** picks how the dice roller starts: the app rolls, or you roll real dice and type in the
+  result. See [roll real dice](#roll-real-dice).
+- **Weeks start on** sets the first day of the week in campaign calendars.
+
+GMs always see everything in the campaigns they run, so there is nothing to turn on for that. Admins
+also have [Campaign spoilers](self-hosting.md#campaign-spoilers), for campaigns run by someone else.
+
+Under **Login** you can change your password, which logs out your other devices. If you forget it, ask an admin to reset it.
 
 ### Two-factor login
 

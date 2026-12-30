@@ -37,6 +37,8 @@ import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
 import type { PackStorage } from './rules/storage.ts';
 import { seesHidden } from './spoilers.ts';
+import { getSettings } from './user-settings.ts';
+import type { Choices } from '#lib/settings.ts';
 import type { AppDb } from './users.ts';
 
 const { campaignNotes: entries, campaignCharacters: members, characters } = schema;
@@ -112,6 +114,8 @@ export interface CampaignCalendar {
 	today: string;
 	/** The month shown, as YYYY-MM. */
 	month: string;
+	/** The first day of the viewer's weeks. */
+	weekStart: Choices['weekStart'];
 	/** Events on the days that the month's weeks cover, earliest first. */
 	events: CampaignEvent[];
 	notes: CampaignNote[];
@@ -278,7 +282,8 @@ export async function campaignCalendar(
 	const c = await open(db, viewer, id);
 	if (!c) return undefined;
 	const at = month && isMonth(month) ? month : monthOf(c.today);
-	const days = monthWeeks(at).flat();
+	const { weekStart } = await getSettings(db, viewer.id);
+	const days = monthWeeks(at, weekStart).flat();
 	// Read first: if an event changes meanwhile, the older stamp makes the page look again.
 	const stamp = await stampOf(db, c);
 	const inOrder = [
@@ -315,6 +320,7 @@ export async function campaignCalendar(
 		start: c.startDate,
 		today: c.today,
 		month: at,
+		weekStart,
 		events: events.map((e) => view(c, e)),
 		notes: notes.map((e) => view(c, e)),
 		upcoming: upcoming.map((e) => view(c, e)),

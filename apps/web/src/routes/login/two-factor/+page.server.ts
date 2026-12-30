@@ -4,12 +4,14 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { APIError } from 'better-auth/api';
 import { auth } from '#lib/server/auth.ts';
-import { safeNext } from '#lib/server/guards.ts';
+import { db } from '#lib/server/db/index.ts';
+import { afterLogin } from '#lib/server/start-page.ts';
 import { readCode } from '#lib/server/two-factor.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ locals, url, request }) => {
-	if (locals.user) redirect(303, safeNext(url.searchParams.get('next')));
+export const load: PageServerLoad = async ({ locals, url, request }) => {
+	if (locals.user)
+		redirect(303, await afterLogin(db, locals.user.id, url.searchParams.get('next')));
 	if (!/better-auth\.two_factor=/.test(request.headers.get('cookie') ?? ''))
 		redirect(303, '/login');
 };
@@ -30,8 +32,12 @@ export const actions: Actions = {
 			return fail(400, { message: 'Enter a code.', again: false });
 		const { kind, code } = readCode(input);
 		const call = { body: { code }, headers: request.headers };
+		let userId: string;
 		try {
-			await (kind === 'app' ? auth.api.verifyTOTP(call) : auth.api.verifyBackupCode(call));
+			const res = await (kind === 'app'
+				? auth.api.verifyTOTP(call)
+				: auth.api.verifyBackupCode(call));
+			userId = res.user.id;
 		} catch (e) {
 			if (!(e instanceof APIError)) throw e;
 			const reason = String(e.body?.code ?? '');
@@ -51,6 +57,6 @@ export const actions: Actions = {
 				again: false
 			});
 		}
-		redirect(303, safeNext(url.searchParams.get('next')));
+		redirect(303, await afterLogin(db, userId, url.searchParams.get('next')));
 	}
 };
