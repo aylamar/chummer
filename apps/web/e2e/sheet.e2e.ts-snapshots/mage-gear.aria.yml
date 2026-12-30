@@ -49,10 +49,10 @@
     - button "Festo Pigeon 2.0 (Minidrone)"
   - paragraph: Handling 4 · Speed 2 · Accel 1 · Body 1 · Armor 0 · Pilot 2 · Sensor 2
   - paragraph:
-    - text: Condition
-    - 'button "Explain Festo Pigeon 2.0 (Minidrone): Condition: 0/7"'
-    - text: · Matrix
-    - 'button "Explain Festo Pigeon 2.0 (Minidrone): Matrix: 0/9"'
+    - text: Damage
+    - 'button "Explain Festo Pigeon 2.0 (Minidrone): Damage: 0/7"'
+    - text: · Matrix damage
+    - 'button "Explain Festo Pigeon 2.0 (Minidrone): Matrix damage: 0/9"'
     - text: · DR
     - 'button "Explain Festo Pigeon 2.0 (Minidrone): DR: 2"'
   - group: Realistic Features (Drone) (1)

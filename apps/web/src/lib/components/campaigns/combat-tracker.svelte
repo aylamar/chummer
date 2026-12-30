@@ -174,10 +174,10 @@
 					{#each [-5, -10] as by (by)}
 						{@render act(
 							'adjust',
-							`−${-by}`,
+							`-${-by}`,
 							{ id: f.id, by: String(by) },
 							{
-								name: `−${-by} for ${f.name}`,
+								name: `-${-by} for ${f.name}`,
 								title: by === -5 ? 'Such as for Block, Dodge or Parry' : 'Such as for Full Defense'
 							}
 						)}

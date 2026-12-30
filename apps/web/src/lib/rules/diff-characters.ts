@@ -94,7 +94,7 @@ const LONGEST_VALUE = 60;
 const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null;
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const signed = (n: number) => `${n > 0 ? '+' : '−'}${formatNumber(Math.abs(n))}`;
+const signed = (n: number) => `${n > 0 ? '+' : '-'}${formatNumber(Math.abs(n))}`;
 
 function show(v: Scalar | undefined): string {
 	if (typeof v === 'boolean') return v ? 'yes' : 'no';

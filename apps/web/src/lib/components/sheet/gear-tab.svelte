@@ -323,8 +323,8 @@
 				</p>
 				<p class="text-xs tabular-nums">
 					{@render stats(v.name, [
-						['Condition', `${v.physicalCMFilled}/${v.physicalCM}`, v.formulas.physicalCM],
-						['Matrix', `${v.matrixCMFilled}/${v.matrixCM}`, v.formulas.matrixCM],
+						['Damage', `${v.physicalCMFilled}/${v.physicalCM}`, v.formulas.physicalCM],
+						['Matrix damage', `${v.matrixCMFilled}/${v.matrixCM}`, v.formulas.matrixCM],
 						['DR', v.deviceRating, v.formulas.deviceRating]
 					])}
 				</p>

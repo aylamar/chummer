@@ -121,7 +121,7 @@ describe('derivedFormulas', () => {
 		]);
 		expect(text(f.limitSocial)).toEqual(['(CHA 3 × 2 + WIL 4 + Essence 6) ÷ 3, rounded up 6 = 6']);
 		expect(text(f.limitAstral)).toEqual(['The higher of Mental 5 and Social 6 6 = 6']);
-		expect(text(f.stunCM)).toEqual(['Everyone 8 | WIL 4 ÷ 2, rounded up 2 | Quality 1 = 11']);
+		expect(text(f.stunCM)).toEqual(['Base 8 | WIL 4 ÷ 2, rounded up 2 | Quality 1 = 11']);
 		expect(text(f.woundModifier)).toEqual([
 			'Physical, 7 of 10 boxes -2 | Stun, 3 of 11 boxes -1 = -3'
 		]);
@@ -150,7 +150,7 @@ describe('derivedFormulas', () => {
 		});
 		expect(text(f.initiative)).toEqual([
 			'Score: INT 4 | REA 4 | Reflexes 2 = 10',
-			'Dice: Everyone 1 | Reflexes 6 | At most 5 dice -2 = 5'
+			'Dice: Base 1 | Reflexes 6 | At most 5 dice -2 = 5'
 		]);
 		expect(text(f.astralInitiative)).toEqual(['Score: INT 4 × 2 8 = 8', 'Dice: Astral 3 = 3']);
 		expect(text(f.matrixInitiativeHot)).toEqual([
@@ -213,7 +213,7 @@ describe('derivedFormulas', () => {
 			'Dice: A.I. 4 = 4'
 		]);
 		expect(text(formulas({ ai: true }).physicalCM)).toEqual([
-			'Everyone 8 | DEP 5 ÷ 2, rounded up 3 = 11'
+			'Base 8 | DEP 5 ÷ 2, rounded up 3 = 11'
 		]);
 	});
 });

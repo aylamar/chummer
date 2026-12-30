@@ -5,13 +5,21 @@
 
 	let {
 		title,
+		id = undefined,
 		count = undefined,
 		class: className = '',
 		children
-	}: { title: string; count?: number; class?: string; children: Snippet } = $props();
+	}: {
+		title: string;
+		/** For links to it. */
+		id?: string;
+		count?: number;
+		class?: string;
+		children: Snippet;
+	} = $props();
 </script>
 
-<section class={cn('min-w-0 space-y-2', className)}>
+<section {id} class={cn('min-w-0 space-y-2', className)}>
 	<h3
 		class="text-sm font-semibold tracking-wide text-muted-foreground uppercase before:mr-2 before:inline-block before:h-3.5 before:w-1 before:rounded-full before:bg-primary before:align-[-0.15em]"
 	>

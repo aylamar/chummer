@@ -350,7 +350,7 @@ describe.skipIf(!haveCharacters)('weapon statistics (Weapon.cs)', () => {
 			parts: [
 				{ label: 'Weapon', value: 0 },
 				{ label: 'STR 4 ÷ 3, rounded up', value: 2 },
-				{ label: 'Everyone', value: 1 }
+				{ label: 'Base', value: 1 }
 			],
 			total: '3'
 		});

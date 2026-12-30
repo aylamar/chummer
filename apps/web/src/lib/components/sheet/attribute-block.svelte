@@ -117,7 +117,7 @@
 						{#if t.aug}
 							<dd class="text-[0.7rem] text-secondary tabular-nums">
 								{t.natural}
-								{t.aug > 0 ? '+' : '−'}{Math.abs(t.aug)} aug
+								{t.aug > 0 ? '+' : '-'}{Math.abs(t.aug)} aug
 							</dd>
 						{:else if t.max !== undefined}
 							<dd class="text-[0.7rem] text-muted-foreground tabular-nums">

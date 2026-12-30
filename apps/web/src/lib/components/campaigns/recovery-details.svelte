@@ -21,8 +21,15 @@
 	let {
 		recovery: r,
 		today,
-		forGm
-	}: { recovery: CalendarRecovery; today: string; forGm: boolean } = $props();
+		forGm,
+		oninsomnia
+	}: {
+		recovery: CalendarRecovery;
+		today: string;
+		forGm: boolean;
+		/** Opens the same character's Insomnia. */
+		oninsomnia: () => void;
+	} = $props();
 	const sending = new FormState({
 		reset: true,
 		done: () => {
@@ -168,6 +175,51 @@
 	</form>
 {/snippet}
 
+{#snippet care(h: HealingAhead)}
+	{#if caring.problem}<Alert>{caring.problem}</Alert>{/if}
+	{#key `${h.care?.dice} ${h.care?.reason}`}
+		<form
+			method="POST"
+			action="?/recovery"
+			class="space-y-1.5"
+			data-testid="care"
+			use:enhance={caring.submit}
+		>
+			{@render target('care')}
+			<div class="flex flex-wrap items-end gap-2">
+				<div class="flex flex-col gap-1.5">
+					<Label for="care-dice">Bonus dice</Label>
+					<Input
+						id="care-dice"
+						name="dice"
+						type="number"
+						min="-30"
+						max="30"
+						class="w-24"
+						placeholder="0"
+						value={h.care?.dice ?? ''}
+					/>
+				</div>
+				<div class="flex min-w-40 flex-1 flex-col gap-1.5">
+					<Label for="care-reason">What for</Label>
+					<Input
+						id="care-reason"
+						name="reason"
+						maxlength={60}
+						placeholder="Such as a street doc's care"
+						value={h.care?.reason ?? ''}
+					/>
+				</div>
+				<Button type="submit" variant="outline" disabled={caring.busy}>Save bonus</Button>
+			</div>
+			<p class="text-xs text-muted-foreground">
+				Added to every healing test until they are healed, and to the estimate. Each hit on a
+				medic's Medicine test gives 1 die. Use a minus for what takes dice off, such as withdrawal.
+			</p>
+		</form>
+	{/key}
+{/snippet}
+
 <div class="space-y-4 text-sm" data-testid="recovery-details">
 	{#if sending.problem}<Alert>{sending.problem}</Alert>{/if}
 	{#if recorded}<Alert variant="success">{recorded}</Alert>{/if}
@@ -199,49 +251,6 @@
 				{p.value} on healing tests: {p.label}. This is already counted.
 			</p>
 		{/each}
-		{#if caring.problem}<Alert>{caring.problem}</Alert>{/if}
-		{#key `${r.care?.dice} ${r.care?.reason}`}
-			<form
-				method="POST"
-				action="?/recovery"
-				class="space-y-1.5"
-				data-testid="care"
-				use:enhance={caring.submit}
-			>
-				{@render target('care')}
-				<div class="flex flex-wrap items-end gap-2">
-					<div class="flex flex-col gap-1.5">
-						<Label for="care-dice">Bonus dice</Label>
-						<Input
-							id="care-dice"
-							name="dice"
-							type="number"
-							min="-30"
-							max="30"
-							class="w-24"
-							placeholder="0"
-							value={r.care?.dice ?? ''}
-						/>
-					</div>
-					<div class="flex min-w-40 flex-1 flex-col gap-1.5">
-						<Label for="care-reason">What for</Label>
-						<Input
-							id="care-reason"
-							name="reason"
-							maxlength={60}
-							placeholder="Such as a street doc's care"
-							value={r.care?.reason ?? ''}
-						/>
-					</div>
-					<Button type="submit" variant="outline" disabled={caring.busy}>Save bonus</Button>
-				</div>
-				<p class="text-xs text-muted-foreground">
-					Added to every healing test until they are healed, and to the estimate. Each hit on a
-					medic's Medicine test gives 1 die. Use a minus for what takes dice off, such as
-					withdrawal.
-				</p>
-			</form>
-		{/key}
 		{#if !r.since}
 			<p>
 				Healing takes rest: an hour for each test against Stun damage, and a full day for each test
@@ -251,7 +260,9 @@
 				{@render target('rest')}
 				<Button type="submit" disabled={sending.busy}>Start resting</Button>
 			</form>
+			{@render care(r)}
 		{:else}
+			{@render care(r)}
 			<p>Resting since {mediumDate(r.since)}.</p>
 			{#if r.stun}
 				{#if r.sleepless}
@@ -260,10 +271,12 @@
 					</p>
 				{:else if r.dice.stun > 0}
 					{#if r.sleepFirst}
-						<p class="font-medium">
-							Make the Insomnia test for tonight first. It is on the calendar under Healing and
-							sleep.
-						</p>
+						<div class="flex flex-wrap items-center justify-between gap-2">
+							<p class="font-medium">Make the Insomnia test for tonight first.</p>
+							<Button size="sm" variant="outline" type="button" onclick={oninsomnia}>
+								Open Insomnia
+							</Button>
+						</div>
 					{/if}
 					<p>
 						Roll Body + Willpower, now {r.dice.stun} dice, for every {r.hours === 1

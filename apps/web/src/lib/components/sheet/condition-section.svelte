@@ -13,8 +13,15 @@
 	let {
 		sheet,
 		editable = false,
+		campaignId = undefined,
 		class: className = ''
-	}: { sheet: Sheet; editable?: boolean; class?: string } = $props();
+	}: {
+		sheet: Sheet;
+		editable?: boolean;
+		/** The campaign whose calendar keeps track of its healing. */
+		campaignId?: string;
+		class?: string;
+	} = $props();
 	const d = $derived(sheet.derived);
 	const edge = $derived(sheet.attributes.find((a) => a.abbrev === 'EDG'));
 </script>
@@ -63,6 +70,14 @@
 				No wound modifier
 			{/if}
 		</p>
+		{#if campaignId && (sheet.condition.physical || sheet.condition.stun)}
+			<p class="text-xs text-muted-foreground">
+				Rest and healing tests are on the
+				<a class="underline underline-offset-2" href="/campaigns/{campaignId}/calendar#recovery">
+					campaign's calendar
+				</a>.
+			</p>
+		{/if}
 		{#if editable && sheet.comfort}<ComfortControl comfort={sheet.comfort} />{/if}
 		{#if sheet.testPenalties.length}
 			<TestPenalties

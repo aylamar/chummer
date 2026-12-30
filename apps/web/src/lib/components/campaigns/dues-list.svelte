@@ -28,7 +28,7 @@
 		<li>
 			<div class="flex justify-between gap-4" class:font-medium={l.due}>
 				<span class="wrap-anywhere">{l.name}</span>
-				{#if l.due}<span class="tabular-nums">−{nuyen(l.due * l.cost)}</span>{/if}
+				{#if l.due}<span class="tabular-nums">-{nuyen(l.due * l.cost)}</span>{/if}
 			</div>
 			<p class="text-xs text-muted-foreground">
 				{#if l.purchased}

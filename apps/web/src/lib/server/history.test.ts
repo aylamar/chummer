@@ -91,7 +91,7 @@ describe('the history', () => {
 			changes: null,
 			restore: [
 				{ title: 'Profile', changes: ['Name: Razor → Draft'] },
-				{ title: 'Attributes', changes: ['Agility −2'] }
+				{ title: 'Attributes', changes: ['Agility -2'] }
 			]
 		});
 	});

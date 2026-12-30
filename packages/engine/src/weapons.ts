@@ -472,10 +472,7 @@ export function weaponRc(
 	const strRc = Math.sign(str) * Math.ceil(Math.abs(str) / 3);
 	rcBase += strRc + 1;
 	rcFull += strRc + 1;
-	parts.push(
-		{ label: `STR ${str} ÷ 3, rounded up`, value: strRc },
-		{ label: 'Everyone', value: 1 }
-	);
+	parts.push({ label: `STR ${str} ÷ 3, rounded up`, value: strRc }, { label: 'Base', value: 1 });
 	return rcFull > rcBase ? `${rcBase} (${rcFull})` : String(rcBase);
 }
 

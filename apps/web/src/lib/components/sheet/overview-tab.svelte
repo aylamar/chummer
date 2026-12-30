@@ -7,7 +7,11 @@
 	import PoolValue from './pool-value.svelte';
 	import Section from './section.svelte';
 
-	let { sheet, editable = false }: { sheet: Sheet; editable?: boolean } = $props();
+	let {
+		sheet,
+		editable = false,
+		campaignId = undefined
+	}: { sheet: Sheet; editable?: boolean; campaignId?: string } = $props();
 	const d = $derived(sheet.derived);
 	const f = $derived(sheet.formulas);
 </script>
@@ -20,7 +24,12 @@
 <div
 	class="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_20rem] xl:grid-rows-[auto_1fr_auto] xl:gap-x-6"
 >
-	<ConditionSection {sheet} {editable} class="xl:col-start-2 xl:row-span-2 xl:row-start-1" />
+	<ConditionSection
+		{sheet}
+		{editable}
+		{campaignId}
+		class="xl:col-start-2 xl:row-span-2 xl:row-start-1"
+	/>
 
 	<LimitsSection {sheet} class="xl:col-start-2 xl:row-start-3" />
 

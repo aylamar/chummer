@@ -40,7 +40,7 @@
 		{#if weeks.length}
 			<div class="flex gap-2">
 				<Button size="sm" type="button" onclick={() => void send({ type: 'addCalendarWeek' })}>
-					Add a week
+					Add week
 				</Button>
 				<Button size="sm" variant="outline" type="button" onclick={() => (moving = !moving)}>
 					Change start

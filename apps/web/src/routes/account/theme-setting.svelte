@@ -20,6 +20,7 @@
 	onMount(() => {
 		device = deviceTheme();
 	});
+	let status = $state('');
 	const theme = $derived(saved ?? device);
 
 	function choose(e: Event & { currentTarget: HTMLInputElement }, value: Theme) {
@@ -33,10 +34,21 @@
 <form
 	method="POST"
 	action="?/settings"
-	use:enhance={() =>
-		({ update }) =>
-			update({ reset: false })}
+	use:enhance={() => {
+		status = '';
+		return async ({ result, update }) => {
+			await update({ reset: false });
+			status = result.type === 'success' ? 'Saved' : 'Not saved. Try again.';
+		};
+	}}
 >
+	<div class="mb-3">
+		<div class="flex items-baseline justify-between gap-2">
+			<h3 id="theme-heading" class="font-semibold">Theme</h3>
+			<span class="text-xs text-muted-foreground" aria-live="polite">{status}</span>
+		</div>
+		<p class="text-sm text-muted-foreground">Used on every device you log in on.</p>
+	</div>
 	<fieldset class="grid grid-cols-[1.6fr_1fr_1fr] gap-2" aria-labelledby="theme-heading">
 		{#each options as o (o.value)}
 			<label
