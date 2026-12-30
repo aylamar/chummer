@@ -150,6 +150,15 @@ test('plan and roll a Matrix action, and count the Overwatch Score', async ({ pa
 	await expect(score).toHaveText(String(2 + more));
 	await page.getByRole('button', { name: 'Reset' }).click();
 	await expect(score).toHaveText('0');
+
+	// At 40 the grid finds the character. Every 15 minutes bring 2 to 12 more.
+	const panel = page.getByRole('tabpanel');
+	for (let at = 0; at < 40; at = Number(await score.innerText())) {
+		await expect(panel).not.toContainText('Convergence');
+		await page.getByRole('button', { name: /^15 minutes/ }).click();
+		await expect(score).not.toHaveText(String(at));
+	}
+	await expect(panel).toContainText('Convergence');
 });
 
 test('roll a skill pool with the dice roller', async ({ page }) => {
@@ -461,4 +470,35 @@ test('damage from any tab, and the story written on the sheet', async ({ page, i
 	await expect(box).toHaveCount(0);
 	await page.goto(`${url}?tab=notes`);
 	await expect(tab.getByRole('paragraph')).toContainText(['Paid the Triad back.']);
+});
+
+test('critter powers are on the Skills tab', async ({ page }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	await importOne(page, 'Mittens Chargen.chum5');
+	await page.getByRole('tab', { name: 'Skills' }).click();
+	const powers = page.getByTestId('critter-powers');
+	await expect(powers.getByRole('listitem')).toHaveCount(1);
+	await expect(powers).toContainText('RF 102');
+	await powers.getByRole('button', { name: /^Shift/ }).click();
+	await expect(page.getByTestId('item-info')).toBeVisible();
+});
+
+test('misses can be rolled again for a point of Edge', async ({ page }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	await importOne(page, 'Gentle Earthquake.chum5');
+	await page.getByRole('button', { name: /^Roll Composure:/ }).click();
+	const roller = page.getByTestId('dice-roller');
+	// With 60 dice there are always misses, and never as few as 1 hit.
+	await roller.getByLabel('Dice', { exact: true }).fill('60');
+	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	const hits = roller.getByRole('listitem').and(page.getByTitle('Hit', { exact: true }));
+	const before = await hits.count();
+	const again = roller.getByRole('button', { name: /^Reroll misses/ });
+	await again.click();
+	await expect(again).toHaveCount(0);
+	expect(await hits.count()).toBeGreaterThan(before);
+	await page.keyboard.press('Escape');
+	const left = page.getByTestId('edge-left').locator('visible=true');
+	const [now, all] = (await left.innerText()).match(/\d+/g)!.map(Number);
+	expect(now).toBe(all - 1);
 });

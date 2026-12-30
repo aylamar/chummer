@@ -80,6 +80,7 @@ test('a month passes, and the player confirms pay and rent', async ({ browser },
 		const phone = test.info().project.name === 'phone';
 		const month = gm.getByTestId(phone ? 'month-list' : 'month');
 		await gm.getByRole('link', { name: 'Next month' }).click();
+		await expect(gm.getByRole('heading', { name: 'June 2077' })).toBeVisible();
 		await gm.getByRole('link', { name: 'Next month' }).click();
 		await expect(gm.getByRole('heading', { name: 'July 2077' })).toBeVisible();
 		await month
