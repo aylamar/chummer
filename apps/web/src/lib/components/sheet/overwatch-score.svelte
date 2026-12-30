@@ -9,6 +9,8 @@
 	import { Button } from '#lib/components/ui/index.ts';
 	import { cn } from '#lib/utils.ts';
 	import NotSaved from './not-saved.svelte';
+	import { usesOwnDice } from './own-dice.ts';
+	import OverwatchOwn from './overwatch-own.svelte';
 	import { rollOverwatch } from './overwatch-roll.ts';
 	import { Taps } from './taps.svelte.ts';
 
@@ -57,17 +59,21 @@
 				shown + 1,
 				shown >= OVERWATCH_MAX && 'The score is at its highest'
 			)}
-			<Button
-				type="submit"
-				size="sm"
-				variant="outline"
-				name="value"
-				value={shown}
-				blocked={shown >= OVERWATCH_MAX && 'The score is at its highest'}
-				onclick={(e: MouseEvent) => (rolled = rollOverwatch(e, shown))}
-			>
-				15 minutes: +2d6
-			</Button>
+			{#if usesOwnDice()}
+				<OverwatchOwn score={shown} />
+			{:else}
+				<Button
+					type="submit"
+					size="sm"
+					variant="outline"
+					name="value"
+					value={shown}
+					blocked={shown >= OVERWATCH_MAX && 'The score is at its highest'}
+					onclick={(e: MouseEvent) => (rolled = rollOverwatch(e, shown))}
+				>
+					15 minutes: +2d6
+				</Button>
+			{/if}
 			{#if shown > 0}
 				<Button
 					type="submit"

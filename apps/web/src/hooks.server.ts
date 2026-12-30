@@ -57,7 +57,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 	enforce(event.url.pathname, event.locals.user);
 	// Better Auth's own HTTP routes (/api/auth) stay off: its sign-up and login would skip the
 	// REGISTRATION rules, invites and login limits. The app calls auth.api on the server instead.
-	const response = await resolve(event);
+	const response = await resolve(event, {
+		// The root layout has loaded by now, so the account's theme is known before the first paint.
+		transformPageChunk: ({ html }) => html.replace('%theme%', event.locals.theme ?? '')
+	});
 	for (const [name, value] of Object.entries(securityHeaders(ORIGIN)))
 		if (!response.headers.has(name)) response.headers.set(name, value);
 	return response;

@@ -175,6 +175,20 @@ export function rerollMisses(prev: DiceRoll, o: DiceOptions, d6: D6): DiceRoll {
 }
 
 /**
+ * The result of real dice, from the hits and ones the player counted. `glitched` is a glitch from
+ * before the misses were rolled again, which stands.
+ */
+export function countDice(o: DiceOptions, hits: number, ones: number, glitched = false): DiceRoll {
+	check(o, () => 1);
+	if (![hits, ones].every((n) => Number.isInteger(n) && n >= 0))
+		throw new DiceError('Hits and ones must be whole numbers.');
+	// With the rule of six there can be more dice on the table than in the pool.
+	if (!o.ruleOf6 && hits + ones > o.dice)
+		throw new DiceError(`There are only ${o.dice} dice: check the hits and ones.`);
+	return finish([], o, hits, glitched || ones >= glitchThreshold(o, hits, o.dice));
+}
+
+/**
  * Port of DiceRoller.ProcessGremlins: the levels of the character's Gremlins quality. Leveled
  * qualities are stored once per level, so the levels are the copies.
  */

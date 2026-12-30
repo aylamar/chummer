@@ -22,6 +22,8 @@ import type { NpcStats } from '../../rules/npc-stats.ts';
 import type { RecoveryState } from '../../rules/recovery.ts';
 import type { TrainingItem } from '../../rules/training.ts';
 import { user } from './auth.schema';
+import type { Choices } from '../../settings.ts';
+import type { Theme } from '../../theme.ts';
 
 /** Small key/value store for instance-wide settings, such as first-run state. */
 export const appSettings = pgTable('app_settings', {
@@ -488,13 +490,27 @@ export const campaignFighters = pgTable(
 	(t) => [index('campaign_fighters_combat_idx').on(t.combatId)]
 );
 
+/** The character and campaign opened last, by id, and the address of the last page. */
+export interface Visited {
+	character?: string;
+	campaign?: string;
+	page?: string;
+}
+
 /** What a user has set for themselves. Without a row, everything is at its default. */
 export const userSettings = pgTable('user_settings', {
 	userId: text('user_id')
 		.primaryKey()
 		.references(() => user.id, { onDelete: 'cascade' }),
 	/** For an admin: see what other GMs hide from their players, instead of what players see. */
-	spoilers: boolean('spoilers').notNull().default(false)
+	spoilers: boolean('spoilers').notNull().default(false),
+	/** One of THEMES (theme.ts). Null until chosen: each device then keeps its own theme. */
+	theme: text('theme').$type<Theme>(),
+	dice: text('dice').$type<Choices['dice']>().notNull().default('app'),
+	weekStart: text('week_start').$type<Choices['weekStart']>().notNull().default('sunday'),
+	start: text('start').$type<Choices['start']>().notNull().default('characters'),
+	/** What was open last, for `start`. Kept only while that needs it. */
+	visited: jsonb('visited').$type<Visited>().notNull().default({})
 });
 
 /**

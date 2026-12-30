@@ -28,6 +28,7 @@
 		done: () => {
 			glitch = 'none';
 			hits = extra = null;
+			addsBoxes = false;
 			recorded = rolled;
 		},
 		end: () => (rolled = '')
@@ -37,6 +38,8 @@
 	let glitch = $state('none');
 	let hits = $state<number | null>(null);
 	let extra = $state<number | null>(null);
+	/** Whether a critical glitch with real dice waits for its 1D3. */
+	let addsBoxes = $state(false);
 	/** What a roll that is being saved came to, and the last one that was. */
 	let rolled = '';
 	let recorded = $state('');
@@ -48,6 +51,7 @@
 	let request = $state.raw<RollRequest>({ dice: 1, label: '' });
 	const open = (next: RollRequest) => {
 		recorded = '';
+		addsBoxes = false;
 		request = next;
 		rolling = true;
 	};
@@ -61,10 +65,16 @@
 			label: `${r.character}: healing ${op === 'stun' ? 'Stun' : 'Physical'} damage`,
 			record: {
 				label: (d) => `Record ${outcome(d)}`,
-				run: (d) => {
+				run: (d, own) => {
 					glitch = d.criticalGlitch ? 'critical' : d.glitch ? 'glitch' : 'none';
 					// A critical glitch adds 1D3 boxes.
 					hits = d.criticalGlitch ? null : d.counted;
+					if (d.criticalGlitch && own) {
+						// Their own 1D3 is still to come.
+						extra = null;
+						addsBoxes = true;
+						return;
+					}
 					extra = d.criticalGlitch ? Math.ceil(d6() / 2) : null;
 					rolled = `Recorded: ${outcome(d)}${extra ? `, ${extra} ${extra === 1 ? 'box' : 'boxes'} added (1D3)` : ''}.`;
 					// Once the fields above show what was rolled.
@@ -103,7 +113,13 @@
 	>
 		Roll {h.dice[op]} dice
 	</Button>
-	<p class="text-xs text-muted-foreground">Rolled at the table? Type in how it went.</p>
+	{#if addsBoxes && glitch === 'critical'}
+		<p class="font-medium" role="status">
+			A critical glitch adds 1D3 boxes. Roll a die, halve it and round up, then type it in.
+		</p>
+	{:else}
+		<p class="text-xs text-muted-foreground">Rolled at the table? Type in how it went.</p>
+	{/if}
 	<form
 		bind:this={healForm}
 		method="POST"

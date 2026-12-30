@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { newCharacter } from './character.ts';
 import {
+	countDice,
 	DiceError,
 	gremlinsRating,
 	rerollMisses,
@@ -96,6 +97,29 @@ describe('dice roller (DiceRoller.cs)', () => {
 		expect(() => rollDice({ dice: 0 }, fixed())).toThrow('between 1 and 200');
 		expect(() => rollDice({ dice: 2, gremlins: -1 }, fixed())).toThrow('Gremlins');
 		expect(() => rollDice({ dice: 1 }, fixed(7))).toThrow('1 to 6');
+	});
+
+	it('reads real dice from their hits and ones', () => {
+		expect(countDice({ dice: 6, limit: 2, threshold: 3 }, 4, 1)).toMatchObject({
+			hits: 4,
+			counted: 2,
+			glitch: false,
+			success: false,
+			dice: []
+		});
+		// Half the pool or more glitches, as when the app rolls.
+		expect(countDice({ dice: 5 }, 0, 3)).toMatchObject({ glitch: true, criticalGlitch: true });
+		expect(countDice({ dice: 5 }, 1, 2).glitch).toBe(false);
+		expect(countDice({ dice: 5, gremlins: 1 }, 1, 2).glitch).toBe(true);
+		// A glitch stands when the misses are rolled again.
+		expect(countDice({ dice: 5 }, 3, 0, true)).toMatchObject({ glitch: true, hits: 3 });
+	});
+
+	it('refuses more hits and ones than there are dice, unless sixes rolled again', () => {
+		expect(() => countDice({ dice: 4 }, 4, 1)).toThrow('only 4 dice');
+		expect(countDice({ dice: 4, ruleOf6: true }, 5, 1).hits).toBe(5);
+		expect(() => countDice({ dice: 4 }, 1.5, 0)).toThrow('whole numbers');
+		expect(() => countDice({ dice: 0 }, 0, 0)).toThrow('between 1 and 200');
 	});
 
 	it('adds up dice', () => {

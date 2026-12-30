@@ -17,6 +17,7 @@ import type { TrainingItem } from '#lib/rules/training.ts';
 import { passTime } from '#lib/server/campaign-time.ts';
 import * as schema from '#lib/server/db/schema.ts';
 import { setSpoilers } from '#lib/server/spoilers.ts';
+import { saveSettings } from '#lib/server/user-settings.ts';
 import { PackStorage } from '#lib/server/rules/storage.ts';
 import {
 	call,
@@ -453,4 +454,19 @@ it('shows everyone in the campaign what is trained, and when it will be done', a
 	expect((await calendar()).training.map((t) => t.end)).toEqual([null, null, null, null]);
 	await set({ status: 'npc' });
 	expect((await calendar()).training).toEqual([]);
+});
+
+it('starts the weeks on the day the viewer chose', async () => {
+	await saveSettings(db, people.gm.user.id, { weekStart: 'monday' });
+	const read = async (who: Who) =>
+		(
+			(await call(page.load, {
+				...people[who],
+				params: { id: campaign },
+				url: '/?month=2077-05'
+			})) as { calendar: CampaignCalendar }
+		).calendar.weekStart;
+	expect(await read('gm')).toBe('monday');
+	expect(await read('admin')).toBe('sunday');
+	await saveSettings(db, people.gm.user.id, { weekStart: 'sunday' });
 });

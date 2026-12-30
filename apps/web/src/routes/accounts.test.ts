@@ -12,6 +12,7 @@ import {
 	PASSWORD,
 	signedIn
 } from '#lib/server/test-app.ts';
+import { getSettings } from '#lib/server/user-settings.ts';
 import { createInvite, findUsableInvite, findUserByUsername } from '#lib/server/users.ts';
 import * as account from './account/+page.server.ts';
 import { GET as healthz } from './healthz/+server.ts';
@@ -247,9 +248,22 @@ describe('account', () => {
 		expect(await call(account.actions.password, { ...frank, form })).toMatchObject({ status: 429 });
 	});
 
+	it('saves the theme with the account and leaves the other settings alone', async () => {
+		const heidi = await signedIn('heidi', 'admin');
+		const choose = (theme: string) => call(account.actions.settings, { ...heidi, form: { theme } });
+		expect(await getSettings(db, heidi.user.id)).toMatchObject({ spoilers: false, theme: null });
+		await call(account.actions.spoilers, { ...heidi, form: { show: 'yes' } });
+		expect(await choose('dark')).toEqual({ saved: true });
+		expect(await choose('pink')).toMatchObject({ status: 400 });
+		expect(await getSettings(db, heidi.user.id)).toMatchObject({ spoilers: true, theme: 'dark' });
+		expect(await choose('system')).toEqual({ saved: true });
+		expect(await getSettings(db, heidi.user.id)).toMatchObject({ spoilers: true, theme: 'system' });
+	});
+
 	it('is for signed-in users only', async () => {
 		expect(await call(account.load)).toEqual({ redirect: '/login' });
 		expect(await call(account.actions.password, { form: {} })).toEqual({ redirect: '/login' });
+		expect(await call(account.actions.settings, { form: {} })).toEqual({ redirect: '/login' });
 	});
 });
 

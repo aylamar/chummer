@@ -10,6 +10,7 @@ import {
 	signedIn,
 	type CallOptions
 } from '#lib/server/test-app.ts';
+import { saveSettings } from '#lib/server/user-settings.ts';
 import { findUserByUsername } from '#lib/server/users.ts';
 import { handle, handleError, init } from './hooks.server.ts';
 import { load as layout } from './routes/+layout.server.ts';
@@ -100,8 +101,28 @@ describe('the layout', () => {
 		expect(await call(layout, { url: '/' })).toEqual({ user: null });
 		expect(await call(layout, { url: '/rules' })).toEqual({ redirect: '/login?next=%2Frules' });
 		expect(await call(layout, { url: '/rules', user: alice.user })).toEqual({
-			user: { id: alice.user.id, username: 'alice', role: 'user' }
+			user: {
+				id: alice.user.id,
+				username: 'alice',
+				role: 'user',
+				settings: { theme: null, dice: 'app', weekStart: 'sunday', start: 'characters' }
+			}
 		});
+	});
+
+	it("puts the account's theme on the page before it is shown", async () => {
+		await saveSettings(db, alice.user.id, { theme: 'dark' });
+		type Transform = { transformPageChunk: (o: { html: string }) => string };
+		const page = async (headers = {}) => {
+			const event = requestEvent({ url: '/', headers });
+			const resolve = async (_: unknown, { transformPageChunk }: Transform) => {
+				await layout(event as never);
+				return new Response(transformPageChunk({ html: '<html data-theme="%theme%">' }));
+			};
+			return (await handle({ event, resolve } as never)).text();
+		};
+		expect(await page(alice.headers)).toBe('<html data-theme="dark">');
+		expect(await page()).toBe('<html data-theme="">');
 	});
 });
 

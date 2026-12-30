@@ -17,6 +17,7 @@ import {
 	monthName,
 	monthsEnded,
 	monthWeeks,
+	weekdays,
 	sheetWeek
 } from './campaign-dates.ts';
 
@@ -72,6 +73,14 @@ describe('campaign dates', () => {
 		expect(may.at(-1)![0]).toBe('2077-05-30');
 		// Four weeks exactly, starting on a Sunday.
 		expect(monthWeeks('2026-02').length).toBe(4);
+	});
+
+	it('lays out weeks from another first day', () => {
+		// May 1, 2077 is a Saturday.
+		expect(monthWeeks('2077-05', 'monday')[0][0]).toBe('2077-04-26');
+		expect(monthWeeks('2077-05', 'saturday')[0][0]).toBe('2077-05-01');
+		expect(weekdays('monday').join()).toMatch(/^Monday,.*,Sunday$/);
+		expect(weekdays('saturday')[1]).toBe('Sunday');
 	});
 
 	it('writes dates out', () => {

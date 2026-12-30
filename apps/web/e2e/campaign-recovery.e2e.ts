@@ -131,7 +131,19 @@ test('a player follows healing and Insomnia on the calendar', async ({ browser }
 	await expect(roller).toHaveCount(0);
 	await expect(details).toContainText(/Recorded: \d+ hits/);
 	await expect(details).toContainText('A healing test is due since Monday, May 3, 2077');
-	await details.getByLabel('How it went').selectOption('Critical glitch');
+	// With real dice, the 1D3 of a critical glitch is the player's to roll as well.
+	await details.getByRole('button', { name: /^Roll \d+ dice/ }).click();
+	await roller.getByText('Real dice').click();
+	await roller.getByLabel('Dice', { exact: true }).fill('6');
+	await roller.getByLabel('Your hits').fill('0');
+	await roller.getByLabel(/^Ones/).fill('5');
+	await roller.getByRole('button', { name: 'Show result' }).click();
+	// Numbers that cannot be are not recorded.
+	await roller.getByLabel('Your hits').fill('90');
+	await expect(roller.getByRole('button', { name: /^Record/ })).toBeDisabled();
+	await roller.getByLabel('Your hits').fill('0');
+	await roller.getByRole('button', { name: 'Record critical glitch' }).click();
+	await expect(details).toContainText('A critical glitch adds 1D3 boxes');
 	await details.getByLabel('Boxes added').fill('1');
 	await details.getByRole('button', { name: 'Record test' }).click();
 	await expect(details).toContainText('4 boxes of Physical damage');

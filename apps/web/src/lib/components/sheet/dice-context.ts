@@ -30,8 +30,11 @@ export interface RollRequest {
 	parts?: PoolPart[];
 	/** How an initiative roll's score and dice add up. */
 	formulas?: Formula[];
-	/** Records the result where the roll came from: what the button says, and what it does. */
-	record?: { label: (roll: DiceRoll) => string; run: (roll: DiceRoll) => void };
+	/**
+	 * Records the result where the roll came from: what the button says, and what it does. `own` is
+	 * whether the player rolled real dice.
+	 */
+	record?: { label: (roll: DiceRoll) => string; run: (roll: DiceRoll, own: boolean) => void };
 	/** An attack with a weapon: what it does, and its type and recoil compensation where known. */
 	attack?: { damage: string; ap: string; type?: SheetWeapon['type']; rc?: string };
 }

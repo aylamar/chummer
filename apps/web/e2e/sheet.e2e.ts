@@ -559,3 +559,64 @@ test('misses can be rolled again for a point of Edge', async ({ page }) => {
 	const [now, all] = (await left.innerText()).match(/\d+/g)!.map(Number);
 	expect(now).toBe(all - 1);
 });
+
+test('real dice are rolled at the table and typed in', async ({ page }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	await importOne(page, 'Gentle Earthquake.chum5');
+	await page.getByRole('button', { name: /^Roll Composure:/ }).click();
+	const roller = page.getByTestId('dice-roller');
+	await roller.getByText('Real dice').click();
+	await expect(roller.getByRole('button', { name: 'Roll', exact: true })).toHaveCount(0);
+	await roller.getByLabel('Dice', { exact: true }).fill('10');
+	await roller.getByRole('combobox', { name: 'Limit' }).selectOption({ label: 'Other…' });
+	await roller.getByLabel('Limit value').fill('3');
+	await expect(roller.getByTestId('own-dice')).toContainText('Roll 10 dice');
+	await roller.getByLabel('Your hits').fill('4');
+	await roller.getByRole('button', { name: 'Show result' }).click();
+	const result = roller.getByTestId('dice-result');
+	await expect(result).toHaveText('4 hits, limited to 3');
+	// A corrected number counts at once.
+	await roller.getByLabel(/^Ones/).fill('5');
+	await expect(result).toHaveText('4 hits, limited to 3, glitch');
+	await roller.getByLabel('Your hits').fill('2');
+	await roller.getByRole('button', { name: /^Reroll misses/ }).click();
+	await expect(roller.getByTestId('own-dice')).toContainText('Roll your misses again');
+	await roller.getByLabel('Your hits').fill('3');
+	await expect(result).toHaveText('3 hits, glitch');
+	await expect(roller.getByRole('button', { name: /^Reroll misses/ })).toHaveCount(0);
+	await roller.getByRole('button', { name: 'New roll' }).click();
+	await expect(result).toHaveCount(0);
+	await page.keyboard.press('Escape');
+
+	await page.getByRole('button', { name: /^Roll Initiative:/ }).click();
+	await roller.getByLabel(/^Total of your/).fill('99');
+	await expect(roller.getByRole('alert')).toContainText('add up to');
+	await roller.getByLabel(/^Total of your/).fill('6');
+	await expect(result).toHaveText(/^Initiative \d+$/);
+});
+
+test('an account set to real dice starts there, and types in the 2d6 for Overwatch', async ({
+	page
+}, info) => {
+	const username = `dice-${info.project.name}${info.retry}${info.repeatEachIndex}`;
+	await login(page, ADMIN.username, ADMIN.password);
+	const post = (url: string, form: Record<string, string>) =>
+		page.request.post(url, { headers: { origin: new URL(page.url()).origin }, form });
+	await post('/admin/users?/create', { username, password: 'dice-password', role: 'user' });
+	await logout(page);
+	await login(page, username, 'dice-password');
+	await post('/account?/settings', { dice: 'own' });
+	await importOne(page, 'Rez0luti0n2.0.chum5');
+	await page.getByRole('tab', { name: 'Matrix' }).click();
+	const score = page.getByTestId('overwatch-score');
+	const total = page.getByLabel('Your 2d6 for 15 minutes');
+	await total.fill('7');
+	await page.getByRole('button', { name: '15 minutes: add your 2d6' }).click();
+	await expect(score).toHaveText('7');
+	await expect(total).toHaveValue('');
+	await total.fill('5');
+	await total.press('Enter');
+	await expect(score).toHaveText('12');
+	await page.getByRole('button', { name: /^Roll Hack on the Fly: / }).click();
+	await expect(page.getByTestId('own-dice')).toBeVisible();
+});
