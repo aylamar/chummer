@@ -170,6 +170,7 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 			'Campaign',
 			'GM screen',
 			'Calendar',
+			'Contacts',
 			'Downtime'
 		]);
 		await expect(pages.getByRole('link', { name: 'Downtime' })).toHaveAttribute(

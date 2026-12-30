@@ -368,6 +368,34 @@ export const campaignNotes = pgTable(
 	(t) => [index('campaign_notes_campaign_idx').on(t.campaignId, t.date)]
 );
 
+/**
+ * People that the characters of a campaign may know, kept by its GM. Characters that have one on their
+ * sheet hold a copy, with a loyalty of their own, which follows the changes here (campaign-contacts.ts).
+ */
+export const campaignContacts = pgTable(
+	'campaign_contacts',
+	{
+		id: text('id').primaryKey(),
+		campaignId: text('campaign_id')
+			.notNull()
+			.references(() => campaigns.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		role: text('role').notNull().default(''),
+		location: text('location').notNull().default(''),
+		connection: integer('connection').notNull().default(1),
+		/** A group instead of one person. */
+		isGroup: boolean('is_group').notNull().default(false),
+		/** For the players. */
+		about: text('about').notNull().default(''),
+		/** For the GM alone. */
+		gmNotes: text('gm_notes').notNull().default(''),
+		/** Whether every player in the campaign sees it. Those who have it on their sheet always do. */
+		shown: boolean('shown').notNull().default(true),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [index('campaign_contacts_campaign_idx').on(t.campaignId)]
+);
+
 /** A fight that the GM keeps the turn order of; a campaign has one at a time. Gone once it ends. */
 export const campaignCombats = pgTable('campaign_combats', {
 	id: text('id').primaryKey(),

@@ -284,6 +284,24 @@ describe.skipIf(!have)('exportChum5', () => {
 		expect(balances(back).karma).toBe(-7);
 	});
 
+	it('puts what the GM says about a contact of the campaign in its notes', () => {
+		const doc = applyCommand(
+			newCharacter({ buildMethod: 'Karma', metatype: { name: 'Human', category: 'Metahuman' } }),
+			{ type: 'addContact', name: 'Mr. Kay', campaignContact: 'shared-1' },
+			{ rules: rules!, newId: () => 'c1' }
+		);
+		doc.contacts[0]!.about = 'Pays on time.';
+		const back = (contacts: Character['contacts']) => {
+			const options = { rules: rules!, improvements: [], karma: 0, nuyen: 0 };
+			const xml = exportChum5({ ...doc, contacts }, options);
+			return importChum5(new TextEncoder().encode(xml), { rules }).character.contacts[0]!;
+		};
+		expect(back(doc.contacts).notes).toBe('Pays on time.');
+		const noted = back([{ ...doc.contacts[0]!, notes: 'Owes me.' }]);
+		expect(noted.notes).toBe('Pays on time.\n\nOwes me.');
+		expect(noted.campaignContact).toBeUndefined();
+	});
+
 	it('writes the karma the metatype cost, which Chummer loads and never works out again', () => {
 		const ork = newCharacter({
 			buildMethod: 'Karma',

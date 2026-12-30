@@ -993,7 +993,8 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 					el('family', c.family),
 					el('blackmail', c.blackmail),
 					el('free', c.free),
-					el('notes', c.notes)
+					// Chummer has one text for a contact, so what the GM says about it goes in there too.
+					el('notes', [c.about, c.notes].filter(Boolean).join('\n\n') || undefined)
 				])
 			)
 		),
