@@ -60,6 +60,15 @@
 					? `Needs ${nuyen(-left)} more`
 					: undefined
 	);
+	/** Why a wish cannot be bought on its own now. */
+	const blockedAlone = (w: Wish) => {
+		const q = quotes.get(w.id);
+		const parent = wishes.find((p) => p.id === w.parentId);
+		if (parent) return `Buy ${parent.name} first, or tick both`;
+		if (q?.problem) return `${w.name} cannot be bought`;
+		const short = (q?.cost ?? 0) - have;
+		return editor.career && short > 0 ? `Needs ${nuyen(short)} more` : undefined;
+	};
 	const essence = (n: number) => Number(n.toFixed(2));
 
 	const SHOPS: { kind: WishKind; label: string }[] = [
@@ -116,6 +125,7 @@
 		const on = owner(w);
 		return [
 			q?.problem ? 'Cannot be bought' : q?.cost !== undefined ? nuyen(q.cost) : '…',
+			q?.avail ? `Avail ${q.avail}` : '',
 			q?.essence ? `${essence(q.essence)} Essence` : '',
 			w.grade && w.grade !== 'Standard' ? w.grade : '',
 			on ? `for ${on}` : ''
@@ -156,6 +166,18 @@
 					muted={!w.planned}
 					bind:open={() => opened[w.id] ?? false, (v) => (opened[w.id] = v)}
 				>
+					{#snippet actions()}
+						<Button
+							size="sm"
+							variant="outline"
+							aria-label="{editor.career ? 'Buy' : 'Add'} only {w.name}"
+							blocked={blockedAlone(w)}
+							disabled={pricing || failed || editor.busy}
+							onclick={() => void send({ type: 'buyWishes', ids: [w.id] })}
+						>
+							{editor.career ? 'Buy' : 'Add'}
+						</Button>
+					{/snippet}
 					{#if q?.problem}<p class="text-sm text-destructive">{q.problem}</p>{/if}
 					{#if q?.stats}<p class="text-sm">{q.stats}</p>{/if}
 					{#if q?.rating || q?.box || grades.length > 1}
@@ -245,8 +267,8 @@
 		<div>
 			<h3 id="wishlist-heading" class="font-semibold">Wishlist</h3>
 			<p class="text-sm text-muted-foreground">
-				Keep things to buy later. Tick some to see what they cost and change together. Nothing is
-				paid until you buy.
+				Keep things to buy later. {editor.career ? 'Buy' : 'Add'} one with its own button, or tick several
+				to see what they cost and change together, then {editor.career ? 'buy' : 'add'} just those.
 			</p>
 		</div>
 		<div class="flex flex-wrap gap-2" role="group" aria-label="Add to the wishlist">
@@ -271,7 +293,7 @@
 	</section>
 
 	{#if wishes.length}
-		<Section title="The plan">
+		<Section title="Ticked together ({ticked.length} of {wishes.length})">
 			<div class="space-y-4" data-testid="plan">
 				{#if failed}
 					<p class="text-sm text-destructive" role="alert">
@@ -323,7 +345,7 @@
 					onclick={() => void send({ type: 'buyWishes', ids: ticked.map((w) => w.id) })}
 				>
 					{editor.career ? 'Buy' : 'Add'}
-					{ticked.length === 1 ? ticked[0].name : `${ticked.length} things`}
+					{ticked.length === 1 ? ticked[0].name : `the ${ticked.length} ticked things`}
 				</Button>
 			</div>
 		</Section>

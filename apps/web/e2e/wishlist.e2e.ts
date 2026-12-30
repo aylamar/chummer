@@ -69,8 +69,12 @@ test('plan purchases on the wishlist in play, then buy them', async ({ page, isM
 	await expect(wishes.getByRole('list', { name: 'For MCT Fly-Spy' })).toContainText('Gecko Tips');
 	await expect(total).not.toHaveText('2,000¥');
 	if (isMobile) await expectNoZoom(page);
+	await expect(wishes.getByRole('button', { name: /^MCT Fly-Spy/ })).toContainText('Avail 8');
+	// The mod cannot go without the drone, and what costs too much has a greyed-out button.
+	for (const name of ['Gecko Tips', 'Wired Reflexes'])
+		await expect(wishes.getByRole('button', { name: `Buy only ${name}` })).toBeDisabled();
 	const both = Number((await total.textContent())!.replace(/\D/g, ''));
-	await plan.getByRole('button', { name: 'Buy 2 things' }).click();
+	await plan.getByRole('button', { name: 'Buy the 2 ticked things' }).click();
 	await expect(nuyen).toHaveText(`${(8855 - both).toLocaleString('en-US')}¥`);
 	await expect(wishes).not.toContainText('Fly-Spy');
 	await expect(wishes).toContainText('Wired Reflexes');
@@ -82,6 +86,14 @@ test('plan purchases on the wishlist in play, then buy them', async ({ page, isM
 	await expect(nuyen).toHaveText('8,855¥');
 	await page.getByRole('button', { name: 'Wishlist 3' }).click();
 	await expect(wishes).toContainText('Gecko Tips');
+
+	// One thing alone, whatever else is ticked. Its mod stays on the list, and can follow.
+	await wishes.getByRole('button', { name: 'Buy only MCT Fly-Spy (Minidrone)' }).click();
+	await expect(nuyen).toHaveText('6,855¥');
+	await expect(page.getByRole('button', { name: 'Wishlist 2' })).toBeVisible();
+	await expect(wishes).toContainText('for MCT Fly-Spy');
+	await wishes.getByRole('button', { name: 'Buy only Gecko Tips' }).click();
+	await expect(nuyen).toHaveText(`${(8855 - both).toLocaleString('en-US')}¥`);
 });
 
 test('the builder has the wishlist too', async ({ page, isMobile }) => {

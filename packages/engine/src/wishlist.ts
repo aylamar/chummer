@@ -4,6 +4,7 @@
 // wishlist (its issue 4411 asks for one), and the .chum5 export leaves it out.
 import type { RulesIndex } from '@chummer/data';
 import { applyCareerCommand, purchase, type AnyCommand, type CareerContext } from './career.ts';
+import { itemAvailability } from './availability.ts';
 import { overCapacity, vehicleSlots } from './capacity.ts';
 import { wish as wishSchema, type Character } from './character.ts';
 import { collectImprovements } from './collect.ts';
@@ -235,6 +236,8 @@ export interface WishQuote {
 	cost?: number;
 	/** Essence the ware takes, at its grade. */
 	essence?: number;
+	/** How rare it is with its grade and what is ticked for it: "12R", or "+2" for a part that adds. */
+	avail?: string;
 	rating?: { min: number; max: number };
 	/** Gear: how many come in a box. */
 	box?: number;
@@ -361,6 +364,18 @@ export function planWishes(
 	}
 	const before = sheetOf(doc);
 	const after = next === doc ? before : sheetOf(next);
+	const attributeTotal = (abbrev: string) =>
+		[...after.attributes, ...after.specialAttributes].find((a) => a.abbrev === abbrev)
+			?.totalValue ?? 0;
+	const rarity = (w: Wish, d: Character) => {
+		// Lifestyles have none.
+		const avail = itemAvailability(d, w.id, {
+			rules,
+			improvements: improvementsOf(d),
+			attributeTotal
+		});
+		if (avail) quotes.get(w.id)!.avail = avail;
+	};
 	const describe = (w: Wish, d: Character, sheet: Sheet) => {
 		const quote = quotes.get(w.id)!;
 		const essence = wareOf(sheet.cyberware, w.id)?.essence;
@@ -370,7 +385,10 @@ export function planWishes(
 	};
 	for (const w of doc.wishlist) {
 		if (w.planned) {
-			if (!failed.has(w.id)) describe(w, next, after);
+			if (!failed.has(w.id)) {
+				rarity(w, next);
+				describe(w, next, after);
+			}
 			continue;
 		}
 		let base = doc;
@@ -380,6 +398,7 @@ export function planWishes(
 			// attempt() says that its parent cannot be bought.
 		}
 		const own = attempt(base, w);
+		if (own) rarity(w, own);
 		if (own && (isWare(w.kind) || ['weapon', 'armor', 'vehicle'].includes(w.kind)))
 			describe(w, own, sheetOf(own));
 	}

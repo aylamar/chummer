@@ -114,6 +114,28 @@ describe.skipIf(!haveCharacters)('wishlist', () => {
 		expect(plan(sold)).toMatchObject({ cost: 0, wishes: [{ problem: expect.any(String) }] });
 	});
 
+	it('says how rare things are, with their grade and what is ticked for them', () => {
+		let doc = run(
+			start(),
+			wish('cyberware', 'Wired Reflexes', { rating: 1, grade: 'Alphaware' }),
+			wish('weapon', 'Ares Predator V'),
+			wish('gear', 'Medkit', { rating: 3 }, { planned: false }),
+			wish('lifestyle', 'Low')
+		);
+		const gun = named(doc, 'Ares Predator V').id;
+		doc = run(doc, wish('accessory', 'Silencer/Suppressor', { parentId: gun }));
+		const p = plan(doc);
+		expect(p.of('Wired Reflexes').avail).toBe('10R');
+		expect(p.of('Medkit').avail).toBe('3');
+		expect(p.of('Low').avail).toBeUndefined();
+		// A forbidden accessory makes the gun forbidden, but no rarer.
+		expect(p.of('Silencer/Suppressor').avail).toBe('9F');
+		expect(p.of('Ares Predator V').avail).toBe('5F');
+		const fitted = named(doc, 'Silencer/Suppressor').id;
+		const off = run(doc, { type: 'updateWish', id: fitted, planned: false });
+		expect(plan(off).of('Ares Predator V').avail).toBe('5R');
+	});
+
 	it('ticks and removes what is fitted along with its parent', () => {
 		let doc = run(start(), wish('weapon', 'Ares Predator V'), wish('armor', 'Armor Jacket'));
 		const gun = doc.wishlist[0]!.id;

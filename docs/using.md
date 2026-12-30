@@ -84,16 +84,19 @@ you have left after it. A greyed-out button says why when you point at it, or ta
 with the buttons there, or with **Add to the wishlist** in the last step of any purchase. You do not
 need the nuyen for that.
 
-- Tick things to try them out together. **The plan** shows the total, the nuyen you would have left,
+- Each thing shows its price and availability, with its grade and what is ticked for it.
+- **Buy** beside a thing buys only that one. A mod for something else on the list has to wait for that
+  thing, or be ticked with it.
+- Tick several things to try them out together. **Ticked together** shows the total, the nuyen you would have left,
   the Essence, and what changes on your sheet, such as Reaction or Magic.
 - Open a thing to change its rating, quantity or grade, or to add what goes on it: mods for a drone,
   accessories for a weapon, parts for a cyberlimb. The drone's own numbers include its ticked mods.
 - What is not ticked stays on the list for later, with its price.
-- **Buy** pays for everything ticked and takes it off the list. In play each thing gets its own entry
-  in the nuyen log. In the builder the button says **Add**.
+- **Buy the ticked things** pays for those and leaves the rest on the list. In play each thing gets its
+  own entry in the nuyen log. In the builder the buttons say **Add**.
 
-The plan warns when something would hold more than it has room for, or when no Essence would be left.
-It does not check availability or roll to find a seller. A list holds up to 50 things.
+The list warns when something would hold more than it has room for, or when no Essence would be left.
+It does not make the availability test for you. A list holds up to 50 things.
 
 ## Take notes
 
