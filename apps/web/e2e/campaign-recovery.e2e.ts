@@ -43,7 +43,12 @@ test('a player follows healing and Insomnia on the calendar', async ({ browser }
 		headers: { origin },
 		data: {
 			version: 1,
-			commands: [{ type: 'takeQuality', name: 'Insomnia (Full)' }]
+			commands: [
+				{ type: 'addExpense', kind: 'Karma', amount: 100, reason: 'Run' },
+				{ type: 'takeQuality', name: 'Insomnia (Full)' },
+				{ type: 'takeQuality', name: 'Creature of Comfort (High)' },
+				{ type: 'stayAt', lifestyle: 'Medium' }
+			]
 		}
 	});
 	for (const [track, value] of [
@@ -97,12 +102,34 @@ test('a player follows healing and Insomnia on the calendar', async ({ browser }
 	await page.getByRole('button', { name: 'Next week' }).click();
 	await expect(page.getByTestId('campaign-date')).toContainText('May 8');
 	await list.getByRole('button', { name: /Insomnia/ }).click();
-	await details.getByRole('button', { name: 'Slept well' }).click();
+	await details.getByRole('button', { name: /^Roll \d+ dice/ }).click();
+	const sleep = page.getByTestId('dice-roller');
+	await sleep.getByLabel('Dice', { exact: true }).fill('90');
+	await sleep.getByRole('button', { name: 'Roll', exact: true }).click();
+	await sleep.getByRole('button', { name: 'Record: slept well' }).click();
+	await expect(sleep).toHaveCount(0);
 	await expect(details.getByTestId('nights').getByRole('listitem')).toHaveCount(2);
 	await page.keyboard.press('Escape');
 	await list.getByRole('button', { name: /Healing/ }).click();
-	await details.getByLabel('Hits').fill('2');
-	await details.getByRole('button', { name: 'Record test' }).click();
+	await expect(details.getByTestId('healing-less')).toContainText('-1 on healing tests');
+	const care = details.getByTestId('care');
+	await care.getByLabel('Bonus dice').fill('4');
+	await care.getByLabel('What for').fill('Street doc');
+	const plain = Number(/now (\d+) dice/.exec((await details.textContent())!)![1]);
+	await care.getByRole('button', { name: 'Save bonus' }).click();
+	await details.getByRole('button', { name: `Roll ${plain + 4} dice` }).click();
+	const roller = page.getByTestId('dice-roller');
+	await expect(roller.getByTestId('dice-parts')).toContainText('Street doc');
+	await expect(roller.getByTestId('dice-parts')).toContainText('Creature of Comfort in Medium -1');
+	await roller.getByRole('button', { name: 'Add a bonus or deduction' }).click();
+	await roller.getByLabel('Dice for the new one').fill('80');
+	await expect(roller.getByTestId('dice-parts')).toContainText(`Dice to roll${plain + 84}`);
+	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	await accessible(page);
+	// With this many dice, two hits are as good as certain.
+	await roller.getByRole('button', { name: /^Record \d+ hits/ }).click();
+	await expect(roller).toHaveCount(0);
+	await expect(details).toContainText(/Recorded: \d+ hits/);
 	await expect(details).toContainText('A healing test is due since Monday, May 3, 2077');
 	await details.getByLabel('How it went').selectOption('Critical glitch');
 	await details.getByLabel('Boxes added').fill('1');

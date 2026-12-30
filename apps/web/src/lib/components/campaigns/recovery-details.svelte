@@ -1,10 +1,19 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Healing or Insomnia on the campaign's calendar: what the rules ask, and how the tests went. -->
+<!--
+	Healing or Insomnia on the campaign's calendar: what the rules ask, and how the tests went. They
+	can be rolled here, or at the table and typed in.
+-->
 <script lang="ts">
 	import LockIcon from '@lucide/svelte/icons/lock';
+	import type { DiceRoll } from '@chummer/engine';
+	import { tick } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { addDays, longDate, mediumDate } from '#lib/campaign-dates.ts';
 	import { FormState } from '#lib/components/form-state.svelte.ts';
+	import type { RollRequest } from '#lib/components/sheet/dice-context.ts';
+	import DiceRoller from '#lib/components/sheet/dice-roller.svelte';
+	import { spendEdge } from '#lib/components/sheet/spend-edge.ts';
+	import { d6 } from '#lib/rules/d6.ts';
 	import { Alert, Button, Input, Label, Select } from '#lib/components/ui/index.ts';
 	import { SLEEP_THRESHOLD, type HealingAhead } from '#lib/rules/recovery.ts';
 	import type { CalendarRecovery } from '#lib/server/campaign-calendar.ts';
@@ -14,8 +23,68 @@
 		today,
 		forGm
 	}: { recovery: CalendarRecovery; today: string; forGm: boolean } = $props();
-	const sending = new FormState({ reset: true, done: () => (glitch = 'none') });
+	const sending = new FormState({
+		reset: true,
+		done: () => {
+			glitch = 'none';
+			hits = extra = null;
+			recorded = rolled;
+		},
+		end: () => (rolled = '')
+	});
+	/** Keeps what was typed. */
+	const caring = new FormState();
 	let glitch = $state('none');
+	let hits = $state<number | null>(null);
+	let extra = $state<number | null>(null);
+	/** What a roll that is being saved came to, and the last one that was. */
+	let rolled = '';
+	let recorded = $state('');
+	let healForm = $state<HTMLFormElement>();
+	let sleepForm = $state<HTMLFormElement>();
+
+	let rolling = $state(false);
+	/** Kept as it was when tapped, so that an update of the page does not clear a roll. */
+	let request = $state.raw<RollRequest>({ dice: 1, label: '' });
+	const open = (next: RollRequest) => {
+		recorded = '';
+		request = next;
+		rolling = true;
+	};
+	const count = (n: number) => `${n} ${n === 1 ? 'hit' : 'hits'}`;
+	const outcome = (d: DiceRoll) =>
+		d.criticalGlitch ? 'critical glitch' : `${count(d.counted)}${d.glitch ? ', glitch' : ''}`;
+	const rollHealing = (h: HealingAhead, op: 'physical' | 'stun') =>
+		open({
+			dice: h.dice[op],
+			parts: h.parts,
+			label: `${r.character}: healing ${op === 'stun' ? 'Stun' : 'Physical'} damage`,
+			record: {
+				label: (d) => `Record ${outcome(d)}`,
+				run: (d) => {
+					glitch = d.criticalGlitch ? 'critical' : d.glitch ? 'glitch' : 'none';
+					// A critical glitch adds 1D3 boxes.
+					hits = d.criticalGlitch ? null : d.counted;
+					extra = d.criticalGlitch ? Math.ceil(d6() / 2) : null;
+					rolled = `Recorded: ${outcome(d)}${extra ? `, ${extra} ${extra === 1 ? 'box' : 'boxes'} added (1D3)` : ''}.`;
+					// Once the fields above show what was rolled.
+					void tick().then(() => healForm?.requestSubmit());
+				}
+			}
+		});
+	const wellSlept = (d: DiceRoll) => d.counted >= SLEEP_THRESHOLD;
+	const rollSleep = (dice: number) =>
+		open({
+			...{ dice, threshold: SLEEP_THRESHOLD, label: `${r.character}: Insomnia` },
+			record: {
+				label: (d) => `Record: slept ${wellSlept(d) ? 'well' : 'badly'}`,
+				run: (d) => {
+					rolled = `Recorded: ${outcome(d)}, slept ${wellSlept(d) ? 'well' : 'badly'}.`;
+					const button = `button[value=${wellSlept(d) ? 'slept' : 'awake'}]`;
+					sleepForm?.requestSubmit(sleepForm.querySelector<HTMLButtonElement>(button));
+				}
+			}
+		});
 	const boxes = (n: number, kind: string) => `${n} ${n === 1 ? 'box' : 'boxes'} of ${kind} damage`;
 	const latest = $derived(r.kind === 'insomnia' ? r.nights.toReversed().slice(0, 7) : []);
 	const last = $derived(latest[0]);
@@ -27,7 +96,16 @@
 {/snippet}
 
 {#snippet roll(h: HealingAhead, op: 'physical' | 'stun')}
+	<Button
+		type="button"
+		blocked={h.dice[op] < 1 && 'No dice are left to roll'}
+		onclick={() => rollHealing(h, op)}
+	>
+		Roll {h.dice[op]} dice
+	</Button>
+	<p class="text-xs text-muted-foreground">Rolled at the table? Type in how it went.</p>
 	<form
+		bind:this={healForm}
 		method="POST"
 		action="?/recovery"
 		class="flex flex-wrap items-end gap-2"
@@ -46,18 +124,37 @@
 		<div class="flex flex-col gap-1.5">
 			{#if glitch === 'critical'}
 				<Label for="heal-extra">Boxes added (1D3)</Label>
-				<Input id="heal-extra" name="extra" type="number" min="1" max="3" class="w-32" required />
+				<Input
+					id="heal-extra"
+					name="extra"
+					type="number"
+					min="1"
+					max="3"
+					class="w-32"
+					required
+					bind:value={extra}
+				/>
 			{:else}
 				<Label for="heal-hits">Hits</Label>
-				<Input id="heal-hits" name="hits" type="number" min="0" max="99" class="w-24" required />
+				<Input
+					id="heal-hits"
+					name="hits"
+					type="number"
+					min="0"
+					max="99"
+					class="w-24"
+					required
+					bind:value={hits}
+				/>
 			{/if}
 		</div>
-		<Button type="submit" disabled={sending.busy}>Record test</Button>
+		<Button type="submit" variant="outline" disabled={sending.busy}>Record test</Button>
 	</form>
 {/snippet}
 
 <div class="space-y-4 text-sm" data-testid="recovery-details">
 	{#if sending.problem}<Alert>{sending.problem}</Alert>{/if}
+	{#if recorded}<Alert variant="success">{recorded}</Alert>{/if}
 	<p class="flex items-start gap-1.5 text-muted-foreground">
 		<LockIcon class="mt-0.5 size-4 shrink-0" />
 		{forGm ? 'Only you and the player see this.' : 'Only you and the GM see this.'}
@@ -83,10 +180,52 @@
 		</div>
 		{#each r.less as p, i (i)}
 			<p class="wrap-anywhere" data-testid="healing-less">
-				{-p.value}
-				{p.value === -1 ? 'die is' : 'dice are'} already taken off each healing test: {p.label}.
+				{p.value} on healing tests: {p.label}. This is already counted.
 			</p>
 		{/each}
+		{#if caring.problem}<Alert>{caring.problem}</Alert>{/if}
+		{#key `${r.care?.dice} ${r.care?.reason}`}
+			<form
+				method="POST"
+				action="?/recovery"
+				class="space-y-1.5"
+				data-testid="care"
+				use:enhance={caring.submit}
+			>
+				{@render target('care')}
+				<div class="flex flex-wrap items-end gap-2">
+					<div class="flex flex-col gap-1.5">
+						<Label for="care-dice">Bonus dice</Label>
+						<Input
+							id="care-dice"
+							name="dice"
+							type="number"
+							min="-30"
+							max="30"
+							class="w-24"
+							placeholder="0"
+							value={r.care?.dice ?? ''}
+						/>
+					</div>
+					<div class="flex min-w-40 flex-1 flex-col gap-1.5">
+						<Label for="care-reason">What for</Label>
+						<Input
+							id="care-reason"
+							name="reason"
+							maxlength={60}
+							placeholder="Such as a street doc's care"
+							value={r.care?.reason ?? ''}
+						/>
+					</div>
+					<Button type="submit" variant="outline" disabled={caring.busy}>Save bonus</Button>
+				</div>
+				<p class="text-xs text-muted-foreground">
+					Added to every healing test until they are healed, and to the estimate. Each hit on a
+					medic's Medicine test gives 1 die. Use a minus for what takes dice off, such as
+					withdrawal.
+				</p>
+			</form>
+		{/key}
 		{#if !r.since}
 			<p>
 				Healing takes rest: an hour for each test against Stun damage, and a full day for each test
@@ -129,8 +268,8 @@
 					{longDate(r.next)}{r.tests > 1 ? `. ${r.tests} days of rest have no test yet` : ''}.
 				</p>
 				<p>
-					Roll twice the Body, {r.dice.physical} dice, for each day of rest. Each hit heals a box. A glitch
-					makes that day's healing take two days.
+					Roll twice the Body, now {r.dice.physical} dice, for each day of rest. Each hit heals a box.
+					A glitch makes that day's healing take two days.
 				</p>
 				{#if r.waiting}{@render roll(r, 'physical')}{/if}
 				<details class="text-xs">
@@ -163,8 +302,7 @@
 			</form>
 		{/if}
 		<p class="text-xs text-muted-foreground">
-			Add the dice that a medic's care gives, and take off those that withdrawal costs. First aid
-			and magic heal at once: change the boxes on the sheet for those.
+			First aid and magic heal at once: change the boxes on the sheet for those.
 		</p>
 	{:else}
 		<p class="wrap-anywhere">
@@ -194,14 +332,30 @@
 				The next night to roll for is {mediumDate(r.next)}.
 			{/if}
 		</p>
-		<form method="POST" action="?/recovery" class="space-y-3" use:enhance={sending.submit}>
+		<form
+			bind:this={sleepForm}
+			method="POST"
+			action="?/recovery"
+			class="space-y-3"
+			use:enhance={sending.submit}
+		>
 			{@render target()}
 			<div class="flex flex-col gap-1.5">
 				<Label for="night">Night of</Label>
 				<Input id="night" type="date" name="date" class="w-44" max={today} value={today} required />
 			</div>
+			<Button
+				type="button"
+				blocked={r.dice < 1 && 'No dice are left to roll'}
+				onclick={() => r.kind === 'insomnia' && rollSleep(r.dice)}
+			>
+				Roll {r.dice} dice
+			</Button>
+			<p class="text-xs text-muted-foreground">Rolled at the table? Say how it went.</p>
 			<div class="flex flex-wrap gap-2">
-				<Button type="submit" name="op" value="slept" disabled={sending.busy}>Slept well</Button>
+				<Button type="submit" name="op" value="slept" variant="outline" disabled={sending.busy}>
+					Slept well
+				</Button>
 				<Button type="submit" name="op" value="awake" variant="outline" disabled={sending.busy}>
 					Slept badly
 				</Button>
@@ -238,3 +392,12 @@
 	{/if}
 	<Button size="sm" variant="outline" href="/characters/{r.characterId}">Open {r.character}</Button>
 </div>
+
+<DiceRoller
+	bind:open={rolling}
+	{request}
+	gremlins={r.roller.gremlins}
+	edge={r.roller.edge.total}
+	edgeLeft={Math.max(0, r.roller.edge.total - r.roller.edge.spent)}
+	onspendedge={() => spendEdge(r.roller.edge.spent, undefined, `/characters/${r.characterId}`)}
+/>

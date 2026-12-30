@@ -3,7 +3,7 @@
 // (recovery on the sheet). The tests are from Natural Recovery (SR5 207-209), Insomnia from SR5 81-82
 // and the Edge a good night brings back from SR5 57. Nobody rolls here: a player or the GM says how
 // it went, and the day a character will be well is an estimate from average rolls.
-import { healingParts, type Character, type PoolPart, type Sheet } from '@chummer/engine';
+import { healingParts, penaltySum, type Character, type PoolPart, type Sheet } from '@chummer/engine';
 import { addDays, daysBetween, isDate } from '#lib/campaign-dates.ts';
 
 export type InsomniaLevel = 'Basic' | 'Full';
@@ -16,9 +16,9 @@ export interface Patient {
 	stun: number;
 	/** Edge spent. */
 	edge: number;
-	/** Dice to recover from each kind of damage. */
+	/** Dice to recover from each kind of damage, before what `less` takes off. */
 	dice: { physical: number; stun: number };
-	/** What is taken off both already, and why. */
+	/** What takes dice off both, and why. */
 	less: PoolPart[];
 	/** Intuition + Willpower. */
 	sleepDice: number;
@@ -39,13 +39,20 @@ export interface Night {
 	date: string;
 	slept: boolean;
 }
+/** Dice that a doctor, a good bed or anything else adds to the healing tests, or takes off. */
+export interface Care {
+	dice: number;
+	reason: string;
+}
 /** What a campaign keeps about a character's recovery. */
 export interface RecoveryState {
 	rest: Rest | null;
+	/** Set by hand; gone once the character has healed. */
+	care: Care | null;
 	/** With Insomnia: how it slept, the latest last. */
 	nights: Night[];
 }
-export const NO_RECOVERY: RecoveryState = { rest: null, nights: [] };
+export const NO_RECOVERY: RecoveryState = { rest: null, care: null, nights: [] };
 const MAX_NIGHTS = 60;
 
 const LAST = '8999-12-31';
@@ -94,6 +101,13 @@ export function sleepChance(dice: number): number {
 }
 
 const nightOf = (state: RecoveryState, day: string) => state.nights.find((n) => n.date === day);
+
+/** The patient with the dice that its care and what counts against it change. Care does not heal what rest never does. */
+function cared(p: Patient, { care }: RecoveryState): Patient {
+	const more = penaltySum(p.less) + (care?.dice ?? 0);
+	const add = (n: number) => (n > 0 ? Math.max(0, n + more) : n);
+	return { ...p, dice: { physical: add(p.dice.physical), stun: add(p.dice.stun) } };
+}
 
 /** Dice for the next test against Stun damage today. */
 const stunDice = (p: Patient, state: RecoveryState, today: string) =>
@@ -150,7 +164,10 @@ export interface HealingAhead {
 	stun: number;
 	/** Dice for the next test against each. */
 	dice: { physical: number; stun: number };
-	/** What is taken off both already, and why. */
+	/** What adds up to the dice of the next test. */
+	parts: PoolPart[];
+	care: Care | null;
+	/** What the character loses by itself, and why; already counted. */
 	less: PoolPart[];
 	/** Since when the character rests; null when it does not. */
 	since: string | null;
@@ -191,7 +208,8 @@ export type RecoveryAhead = HealingAhead | InsomniaAhead;
 const restStamp = (r: Rest | null) => (r ? `${r.next} ${r.stunDay} ${r.stunTests}` : '');
 
 /** What a character has to recover from. */
-export function recoveryAhead(p: Patient, state: RecoveryState, today: string): RecoveryAhead[] {
+export function recoveryAhead(own: Patient, state: RecoveryState, today: string): RecoveryAhead[] {
+	const p = cared(own, state);
 	const { rest } = state;
 	const list: RecoveryAhead[] = [];
 	const tonight = nightOf(state, today);
@@ -203,7 +221,16 @@ export function recoveryAhead(p: Patient, state: RecoveryState, today: string): 
 		list.push({
 			...{ kind: 'healing', id: 'healing', physical: p.physical, stun: p.stun, next },
 			dice: { physical: p.dice.physical, stun: dice },
-			less: p.less,
+			parts: [
+				{ label: 'From the sheet', value: own.dice[p.stun ? 'stun' : 'physical'] },
+				...own.less,
+				...(state.care ? [{ label: state.care.reason || 'Bonus', value: state.care.dice }] : []),
+				...(p.stun && dice < p.dice.stun
+					? [{ label: 'Tests made today', value: dice - p.dice.stun }]
+					: [])
+			],
+			care: state.care,
+			less: own.less,
 			since: rest?.since ?? null,
 			tests: due ? daysBetween(next, today) + 1 : 0,
 			healed: healedOn(p, state, today),
@@ -254,7 +281,9 @@ export interface HealingRoll {
 }
 const healed = (boxes: number, r: HealingRoll) =>
 	r.glitch === 'critical' ? boxes + r.extra : Math.max(0, boxes - r.hits);
-const restFor = (rest: Rest, damage: number): Rest | null => (damage ? rest : null);
+/** With no damage left there is nothing to rest or care for. */
+const resting = (state: RecoveryState, rest: Rest, damage: number): RecoveryState =>
+	damage ? { ...state, rest } : { ...state, rest: null, care: null };
 
 /** A test against Physical damage; undefined when none is due. Returns the damage that is left. */
 export function healPhysical(
@@ -268,7 +297,7 @@ export function healPhysical(
 	const physical = healed(p.physical, roll);
 	// A glitch means that this day's healing took two.
 	const next = after(rest.next, roll.glitch === 'none' ? 1 : 2);
-	return { state: { ...state, rest: restFor({ ...rest, next }, physical) }, physical };
+	return { state: resting(state, { ...rest, next }, physical), physical };
 }
 
 /** A test against Stun damage; undefined when it cannot be made today. */
@@ -279,12 +308,12 @@ export function healStun(
 	today: string
 ): { state: RecoveryState; stun: number } | undefined {
 	const { rest } = state;
-	if (!rest || !p.stun || !stunDice(p, state, today) || sleepless(p, state, today))
+	if (!rest || !p.stun || !stunDice(cared(p, state), state, today) || sleepless(p, state, today))
 		return undefined;
 	const stun = healed(p.stun, roll);
 	const stunTests = (rest.stunDay === today ? rest.stunTests : 0) + 1;
 	const now = { ...rest, stunDay: today, stunTests };
-	return { state: { ...state, rest: restFor(now, stun + p.physical) }, stun };
+	return { state: resting(state, now, stun + p.physical), stun };
 }
 
 /** How a night went; undefined when that night is known already. Returns the Edge still spent. */
@@ -302,7 +331,7 @@ export function sleep(
 	if (rest && p.stun && !night.slept && p.insomnia?.level === 'Full')
 		rest = { ...rest, next: later(rest.next, after(night.date, 2)) };
 	return {
-		state: { rest, nights },
+		state: { ...state, rest, nights },
 		edge: night.slept ? Math.max(0, p.edge - 1) : p.edge
 	};
 }
@@ -319,7 +348,8 @@ export function passRecovery(
 	leftOut = false
 ): RecoveryState {
 	const { rest } = state;
-	if (!rest || !(doc.condition.physical || doc.condition.stun)) return { ...state, rest: null };
+	if (!(doc.condition.physical || doc.condition.stun)) return { ...state, rest: null, care: null };
+	if (!rest) return state;
 	const days = leftOut ? Math.max(0, daysBetween(start, to)) : 0;
 	const on = (day: string) => after(day, days);
 	return {

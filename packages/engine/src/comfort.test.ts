@@ -6,6 +6,7 @@ import { applyCareerCommand } from './career.ts';
 import { collectImprovements } from './collect.ts';
 import { comfortOf, comfortPenalties } from './comfort.ts';
 import { buildSheet } from './sheet.ts';
+import { healingParts } from './test-penalties.ts';
 import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
 
 const runner = (level: string | null, o: Partial<CharacterInput> = {}) =>
@@ -63,7 +64,7 @@ describe.skipIf(!haveCharacters)('on a sheet (needs pnpm fixtures)', () => {
 			testPenalties: comfortPenalties(d)
 		});
 
-	it('takes dice off Social skills and off healing, and says why', () => {
+	it('takes dice off Social skills and healing tests, and says why', () => {
 		const [before, after] = [sheet(doc), sheet(stay(doc, 'Low'))];
 		const pool = (s: typeof after, name: string) => s.skills.find((k) => k.name === name)!;
 		expect(pool(after, 'Etiquette').pool).toBe(pool(before, 'Etiquette').pool - 2);
@@ -71,13 +72,12 @@ describe.skipIf(!haveCharacters)('on a sheet (needs pnpm fixtures)', () => {
 			...{ label: 'Creature of Comfort in Low', value: -2 }
 		});
 		expect(pool(after, 'Pistols').pool).toBe(pool(before, 'Pistols').pool);
-		expect(after.recovery).toEqual({
-			stun: before.recovery.stun - 2,
-			physical: before.recovery.physical - 2
-		});
+		// Taken off where the tests are made, together with a medic's bonus.
+		expect(after.recovery).toEqual(before.recovery);
+		expect(healingParts(after.testPenalties)).toEqual([
+			{ label: 'Creature of Comfort in Low', value: -2 }
+		]);
 		expect(after.comfort?.stayingAt).toBe('Low');
-		const frail = stay({ ...doc, attributes: {} }, 'Street');
-		expect(sheet(frail).recovery).toEqual({ stun: 0, physical: 0 });
 	});
 	it('goes away again, and refuses what makes no sense', () => {
 		expect(stay(stay(doc, 'Low'), null).stayingAt).toBeUndefined();

@@ -81,7 +81,7 @@ import { attributeName } from './describe.ts';
 import type { ImprovementType } from './improvement-types.ts';
 import { cyberlimbTotals, limbAttributeTotal, type LimbContext, type LimbWare } from './limbs.ts';
 import { comfortOf, type Comfort } from './comfort.ts';
-import { healingParts, penaltyParts, penaltySum, type TestPenalty } from './test-penalties.ts';
+import { penaltyParts, penaltySum, type TestPenalty } from './test-penalties.ts';
 import { computeSkill, relevantImprovements, type SkillInput, type SkillValues } from './skills.ts';
 
 export const CORE_ATTRIBUTES = ['BOD', 'AGI', 'REA', 'STR', 'CHA', 'INT', 'LOG', 'WIL', 'EDG'];
@@ -306,7 +306,7 @@ export interface Sheet {
 	/** How the numbers above and the other totals are worked out. */
 	formulas: Formulas;
 	condition: { physical: number; stun: number; edge: number };
-	/** Dice to recover from damage by resting. */
+	/** Dice to recover from damage by resting, before testPenalties on Healing (healingParts). */
 	recovery: { physical: number; stun: number };
 	skills: SheetSkill[];
 	knowledgeSkills: SheetSkill[];
@@ -1145,8 +1145,6 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		}
 		return pool + recoveryBonus('PhysicalCMRecovery', 'AddESStoPhysicalCMRecovery');
 	};
-	const healingLost = penaltySum(healingParts(testPenalties));
-	const rested = (pool: number) => (healingLost ? Math.max(0, pool + healingLost) : pool);
 	/** What poolFor adds up. */
 	const partsFor = (name: string, spec?: string): PoolPart[] => {
 		const s = skillNamed(name);
@@ -1721,7 +1719,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		derived,
 		formulas,
 		condition: { ...doc.condition },
-		recovery: { physical: rested(physicalRecovery()), stun: rested(stunRecovery()) },
+		recovery: { physical: physicalRecovery(), stun: stunRecovery() },
 		skills,
 		knowledgeSkills,
 		skillGroups: doc.skillGroups.map((g) => ({

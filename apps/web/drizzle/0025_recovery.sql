@@ -1,1 +1,0 @@
-ALTER TABLE "campaign_characters" ADD COLUMN "recovery" jsonb DEFAULT '{"rest":null,"nights":[]}'::jsonb NOT NULL;

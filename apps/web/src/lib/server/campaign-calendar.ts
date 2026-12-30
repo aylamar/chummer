@@ -34,7 +34,8 @@ import { dueDays, type UpcomingDue } from '#lib/rules/dues.ts';
 import { recoveryDays, type RecoveryAhead } from '#lib/rules/recovery.ts';
 import { trainingEnds, type TrainingMode } from '#lib/rules/training.ts';
 import { campaignFor } from './campaign-access.ts';
-import { aheadFor } from './campaign-time.ts';
+import { plannedSessions, type CampaignSession } from './campaign-sessions.ts';
+import { aheadFor, type RollerNeeds } from './campaign-time.ts';
 import { CampaignError } from './campaigns.ts';
 import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
@@ -96,6 +97,7 @@ export type CalendarAddiction = Ahead & {
 
 /** What a character has to recover from. */
 export type CalendarRecovery = RecoveryAhead & {
+	roller: RollerNeeds;
 	characterId: string;
 	character: string;
 	/** What to show on days that the month's weeks cover. */
@@ -129,6 +131,8 @@ export interface CampaignCalendar {
 	start: string;
 	/** The day it is in the campaign. */
 	today: string;
+	/** When the group meets next, in the real world. */
+	sessions: CampaignSession[];
 	/** The month shown, as YYYY-MM. */
 	month: string;
 	/** Events on the days that the month's weeks cover, earliest first. */
@@ -185,7 +189,8 @@ async function open(db: AppDb, viewer: Viewer, id: string) {
 		.leftJoin(schema.user, eq(schema.user.id, characters.ownerId))
 		.where(and(eq(members.campaignId, id), eq(members.status, 'member')))
 		.orderBy(asc(characters.name), asc(characters.id));
-	return { ...c, viewer, party, all: await seesHidden(db, viewer, c) };
+	const sessions = await plannedSessions(db, id);
+	return { ...c, viewer, party, sessions, all: await seesHidden(db, viewer, c) };
 }
 type Open = NonNullable<Awaited<ReturnType<typeof open>>>;
 
@@ -279,7 +284,7 @@ async function stampOf(db: AppDb, c: Open) {
 		.from(entries)
 		.where(readable(c));
 	const others = createHash('sha256')
-		.update(JSON.stringify([peopleOf(c), trainingOf(c), duesKey(c)]))
+		.update(JSON.stringify([peopleOf(c), trainingOf(c), duesKey(c), c.sessions]))
 		.digest('base64url');
 	return [c.name, c.startDate, c.today, n.count, n.last, others].join('|');
 }
@@ -337,6 +342,7 @@ export async function campaignCalendar(
 		people: peopleOf(c),
 		start: c.startDate,
 		today: c.today,
+		sessions: c.sessions,
 		month: at,
 		events: events.map((e) => view(c, e)),
 		notes: notes.map((e) => view(c, e)),

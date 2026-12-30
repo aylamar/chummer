@@ -140,6 +140,18 @@ it('follows bad and good nights', async () => {
 	expect((await insomnia())!.days).toHaveLength(2);
 });
 
+it('takes bonus dice from the player and the GM', async () => {
+	const before = (await healing())!.dice.stun;
+	expect(await answer({ op: 'care', dice: '3', reason: ' Street doc ' })).toEqual(ok);
+	expect(await healing('gm')).toMatchObject({
+		...{ care: { dice: 3, reason: 'Street doc' }, dice: { stun: before + 3 } },
+		roller: { edge: { spent: 0 }, gremlins: 0 }
+	});
+	expect(await answer({ op: 'care', dice: '99' })).toMatchObject(says('bonus dice'));
+	expect(await answer({ op: 'care', dice: '' }, 'gm')).toEqual(ok);
+	expect(await healing()).toMatchObject({ care: null, dice: { stun: before } });
+});
+
 it('takes the hits off the damage, one test at a time', async () => {
 	const old = (await healing())!.stamp;
 	expect(await record('stun', { hits: '5' })).toEqual(ok);
@@ -155,6 +167,7 @@ it('takes the hits off the damage, one test at a time', async () => {
 	expect(await record('physical', { hits: '9' })).toEqual(ok);
 	expect(await healing()).toBeUndefined();
 	expect((await read()).condition.physical).toBe(0);
+	expect(await answer({ op: 'care', dice: '1' })).toMatchObject(says('changed', 409));
 	const history = await db
 		.select({ kind: schema.characterVersions.kind })
 		.from(schema.characterVersions)

@@ -7,6 +7,7 @@
 	import { refreshAll } from '$app/navigation';
 	import CampaignNav from '#lib/components/campaigns/campaign-nav.svelte';
 	import CampaignForm from '#lib/components/campaigns/campaign-form.svelte';
+	import SessionWhen from '#lib/components/campaigns/session-when.svelte';
 	import TurnOrder from '#lib/components/campaigns/turn-order.svelte';
 	import {
 		Alert,
@@ -88,6 +89,15 @@
 			<Card>
 				<p class="text-xs text-muted-foreground">Today in the campaign</p>
 				<p class="font-semibold" data-testid="campaign-date">{longDate(c.today)}</p>
+			</Card>
+		{/if}
+		{#if c.nextSession}
+			<Card data-testid="next-session">
+				<p class="text-xs text-muted-foreground">Next session, in real life</p>
+				<SessionWhen at={c.nextSession.startsAt} />
+				{#if c.nextSession.details}
+					<p class="mt-2 text-sm wrap-anywhere whitespace-pre-line">{c.nextSession.details}</p>
+				{/if}
 			</Card>
 		{/if}
 
