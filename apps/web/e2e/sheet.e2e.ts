@@ -624,16 +624,18 @@ test('an account set to real dice starts there, and types in the 2d6 for Overwat
 		await held;
 		await route.continue();
 	});
-	const loading = page.waitForRequest('**/__data.json*');
 	await page.getByRole('button', { name: '15 minutes: add your 2d6' }).click();
 	await expect(score).toHaveText('7');
 	await expect(total).toHaveValue('');
 	await total.fill('5');
-	const loaded = (await loading).response();
+	// SvelteKit takes the focus once the page has loaded again; it should come back.
+	const lost = total.evaluate(
+		(field) =>
+			new Promise((done) => field.addEventListener('blur', () => done(true), { once: true }))
+	);
+	await expect(total).toBeFocused();
 	reload();
-	await (await loaded)?.finished();
-	await expect(page.locator('input[name="from"][value="7"]')).toHaveCount(1);
-	await page.waitForFunction(() => new Promise((done) => setTimeout(() => done(true), 100)));
+	await lost;
 	await expect(total).toBeFocused();
 	await total.press('Enter');
 	await expect(score).toHaveText('12');
