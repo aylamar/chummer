@@ -2,6 +2,13 @@
 // Weapon statistics with accessories, wireless bonuses and loaded ammunition.
 import { evaluate, needsEvaluation, standardRound } from '@chummer/expr';
 import { childNode, textOf, type XmlNodeJson } from '@chummer/data';
+import {
+	closeParts,
+	improvementParts,
+	type Formula,
+	type Namer,
+	type PoolPart
+} from './formulas.ts';
 import { valueOf, type Improvement } from './improvement.ts';
 import type { ImprovementType } from './improvement-types.ts';
 
@@ -51,6 +58,8 @@ export interface WeaponStatsInput {
 	 * parent's built-in, equipped smartgun accessories (Weapon.cs: GetTotalAccuracy).
 	 */
 	parentSmartguns?: AccessoryInput[];
+	/** Names an improvement in the formulas. */
+	nameOf?: Namer;
 }
 
 /** Range band upper limits in metres; `min` is the closest the weapon can fire. */
@@ -77,6 +86,8 @@ export interface WeaponStats {
 	requireAmmo: boolean;
 	ranges?: WeaponRanges;
 	alternateRanges?: WeaponRanges;
+	/** How the numbers above add up. Left out for text that is no number, such as "Grenade". */
+	formulas: { damage?: Formula; ap?: Formula; accuracy?: Formula; rc?: Formula };
 }
 
 const blank = (s: string | undefined): s is undefined =>
@@ -127,29 +138,58 @@ function evalNumber(
  * wireless bonus, or the loaded ammunition's weapon bonus.
  */
 interface BonusSource {
+	/** Who gives it, for the formulas. */
+	name: string;
 	get: (key: string) => string | undefined;
 	rating: number;
 	/** An accessory's own fields (not a bonus node): its names differ, and Smartguns don't stack. */
 	accessory?: AccessoryInput;
 }
 
-function bonusNode(node: XmlNodeJson | undefined, rating: number): BonusSource | undefined {
+function bonusNode(
+	node: XmlNodeJson | undefined,
+	rating: number,
+	name: string
+): BonusSource | undefined {
 	if (!node) return undefined;
-	return { get: (k) => textOf(node, k), rating };
+	return { name, get: (k) => textOf(node, k), rating };
+}
+
+const WIRELESS = 'Wireless bonus';
+const ammoName = (node: XmlNodeJson | undefined) => textOf(node, 'name') ?? 'Ammunition';
+
+const sumOf = (used: readonly Improvement[]) => used.reduce((n, i) => n + i.value, 0);
+const improvementLines = (input: WeaponStatsInput, used: readonly Improvement[]) =>
+	improvementParts(used, input.nameOf ?? ((i) => i.source));
+
+const SIGNS: Record<string, string> = { '-': '−', '*': '×', '/': '÷' };
+
+/** The weapon's own value in a formula: "Weapon", or the sum behind it, such as "STR 5 + 2". */
+function ownLabel(text: string, input: WeaponStatsInput): string {
+	if (!/\{\w+\}|\bPhysical\b/.test(text)) return 'Weapon';
+	return withRating(text, input.rating)
+		.replace(/\{(\w+)\}/g, (_, a: string) => `${a} ${attrOf(input, a)}`)
+		.replace(/\bPhysical\b/g, `Physical limit ${input.physicalLimit}`)
+		.replace(/\s*([-+*/])\s*/g, (_, op: string) => ` ${SIGNS[op] ?? op} `)
+		.replace(/^\((.*)\)$/, '$1');
 }
 
 /** The bonus sources in Chummer's order, for one stat. */
 function sources(input: WeaponStatsInput, opts: { includeAmmo: boolean }): BonusSource[] {
 	const out: BonusSource[] = [];
 	if (input.wirelessOn) {
-		const s = bonusNode(childNode(input.node, 'wirelessweaponbonus'), input.rating);
+		const s = bonusNode(childNode(input.node, 'wirelessweaponbonus'), input.rating, WIRELESS);
 		if (s) out.push(s);
 	}
 	for (const a of input.accessories) {
 		if (!a.equipped) continue;
-		out.push({ get: (k) => textOf(a.node, k), rating: a.rating, accessory: a });
+		out.push({ name: a.name, get: (k) => textOf(a.node, k), rating: a.rating, accessory: a });
 		if (input.wirelessOn && a.wirelessOn) {
-			const s = bonusNode(childNode(a.node, 'wirelessweaponbonus'), a.rating);
+			const s = bonusNode(
+				childNode(a.node, 'wirelessweaponbonus'),
+				a.rating,
+				`${a.name}, wireless`
+			);
 			if (s) out.push(s);
 		}
 	}
@@ -159,10 +199,10 @@ function sources(input: WeaponStatsInput, opts: { includeAmmo: boolean }): Bonus
 		const pick = (node: XmlNodeJson | undefined) =>
 			(flechette ? childNode(node, 'flechetteweaponbonus') : undefined) ??
 			childNode(node, 'weaponbonus');
-		const own = bonusNode(pick(input.ammo.node), input.ammo.rating);
+		const own = bonusNode(pick(input.ammo.node), input.ammo.rating, ammoName(input.ammo.node));
 		if (own) out.push(own);
 		for (const c of input.ammo.children) {
-			const s = bonusNode(pick(c.node), c.rating);
+			const s = bonusNode(pick(c.node), c.rating, ammoName(c.node));
 			if (s) out.push(s);
 		}
 	}
@@ -173,19 +213,16 @@ function ammoCategory(input: WeaponStatsInput): string {
 	return textOf(input.node, 'ammocategory') ?? input.category;
 }
 
-/** Port of Weapon.GetWeaponCategoryImprovements. */
-function categoryImprovements(input: WeaponStatsInput, type: ImprovementType): number {
-	const o = { created: input.created };
+/** Port of Weapon.GetWeaponCategoryImprovements: the improvements it adds up. */
+function categoryImprovements(input: WeaponStatsInput, type: ImprovementType): Improvement[] {
 	const category = input.category === 'Unarmed' ? 'Unarmed Combat' : input.category;
-	let n = valueOf(input.improvements, type, { ...o, improvedName: category }).value;
-	if (input.skill && category !== input.skill)
-		n += valueOf(input.improvements, type, { ...o, improvedName: input.skill }).value;
-	if (category.startsWith('Cyberware '))
-		n += valueOf(input.improvements, type, {
-			...o,
-			improvedName: category.slice('Cyberware '.length)
-		}).value;
-	return n;
+	const names = [category];
+	if (input.skill && category !== input.skill) names.push(input.skill);
+	if (category.startsWith('Cyberware ')) names.push(category.slice('Cyberware '.length));
+	return names.flatMap(
+		(improvedName) =>
+			valueOf(input.improvements, type, { created: input.created, improvedName }).used
+	);
 }
 
 const unarmedApplies = (input: WeaponStatsInput) =>
@@ -219,7 +256,12 @@ function splitDamageType(text: string): { rest: string; type: string; extra: str
 }
 
 /** Port of Chummer/Backend/Equipment/Weapon.cs: CalculatedDamage. */
-export function weaponDamage(input: WeaponStatsInput, includeAmmo = true): string {
+export function weaponDamage(
+	input: WeaponStatsInput,
+	includeAmmo = true,
+	/** Receives the lines that add up to the number. */
+	parts: PoolPart[] = []
+): string {
 	const raw = textOf(input.node, 'damage') ?? '';
 	let damage = withRating(raw, input.rating).replace(/\{(\w+)\}/g, (_, a: string) =>
 		String(attrOf(input, a))
@@ -241,16 +283,22 @@ export function weaponDamage(input: WeaponStatsInput, includeAmmo = true): strin
 		extra += ` ${splash}`;
 		damage = damage.replace(splash, '').trim();
 	}
-	let improve = categoryImprovements(input, 'WeaponCategoryDV');
+	const improvements = categoryImprovements(input, 'WeaponCategoryDV');
 	const o = { created: input.created };
 	if (input.name === 'Unarmed Attack') {
 		if (type === 'S' && valueOf(input.improvements, 'UnarmedDVPhysical', o).used.length) type = 'P';
-		improve += valueOf(input.improvements, 'UnarmedDV', o).value;
-	} else if (unarmedApplies(input)) improve += valueOf(input.improvements, 'UnarmedDV', o).value;
-	if (input.settings.moreLethalGameplay) improve += 2;
+		improvements.push(...valueOf(input.improvements, 'UnarmedDV', o).used);
+	} else if (unarmedApplies(input))
+		improvements.push(...valueOf(input.improvements, 'UnarmedDV', o).used);
+	const lethal = input.settings.moreLethalGameplay ? 2 : 0;
+	const improve = sumOf(improvements) + lethal;
 
 	let replaced = false;
 	let bonus = '';
+	// Without the damage type; the S of STR is no Stun.
+	const plain = splitDamageType(raw.replace(/\{STR\}/g, '{#}')).rest.replace(/\{#\}/g, '{STR}');
+	let own = ownLabel(plain.trim(), input);
+	const added: PoolPart[] = [];
 	for (const s of sources(input, { includeAmmo })) {
 		const dtype = s.get('damagetype');
 		if (dtype) {
@@ -258,13 +306,19 @@ export function weaponDamage(input: WeaponStatsInput, includeAmmo = true): strin
 			extra = dtype;
 		}
 		const add = s.get('damage');
-		if (!blank(add)) bonus += `+(${trimPlus(withRating(add, s.rating))})`;
+		if (!blank(add)) {
+			const text = trimPlus(withRating(add, s.rating));
+			bonus += `+(${text})`;
+			added.push({ label: s.name, value: evalNumber(text, input, s.rating) ?? 0 });
+		}
 		const rep = s.get('damagereplace');
 		if (rep) {
 			replaced = true;
+			own = s.name;
 			damage = rep;
 		}
 	}
+	const unboosted = splitDamageType(damage).rest;
 	if (bonus) damage += bonus;
 	if (replaced) {
 		const r = splitDamageType(damage);
@@ -279,39 +333,80 @@ export function weaponDamage(input: WeaponStatsInput, includeAmmo = true): strin
 	if (value === undefined) return raw;
 	// Port of CalculatedDamage: WeaponCategoryDV and the like count even when the damage is replaced.
 	let total = standardRound(value + improve);
-	if (input.name === 'Unarmed Attack (Smashing Blow)') total *= 2;
+	parts.push(
+		...closeParts(
+			[
+				{ label: own, value: evalNumber(unboosted, input, input.rating) ?? 0 },
+				...added,
+				...improvementLines(input, improvements),
+				...(lethal ? [{ label: 'More lethal gameplay', value: lethal }] : [])
+			],
+			total
+		)
+	);
+	if (input.name === 'Unarmed Attack (Smashing Blow)') {
+		parts.push({ label: 'Smashing Blow doubles it', value: total });
+		total *= 2;
+	}
 	return `${total}${type}${extra}`;
 }
 
 /** Port of Weapon.cs: TotalAP. */
-export function weaponAp(input: WeaponStatsInput, includeAmmo = true): string {
+export function weaponAp(
+	input: WeaponStatsInput,
+	includeAmmo = true,
+	parts: PoolPart[] = []
+): string {
 	let ap = withRating(textOf(input.node, 'ap') ?? '', input.rating);
 	const flechetteWeapon = (textOf(input.node, 'damage') ?? '').includes('(f)');
 	let bonus = '';
+	let own = ownLabel(ap, input);
+	const added: PoolPart[] = [];
 	for (const s of sources(input, { includeAmmo })) {
 		// An accessory that turns flechette rounds' damage type off doesn't change their AP.
 		if (s.accessory && flechetteWeapon && (s.get('damagetype') ?? '').includes('(f)')) continue;
 		const rep = s.get('apreplace');
-		if (rep) ap = withRating(rep, s.rating);
+		if (rep) {
+			ap = withRating(rep, s.rating);
+			own = s.name;
+		}
 		const add = s.get('ap');
-		if (!blank(add)) bonus += `+(${trimPlus(withRating(add, s.rating))})`;
+		if (!blank(add)) {
+			const text = trimPlus(withRating(add, s.rating));
+			bonus += `+(${text})`;
+			added.push({ label: s.name, value: evalNumber(text, input, s.rating) ?? 0 });
+		}
 	}
-	let improve = 0;
 	const o = { created: input.created };
-	if (unarmedApplies(input))
-		improve += standardRound(valueOf(input.improvements, 'UnarmedAP', o).value);
-	improve += standardRound(categoryImprovements(input, 'WeaponCategoryAP'));
+	const unarmed = unarmedApplies(input) ? valueOf(input.improvements, 'UnarmedAP', o).used : [];
+	const category = categoryImprovements(input, 'WeaponCategoryAP');
+	const improve = standardRound(sumOf(unarmed)) + standardRound(sumOf(category));
 	if (ap === '-') ap = '0';
+	const base = ap;
 	if (bonus) ap += bonus;
 	if (ap.includes('//')) return ap.replace('//', '/');
 	const value = evalNumber(ap, input, input.rating);
 	if (value === undefined) return ap;
 	const total = standardRound(value) + improve;
+	parts.push(
+		...closeParts(
+			[
+				{ label: own, value: evalNumber(base, input, input.rating) ?? 0 },
+				...added,
+				...improvementLines(input, [...unarmed, ...category])
+			],
+			total
+		)
+	);
 	return total === 0 ? '-' : total > 0 ? `+${total}` : String(total);
 }
 
 /** Port of Weapon.cs: TotalRC. Returns "base" or "base (with deployables)". */
-export function weaponRc(input: WeaponStatsInput, includeAmmo = true): string {
+export function weaponRc(
+	input: WeaponStatsInput,
+	includeAmmo = true,
+	parts: PoolPart[] = []
+): string {
 	const rcText = withRating(textOf(input.node, 'rc') ?? '', input.rating);
 	const at = rcText.indexOf('(');
 	let baseText = '0';
@@ -325,16 +420,21 @@ export function weaponRc(input: WeaponStatsInput, includeAmmo = true): string {
 	} else baseText = fullText = rcText;
 	let rcBase = parseInt(baseText, 10) || 0;
 	let rcFull = parseInt(fullText.replace(/[()]/g, ''), 10) || 0;
-	const groups: number[] = [];
-	const deployGroups: number[] = [];
-	const addBonus = (s?: string) => {
+	parts.push({ label: 'Weapon', value: rcFull });
+	/** The best of each group, with the accessory that gives it. */
+	const groups: PoolPart[] = [];
+	const deployGroups: PoolPart[] = [];
+	const deployed = (name: string) => `${name}, when deployed`;
+	const addBonus = (s: string | undefined, label: string) => {
 		const n = s ? parseInt(s, 10) : NaN;
 		if (Number.isFinite(n)) {
 			rcBase += n;
 			rcFull += n;
+			parts.push({ label, value: n });
 		}
 	};
-	if (input.wirelessOn) addBonus(textOf(childNode(input.node, 'wirelessweaponbonus'), 'rc'));
+	if (input.wirelessOn)
+		addBonus(textOf(childNode(input.node, 'wirelessweaponbonus'), 'rc'), WIRELESS);
 	for (const a of input.accessories) {
 		if (!a.equipped) continue;
 		const rc = textOf(a.node, 'rc');
@@ -343,110 +443,113 @@ export function weaponRc(input: WeaponStatsInput, includeAmmo = true): string {
 		if (rc && input.settings.restrictRecoil && group !== 0) {
 			const v = evalNumber(rc, input, a.rating) ?? 0;
 			const list = deployable ? deployGroups : groups;
-			while (list.length < group) list.push(Number.NEGATIVE_INFINITY);
-			if (list[group - 1]! < v) list[group - 1] = v;
+			while (list.length < group) list.push({ label: '', value: Number.NEGATIVE_INFINITY });
+			if (list[group - 1]!.value < v)
+				list[group - 1] = { label: deployable ? deployed(a.name) : a.name, value: v };
 		} else if (rc && Number.isFinite(parseInt(rc, 10))) {
 			const n = parseInt(rc, 10);
 			rcFull += n;
 			if (!deployable) rcBase += n;
+			parts.push({ label: deployable ? deployed(a.name) : a.name, value: n });
 		}
 		if (input.wirelessOn && a.wirelessOn)
-			addBonus(textOf(childNode(a.node, 'wirelessweaponbonus'), 'rc'));
+			addBonus(textOf(childNode(a.node, 'wirelessweaponbonus'), 'rc'), `${a.name}, wireless`);
 	}
 	// Ammo RC bonuses (rare): weaponbonus/rc on the loaded rounds and their children.
 	if (includeAmmo && input.ammo) {
 		const ammoOnly = sources({ ...input, wirelessOn: false, accessories: [] }, { includeAmmo });
-		for (const s of ammoOnly) addBonus(s.get('rc'));
+		for (const s of ammoOnly) addBonus(s.get('rc'), s.name);
 	}
-	for (const v of groups)
-		if (Number.isFinite(v)) {
-			const r = standardRound(v);
-			rcBase += r;
-			rcFull += r;
-		}
-	for (const v of deployGroups) if (Number.isFinite(v)) rcFull += standardRound(v);
+	for (const g of [...groups, ...deployGroups]) {
+		if (!Number.isFinite(g.value)) continue;
+		const value = standardRound(g.value);
+		if (groups.includes(g)) rcBase += value;
+		rcFull += value;
+		parts.push({ label: g.label, value });
+	}
 	const str = attrOf(input, 'STR');
 	// Port of DivAwayFromZero(3), plus the 1 everyone gets.
 	const strRc = Math.sign(str) * Math.ceil(Math.abs(str) / 3);
 	rcBase += strRc + 1;
 	rcFull += strRc + 1;
+	parts.push(
+		{ label: `STR ${str} ÷ 3, rounded up`, value: strRc },
+		{ label: 'Everyone', value: 1 }
+	);
 	return rcFull > rcBase ? `${rcBase} (${rcFull})` : String(rcBase);
 }
 
 const ACCURACY_NO_STACK = (name: string) => name.startsWith('Smartgun') || name.includes('Sight');
 
 /** Port of Weapon.cs: GetTotalAccuracy. */
-export function weaponAccuracyTotal(input: WeaponStatsInput, includeAmmo = true): string {
+export function weaponAccuracyTotal(
+	input: WeaponStatsInput,
+	includeAmmo = true,
+	parts: PoolPart[] = []
+): string {
 	let accuracy = textOf(input.node, 'accuracy') ?? '';
 	if (!accuracy) return '';
-	let bonus = '';
-	const nonStacking: string[] = [];
+	let own = ownLabel(accuracy, input);
+	/** What is added, as text to evaluate. */
+	const added: { label: string; text: string }[] = [];
+	const nonStacking: { label: string; text: string }[] = [];
 	if (input.wirelessOn) {
 		const w = childNode(input.node, 'wirelessweaponbonus');
 		const rep = textOf(w, 'accuracyreplace');
-		if (rep) accuracy = rep;
+		if (rep) [accuracy, own] = [rep, WIRELESS];
 		const add = textOf(w, 'accuracy');
-		if (!blank(add)) bonus += `+(${trimPlus(add)})`;
+		if (!blank(add)) added.push({ label: WIRELESS, text: trimPlus(add) });
 	}
 	for (const a of input.accessories) {
 		if (!a.equipped) continue;
-		const own = textOf(a.node, 'accuracy');
-		if (!blank(own)) {
-			const v = withRating(own, a.rating);
-			if (ACCURACY_NO_STACK(a.name)) nonStacking.push(v);
-			else bonus += `+(${trimPlus(v)})`;
-		}
+		const mine = textOf(a.node, 'accuracy');
+		if (!blank(mine))
+			(ACCURACY_NO_STACK(a.name) ? nonStacking : added).push({
+				label: a.name,
+				text: trimPlus(withRating(mine, a.rating))
+			});
 		if (input.wirelessOn && a.wirelessOn) {
 			const w = childNode(a.node, 'wirelessweaponbonus');
 			const rep = textOf(w, 'accuracyreplace');
-			if (rep) accuracy = withRating(rep, a.rating);
+			if (rep) [accuracy, own] = [withRating(rep, a.rating), a.name];
 			const add = textOf(w, 'accuracy');
 			if (!blank(add)) {
-				const v = withRating(add, a.rating);
-				if (!ACCURACY_NO_STACK(a.name)) bonus += `+(${trimPlus(v)})`;
-				else if (!blank(own))
-					nonStacking[nonStacking.length - 1] = `(${nonStacking.at(-1)}) + (${trimPlus(v)})`;
-				else nonStacking.push(v);
+				const text = trimPlus(withRating(add, a.rating));
+				if (!ACCURACY_NO_STACK(a.name)) added.push({ label: `${a.name}, wireless`, text });
+				else if (!blank(mine)) {
+					const last = nonStacking.at(-1)!;
+					last.text = `(${last.text}) + (${text})`;
+				} else nonStacking.push({ label: `${a.name}, wireless`, text });
 			}
 		}
 	}
 	// Port of GetTotalAccuracy: underbarrel weapons inherit the parent's built-in smartgun.
 	for (const a of input.parentSmartguns ?? []) {
-		const own = textOf(a.node, 'accuracy');
-		if (own) nonStacking.push(withRating(own, a.rating));
+		const mine = textOf(a.node, 'accuracy');
+		if (mine) nonStacking.push({ label: a.name, text: trimPlus(withRating(mine, a.rating)) });
 	}
-	if (nonStacking.length) {
-		let best = nonStacking[0]!;
-		let bestValue = evalNumber(best, input, input.rating) ?? 0;
-		for (const v of nonStacking.slice(1)) {
-			const n = evalNumber(v, input, input.rating) ?? 0;
-			if (n > bestValue) {
-				best = v;
-				bestValue = n;
-			}
-		}
-		bonus += `+(${best})`;
-	}
+	const valueIn = (text: string) => evalNumber(text, input, input.rating) ?? 0;
+	if (nonStacking.length)
+		added.push(nonStacking.reduce((a, b) => (valueIn(b.text) > valueIn(a.text) ? b : a)));
 	if (includeAmmo && input.ammo)
 		for (const s of sources({ ...input, wirelessOn: false, accessories: [] }, { includeAmmo })) {
 			const rep = s.get('accuracyreplace');
-			if (rep) accuracy = withRating(rep, s.rating);
+			if (rep) [accuracy, own] = [withRating(rep, s.rating), s.name];
 			const add = s.get('accuracy');
-			if (!blank(add)) bonus += `+(${trimPlus(withRating(add, s.rating))})`;
+			if (!blank(add)) added.push({ label: s.name, text: trimPlus(withRating(add, s.rating)) });
 		}
 	accuracy = accuracy.replace(/\bPhysical\b/g, String(input.physicalLimit));
-	if (bonus) accuracy = `(${accuracy})${bonus}`;
+	const base = accuracy;
+	if (added.length) accuracy = `(${accuracy})${added.map((a) => `+(${a.text})`).join('')}`;
 	const value = evalNumber(accuracy, input, input.rating);
 	if (value === undefined) return accuracy;
-	let improve = valueOf(input.improvements, 'WeaponSkillAccuracy', {
-		created: input.created,
-		improvedName: input.name
-	}).value;
-	if (input.skill)
-		improve += valueOf(input.improvements, 'WeaponSkillAccuracy', {
-			created: input.created,
-			improvedName: input.skill
-		}).value;
+	const improvements = [input.name, input.skill].filter(Boolean).flatMap(
+		(improvedName) =>
+			valueOf(input.improvements, 'WeaponSkillAccuracy', {
+				created: input.created,
+				improvedName
+			}).used
+	);
 	const upper = input.name.toUpperCase();
 	for (const i of input.improvements) {
 		if (i.enabled === false || i.type !== 'WeaponAccuracy') continue;
@@ -454,9 +557,20 @@ export function weaponAccuracyTotal(input: WeaponStatsInput, includeAmmo = true)
 			i.improvedName.startsWith('[contains]') &&
 			upper.includes(i.improvedName.slice('[contains]'.length).toUpperCase())
 		)
-			improve += i.value;
+			improvements.push(i);
 	}
-	return String(standardRound(value) + standardRound(improve));
+	const total = standardRound(value) + standardRound(sumOf(improvements));
+	parts.push(
+		...closeParts(
+			[
+				{ label: own, value: valueIn(base) },
+				...added.map((a) => ({ label: a.label, value: valueIn(a.text) })),
+				...improvementLines(input, improvements)
+			],
+			total
+		)
+	);
+	return String(total);
 }
 
 const MODE_ORDER = ['SS', 'SA', 'BF', 'FA', 'Special'];
@@ -594,11 +708,26 @@ export function weaponStats(input: WeaponStatsInput): WeaponStats {
 	const modes = weaponModes(input);
 	const isMelee = textOf(input.node, 'type') === 'Melee';
 	const capacityMatch = /^(?:\d+[x×*])?(\d+)/.exec(ammo);
+	const lines = { damage: [], ap: [], accuracy: [], rc: [] } as Record<
+		keyof WeaponStats['formulas'],
+		PoolPart[]
+	>;
+	const numbers = {
+		damage: weaponDamage(input, true, lines.damage),
+		ap: weaponAp(input, true, lines.ap),
+		rc: isMelee ? '' : weaponRc(input, true, lines.rc),
+		accuracy: weaponAccuracyTotal(input, true, lines.accuracy)
+	};
+	const formulas: WeaponStats['formulas'] = {};
+	for (const key of ['damage', 'ap', 'accuracy', 'rc'] as const)
+		if (lines[key].length)
+			formulas[key] = {
+				parts: lines[key].filter((p, i) => i === 0 || p.value),
+				total: numbers[key]
+			};
 	return {
-		damage: weaponDamage(input),
-		ap: weaponAp(input),
-		rc: isMelee ? '' : weaponRc(input),
-		accuracy: weaponAccuracyTotal(input),
+		...numbers,
+		formulas,
 		mode: modes.join('/'),
 		modes,
 		ammo,

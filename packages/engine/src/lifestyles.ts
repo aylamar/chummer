@@ -6,6 +6,7 @@
 import { evaluate, needsEvaluation } from '@chummer/expr';
 import { numberOf, textOf, type RulesIndex, type XmlNodeJson } from '@chummer/data';
 import type { Character } from './character.ts';
+import { closeParts, type Formula, type Namer, type PoolPart } from './formulas.ts';
 import type { Improvement } from './improvement.ts';
 
 type Lifestyle = Character['lifestyles'][number];
@@ -32,6 +33,7 @@ const qualityNode = (q: LifestyleQuality, rules: RulesIndex) =>
 		XmlNodeJson | undefined;
 
 interface QualityCost {
+	name: string;
 	type: 'Positive' | 'Negative' | 'Contracts' | 'Entertainment';
 	category: string;
 	cost: number;
@@ -44,6 +46,7 @@ function qualityCost(q: LifestyleQuality, rules: RulesIndex): QualityCost {
 	const category = q.category ?? textOf(node, 'category') ?? '';
 	const upper = category.toUpperCase();
 	return {
+		name: q.name,
 		type:
 			upper === 'NEGATIVE'
 				? 'Negative'
@@ -206,27 +209,47 @@ export function applyLifestyleCommand(doc: Character, cmd: LifestyleCommand, rul
 /**
  * Cost of a lifestyle for a month, or for what its lifestyleIncrement says. Port of Lifestyle.cs:
  * GetTotalMonthlyCost without the once-off improvements. CHUMMER: the once-off ("once" condition)
- * LifestyleCost improvements are not ported.
+ * LifestyleCost improvements are not ported. `explain` collects the lines, one for each step.
  */
 export function lifestyleMonthlyCost(
 	doc: Character,
 	l: Lifestyle,
 	rules: RulesIndex,
-	improvements: readonly Improvement[] = []
+	improvements: readonly Improvement[] = [],
+	explain: { parts: PoolPart[]; nameOf: Namer } = { parts: [], nameOf: () => '' }
 ): number {
 	const base = lifestyleBaseCost(l, rules);
+	const line = (label: string, value: number) => {
+		if (value) explain.parts.push({ label, value });
+	};
+	/** A line for each factor of a step, each worked out on what the ones before it leave. */
+	const factors = (from: number, list: readonly { name: string; multiplier: number }[]) => {
+		for (const { name, multiplier } of list) {
+			line(`${name}, ${signedPercent(multiplier)}`, (from * multiplier) / 100);
+			from *= 1 + multiplier / 100;
+		}
+	};
+	line(l.baseLifestyle || l.name, base);
 	const qualities = l.qualities.filter((q) => !q.builtIn).map((q) => qualityCost(q, rules));
 	let total = 0;
-	if (!l.trustFund) {
+	if (l.trustFund) line('Trust fund', -base);
+	else {
 		// CostPreSplit.
 		let cost = base;
 		let multiplier = 1;
 		for (const q of qualities) if (q.baseMultiplier) multiplier *= 1 + q.baseMultiplier / 100;
+		factors(
+			cost,
+			qualities.map((q) => ({ name: q.name, multiplier: q.baseMultiplier }))
+		);
 		if (multiplier !== 1) cost *= multiplier;
 		// Advanced lifestyle points: 10% each, plus the base lifestyle's cost per point.
 		const points = l.area + l.comforts + l.security;
 		if (points) {
 			const node = lifestyleNode(l, rules);
+			line(`Comforts, area and security, ${signedPercent(10 * points)}`, cost * 0.1 * points);
+			for (const c of LIFESTYLE_CATEGORIES)
+				line(`${c[0]!.toUpperCase()}${c.slice(1)} ${l[c]}`, l[c] * numberOf(node, `costfor${c}`));
 			cost *= 1 + 0.1 * points;
 			cost +=
 				l.area * numberOf(node, 'costforarea') +
@@ -236,7 +259,9 @@ export function lifestyleMonthlyCost(
 		const stage = (pick: (q: QualityCost) => boolean) => {
 			let m = 1;
 			let flat = 0;
+			factors(cost, qualities.filter(pick));
 			for (const q of qualities.filter(pick)) {
+				line(q.name, q.cost);
 				if (q.multiplier) m *= 1 + q.multiplier / 100;
 				flat += q.cost;
 			}
@@ -245,9 +270,16 @@ export function lifestyleMonthlyCost(
 		};
 		stage((q) => q.type === 'Entertainment' && q.category.includes('Asset'));
 		stage((q) => q.type !== 'Entertainment' && q.type !== 'Contracts');
-		if (l.roommates > 0) cost *= 1 + 0.1 * l.roommates;
+		if (l.roommates > 0) {
+			line(`Roommates, ${signedPercent(10 * l.roommates)}`, cost * 0.1 * l.roommates);
+			cost *= 1 + 0.1 * l.roommates;
+		}
 		total = Math.max(cost, 0);
-		if (l.splitCost && l.roommates > 0) total /= l.roommates + 1;
+		line('Never below 0', total - cost);
+		if (l.splitCost && l.roommates > 0) {
+			line(`Split between ${l.roommates + 1}`, total / (l.roommates + 1) - total);
+			total /= l.roommates + 1;
+		}
 	}
 	// Character-based adjustments: dependents first, then metatype, then everything else.
 	const dependents = new Set(
@@ -256,6 +288,9 @@ export function lifestyleMonthlyCost(
 	let dep = 0;
 	let meta = 0;
 	let other = 1;
+	const used: Record<'dep' | 'meta' | 'other', { name: string; multiplier: number }[]> = {
+		...{ dep: [], meta: [], other: [] }
+	};
 	const named = (i: Improvement) => !i.improvedName || i.improvedName === l.baseLifestyle;
 	for (const i of improvements) {
 		if (!i.enabled || i.condition === 'once' || !named(i)) continue;
@@ -265,22 +300,38 @@ export function lifestyleMonthlyCost(
 			(i.type !== 'BasicLifestyleCost' || l.styleType !== 'Standard')
 		)
 			continue;
-		if (i.source === 'Quality' && dependents.has(i.sourceName)) dep += i.value;
-		else if (i.source === 'Heritage' || i.source === 'Metatype' || i.source === 'Metavariant')
+		const step = { name: explain.nameOf(i), multiplier: i.value };
+		if (i.source === 'Quality' && dependents.has(i.sourceName)) {
+			dep += i.value;
+			used.dep.push(step);
+		} else if (i.source === 'Heritage' || i.source === 'Metatype' || i.source === 'Metavariant') {
 			meta += i.value;
-		else other *= 1 + i.value / 100;
+			used.meta.push(step);
+		} else {
+			other *= 1 + i.value / 100;
+			used.other.push(step);
+		}
 	}
+	// Dependents add up, and so do metatypes: each of them is a share of the same amount.
+	for (const s of used.dep) factors(total, [s]);
 	if (dep) total *= 1 + dep / 100;
+	for (const s of used.meta) factors(total, [s]);
 	if (meta) total *= 1 + meta / 100;
+	factors(total, used.other);
 	if (other !== 1) total *= other;
 	// Outings and services, then the percentage, then contracts.
 	let contracts = 0;
 	let outings = 0;
 	let multiplier = 1;
 	let baseMultiplier = 1;
+	const services = qualities.filter(
+		(q) => q.type === 'Entertainment' && !q.category.includes('Asset')
+	);
+	factors(total, services);
 	for (const q of qualities) {
 		if (q.type === 'Contracts') contracts += q.cost;
-		else if (q.type === 'Entertainment' && !q.category.includes('Asset')) {
+		else if (services.includes(q)) {
+			line(q.name, q.cost);
 			outings += q.cost;
 			multiplier *= 1 + q.multiplier / 100;
 			baseMultiplier *= 1 + q.baseMultiplier / 100;
@@ -288,7 +339,31 @@ export function lifestyleMonthlyCost(
 	}
 	if (multiplier !== 1) total *= multiplier;
 	total += outings;
-	if (baseMultiplier !== 1) total += base * baseMultiplier;
+	if (baseMultiplier !== 1) {
+		line('Services, on the base cost', base * baseMultiplier);
+		total += base * baseMultiplier;
+	}
+	line(`Your share, ${l.percentage}%`, total * (l.percentage / 100 - 1));
 	total *= l.percentage / 100;
+	for (const q of qualities) if (q.type === 'Contracts') line(q.name, q.cost);
 	return total + contracts;
+}
+
+/** A percentage with its sign: "+10%". */
+const signedPercent = (n: number) => `${n > 0 ? '+' : ''}${Math.round(n * 100) / 100}%`;
+
+/** What a lifestyle costs, to the cent, and how it adds up unless it is simply as listed. */
+export function lifestyleCost(
+	doc: Character,
+	l: Lifestyle,
+	rules: RulesIndex,
+	improvements: readonly Improvement[],
+	nameOf: Namer
+): { cost: number; formula?: Formula } {
+	const cents = (n: number) => Math.round(n * 100) / 100;
+	const lines: PoolPart[] = [];
+	const cost = cents(lifestyleMonthlyCost(doc, l, rules, improvements, { parts: lines, nameOf }));
+	if (lines.length < 2) return { cost };
+	const parts = lines.map((p) => ({ ...p, value: cents(p.value) })).filter((p) => p.value);
+	return { cost, formula: { parts: closeParts(parts, cost), total: cost } };
 }

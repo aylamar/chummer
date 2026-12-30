@@ -4,6 +4,7 @@
 	import DisclosureRow from '#lib/components/ui/disclosure-row.svelte';
 	import { categoryNames } from '#lib/rules/spirits.ts';
 	import Stepper from '../build/stepper.svelte';
+	import ExplainedValue from '../formula/explained-value.svelte';
 	import CastControls from './cast-controls.svelte';
 	import ItemName from './item-name.svelte';
 	import PoolValue from './pool-value.svelte';
@@ -50,7 +51,10 @@
 				<dt class="text-muted-foreground">{drainLabel} resistance</dt>
 				<dd class="text-right tabular-nums">
 					{attrs(m.drainAttributes)} =
-					<PoolValue roll={{ dice: m.drainPool ?? 0, label: `${drainLabel} resistance` }} />
+					<PoolValue
+						roll={{ dice: m.drainPool ?? 0, label: `${drainLabel} resistance` }}
+						formulas={sheet.formulas.drain}
+					/>
 				</dd>
 			{/if}
 			<dt class="text-muted-foreground">{isTechno ? 'Submersion' : 'Initiate'} grade</dt>
@@ -62,7 +66,11 @@
 			{#if m.powerPoints}
 				<dt class="text-muted-foreground">Power points</dt>
 				<dd class="text-right tabular-nums">
-					{Number(m.powerPoints.used.toFixed(2))} of {m.powerPoints.available}
+					{Number(m.powerPoints.used.toFixed(2))} of <ExplainedValue
+						title="Power points"
+						value={m.powerPoints.available}
+						formulas={sheet.formulas.powerPoints}
+					/>
 				</dd>
 			{/if}
 		</dl>
@@ -107,6 +115,7 @@
 				<PoolRow
 					name={s.name}
 					pool={s.pool}
+					breakdown={s.breakdown}
 					detail="{s.category} · {s.type} · {s.range} · {s.duration} · DV {s.dv}{sustaining.has(
 						s.id
 					)
@@ -156,6 +165,7 @@
 				<PoolRow
 					name={c.name}
 					pool={c.pool}
+					breakdown={c.breakdown}
 					detail="Target {c.target} · {c.duration} · FV {c.fv}{sustaining.has(c.id)
 						? ' · Sustaining'
 						: ''}"

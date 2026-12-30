@@ -7,6 +7,7 @@
 	import type { Snippet } from 'svelte';
 	import type { Attack } from '#lib/rules/attack.ts';
 	import type { GmCharacter } from '#lib/server/gm-screen.ts';
+	import ExplainedValue from '../formula/explained-value.svelte';
 	import TapCounter from './tap-counter.svelte';
 
 	let {
@@ -177,15 +178,31 @@
 						</td>
 					{/if}
 					<td class="text-right whitespace-nowrap tabular-nums">
-						{c.initiative}
+						<ExplainedValue
+							title="{c.name}: Initiative"
+							value={c.initiative}
+							formulas={c.formulas.initiative}
+						/>
 						{#if c.astral}
-							<span class="block text-xs text-muted-foreground">{c.astral} astral</span>
+							<span class="block text-xs text-muted-foreground">
+								<ExplainedValue
+									title="{c.name}: Astral initiative"
+									value={c.astral}
+									formulas={c.formulas.astralInitiative}
+								/> astral
+							</span>
 						{/if}
 					</td>
-					<td class="text-right font-medium tabular-nums">{c.armor}</td>
+					<td class="text-right font-medium tabular-nums">
+						<ExplainedValue title="{c.name}: Armor" value={c.armor} formulas={c.formulas.armor} />
+					</td>
 					{#each c.pools as p, i (p.name)}
 						<td class={['text-right font-medium tabular-nums', i === 0 && 'border-l']}>
-							{p.dice ?? '–'}
+							<ExplainedValue
+								title="{c.name}: {p.name}"
+								value={p.dice ?? '–'}
+								formulas={p.dice === null ? [] : p.formulas}
+							/>
 						</td>
 					{/each}
 				</tr>

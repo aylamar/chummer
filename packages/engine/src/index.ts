@@ -12,6 +12,7 @@ export * from './attributes.ts';
 export * from './limbs.ts';
 export * from './skills.ts';
 export * from './derived.ts';
+export * from './formulas.ts';
 export * from './requirements.ts';
 export * from './essence.ts';
 export * from './sheet.ts';

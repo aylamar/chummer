@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The GM screen: what a GM needs of every character in a campaign during play, on one page.
 import { and, asc, eq, ne } from 'drizzle-orm';
-import { gremlinsRating, parseCharacter, runsBabyMonitor, type Sheet } from '@chummer/engine';
+import {
+	gremlinsRating,
+	parseCharacter,
+	runsBabyMonitor,
+	type Formula,
+	type Formulas,
+	type Sheet
+} from '@chummer/engine';
 import { sheetAttack, typedAttack, type Attack } from '#lib/rules/attack.ts';
 import { npcNumbers, type NpcStats } from '#lib/rules/npc-stats.ts';
 import { campaignFor } from './campaign-access.ts';
@@ -49,7 +56,9 @@ export interface GmCharacter {
 	/** For those who can project. */
 	astral: string | null;
 	/** The same ones in the same order for everyone; null for what the ruleset lacks. */
-	pools: { name: string; dice: number | null }[];
+	pools: { name: string; dice: number | null; formulas?: Formula[] }[];
+	/** How the numbers above are worked out. */
+	formulas: Pick<Formulas, 'initiative' | 'astralInitiative' | 'armor'>;
 	/** What it can attack with: weapons the GM typed, and those on the sheet with equipped ones first. */
 	typedWeapons: Attack[];
 	weapons: Attack[];
@@ -247,6 +256,7 @@ export async function gmScreen(
 /** What of a sheet the GM screen shows. */
 function inPlay(sheet: Sheet, stats: NpcStats | null) {
 	const d = sheet.derived;
+	const f = sheet.formulas;
 	const fight = fightNumbers(sheet, stats);
 	const { astral } = fight.modes;
 	const perception = sheet.skills.find((s) => s.name === 'Perception');
@@ -269,16 +279,30 @@ function inPlay(sheet: Sheet, stats: NpcStats | null) {
 		initiative: `${d.initiativeValue} + ${d.initiativeDice}d6`,
 		astral: astral ? `${astral.value} + ${astral.dice}d6` : null,
 		pools: [
-			{ name: 'Dodge', dice: pool('dodge', d.dodge) },
-			{ name: 'Damage resistance', dice: pool('damageResistance', d.damageResistance) },
+			{ name: 'Dodge', dice: pool('dodge', d.dodge), formulas: f.dodge },
+			{
+				name: 'Damage resistance',
+				dice: pool('damageResistance', d.damageResistance),
+				formulas: f.damageResistance
+			},
 			{
 				name: 'Perception',
-				dice: pool('perception', perception ? Math.max(0, perception.pool) : null)
+				dice: pool('perception', perception ? Math.max(0, perception.pool) : null),
+				formulas: perception && [{ parts: perception.breakdown, total: perception.pool }]
 			},
-			{ name: 'Composure', dice: pool('composure', d.composure) },
-			{ name: 'Judge intentions', dice: pool('judgeIntentions', d.judgeIntentions) },
-			{ name: 'Memory', dice: pool('memory', d.memory) }
+			{ name: 'Composure', dice: pool('composure', d.composure), formulas: f.composure },
+			{
+				name: 'Judge intentions',
+				dice: pool('judgeIntentions', d.judgeIntentions),
+				formulas: f.judgeIntentions
+			},
+			{ name: 'Memory', dice: pool('memory', d.memory), formulas: f.memory }
 		],
+		formulas: {
+			initiative: f.initiative,
+			astralInitiative: f.astralInitiative,
+			armor: f.armor
+		},
 		typedWeapons: (stats?.weapons ?? []).map((w) => typedAttack(w, penalties)),
 		// The sheet behind a quick NPC is empty: its only weapon would be bare hands without dice.
 		weapons: stats?.quick

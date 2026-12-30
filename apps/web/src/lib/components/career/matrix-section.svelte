@@ -11,6 +11,7 @@
 		type MatrixDevice
 	} from '@chummer/engine';
 	import { Button, DisclosureRow, Select, type FieldEvent } from '#lib/components/ui/index.ts';
+	import ExplainedValue from '../formula/explained-value.svelte';
 	import Stepper from '../build/stepper.svelte';
 	import type { Editor } from '../build/editor.svelte.ts';
 
@@ -20,6 +21,17 @@
 	let swapA = $state<Record<string, MatrixAttribute>>({});
 	let swapB = $state<Record<string, MatrixAttribute>>({});
 	let opened = $state<Record<string, boolean>>({});
+	const stats = (d: MatrixDevice) => {
+		const f = d.formulas;
+		return [
+			{ label: 'DR', value: d.deviceRating, formulas: f.deviceRating },
+			{ label: 'Attack', value: d.attack, formulas: f.attack },
+			{ label: 'Sleaze', value: d.sleaze, formulas: f.sleaze },
+			{ label: 'DP', value: d.dataProcessing, formulas: f.dataProcessing },
+			{ label: 'Firewall', value: d.firewall, formulas: f.firewall },
+			{ label: 'Programs', value: `${d.programs}/${d.programLimit}`, formulas: f.programLimit }
+		];
+	};
 	const summary = (d: MatrixDevice) =>
 		`DR ${d.deviceRating} · A ${d.attack} · S ${d.sleaze} · D ${d.dataProcessing} · F ${d.firewall} · Damage ${d.matrixCMFilled}/${d.matrixCM}`;
 </script>
@@ -80,10 +92,16 @@
 						class="grid grid-cols-3 gap-2 text-center text-sm sm:grid-cols-6"
 						data-testid="matrix-stats"
 					>
-						{#each [['DR', d.deviceRating], ['Attack', d.attack], ['Sleaze', d.sleaze], ['DP', d.dataProcessing], ['Firewall', d.firewall], ['Programs', `${d.programs}/${d.programLimit}`]] as [k, v] (k)}
+						{#each stats(d) as s (s.label)}
 							<div class="rounded-md bg-muted/50 py-1">
-								<dt class="text-xs text-muted-foreground">{k}</dt>
-								<dd class="font-semibold tabular-nums">{v}</dd>
+								<dt class="text-xs text-muted-foreground">{s.label}</dt>
+								<dd class="font-semibold tabular-nums">
+									<ExplainedValue
+										title="{d.name}: {s.label}"
+										value={s.value}
+										formulas={s.formulas}
+									/>
+								</dd>
 							</div>
 						{/each}
 					</dl>
@@ -169,7 +187,11 @@
 							{/each}
 						</span>
 						<span class="tabular-nums" data-testid="matrix-cm">
-							{d.matrixCMFilled}/{d.matrixCM}
+							<ExplainedValue
+								title="{d.name}: Matrix damage"
+								value="{d.matrixCMFilled}/{d.matrixCM}"
+								formulas={d.formulas.matrixCM}
+							/>
 						</span>
 					</div>
 				</DisclosureRow>

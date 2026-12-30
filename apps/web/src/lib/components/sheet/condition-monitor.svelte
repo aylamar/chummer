@@ -5,8 +5,10 @@
 	submit button.
 -->
 <script lang="ts">
+	import type { Formula } from '@chummer/engine';
 	import { enhance } from '$app/forms';
 	import { cn } from '#lib/utils.ts';
+	import ExplainedValue from '../formula/explained-value.svelte';
 	import NotSaved from './not-saved.svelte';
 	import { Taps } from './taps.svelte.ts';
 
@@ -18,6 +20,7 @@
 		filled,
 		threshold = 3,
 		offset = 0,
+		formulas = undefined,
 		editable = false
 	}: {
 		label: string;
@@ -29,6 +32,8 @@
 		threshold?: number;
 		/** Boxes before the first wound modifier is lost (CMThresholdOffset). */
 		offset?: number;
+		/** How the number of boxes is worked out. */
+		formulas?: Formula[];
 		editable?: boolean;
 	} = $props();
 
@@ -83,7 +88,7 @@
 	<div class="flex items-baseline justify-between gap-2">
 		<span class="font-medium">{label}</span>
 		<span class="text-sm text-muted-foreground tabular-nums" data-testid="{track}-filled">
-			{shown} / {boxes}
+			{shown} / <ExplainedValue title="{label} boxes" value={boxes} {formulas} />
 		</span>
 	</div>
 	<form method="POST" action="?/damage" class="space-y-1" use:enhance={taps.submit}>
