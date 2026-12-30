@@ -40,6 +40,8 @@ import {
 	type Sheet,
 	withWish
 } from '@chummer/engine';
+import { penaltiesFor } from './addiction-penalties.ts';
+import { countDoses } from './campaign-addictions.ts';
 import { bookAgain } from './campaign-catchup.ts';
 import { campaignOf, heldContacts, karmaForTraining, rulesetLock } from './campaign-access.ts';
 import {
@@ -352,7 +354,8 @@ export async function loadForEdit(
 	const saved = parseCharacter(row.doc);
 	const doc = followCampaign(saved, await heldContacts(db, row.id, saved));
 	const improvements = await improvementsFor(db, row.id, doc, rules);
-	const sheet = buildSheet(doc, { rules, improvements });
+	const testPenalties = await penaltiesFor(db, row.id, doc, rules);
+	const sheet = buildSheet(doc, { rules, improvements, testPenalties });
 	const build = doc.created ? null : checkBuild(doc, { rules, improvements, sheet });
 	return editorState(db, viewer, row, {
 		version: row.version,
@@ -550,6 +553,7 @@ export async function editCharacter(
 		if (name !== row.name) await renameCharacterFolder(tx, id, row.name, name);
 		if (opts.restore !== undefined)
 			await bookAgain(tx, id, { before: row.version, after: version, restored: opts.restore });
+		if (!back) await countDoses(tx, id, before, rules, opts.commands);
 		await opts.also?.(tx);
 		if (opts.finish || opts.restore !== undefined)
 			await tx.insert(schema.auditLog).values({
@@ -565,5 +569,10 @@ export async function editCharacter(
 			});
 	});
 	await trimHistory(db, row.ownerId, opts.quota);
-	return editorState(db, viewer, row, { version, doc, rules, improvements, sheet, build });
+	// Read now that it is saved: a dose may have ended withdrawal.
+	const testPenalties = await penaltiesFor(db, row.id, doc, rules);
+	const shown = testPenalties.length
+		? buildSheet(doc, { rules, improvements, testPenalties })
+		: sheet;
+	return editorState(db, viewer, row, { version, doc, rules, improvements, sheet: shown, build });
 }

@@ -7,6 +7,7 @@
 	import ConditionMonitor from './condition-monitor.svelte';
 	import EdgeTracker from './edge-tracker.svelte';
 	import Section from './section.svelte';
+	import TestPenalties from './test-penalties.svelte';
 
 	let {
 		sheet,
@@ -61,6 +62,12 @@
 				No wound modifier
 			{/if}
 		</p>
+		{#if sheet.testPenalties.length}
+			<TestPenalties
+				penalties={sheet.testPenalties}
+				class="rounded-md bg-destructive/10 px-3 py-2 text-sm"
+			/>
+		{/if}
 		{#if edge}
 			<EdgeTracker edge={edge.totalValue} spent={sheet.condition.edge ?? 0} {editable} />
 		{/if}

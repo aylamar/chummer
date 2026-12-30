@@ -15,6 +15,7 @@ import {
 	uniqueIndex,
 	type AnyPgColumn
 } from 'drizzle-orm/pg-core';
+import type { AddictionState } from '../../rules/addictions.ts';
 import type { WaitingAward } from '../../rules/awards.ts';
 import type { CombatUndo, Mode, Seen } from '../../rules/initiative.ts';
 import type { NpcStats } from '../../rules/npc-stats.ts';
@@ -311,6 +312,11 @@ export const campaignCharacters = pgTable(
 		busy: jsonb('busy').$type<string[]>().notNull().default([]),
 		/** Karma and nuyen from the GM that a restore took back, waiting to be confirmed again. */
 		awards: jsonb('awards').$type<WaitingAward[]>().notNull().default([]),
+		/** Its cravings and the drugs it takes, by in-game day (rules/addictions.ts). */
+		addictions: jsonb('addictions')
+			.$type<AddictionState>()
+			.notNull()
+			.default({ cravings: {}, drugs: [] }),
 		/** Counts changes to the columns above, for pages that watch for changes. */
 		revision: integer('revision').notNull().default(0),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()

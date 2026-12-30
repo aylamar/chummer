@@ -2,7 +2,8 @@
 // The calendar of a campaign: the day it is in the game, the events that the GM and players make, the
 // GM's notes about the campaign in general, which have no date, and what the characters train.
 // Events and notes are private to whoever made them until they share them; the GM does not see the
-// private ones of players either. Pay and lifestyle costs show to the character's player and the GM. NPCs do not train, so nothing here tells of them.
+// private ones of players either. Pay, lifestyle costs and addictions show to the character's player
+// and the GM. NPCs do not train, so nothing here tells of them.
 import { createHash, randomUUID } from 'node:crypto';
 import {
 	and,
@@ -28,10 +29,11 @@ import {
 	monthWeeks,
 	type EventTime
 } from '#lib/campaign-dates.ts';
+import { addictionDays, type Ahead } from '#lib/rules/addictions.ts';
 import { dueDays, type UpcomingDue } from '#lib/rules/dues.ts';
 import { trainingEnds, type TrainingMode } from '#lib/rules/training.ts';
 import { campaignFor } from './campaign-access.ts';
-import { duesAhead } from './campaign-time.ts';
+import { aheadFor } from './campaign-time.ts';
 import { CampaignError } from './campaigns.ts';
 import type { Viewer } from './characters.ts';
 import * as schema from './db/schema.ts';
@@ -83,6 +85,14 @@ export interface CalendarDue extends UpcomingDue {
 	days: string[];
 }
 
+/** A craving of a character, or the Addiction Test for a drug it takes. */
+export type CalendarAddiction = Ahead & {
+	characterId: string;
+	character: string;
+	/** Its days among those that the month's weeks cover. */
+	days: string[];
+};
+
 interface Entry {
 	id: string;
 	title: string;
@@ -121,6 +131,8 @@ export interface CampaignCalendar {
 	training: CalendarTraining[];
 	/** Pay and lifestyle costs: of everyone for the GM, and of a player's own characters for them. */
 	dues: CalendarDue[];
+	/** Cravings and Addiction Tests, seen by the same people. */
+	addictions: CalendarAddiction[];
 	/** Whether the GM's private events and notes are left out, for an admin who has not asked for spoilers. */
 	spoilerFree: boolean;
 	stamp: string;
@@ -198,7 +210,7 @@ function trainingOf(c: Open): CalendarTraining[] {
 	return list.sort((a, b) => (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : 0));
 }
 
-/** Changes when the dues that the viewer sees may, without working them out. */
+/** Changes when the dues and addictions that the viewer sees may, without working them out. */
 const duesKey = (c: Open) => {
 	const seen = c.party.filter((m) => isGm(c) || m.ownerId === c.viewer.id);
 	return seen.length ? [c.pay, seen.map((m) => [m.id, m.version, m.revision, m.rulesetId])] : [];
@@ -293,7 +305,7 @@ export async function campaignCalendar(
 			.from(entries)
 			.where(and(readable(c), isNotNull(entries.date), ...conditions))
 			.orderBy(...inOrder);
-	const [events, notes, upcoming, dues] = await Promise.all([
+	const [events, notes, upcoming, ahead] = await Promise.all([
 		eventsWhere(
 			lte(entries.date, days.at(-1)!),
 			gte(sql`coalesce(${entries.endDate}, ${entries.date})`, days[0])
@@ -304,7 +316,7 @@ export async function campaignCalendar(
 			.where(and(readable(c), isNull(entries.date)))
 			.orderBy(asc(entries.createdAt)),
 		eventsWhere(gt(entries.date, c.today)).limit(UPCOMING),
-		duesAhead(db, storage, c, isGm(c) ? undefined : viewer.id)
+		aheadFor(db, storage, c, isGm(c) ? undefined : viewer.id)
 	]);
 	return {
 		id: c.id,
@@ -319,7 +331,11 @@ export async function campaignCalendar(
 		notes: notes.map((e) => view(c, e)),
 		upcoming: upcoming.map((e) => view(c, e)),
 		training: trainingOf(c),
-		dues: dues.map((d) => ({ ...d, days: dueDays(d, days[0], days.at(-1)!) })),
+		dues: ahead.dues.map((d) => ({ ...d, days: dueDays(d, days[0], days.at(-1)!) })),
+		addictions: ahead.addictions.map((a) => ({
+			...a,
+			days: addictionDays(a, c.today, days[0], days.at(-1)!)
+		})),
 		spoilerFree: c.manages && !c.all,
 		stamp
 	};

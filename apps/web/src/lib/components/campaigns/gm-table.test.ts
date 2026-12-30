@@ -20,6 +20,7 @@ const runner = {
 	overwatch: null,
 	wounds: 0,
 	sustaining: 0,
+	penalties: [],
 	armor: 12,
 	initiative: '9 + 1d6',
 	astral: null,

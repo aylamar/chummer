@@ -2,6 +2,7 @@
 // Derived character values: limits, condition monitors, wound modifiers, initiative, special
 // attribute tests, essence, armor, movement and encumbrance.
 // Port of Chummer/Backend/Characters/Character.cs (the properties named on each function).
+import { penaltyParts, penaltySum, type TestPenalty } from './test-penalties.ts';
 import { evaluate, standardRound } from '@chummer/expr';
 import { valueOf, type Improvement, type ImprovementType } from './improvement.ts';
 
@@ -101,6 +102,7 @@ export interface DerivedInput {
 	physicalCMFilled?: number;
 	stunCMFilled?: number;
 	sustainingPenalty?: number;
+	testPenalties?: readonly TestPenalty[];
 	armor?: readonly ArmorInput[];
 	movement?: MovementRates;
 	/** AGI without cyberlimb averaging (CalculatedTotalValue(false)); defaults to AGI's total. */
@@ -463,6 +465,8 @@ export function computeDerived(input: DerivedInput): DerivedValues {
 	if (settings.doEncumbrancePenaltyWoundModifier)
 		woundModifier += encumbrance * settings.encumbrancePenaltyWoundModifier;
 	const sustaining = input.sustainingPenalty ?? 0;
+	const mental = sustaining + penaltySum(penaltyParts(input.testPenalties, 'WIL'));
+	const physical = sustaining + penaltySum(penaltyParts(input.testPenalties, 'STR'));
 
 	// Port of InitiativeValue, InitiativeDice and the astral and matrix variants.
 	const initiativeValue = Math.max(
@@ -505,20 +509,20 @@ export function computeDerived(input: DerivedInput): DerivedValues {
 			);
 
 	// Port of Composure, JudgeIntentions, JudgeIntentionsResist, Memory and LiftAndCarry.
-	const composure = attr('WIL') + attr('CHA') + int('Composure') + woundModifier + sustaining;
+	const composure = attr('WIL') + attr('CHA') + int('Composure') + woundModifier + mental;
 	const judgeIntentions =
 		attr('INT') +
 		attr('CHA') +
 		standardRound(val('JudgeIntentions') + val('JudgeIntentionsOffense')) +
 		woundModifier +
-		sustaining;
+		mental;
 	const judgeIntentionsResist =
 		attr('CHA') +
 		attr('WIL') +
 		standardRound(val('JudgeIntentions') + val('JudgeIntentionsDefense'));
-	const memory = attr('LOG') + attr('WIL') + int('Memory') + woundModifier + sustaining;
+	const memory = attr('LOG') + attr('WIL') + int('Memory') + woundModifier + mental;
 	const armor = computeArmor(input).value;
-	const liftAndCarry = attr('STR') + attr('BOD') + int('LiftAndCarry') + woundModifier + sustaining;
+	const liftAndCarry = attr('STR') + attr('BOD') + int('LiftAndCarry') + woundModifier + physical;
 
 	return {
 		essence,
@@ -552,7 +556,8 @@ export function computeDerived(input: DerivedInput): DerivedValues {
 		liftLimit,
 		carryLimit,
 		// Port of Character.Dodge.
-		dodge: attr('REA') + attr('INT') + int('Dodge') + woundModifier + sustaining,
+		// Reaction leads, so what lowers Physical tests lowers it.
+		dodge: attr('REA') + attr('INT') + int('Dodge') + woundModifier + physical,
 		armor,
 		// Port of Character.DamageResistancePool. Wounds and sustaining do not lower it.
 		// CHUMMER: an A.I. uses the Body of its home vehicle and nothing elsewhere.

@@ -3,7 +3,7 @@
 	value used in tests large, what augmentations add, and the natural maximum.
 -->
 <script lang="ts">
-	import type { Formula, Sheet } from '@chummer/engine';
+	import { penaltyParts, type Formula, type Sheet } from '@chummer/engine';
 	import { cn } from '#lib/utils.ts';
 	import ExplainedValue from '../formula/explained-value.svelte';
 	import { explained } from '../formula/formula.svelte.ts';
@@ -35,13 +35,19 @@
 	};
 	const open = getDiceRoller();
 	const wounds = $derived(sheet.derived.woundModifier);
+	/** What the attribute alone leaves out. */
+	const leftOut = (abbrev: string) =>
+		[
+			...(wounds ? [`the wound modifier of ${wounds}`] : []),
+			...penaltyParts(sheet.testPenalties, abbrev).map((p) => `${p.value} for ${p.label}`)
+		].join(' and ');
 	const roll = (t: Tile) =>
 		open?.({
 			dice: Number(t.total),
 			label: ATTRIBUTE_NAMES[t.abbrev] ?? t.abbrev,
 			parts: t.formulas?.[0]?.parts,
-			note: wounds
-				? `The attribute alone: the wound modifier of ${wounds} is not included.`
+			note: leftOut(t.abbrev)
+				? `The attribute alone: ${leftOut(t.abbrev)} is not included.`
 				: undefined
 		});
 	const groups = $derived(
