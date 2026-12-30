@@ -334,4 +334,41 @@ describe.skipIf(!haveCharacters)('weapon statistics (Weapon.cs)', () => {
 			}).accuracy
 		).toBe('7');
 	});
+
+	it('shows how each number adds up', () => {
+		const nameOf = () => 'Quality';
+		const lines = (s: ReturnType<typeof stats>, key: keyof typeof s.formulas) =>
+			s.formulas[key]?.parts.map((p) => `${p.label} ${p.value}`);
+		const pistol = stats('Ares Predator V', 'Heavy Pistols', 'Pistols', {
+			accessories: [acc('Smartgun System, Internal', { wirelessOn: true })],
+			ammo: { node: node('gear', 'Ammo: APDS'), rating: 0, children: [] }
+		});
+		expect(lines(pistol, 'damage')).toEqual(['Weapon 8']);
+		expect(lines(pistol, 'ap')).toEqual(['Weapon -1', 'Ammo: APDS -4']);
+		expect(lines(pistol, 'accuracy')).toEqual(['Weapon 5', 'Smartgun System, Internal 2']);
+		expect(pistol.formulas.rc).toEqual({
+			parts: [
+				{ label: 'Weapon', value: 0 },
+				{ label: 'STR 4 ÷ 3, rounded up', value: 2 },
+				{ label: 'Everyone', value: 1 }
+			],
+			total: '3'
+		});
+
+		const settings = {
+			...{ moreLethalGameplay: true, unarmedImprovementsApplyToWeapons: false },
+			restrictRecoil: true
+		};
+		const fist = stats('Unarmed Attack', 'Unarmed', 'Unarmed Combat', {
+			improvements: [
+				improvement({ type: 'UnarmedDV', source: 'Quality', sourceName: 'q', value: 1 })
+			],
+			...{ settings, nameOf }
+		});
+		expect(lines(fist, 'damage')).toEqual(['STR 4 4', 'Quality 1', 'More lethal gameplay 2']);
+		expect(lines(fist, 'accuracy')).toEqual(['Physical limit 5 5']);
+		expect(fist.formulas.rc).toBeUndefined();
+		const knife = stats('Combat Knife', 'Blades', 'Blades');
+		expect(lines(knife, 'damage')).toEqual(['STR 4 + 2 6']);
+	});
 });

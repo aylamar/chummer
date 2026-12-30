@@ -26,6 +26,7 @@ import {
 	UNITS,
 	type Unit
 } from '#lib/campaign-dates.ts';
+import { addictionsAhead, passAddictions } from '#lib/rules/addictions.ts';
 import {
 	anyDue,
 	canSettle,
@@ -129,27 +130,30 @@ async function membersOf(db: AppDb, storage: PackStorage, campaignId: string, ow
 }
 
 /**
- * What day jobs will pay and lifestyles will cost, for everyone in a campaign or for one player's
- * characters. The caller checks who may see it.
+ * What day jobs will pay and lifestyles will cost, and the cravings and Addiction Tests to come, for
+ * everyone in a campaign or for one player's characters. The caller checks who may see it.
  */
-export async function duesAhead(
+export async function aheadFor(
 	db: AppDb,
 	storage: PackStorage,
 	c: { id: string; today: string; pay: unknown },
 	ownerId?: string
 ) {
 	const list = await membersOf(db, storage, c.id, ownerId);
-	return list.flatMap(({ row, member, skipped, doc, rules }) => {
-		if (skipped || !doc) return [];
-		const dues = unlessBroken(row.id, () =>
-			upcomingDues(doc, rules, member, c.today, ratesOf(c.pay))
-		);
-		return (dues ?? []).map((d) => ({ ...d, characterId: row.id, character: row.name }));
-	});
+	const each = <T>(run: (doc: Character, rules: RulesIndex, member: Member) => T[]) =>
+		list.flatMap(({ row, member, skipped, doc, rules }) => {
+			if (skipped || !doc) return [];
+			const found = unlessBroken(row.id, () => run(doc, rules, member)) ?? [];
+			return found.map((x) => ({ ...x, characterId: row.id, character: row.name }));
+		});
+	return {
+		dues: each((doc, rules, m) => upcomingDues(doc, rules, m, c.today, ratesOf(c.pay))),
+		addictions: each((doc, rules, m) => addictionsAhead(doc, rules, m.addictions, c.today))
+	};
 }
 
-/** What the campaign keeps about a character: the money side, and its training. */
-type State = TimeState & Pick<Member, 'training' | 'busy' | 'awards'>;
+/** What the campaign keeps about a character: the money side, its training and its addictions. */
+type State = TimeState & Pick<Member, 'training' | 'busy' | 'awards' | 'addictions'>;
 
 interface Waiting {
 	/** Karma and nuyen from the GM that going back to an earlier version took away. */
@@ -166,7 +170,7 @@ interface Waiting {
 function waitingOn(
 	doc: Character,
 	rules: RulesIndex,
-	state: State,
+	state: Omit<State, 'addictions'>,
 	today: string,
 	rates: PayRates
 ): Waiting {
@@ -191,7 +195,7 @@ function waitingOn(
 export function gmTasks(
 	doc: Character,
 	rules: RulesIndex,
-	state: State,
+	state: Omit<State, 'addictions'>,
 	c: { today: string; pay: unknown }
 ) {
 	const waiting = waitingOn(doc, rules, state, c.today, ratesOf(c.pay));
@@ -224,7 +228,8 @@ function pass(
 	return {
 		awards,
 		...countTime(doc, rules, state, from, to, c.rates, leftOut),
-		...train(state, start, to, c.mode, leftOut)
+		...train(state, start, to, c.mode, leftOut),
+		addictions: passAddictions(doc, state.addictions, from, start, to, leftOut)
 	};
 }
 
@@ -309,6 +314,7 @@ const saveState = (tx: AppDb, characterId: string, s: State) =>
 			training: s.training,
 			busy: s.busy,
 			awards: s.awards,
+			addictions: s.addictions,
 			revision: sql`${members.revision} + 1`
 		})
 		.where(eq(members.characterId, characterId));

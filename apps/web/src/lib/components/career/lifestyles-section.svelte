@@ -6,6 +6,8 @@
 	import { Button } from '#lib/components/ui/index.ts';
 	import { paidUntil } from '#lib/rules/dues.ts';
 	import type { CharacterTime } from '#lib/server/campaign-time.ts';
+	import ExplainedValue from '../formula/explained-value.svelte';
+	import { priced } from '../formula/formula.svelte.ts';
 	import type { Editor } from '../build/editor.svelte.ts';
 
 	let {
@@ -31,7 +33,12 @@
 					<span class="block font-medium">{l.name}</span>
 					<span class="block text-xs text-muted-foreground">
 						{l.months}
-						{l.increment}{l.months === 1 ? '' : 's'}, {nuyen(l.cost)} a {l.increment}
+						{l.increment}{l.months === 1 ? '' : 's'},
+						<ExplainedValue
+							title="{l.name}: Cost"
+							value={nuyen(l.cost)}
+							formulas={priced(l.formula)}
+						/> a {l.increment}
 						{#if time && l.cost}
 							· paid until {mediumDate(paidUntil(l, l.increment, time, time.today))}
 						{/if}

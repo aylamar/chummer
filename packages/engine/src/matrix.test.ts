@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { RulesIndex } from '@chummer/data';
 import { newCharacter, type Character } from './character.ts';
 import { applyCommand, applyCommands, CommandError, type Command } from './commands.ts';
+import type { Formula } from './formulas.ts';
+import { improvement } from './improvement.ts';
 import { buildSheet } from './sheet.ts';
 import { isProgram } from './matrix.ts';
 import { collectImprovements } from './collect.ts';
@@ -78,6 +80,66 @@ describe.skipIf(!haveCharacters)('matrix devices (Gear matrix attributes)', () =
 		const d = sheet(doc).matrixDevices[0]!;
 		// 1 + the modification's +1; the modification takes 2 boxes.
 		expect(d).toMatchObject({ attack: 2, firewall: 4, programs: 1, matrixCM: 7 });
+		expect(d.formulas).toMatchObject({
+			attack: [
+				{
+					parts: [
+						{ label: 'As listed', value: 1 },
+						{ label: 'Increase Attack Modification', value: 1 }
+					],
+					total: 2
+				}
+			],
+			matrixCM: [
+				{
+					parts: [
+						{ label: 'Every device', value: 8 },
+						{ label: 'Device rating 1 ÷ 2, rounded up', value: 1 },
+						{ label: 'Increase Attack Modification', value: -2 }
+					],
+					total: 7
+				}
+			]
+		});
+		expect(d.formulas.firewall).toBeUndefined();
+	});
+
+	it('shows how a living persona and an overclocked device add up', () => {
+		const text = (f: Formula[] | undefined) =>
+			f?.map((x) => `${x.parts.map((p) => `${p.label} ${p.value}`).join(' | ')} = ${x.total}`)[0];
+		const devices = (
+			cmds: Command[],
+			change: (doc: Character) => void = () => {},
+			imps = false
+		) => {
+			const doc = start(cmds);
+			change(doc);
+			const improvements = imps
+				? (['LivingPersonaFirewall', 'LivingPersonaMatrixCM'] as const).map((type) =>
+						improvement({
+							...{ type, value: 0, source: 'Echo', sourceName: 'echo' },
+							...{ improvedName: '+2', custom: true, customName: 'Echo' }
+						})
+					)
+				: [];
+			return buildSheet(doc, { rules, improvements }).matrixDevices[0]!.formulas;
+		};
+		const persona = devices(
+			[
+				{ type: 'setAttribute', abbrev: 'WIL', base: 3 },
+				{ type: 'addItem', kind: 'gear', name: 'Living Persona' }
+			],
+			undefined,
+			true
+		);
+		expect(text(persona.firewall)).toBe('WIL 4 | Echo 2 = 6');
+		expect(text(persona.matrixCM)).toBe('Every device 8 | Living Persona 2 = 10');
+		const erika = devices([{ type: 'addItem', kind: 'gear', name: 'Erika Elite' }], (doc) => {
+			doc.gear[0]!.overclocked = 'attack';
+		});
+		expect(text(erika.attack)).toBe('Overclocked 1 = 1');
+		expect(text(erika.programLimit)).toBe('Device rating as listed 4 = 4');
+		expect(erika.deviceRating).toBeUndefined();
 		expect(() =>
 			applyCommand(
 				start([{ type: 'addItem', kind: 'gear', name: 'Erika Elite' }]),

@@ -2,12 +2,14 @@
 	import type { Sheet } from '@chummer/engine';
 	import AttributeBlock from './attribute-block.svelte';
 	import ConditionSection from './condition-section.svelte';
+	import ExplainedValue from '../formula/explained-value.svelte';
 	import LimitsSection from './limits-section.svelte';
 	import PoolValue from './pool-value.svelte';
 	import Section from './section.svelte';
 
 	let { sheet, editable = false }: { sheet: Sheet; editable?: boolean } = $props();
 	const d = $derived(sheet.derived);
+	const f = $derived(sheet.formulas);
 </script>
 
 <!--
@@ -31,26 +33,34 @@
 			class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm xl:grid-cols-[1fr_auto_1fr_auto_1fr_auto] xl:gap-y-2.5 xl:[&>dd:not(:nth-child(6n))]:mr-6"
 		>
 			<dt class="text-muted-foreground">Armor</dt>
-			<dd class="text-right tabular-nums">{d.armor}</dd>
+			<dd class="text-right tabular-nums">
+				<ExplainedValue title="Armor" value={d.armor} formulas={f.armor} />
+			</dd>
 			<dt class="text-muted-foreground">Composure</dt>
 			<dd class="text-right tabular-nums">
-				<PoolValue roll={{ dice: d.composure, label: 'Composure' }} />
+				<PoolValue roll={{ dice: d.composure, label: 'Composure' }} formulas={f.composure} />
 			</dd>
 			<dt class="text-muted-foreground">Judge intentions</dt>
 			<dd class="text-right tabular-nums">
-				<PoolValue roll={{ dice: d.judgeIntentions, label: 'Judge intentions' }} />
+				<PoolValue
+					roll={{ dice: d.judgeIntentions, label: 'Judge intentions' }}
+					formulas={f.judgeIntentions}
+				/>
 			</dd>
 			<dt class="text-muted-foreground">Memory</dt>
 			<dd class="text-right tabular-nums">
-				<PoolValue roll={{ dice: d.memory, label: 'Memory' }} />
+				<PoolValue roll={{ dice: d.memory, label: 'Memory' }} formulas={f.memory} />
 			</dd>
 			<dt class="text-muted-foreground">Lift and carry</dt>
 			<dd class="text-right tabular-nums">
-				<PoolValue roll={{ dice: d.liftAndCarry, label: 'Lift and carry' }} />
+				<PoolValue
+					roll={{ dice: d.liftAndCarry, label: 'Lift and carry' }}
+					formulas={f.liftAndCarry}
+				/>
 			</dd>
 			<dt class="text-muted-foreground">Dodge</dt>
 			<dd class="text-right tabular-nums">
-				<PoolValue roll={{ dice: d.dodge, label: 'Dodge' }} />
+				<PoolValue roll={{ dice: d.dodge, label: 'Dodge' }} formulas={f.dodge} />
 			</dd>
 			<dt class="text-muted-foreground">Damage resistance</dt>
 			<dd class="text-right tabular-nums">
@@ -60,18 +70,33 @@
 						label: 'Damage resistance',
 						note: "Body and armor. Take the attack's AP off the dice first."
 					}}
+					formulas={f.damageResistance}
 				/>
 			</dd>
 			<dt class="text-muted-foreground">Movement</dt>
 			<dd class="text-right tabular-nums">
-				{d.movement.ground.walk}/{d.movement.ground.run} m
+				<ExplainedValue
+					title="Movement"
+					value="{d.movement.ground.walk}/{d.movement.ground.run} m"
+					formulas={f.movement}
+				/>
 			</dd>
 			<dt class="text-muted-foreground">Street cred</dt>
-			<dd class="text-right tabular-nums">{sheet.streetCred}</dd>
+			<dd class="text-right tabular-nums">
+				<ExplainedValue title="Street cred" value={sheet.streetCred} formulas={f.streetCred} />
+			</dd>
 			<dt class="text-muted-foreground">Notoriety</dt>
-			<dd class="text-right tabular-nums">{sheet.notoriety}</dd>
+			<dd class="text-right tabular-nums">
+				<ExplainedValue title="Notoriety" value={sheet.notoriety} formulas={f.notoriety} />
+			</dd>
 			<dt class="text-muted-foreground">Public awareness</dt>
-			<dd class="text-right tabular-nums">{sheet.publicAwareness}</dd>
+			<dd class="text-right tabular-nums">
+				<ExplainedValue
+					title="Public awareness"
+					value={sheet.publicAwareness}
+					formulas={f.publicAwareness}
+				/>
+			</dd>
 		</dl>
 	</Section>
 </div>

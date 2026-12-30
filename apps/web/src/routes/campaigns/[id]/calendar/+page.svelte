@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
-	The campaign's calendar: events on its days, what the characters train, are paid and have to pay,
-	and the GM's notes without a date. Apart from the in-game days, when the group meets to play. The GM moves the date; everyone makes events and picks who sees them. A click opens the
+	The campaign's calendar: events on its days, what the characters train, are paid, have to pay
+	and crave, and the GM's notes without a date. Apart from the in-game days, when the group meets
+	to play. The GM moves the date; everyone makes events and picks who sees them. A click opens the
 	details. A month laid out for a computer, and a list on phones.
 -->
 <script lang="ts">
@@ -15,6 +16,7 @@
 	import HouseIcon from '@lucide/svelte/icons/house';
 	import LockIcon from '@lucide/svelte/icons/lock';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
+	import PillIcon from '@lucide/svelte/icons/pill';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import UsersIcon from '@lucide/svelte/icons/users';
 	import {
@@ -30,6 +32,7 @@
 		monthWeeks,
 		UNITS
 	} from '#lib/campaign-dates.ts';
+	import AddictionDetails from '#lib/components/campaigns/addiction-details.svelte';
 	import CampaignNav from '#lib/components/campaigns/campaign-nav.svelte';
 	import DeleteEntry from '#lib/components/campaigns/delete-entry.svelte';
 	import EntryForm from '#lib/components/campaigns/entry-form.svelte';
@@ -40,6 +43,7 @@
 	import Section from '#lib/components/sheet/section.svelte';
 	import { Alert, Button, Input, Sheet } from '#lib/components/ui/index.ts';
 	import type {
+		CalendarAddiction,
 		CalendarDue,
 		CalendarTraining,
 		CampaignEvent,
@@ -63,6 +67,14 @@
 	});
 	const dueKey = (d: CalendarDue) => `${d.characterId}:${d.id}`;
 	const duesOn = (day: string) => c.dues.filter((d) => d.days.includes(day));
+	/** A craving or an Addiction Test on one of its days. */
+	const addictionDay = (addiction: CalendarAddiction, date: string) => ({
+		id: `${addictionKey(addiction)}:${date}`,
+		addiction,
+		date
+	});
+	const addictionKey = (a: CalendarAddiction) => `${a.characterId}:${a.kind}:${a.id}`;
+	const addictionsOn = (day: string) => c.addictions.filter((a) => a.days.includes(day));
 	/** Everything in the month in order, for phones. */
 	const inMonth = $derived(
 		[
@@ -70,11 +82,16 @@
 			...c.training.filter((t) => t.end && monthOf(t.end) === c.month),
 			...c.dues.flatMap((d) =>
 				d.days.filter((day) => monthOf(day) === c.month).map((day) => dueDay(d, day))
+			),
+			...c.addictions.flatMap((a) =>
+				a.days.filter((day) => monthOf(day) === c.month).map((day) => addictionDay(a, day))
 			)
 		].sort((a, b) => dayOf(a).localeCompare(dayOf(b)))
 	);
-	const dayOf = (x: CampaignEvent | CalendarTraining | ReturnType<typeof dueDay>) =>
-		'character' in x ? x.end! : x.date;
+	const dayOf = (
+		x:
+			CampaignEvent | CalendarTraining | ReturnType<typeof dueDay> | ReturnType<typeof addictionDay>
+	) => ('character' in x ? x.end! : x.date);
 	const move = (months: number) => `?month=${monthOf(addMonths(`${c.month}-01`, months))}`;
 	const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -111,6 +128,16 @@
 	const dueAmount = (d: CalendarDue) => `${d.kind === 'pay' ? '+' : '−'}${nuyen(d.amount)}`;
 	const waiting = (d: CalendarDue) =>
 		`${d.waiting} ${d.unit}${d.waiting === 1 ? '' : 's'} to be confirmed`;
+	/** The craving or Addiction Test whose details are open. */
+	let openAddiction = $state('');
+	const addiction = $derived(c.addictions.find((a) => addictionKey(a) === openAddiction));
+	const addictionName = (a: CalendarAddiction) =>
+		a.kind === 'drug' ? `${a.name} Addiction Test` : `${a.substance || 'Addiction'} craving`;
+	const addictionState = (a: CalendarAddiction) => {
+		if (a.kind === 'craving' && a.withdrawal)
+			return `In withdrawal since ${mediumDate(a.withdrawal)}`;
+		return a.waiting ? `Due since ${mediumDate(a.next)}` : mediumDate(a.next);
+	};
 	const names = $derived(new Map(c.people.map((p) => [p.id, p.name])));
 	/** Who sees an entry, for whoever can change it. */
 	const sharing = (e: Entry) => {
@@ -141,11 +168,17 @@
 		openedId = '';
 		trainingId = '';
 		openDue = '';
+		openAddiction = '';
 		draft = null;
 	};
 	const panelTitle = $derived.by(() => {
 		if (session) return session.id ? 'Change session' : 'New session';
-		if (!draft) return opened?.title ?? trained?.name ?? (due ? dueName(due) : '');
+		if (!draft)
+			return (
+				opened?.title ??
+				trained?.name ??
+				(due ? dueName(due) : addiction ? addictionName(addiction) : '')
+			);
 		return `${draft.id ? 'Change' : 'New'} ${draft.date ? 'event' : 'note'}`;
 	});
 
@@ -235,6 +268,33 @@
 				<span class="min-w-0 wrap-anywhere">{d.character}: {dueName(d)}</span>
 			</span>
 			<span class="block text-xs text-muted-foreground">{dueAmount(d)}, {text}</span>
+		</button>
+	</li>
+{/snippet}
+
+{#snippet addictionChip(a: CalendarAddiction)}
+	<button
+		type="button"
+		class="flex w-full items-start gap-1 rounded bg-muted px-1.5 py-1 text-left text-xs hover:bg-accent"
+		onclick={() => (openAddiction = addictionKey(a))}
+	>
+		<PillIcon class="mt-0.5 size-3 shrink-0" aria-label="Addiction" />
+		<span class="line-clamp-2 min-w-0 wrap-anywhere">{a.character}: {addictionName(a)}</span>
+	</button>
+{/snippet}
+
+{#snippet addictionRow(a: CalendarAddiction, text: string)}
+	<li>
+		<button
+			type="button"
+			class="-mx-2 w-[calc(100%+1rem)] rounded-md px-2 py-2 text-left text-sm hover:bg-accent"
+			onclick={() => (openAddiction = addictionKey(a))}
+		>
+			<span class="flex items-center gap-1.5 font-medium">
+				<PillIcon class="size-3.5 shrink-0" aria-label="Addiction" />
+				<span class="min-w-0 wrap-anywhere">{a.character}: {addictionName(a)}</span>
+			</span>
+			<span class="block text-xs text-muted-foreground">{text}</span>
 		</button>
 	</li>
 {/snippet}
@@ -437,6 +497,9 @@
 											{#each on(day) as n (n.id)}{@render chip(n, day)}{/each}
 											{#each doneOn(day) as t (t.id)}{@render trainingChip(t)}{/each}
 											{#each duesOn(day) as d (dueKey(d))}{@render dueChip(d)}{/each}
+											{#each addictionsOn(day) as a (addictionKey(a))}{@render addictionChip(
+													a
+												)}{/each}
 										</div>
 									</td>
 								{/each}
@@ -449,6 +512,7 @@
 			<ul class="divide-y rounded-xl border bg-card px-4 py-1 md:hidden" data-testid="month-list">
 				{#each inMonth as x (x.id)}
 					{#if 'due' in x}{@render dueRow(x.due, mediumDate(x.date))}
+					{:else if 'addiction' in x}{@render addictionRow(x.addiction, mediumDate(x.date))}
 					{:else if 'character' in x}{@render trainingRow(x)}{:else}{@render row(x)}{/if}
 				{:else}
 					<li class="py-3 text-sm text-muted-foreground">Nothing this month.</li>
@@ -487,6 +551,15 @@
 					</ul>
 				</Section>
 			{/if}
+			{#if c.addictions.length}
+				<Section title="Addictions">
+					<ul class="divide-y" data-testid="calendar-addictions">
+						{#each c.addictions as a (addictionKey(a))}
+							{@render addictionRow(a, addictionState(a))}
+						{/each}
+					</ul>
+				</Section>
+			{/if}
 			<Section title="About the campaign">
 				<ul class="divide-y" data-testid="undated">
 					{#each c.notes as n (n.id)}
@@ -516,7 +589,7 @@
 </div>
 
 <Sheet
-	open={!!session || !!draft || !!opened || !!trained || !!due}
+	open={!!session || !!draft || !!opened || !!trained || !!due || !!addiction}
 	onOpenChange={(o) => !o && close()}
 	title={panelTitle}
 	description={!draft && opened?.date ? eventTime(opened, longDate) : undefined}
@@ -588,5 +661,7 @@
 				Open {due.character}
 			</Button>
 		</div>
+	{:else if addiction}
+		<AddictionDetails {addiction} forGm={c.forGm} />
 	{/if}
 </Sheet>

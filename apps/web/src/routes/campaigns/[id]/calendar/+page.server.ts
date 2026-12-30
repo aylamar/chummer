@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { error, redirect } from '@sveltejs/kit';
+import { answerAddiction } from '#lib/server/campaign-addictions.ts';
 import { campaignCalendar, deleteEntry, saveEntry } from '#lib/server/campaign-calendar.ts';
 import { campaignAction, text } from '#lib/server/campaign-form.ts';
 import { deleteSession, saveSession } from '#lib/server/campaign-sessions.ts';
@@ -51,6 +52,15 @@ export const actions: Actions = {
 	advance: move((me, id, form) => advance(db, packStorage, me, id, text(form, 'unit'))),
 	event: save('event'),
 	note: save('note'),
+	addiction: campaignAction((me, id, form) =>
+		answerAddiction(db, packStorage, me, id, {
+			characterId: text(form, 'characterId'),
+			kind: text(form, 'kind'),
+			id: text(form, 'id'),
+			op: text(form, 'op'),
+			date: text(form, 'date')
+		})
+	),
 	delete: campaignAction((me, id, form) => deleteEntry(db, me, id, text(form, 'id'))),
 	session: campaignAction((me, id, form) =>
 		saveSession(db, me, id, {

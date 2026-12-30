@@ -27,6 +27,7 @@
 	} from '#lib/rules/attack.ts';
 	import { d6 } from '#lib/rules/d6.ts';
 	import type { RollRequest } from './dice-context.ts';
+	import FormulaLines from '../formula/formula-lines.svelte';
 	import RollModifiers from './roll-modifiers.svelte';
 
 	let {
@@ -232,6 +233,11 @@
 				</p>
 			{/if}
 		</div>
+		{#if request.formulas?.length}
+			<div class="rounded-md bg-muted/50 p-3 text-sm" data-testid="initiative-parts">
+				<FormulaLines formulas={request.formulas} />
+			</div>
+		{/if}
 		{#if request.initiative === undefined}
 			<div class="grid grid-cols-2 gap-3 text-sm">
 				<label class={cn('space-y-1', limitName !== 'other' && 'col-span-2')}>

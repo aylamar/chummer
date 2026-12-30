@@ -30,17 +30,31 @@
   - list:
     - listitem:
       - paragraph: Hermes Ikon (active)
-      - paragraph: DR 5 · A 0 · S 0 · DP 5 · F 5 · Programs 0/5
-      - paragraph: /Matrix damage 0\/\d+/
+      - paragraph:
+        - text: DR 5 · A 0 · S 0 · DP 5 · F 5 · Programs
+        - 'button "Explain Hermes Ikon: Programs: 0/5"'
+      - paragraph:
+        - text: Matrix damage
+        - 'button /Explain Hermes Ikon: Matrix damage: 0\/\d+/'
     - listitem:
       - paragraph: Meta Link
-      - paragraph: DR 1 · A 0 · S 0 · DP 1 · F 1 · Programs 0/1
-      - paragraph: Matrix damage 0/9
+      - paragraph:
+        - text: DR 1 · A 0 · S 0 · DP 1 · F 1 · Programs
+        - 'button "Explain Meta Link: Programs: 0/1"'
+      - paragraph:
+        - text: Matrix damage
+        - 'button "Explain Meta Link: Matrix damage: 0/9"'
   - heading "Vehicles and drones(1)" [level=3]
   - paragraph:
     - button "Festo Pigeon 2.0 (Minidrone)"
   - paragraph: Handling 4 · Speed 2 · Accel 1 · Body 1 · Armor 0 · Pilot 2 · Sensor 2
-  - paragraph: Condition 0/7 · Matrix 0/9 · DR 2
+  - paragraph:
+    - text: Condition
+    - 'button "Explain Festo Pigeon 2.0 (Minidrone): Condition: 0/7"'
+    - text: · Matrix
+    - 'button "Explain Festo Pigeon 2.0 (Minidrone): Matrix: 0/9"'
+    - text: · DR
+    - 'button "Explain Festo Pigeon 2.0 (Minidrone): DR: 2"'
   - group: Realistic Features (Drone) (1)
   - heading /Gear\(\d+\)/ [level=3]
   - list:

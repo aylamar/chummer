@@ -38,6 +38,11 @@ To go back to creation, restore a version from before the move: see
 - **Dice:** tap a dice pool to roll it, or **Roll dice** (the dice at the top on a phone) for any number of dice. The roller handles
   limits and thresholds, and can spend Edge to push the limit or reroll misses. **Add a bonus or
   deduction** changes the dice and keeps a note of what for.
+- **How a number is worked out:** point at a calculated number, such as Armor, a limit, a vehicle's
+  Handling, the Essence of an implant or the cost of a lifestyle, to see what adds up to it. On a
+  phone, tap a number with a dashed line under it. A tap on a dice pool opens the roller, which shows
+  the same. For a weapon's damage, AP, accuracy and recoil compensation on a phone, tap the weapon
+  first. A number of an item without a line under it is simply what the item's book lists.
 - **Attacks:** on the **Gear** tab, tap a weapon's dice pool. See [attack with a weapon](#attack-with-a-weapon).
 - **Matrix:** the **Matrix** tab lists Matrix actions with their dice pools and counts the Overwatch
   Score. See [act in the Matrix](#act-in-the-matrix).
@@ -271,8 +276,8 @@ While a character is in a campaign:
   who made each change, and you can restore an earlier version.
 - An open sheet updates by itself a few seconds after the GM changes something.
 - **Calendar** on the campaign's page shows the in-game date, what everyone is training and when it will be
-  done, your own pay and lifestyle costs, and the events that are shared with you. Choose one for its details. **Add event** makes your
-  own. Only you see it, not even the GM, unless you pick **Everyone in the campaign** or **Specific
+  done, your own pay, lifestyle costs and [addictions](#addictions), and the events that are shared
+  with you. Choose one for its details. **Add event** makes your own. Only you see it, not even the GM, unless you pick **Everyone in the campaign** or **Specific
   people**.
 - When your GM has planned your next game, its real date and time show on the campaign's page and under
   **Session nights** on its calendar, in your own time zone.
@@ -361,6 +366,7 @@ and most used dice pools. It is laid out for a computer. On a phone the table sc
   moment, both count.
 - The dice pools are the full number of dice to roll, not limits. What wounds and sustained spells
   take off is already included.
+- Point at initiative, armor or a pool to see what adds up to it.
 - Tap a weapon under a name to [attack with it](#attack-with-a-weapon). **Weapons** opens the list for
   those with a full sheet. Edge spent on the roll is taken off that character. Players do not see your
   rolls.
@@ -500,6 +506,7 @@ out for a computer. On a phone the month is a list.
 - Day-job pay and lifestyle costs show on the days they fall due, and under **Pay and lifestyles**.
   You see everyone's, and players only those of their own characters. What is paid by the day, such as
   a hospital stay, shows on the first day only.
+- Cravings and Addiction Tests show the same way, under **Addictions**. See [Addictions](#addictions).
 - Notes without a date are listed under **About the campaign**, for example people, places and house
   rules. Give one a date to turn it into an event. Only you and admins can write these.
 
@@ -514,6 +521,34 @@ from the in-game days below them.
   drops off the list six hours after it starts.
 
 The in-game date also shows in the career editor of each character, above the player's own calendar.
+
+#### Addictions
+
+The calendar keeps track of characters that are addicted or take drugs. The player and the GM see this,
+and either can answer it. The other players see nothing of it.
+
+- **Cravings** come from the quality **Addiction**: once a month when it is mild, every two weeks when
+  moderate, every week when severe and every day when it is burnout. They count from the day you first
+  move the date on. If that is wrong, choose the craving, then **Change the date**.
+- When a craving is due, choose it and say how it went: **Got a fix**, **Passed the test** or **Failed,
+  in withdrawal**. Withdrawal lasts until the next fix. A single dose counts as a fix at every level.
+- **Withdrawal** takes dice off Mental tests, Physical tests or both, by what the drug does: 2 when
+  mild, 4 when moderate or severe and 6 when it is burnout. What the rules do not know as a drug, such
+  as gambling, counts as Mental. Defense counts as Physical. Tests with Magic or Resonance, resisting
+  damage or drain, and initiative lose nothing.
+- **Social skills** lose 2 dice when severe and 3 at burnout, in withdrawal or not. This also holds
+  outside a campaign.
+- The sheet, the career editor and the GM screen take these off by themselves. Point at a number, or tap
+  it, to see which addiction it is from. They are also listed under the damage boxes.
+- The craving also shows from when the character has gone without for long enough to try to quit.
+- **Addiction Tests** come from taking drugs. Choose **Take a dose** at a drug in the career editor, and the test shows
+  11 weeks later, less the drug's Addiction Rating. Each week without another dose lowers the threshold
+  by 1, and at 0 there is no test. If the character is already addicted to that drug, the dose is a fix
+  too.
+- After the test, choose **Test made**. If it failed, add or change the quality on the sheet yourself.
+- Undoing a dose on the sheet does not take it off the calendar. **Stop tracking** does.
+- Moving the date does not stop for cravings. They wait on the calendar, and only the latest one has to
+  be answered. For a character that is left out of the time, all of this moves on by the same days.
 
 #### Pay and lifestyle costs
 

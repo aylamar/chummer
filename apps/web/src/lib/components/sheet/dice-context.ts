@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Lets dice pools on the sheet open the page's dice roller. Opening never rolls: the player first
 // decides whether to spend Edge.
-import type { LimitName, PoolPart, SheetWeapon } from '@chummer/engine';
+import type { Formula, LimitName, PoolPart, SheetWeapon } from '@chummer/engine';
 import { getContext, setContext } from 'svelte';
 
 const KEY = Symbol('dice-roller');
@@ -28,6 +28,8 @@ export interface RollRequest {
 	resist?: { what: string; value: number };
 	/** What adds up to `dice`. */
 	parts?: PoolPart[];
+	/** How an initiative roll's score and dice add up. */
+	formulas?: Formula[];
 	/** An attack with a weapon: what it does, and its type and recoil compensation where known. */
 	attack?: { damage: string; ap: string; type?: SheetWeapon['type']; rc?: string };
 }

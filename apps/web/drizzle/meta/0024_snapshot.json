@@ -1,5 +1,5 @@
 {
-  "id": "d4b831e5-8e3f-478b-a552-0f3521e9e6b9",
+  "id": "e2856619-24cf-4339-84ea-464a17dc09ad",
   "prevId": "582d30de-be5b-49f3-a712-38894d70927a",
   "version": "7",
   "dialect": "postgresql",
@@ -268,6 +268,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'[]'::jsonb"
+        },
+        "addictions": {
+          "name": "addictions",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"cravings\":{},\"drugs\":[]}'::jsonb"
         },
         "revision": {
           "name": "revision",
@@ -820,87 +827,6 @@
           "tableTo": "user",
           "columnsFrom": [
             "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.campaign_sessions": {
-      "name": "campaign_sessions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "campaign_id": {
-          "name": "campaign_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "starts_at": {
-          "name": "starts_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "details": {
-          "name": "details",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "campaign_sessions_campaign_idx": {
-          "name": "campaign_sessions_campaign_idx",
-          "columns": [
-            {
-              "expression": "campaign_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "starts_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "campaign_sessions_campaign_id_campaigns_id_fk": {
-          "name": "campaign_sessions_campaign_id_campaigns_id_fk",
-          "tableFrom": "campaign_sessions",
-          "tableTo": "campaigns",
-          "columnsFrom": [
-            "campaign_id"
           ],
           "columnsTo": [
             "id"
