@@ -1,0 +1,1 @@
+ALTER TABLE "campaign_characters" ADD COLUMN "addictions" jsonb DEFAULT '{"cravings":{},"drugs":[]}'::jsonb NOT NULL;

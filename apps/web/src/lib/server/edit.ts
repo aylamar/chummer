@@ -40,6 +40,7 @@ import {
 	type Sheet,
 	withWish
 } from '@chummer/engine';
+import { countDoses } from './campaign-addictions.ts';
 import { bookAgain } from './campaign-catchup.ts';
 import { campaignOf, heldContacts, karmaForTraining, rulesetLock } from './campaign-access.ts';
 import {
@@ -550,6 +551,7 @@ export async function editCharacter(
 		if (name !== row.name) await renameCharacterFolder(tx, id, row.name, name);
 		if (opts.restore !== undefined)
 			await bookAgain(tx, id, { before: row.version, after: version, restored: opts.restore });
+		if (!back) await countDoses(tx, id, before, rules, opts.commands);
 		await opts.also?.(tx);
 		if (opts.finish || opts.restore !== undefined)
 			await tx.insert(schema.auditLog).values({

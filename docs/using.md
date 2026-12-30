@@ -271,7 +271,7 @@ While a character is in a campaign:
   who made each change, and you can restore an earlier version.
 - An open sheet updates by itself a few seconds after the GM changes something.
 - **Calendar** on the campaign's page shows the in-game date, what everyone is training and when it will be
-  done, your own pay and lifestyle costs, and the events that are shared with you. Choose one for its details. **Add an event** makes your
+  done, your own pay, lifestyle costs and [addictions](#addictions), and the events that are shared with you. Choose one for its details. **Add an event** makes your
   own. Only you see it, not even the GM, unless you pick **Everyone in the campaign** or **Specific
   people**.
 - When a month has passed, your sheet asks you to confirm your day job's pay and what your lifestyles
@@ -492,10 +492,32 @@ out for a computer. On a phone the month is a list.
 - Day-job pay and lifestyle costs show on the days they fall due, and under **Pay and lifestyles**.
   You see everyone's, and players only those of their own characters. What is paid by the day, such as
   a hospital stay, shows on the first day only.
+- Cravings and Addiction Tests show the same way, under **Addictions**. See [Addictions](#addictions).
 - Notes without a date are listed under **About the campaign**, for example people, places and house
   rules. Give one a date to turn it into an event. Only you and admins can write these.
 
 The date also shows in the career editor of each character, above the player's own calendar.
+
+#### Addictions
+
+The calendar keeps track of characters that are addicted or take drugs. The player and the GM see this,
+and either can answer it. The other players see nothing of it.
+
+- **Cravings** come from the quality **Addiction**: once a month when it is mild, every two weeks when
+  moderate, every week when severe and every day when it is burnout. They count from the day you first
+  move the date on. If that is wrong, choose the craving, then **Change the date**.
+- When a craving is due, choose it and say how it went: **Got a fix**, **Passed the test** or **Failed,
+  in withdrawal**. Withdrawal lasts until the next fix. Its dice penalty shows there, but is not taken
+  off the dice pools on the sheet.
+- The craving also shows from when the character has gone without for long enough to try to quit.
+- **Addiction Tests** come from taking drugs. Choose **Take a dose** at a drug in the career editor, and the test shows
+  11 weeks later, less the drug's Addiction Rating. Each week without another dose lowers the threshold
+  by 1, and at 0 there is no test. If the character is already addicted to that drug, the dose is a fix
+  too.
+- After the test, choose **Test made**. If it failed, add or change the quality on the sheet yourself.
+- Undoing a dose on the sheet does not take it off the calendar. **Stop tracking** does.
+- Moving the date does not stop for cravings. They wait on the calendar, and only the latest one has to
+  be answered. For a character that is left out of the time, all of this moves on by the same days.
 
 #### Pay and lifestyle costs
 
