@@ -8,6 +8,7 @@
 	import type { Attack } from '#lib/rules/attack.ts';
 	import type { GmCharacter } from '#lib/server/gm-screen.ts';
 	import ExplainedValue from '../formula/explained-value.svelte';
+	import TestPenalties from '../sheet/test-penalties.svelte';
 	import TapCounter from './tap-counter.svelte';
 
 	let {
@@ -112,6 +113,9 @@
 											...(c.sustaining ? [`${c.sustaining} from sustaining`] : [])
 										].join(', ')}
 									</p>
+								{/if}
+								{#if c.penalties.length}
+									<TestPenalties penalties={c.penalties} class="text-xs" />
 								{/if}
 								{#if c.shortNuyen || c.shortKarma}
 									<p class="text-xs font-medium text-destructive" data-testid="short">

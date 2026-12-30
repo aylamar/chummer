@@ -15,6 +15,7 @@ import {
 } from './derived.ts';
 import { augmentedValueOf, valueOf, type Improvement } from './improvement.ts';
 import type { ImprovementType } from './improvement-types.ts';
+import { penaltyParts } from './test-penalties.ts';
 
 /** One line of a formula. */
 export interface PoolPart {
@@ -216,6 +217,8 @@ export function derivedFormulas(
 		value ? [{ label, value }] : [];
 	const wounds = nonzero('Wounds', d.woundModifier);
 	const penalties = [...wounds, ...nonzero('Sustaining', input.sustainingPenalty)];
+	const mental = [...penalties, ...penaltyParts(input.testPenalties, 'WIL')];
+	const physical = [...penalties, ...penaltyParts(input.testPenalties, 'STR')];
 	/** A term that is itself worked out, in words: "(STR 3 × 2 + BOD 4) ÷ 3, rounded up". */
 	const third = (total: number, bonus: ImprovementType, ...terms: string[]) => {
 		const parts = imps(bonus);
@@ -424,21 +427,16 @@ export function derivedFormulas(
 			settings.minHotSimInitiativeDice,
 			settings.maxHotSimInitiativeDice
 		),
-		composure: one(d.composure, [at('WIL'), at('CHA'), ...imps('Composure'), ...penalties]),
+		composure: one(d.composure, [at('WIL'), at('CHA'), ...imps('Composure'), ...mental]),
 		judgeIntentions: one(d.judgeIntentions, [
 			at('INT'),
 			at('CHA'),
 			...imps('JudgeIntentions', 'JudgeIntentionsOffense'),
-			...penalties
+			...mental
 		]),
-		memory: one(d.memory, [at('LOG'), at('WIL'), ...imps('Memory'), ...penalties]),
-		liftAndCarry: one(d.liftAndCarry, [
-			at('STR'),
-			at('BOD'),
-			...imps('LiftAndCarry'),
-			...penalties
-		]),
-		dodge: one(d.dodge, [at('REA'), at('INT'), ...imps('Dodge'), ...penalties]),
+		memory: one(d.memory, [at('LOG'), at('WIL'), ...imps('Memory'), ...mental]),
+		liftAndCarry: one(d.liftAndCarry, [at('STR'), at('BOD'), ...imps('LiftAndCarry'), ...physical]),
+		dodge: one(d.dodge, [at('REA'), at('INT'), ...imps('Dodge'), ...physical]),
 		damageResistance: one(d.damageResistance, [
 			ai ? { label: "Home node's Body", value: home?.body ?? 0 } : at('BOD'),
 			{ label: 'Armor', value: d.armor },

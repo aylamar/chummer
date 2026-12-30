@@ -519,8 +519,15 @@ and either can answer it. The other players see nothing of it.
   moderate, every week when severe and every day when it is burnout. They count from the day you first
   move the date on. If that is wrong, choose the craving, then **Change the date**.
 - When a craving is due, choose it and say how it went: **Got a fix**, **Passed the test** or **Failed,
-  in withdrawal**. Withdrawal lasts until the next fix. Its dice penalty shows there, but is not taken
-  off the dice pools on the sheet.
+  in withdrawal**. Withdrawal lasts until the next fix. A single dose counts as a fix at every level.
+- **Withdrawal** takes dice off Mental tests, Physical tests or both, by what the drug does: 2 when
+  mild, 4 when moderate or severe and 6 when it is burnout. What the rules do not know as a drug, such
+  as gambling, counts as Mental. Defense counts as Physical. Tests with Magic or Resonance, resisting
+  damage or drain, and initiative lose nothing.
+- **Social skills** lose 2 dice when severe and 3 at burnout, in withdrawal or not. This also holds
+  outside a campaign.
+- The sheet, the career editor and the GM screen take these off by themselves. Point at a number, or tap
+  it, to see which addiction it is from. They are also listed under the damage boxes.
 - The craving also shows from when the character has gone without for long enough to try to quit.
 - **Addiction Tests** come from taking drugs. Choose **Take a dose** at a drug in the career editor, and the test shows
   11 weeks later, less the drug's Addiction Rating. Each week without another dose lowers the threshold

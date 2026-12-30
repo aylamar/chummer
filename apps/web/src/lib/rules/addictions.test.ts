@@ -6,6 +6,7 @@ import { parseCharacter } from '@chummer/engine';
 import { describe, expect, it } from 'vitest';
 import {
 	addictionDays,
+	addictionPenalties,
 	addictionsAhead,
 	answerCraving,
 	drugStatus,
@@ -80,7 +81,7 @@ describe.skipIf(!existsSync(dataDir))('addictions with real data (needs pnpm fix
 				quit: '2077-05-29',
 				waiting: false
 			},
-			{ id: 'q1', next: '2077-05-15', type: '', threshold: null, quit: null },
+			{ id: 'q1', next: '2077-05-15', type: 'Psychological', threshold: null, quit: null },
 			{ id: 'q2', next: '2077-05-08', substance: '', quit: null },
 			{ id: 'q3', next: '2077-05-02', type: 'Both', quit: '2077-06-05' }
 		]);
@@ -160,6 +161,28 @@ describe.skipIf(!existsSync(dataDir))('addictions with real data (needs pnpm fix
 			...s,
 			drugs: []
 		});
+	});
+
+	it('costs dice in withdrawal, and Social ones at any time when it is bad', () => {
+		const social = { label: 'Severe addiction', kind: 'Social', value: -2 };
+		// Burnout loses its 3 dice through the quality itself.
+		expect(addictionPenalties(all, rules, null)).toEqual([social]);
+		const withdrawal = { next: day, clean: day, withdrawal: day };
+		const state = {
+			cravings: { q0: withdrawal, q1: withdrawal, q2: withdrawal, q3: withdrawal },
+			drugs: []
+		};
+		const lost = (label: string, kind: string, value: number) => ({ label, kind, value });
+		expect(addictionPenalties(all, rules, state)).toEqual([
+			lost('Cram withdrawal', 'Mental', -2),
+			lost('Gambling withdrawal', 'Mental', -4),
+			lost('Addiction withdrawal', 'Mental', -4),
+			social,
+			lost('Bliss withdrawal', 'Mental', -6),
+			lost('Bliss withdrawal', 'Physical', -6)
+		]);
+		const kamikaze = runner([['Addiction (Mild)', 'Kamikaze']]);
+		expect(addictionPenalties(kamikaze, rules, state).map((p) => p.kind)).toEqual(['Physical']);
 	});
 
 	it('stays inside the calendar', () => {
