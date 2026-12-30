@@ -148,6 +148,13 @@
       "when": 1798584887794,
       "tag": "0020_note_shares",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798586438835,
+      "tag": "0021_nested_folders",
+      "breakpoints": true
     }
   ]
 }

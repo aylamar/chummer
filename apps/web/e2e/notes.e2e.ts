@@ -193,6 +193,17 @@ test('share a note with a campaign, and write in it together', async ({ browser 
 	const toggle = section.getByRole('button', { name: new RegExp(`^${folder}`) });
 	if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
 	await expect(section.getByRole('link', { name: 'Loot' })).toBeVisible();
+	// A folder inside it is shared with it.
+	const inner = `Maps ${suffix}`;
+	await section.getByRole('button', { name: `Organize ${folder}` }).click();
+	await gm.getByLabel('New folder in here').fill(inner);
+	await gm.getByRole('button', { name: 'Add folder' }).click();
+	await expect(section).toContainText(inner);
+	await player.goto('/notes');
+	await expect(shared.getByRole('button', { name: `New note in ${inner}` })).toBeVisible({
+		timeout: 20_000
+	});
+	await expect(shared).toContainText('No notes in here.');
 });
 
 test('sort notes into folders, and delete and restore them', async ({ page, isMobile }) => {
@@ -245,6 +256,64 @@ test('sort notes into folders, and delete and restore them', async ({ page, isMo
 	await expect(page.getByTestId('trash')).not.toContainText(two);
 	await page.goto('/notes');
 	await expect(page.getByTestId('loose-notes')).toContainText(one);
+});
+
+test('put folders inside folders', async ({ page, isMobile }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	const [outer, inner, other] = [unique('Outer'), unique('Inner'), unique('Other')];
+	await page.goto('/notes');
+	for (const name of [outer, other]) {
+		await page.getByRole('button', { name: 'New folder' }).click();
+		await page.getByLabel('Name of the folder').fill(name);
+		await page.getByRole('button', { name: 'Add', exact: true }).click();
+		await expect(page.getByRole('button', { name: `Organize ${name}` })).toBeVisible();
+	}
+	const panel = page.getByRole('dialog');
+	const organize = (name: string) => page.getByRole('button', { name: `Organize ${name}` }).click();
+
+	await organize(outer);
+	await panel.getByLabel('New folder in here').fill(inner);
+	await panel.getByRole('button', { name: 'Add folder' }).click();
+	await expect(panel).toHaveCount(0);
+	const inside = page
+		.getByTestId('note-folder')
+		.filter({ hasText: outer })
+		.getByTestId('note-folder');
+	await expect(inside).toContainText(inner);
+
+	// Its folder can be picked by name, where only folders that it does not hold are offered.
+	await organize(outer);
+	await expect(panel.getByLabel('Inside').getByRole('option', { name: inner })).toHaveCount(0);
+	await panel.getByRole('button', { name: 'Close' }).click();
+	await organize(inner);
+	await panel.getByLabel('Inside').selectOption({ label: other });
+	await panel.getByRole('button', { name: 'Close' }).click();
+	await expect(inside).toHaveCount(0);
+
+	if (!isMobile) {
+		// Dropped on the lower half of a folder, it goes into it; on the upper half, before it.
+		const row = (name: string) =>
+			page.locator('[draggable=true]').filter({
+				has: page.getByRole('button', { name: `Organize ${name}` })
+			});
+		const height = (await row(outer).boundingBox())!.height;
+		await row(other).dragTo(row(outer), { targetPosition: { x: 80, y: height - 4 } });
+		await expect(inside.first()).toContainText(other);
+		await row(other).dragTo(row(outer), { targetPosition: { x: 80, y: 4 } });
+		await expect(inside).toHaveCount(0);
+		const names = await page.getByRole('button', { name: /^Organize (Outer|Other)/ }).all();
+		const labels = await Promise.all(names.map((n) => n.getAttribute('aria-label')));
+		expect(labels.indexOf(`Organize ${other}`)).toBeLessThan(labels.indexOf(`Organize ${outer}`));
+	}
+	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+	const { violations } = await new AxeBuilder({ page }).analyze();
+	expect(violations.filter((v) => /serious|critical/.test(v.impact ?? ''))).toEqual([]);
+
+	await organize(other);
+	await panel.getByRole('button', { name: 'Delete folder' }).click();
+	await expect(page.getByRole('alertdialog')).toContainText('The folders in it are deleted too.');
+	await confirm(page, 'Delete');
+	await expect(page.getByRole('button', { name: `Organize ${inner}` })).toHaveCount(0);
 });
 
 test('a character keeps its notes on its sheet and in its file', async ({ page }) => {

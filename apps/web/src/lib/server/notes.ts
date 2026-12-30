@@ -22,7 +22,10 @@ import * as Y from 'yjs';
 import { isRtf, rtfToMarkdown } from '@chummer/chum5';
 import type { Character } from '@chummer/engine';
 import {
+	folderAndInside,
+	folderPath,
 	fromBase64,
+	MAX_FOLDER_DEPTH,
 	MAX_NOTE_LENGTH,
 	MAX_NOTE_TITLE,
 	NOTE_BODY,
@@ -228,6 +231,7 @@ export async function listNotes(
 				id: folders.id,
 				name: folders.name,
 				characterId: folders.characterId,
+				parentId: folders.parentId,
 				shared: sql<boolean>`exists (select 1 from ${schema.noteShares} where ${schema.noteShares.folderId} = "note_folders"."id")`
 			})
 			.from(folders)
@@ -627,12 +631,43 @@ const folderName = (name: string) => {
 	return out;
 };
 
-export async function createFolder(db: AppDb, viewer: Viewer, name: string): Promise<string> {
-	const { position, n } = await nextFolder(db, viewer.id);
-	if (n >= MAX_FOLDERS) throw new NoteError(`You can have ${MAX_FOLDERS} folders.`);
-	const id = randomUUID();
-	await db.insert(folders).values({ id, ownerId: viewer.id, name: folderName(name), position });
-	return id;
+/** All folders of a user, in order. Moving, adding and deleting folders wait here for each other. */
+const lockFolders = (tx: AppDb, viewer: Viewer) =>
+	tx
+		.select({ id: folders.id, parentId: folders.parentId })
+		.from(folders)
+		.where(eq(folders.ownerId, viewer.id))
+		.orderBy(asc(folders.position), asc(folders.createdAt), asc(folders.id))
+		.for('update');
+type Tree = Awaited<ReturnType<typeof lockFolders>>;
+
+function requireIn(all: Tree, id: string) {
+	if (!all.some((f) => f.id === id)) throw new NoteError('That folder is no longer there.', 404);
+}
+function requireDepth(depth: number) {
+	if (depth > MAX_FOLDER_DEPTH)
+		throw new NoteError(`Folders can be ${MAX_FOLDER_DEPTH} deep. Put it further up.`);
+}
+
+/** Make a folder, last in another one or at the top. */
+export async function createFolder(
+	db: AppDb,
+	viewer: Viewer,
+	name: string,
+	parentId: string | null = null
+): Promise<string> {
+	return db.transaction(async (tx) => {
+		const all = await lockFolders(tx, viewer);
+		if (all.length >= MAX_FOLDERS) throw new NoteError(`You can have ${MAX_FOLDERS} folders.`);
+		if (parentId !== null) requireIn(all, parentId);
+		requireDepth(folderPath(all, parentId).length + 1);
+		const { position } = await nextFolder(tx, viewer.id);
+		const id = randomUUID();
+		await tx
+			.insert(folders)
+			.values({ id, ownerId: viewer.id, name: folderName(name), parentId, position });
+		return id;
+	});
 }
 
 export async function renameFolder(db: AppDb, viewer: Viewer, id: string, name: string) {
@@ -644,33 +679,46 @@ export async function renameFolder(db: AppDb, viewer: Viewer, id: string, name: 
 	if (!row) throw new NoteError('That folder is no longer there.', 404);
 }
 
-/** Put a folder before another one, or last. */
-export async function moveFolder(db: AppDb, viewer: Viewer, id: string, before: string | null) {
+/** Put a folder in another one (null: at the top), before another folder there or last. */
+export async function moveFolder(
+	db: AppDb,
+	viewer: Viewer,
+	id: string,
+	to: { parentId: string | null; before: string | null }
+) {
 	await db.transaction(async (tx) => {
-		await requireFolder(tx, viewer, id);
-		const all = await tx
-			.select({ id: folders.id })
-			.from(folders)
-			.where(eq(folders.ownerId, viewer.id))
-			.orderBy(asc(folders.position), asc(folders.createdAt), asc(folders.id));
+		const all = await lockFolders(tx, viewer);
+		requireIn(all, id);
+		if (to.parentId !== null) requireIn(all, to.parentId);
+		const inside = folderAndInside(all, id);
+		if (to.parentId !== null && inside.has(to.parentId))
+			throw new NoteError('A folder cannot go inside itself.');
+		const above = folderPath(all, to.parentId).length;
+		const own = folderPath(all, id).length - 1;
+		if (all.find((f) => f.id === id)!.parentId !== to.parentId)
+			requireDepth(above + Math.max(...[...inside].map((x) => folderPath(all, x).length)) - own);
 		const order = placed(
-			all.map((f) => f.id),
+			all.filter((f) => f.parentId === to.parentId).map((f) => f.id),
 			id,
-			before
+			to.before
 		);
 		for (const [i, folder] of order.entries())
 			await tx
 				.update(folders)
-				.set({ position: i + 1 })
+				.set({ position: i + 1, ...(folder === id ? { parentId: to.parentId } : {}) })
 				.where(eq(folders.id, folder));
 	});
 }
 
-/** Delete a folder and put its notes in the trash. */
+/** Delete a folder and those inside it, and put their notes in the trash. */
 export async function deleteFolder(db: AppDb, viewer: Viewer, id: string) {
 	await db.transaction(async (tx) => {
-		await requireFolder(tx, viewer, id);
-		await tx.update(notes).set({ deletedAt: new Date() }).where(inFolder(viewer, id));
+		const all = await lockFolders(tx, viewer);
+		requireIn(all, id);
+		await tx
+			.update(notes)
+			.set({ deletedAt: new Date() })
+			.where(and(inArray(notes.folderId, [...folderAndInside(all, id)]), isNull(notes.deletedAt)));
 		await tx.delete(folders).where(eq(folders.id, id));
 	});
 }
