@@ -7,6 +7,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { ADMIN, CHARACTERS_DIR, DATA_DIR, importFiles, login } from './helpers.ts';
 import { makePdf } from './pdf.ts';
 
+// The whole browser: the small one Playwright runs otherwise (headless shell) crashes when it reads a
+// remembered file from IndexedDB.
+test.use({ channel: 'chromium' });
+
 test.skip(!existsSync(CHARACTERS_DIR), 'Run pnpm fixtures to get the sample characters');
 
 /** The core book with two pages before page 1, and on page 8 the sentence that Chummer knows it by. */
