@@ -188,6 +188,10 @@ export function mergeImprovements(
 		...saved.filter(
 			(i) => !custom(i) && (!GUID.test(i.sourceName) || ids.has(i.sourceName.toLowerCase()))
 		),
-		...collected.filter((i) => custom(i) || added(i.sourceName.toLowerCase()))
+		// Burned Edge is the document's too. Characters imported before it was have the Edge burned until
+		// then among the saved ones, and only what was burned since in the document.
+		...collected.filter(
+			(i) => custom(i) || i.source === 'BurnedEdge' || added(i.sourceName.toLowerCase())
+		)
 	];
 }

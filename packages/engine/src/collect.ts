@@ -186,6 +186,18 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 				rating: submersion
 			})
 		);
+	// Port of Attribute.Core.cs: Degrade: burned Edge lowers the minimum.
+	if (doc.burnedEdge)
+		improvements.push(
+			improvement({
+				type: 'Attribute',
+				source: 'BurnedEdge',
+				sourceName: '',
+				improvedName: 'EDG',
+				min: -doc.burnedEdge,
+				rating: 1
+			})
+		);
 	improvements.push(...talentSkillImprovements(doc, rules));
 	// Redliner and Cyber-Singularity Seeker bonuses from the cyberlimbs.
 	const limb = (w: Cyberware): CountedLimb => {

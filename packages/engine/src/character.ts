@@ -802,6 +802,11 @@ export const character = z.object({
 	notoriety: int.default(0),
 	publicAwareness: int.default(0),
 	burntStreetCred: int.default(0),
+	/**
+	 * Edge burned below the metatype's minimum, once no bought points are left to lose. Chummer saves
+	 * it as an improvement (ImprovementSource.BurnedEdge).
+	 */
+	burnedEdge: int.default(0),
 
 	/** Books and custom data the character was made with (Chummer's sources list). */
 	sources: z.array(str).default([])

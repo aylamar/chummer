@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { compileRuleset, textOf } from '@chummer/data';
 import {
 	allGear as allGearOf,
+	buildSheet,
 	applyCommand,
 	balances,
 	collectImprovements,
@@ -15,6 +16,7 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { exportChum5, serializeXml } from './export.ts';
 import { importChum5 } from './import.ts';
+import { itemIds, mergeImprovements } from './improvements.ts';
 import { RulesIndex } from './link.ts';
 
 const ROOT = resolve(import.meta.dirname, '../../../.fixtures');
@@ -173,6 +175,37 @@ describe.skipIf(!have)('exportChum5', () => {
 			}),
 			{ numRuns: Number(process.env.PROPERTY_RUNS ?? 20) }
 		);
+	});
+
+	it('keeps burned Edge through Chummer', () => {
+		const first = importChum5(new Uint8Array(readFileSync(join(CHARACTERS, 'BLUE.chum5'))), {
+			rules
+		});
+		const doc = { ...first.character, burnedEdge: 1 };
+		const improvementsOf = (r: Pick<typeof first, 'character' | 'savedImprovements'>) =>
+			mergeImprovements(
+				r.savedImprovements,
+				collectImprovements(r.character, rules!).improvements,
+				r.character,
+				itemIds(r.character)
+			);
+		const edge = (r: Parameters<typeof improvementsOf>[0]) =>
+			buildSheet(r.character, { rules: rules!, improvements: improvementsOf(r) }).attributes.find(
+				(a) => a.abbrev === 'EDG'
+			)!.totalValue;
+		const burned = { ...first, character: doc };
+		expect(edge(burned)).toBe(edge(first) - 1);
+		const xml = exportChum5(doc, {
+			rules: rules!,
+			improvements: improvementsOf(burned),
+			karma: 0,
+			nuyen: 0
+		});
+		expect(xml).toMatch(/<min>-1<\/min>(?:(?!<\/improvement>)[\s\S])*BurnedEdge/);
+		const again = importChum5(xml, { rules });
+		expect(again.character.burnedEdge).toBe(1);
+		expect(again.savedImprovements.some((i) => i.source === 'BurnedEdge')).toBe(false);
+		expect(edge(again)).toBe(edge(burned));
 	});
 
 	it('writes the Essence a new magician starts losing MAG from, as Chummer sets it', () => {

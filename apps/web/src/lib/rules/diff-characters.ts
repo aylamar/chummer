@@ -86,7 +86,8 @@ const NUMBERS = [
 	['streetCred', 'Street Cred'],
 	['notoriety', 'Notoriety'],
 	['publicAwareness', 'Public Awareness'],
-	['burntStreetCred', 'Burnt Street Cred']
+	['burntStreetCred', 'Burnt Street Cred'],
+	['burnedEdge', 'Burned Edge']
 ] as const satisfies readonly (readonly [keyof Character, string])[];
 
 const LONGEST_VALUE = 60;

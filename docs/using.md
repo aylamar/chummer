@@ -35,6 +35,10 @@ To go back to creation, restore a version from before the move: see
 
 - **Damage and Edge** are on the **Overview** tab. On the other tabs they are in the line under the
   tabs, or beside the sheet on wide screens. Wounds lower your dice pools automatically.
+- **Edge** is spent from the highest number down, so the last number still lit is what you have left.
+  Tap a number to spend it and any above it, or the first greyed-out one to get it back. In career
+  mode, **Burn a point** under the numbers lowers your Edge for good, after asking. **Undo** takes it
+  back if that was a mistake. Raising Edge again costs karma.
 - **Dice:** tap a dice pool to roll it, or **Roll dice** (the dice at the top on a phone) for any number of dice. The roller handles
   limits and thresholds, and can spend Edge to push the limit or reroll misses. **Add a bonus or
   deduction** changes the dice and keeps a note of what for.

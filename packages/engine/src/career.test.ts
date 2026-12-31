@@ -296,6 +296,55 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 		expect(metamagic('Masking').cost).toBe(15);
 	});
 
+	it('burns Edge: bought points first, then the metatype minimum, and karma brings it back', () => {
+		const edge = (d: Character) => sheetOf(d).attributes.find((a) => a.abbrev === 'EDG')!;
+		const burn = { type: 'burnEdge' } as const;
+		const raise = { type: 'improveAttribute', abbrev: 'EDG' } as const;
+		const start = mage();
+		start.expenses.push({ ...start.expenses[0]!, type: 'Karma', amount: 100 });
+		start.attributes.EDG = { base: 1, karma: 1 };
+		start.condition.edge = 4;
+		// A human has 2 Edge, and here one point from creation and one from karma.
+		expect(edge(start).totalValue).toBe(4);
+		const steps = [start];
+		for (let i = 0; i < 4; i++) steps.push(applyCareerCommand(steps.at(-1)!, burn, ctx));
+		expect(
+			steps.map((d) => [
+				edge(d).totalValue,
+				d.attributes.EDG!.karma,
+				d.attributes.EDG!.base,
+				d.burnedEdge,
+				d.condition.edge
+			])
+		).toEqual([
+			[4, 1, 1, 0, 4],
+			[3, 0, 1, 0, 3],
+			[2, 0, 0, 0, 2],
+			[1, 0, 0, 1, 1],
+			[0, 0, 0, 2, 0]
+		]);
+		// Burning costs no karma.
+		expect(steps[4]!.expenses).toEqual(start.expenses);
+		expect(edge(steps[3]!).formula?.parts).toEqual([
+			{ label: 'Metatype minimum', value: 2 },
+			{ label: 'Burned', value: -1 }
+		]);
+		expect(() => applyCareerCommand(steps[4]!, burn, ctx)).toThrow('No Edge left to burn.');
+
+		const raised = applyCareerCommands(steps[3]!, [raise, raise], ctx);
+		expect(edge(raised).totalValue).toBe(3);
+		expect(raised).toMatchObject({ burnedEdge: 0, attributes: { EDG: { karma: 1 } } });
+		expect(balances(raised).karma).toBe(balances(start).karma - 2 * 5 - 3 * 5);
+		let undone = raised;
+		for (let i = 0; i < 2; i++)
+			undone = applyCareerCommand(
+				undone,
+				{ type: 'undoExpense', index: undone.expenses.length - 1 },
+				ctx
+			);
+		expect(undone).toEqual(steps[3]);
+	});
+
 	it('spends karma on attributes and skills at Chummer costs, and undoes it', () => {
 		let doc = applyCareerCommand(
 			mage(),

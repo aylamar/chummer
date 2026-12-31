@@ -1,18 +1,31 @@
 <!--
-	Edge points: one box per point of Edge. Spent points are filled; tap a box to spend up to it, or
-	the last spent box to get that point back. Works without JavaScript.
+	Edge points: one box per point of Edge, spent from the highest number down, so that the last one
+	lit is what is left. Tap a box to spend it and those above it, or the last spent box to get that
+	point back. Works without JavaScript, except for burning a point.
 -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { confirmFirst } from '#lib/components/ui/index.ts';
 	import { cn } from '#lib/utils.ts';
 	import NotSaved from './not-saved.svelte';
+	import { getSheetActions } from './sheet-actions.svelte.ts';
 	import { Taps } from './taps.svelte.ts';
 
 	let {
 		edge,
 		spent,
-		editable = false
-	}: { edge: number; spent: number; editable?: boolean } = $props();
+		editable = false,
+		burnable = false
+	}: {
+		edge: number;
+		spent: number;
+		editable?: boolean;
+		/** Whether a point can be lost for good, as in career mode. */
+		burnable?: boolean;
+	} = $props();
+
+	const getActions = getSheetActions();
+	const actions = $derived(getActions?.());
 
 	const taps = new Taps(() => spent);
 	const shown = $derived(Math.min(taps.shown, edge));
@@ -30,12 +43,13 @@
 		<input type="hidden" name="track" value="edge" />
 		<input type="hidden" name="from" value={shown} />
 		{#each boxes as n (n)}
-			{@const used = n <= shown}
+			{@const upTo = edge - n + 1}
+			{@const used = upTo <= shown}
 			{#if editable}
 				<button
 					type="submit"
 					name="value"
-					value={n === shown ? n - 1 : n}
+					value={upTo === shown ? upTo - 1 : upTo}
 					aria-label="Edge point {n}{used ? ', spent' : ''}"
 					aria-pressed={used}
 					class={cn(
@@ -74,4 +88,25 @@
 		{/if}
 		<NotSaved value={taps.failed} />
 	</form>
+	{#if editable && burnable && actions && edge > 0}
+		<form
+			onsubmit={(e) => {
+				e.preventDefault();
+				void actions.send({ type: 'burnEdge' });
+			}}
+		>
+			<button
+				type="submit"
+				disabled={actions.busy}
+				class="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
+				{...confirmFirst({
+					title: 'Burn a point of Edge?',
+					text: `Edge goes from ${edge} to ${edge - 1} for good. Raising it again costs karma.`,
+					action: 'Burn Edge'
+				})}
+			>
+				Burn a point
+			</button>
+		</form>
+	{/if}
 </div>
