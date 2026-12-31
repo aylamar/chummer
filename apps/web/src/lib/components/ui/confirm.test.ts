@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const settled = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 vi.mock('./open-panels.ts', () => ({ panels: { settled } }));
-const { answer, asked, confirmFirst } = await import('./confirm.svelte.ts');
+const { answer, ask, asked, confirmFirst } = await import('./confirm.svelte.ts');
 
 const question = { title: 'Delete this note?', action: 'Delete note' };
 
@@ -51,6 +51,13 @@ describe('confirmFirst', () => {
 		button.form = null;
 		await answer(true);
 		expect(requestSubmit).not.toHaveBeenCalled();
+	});
+
+	it('passes on how many, for a question that asks it', async () => {
+		const yes = vi.fn();
+		ask({ title: 'Use?', action: 'Use', count: { label: 'How many', max: 5 } }, yes);
+		await answer(true, 3);
+		expect(yes).toHaveBeenCalledExactlyOnceWith(3);
 	});
 
 	it('lets the click through without a question', () => {

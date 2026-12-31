@@ -4,16 +4,25 @@
 	import { AlertDialog } from 'bits-ui';
 	import { untrack } from 'svelte';
 	import Button from './button.svelte';
+	import Field from './field.svelte';
 	import { answer, asked } from './confirm.svelte.ts';
 	import { panels } from './open-panels.ts';
 
 	const q = $derived(asked.question);
 
 	let cancel: HTMLElement | undefined;
+	let typed = $state<number | string | null>(1);
+	const count = $derived(q?.count ? Number(typed) : 1);
+	const wrong = $derived(
+		!!q?.count &&
+			(!Number.isInteger(count) || count < 1 || count > q.count.max) &&
+			`Type a number from 1 to ${q.count.max}`
+	);
 
 	// The phone's Back button answers no.
 	$effect(() => {
 		if (!q) return;
+		typed = 1;
 		return untrack(() => panels.opened(() => void answer(false)));
 	});
 </script>
@@ -36,6 +45,20 @@
 					</AlertDialog.Description>
 				{/if}
 			</div>
+			{#if q?.count && q.count.max > 1}
+				<Field
+					label={q.count.label}
+					name="count"
+					id="confirm-count"
+					class="w-28"
+					type="number"
+					inputmode="numeric"
+					min="1"
+					max={q.count.max}
+					step="1"
+					bind:value={typed}
+				/>
+			{/if}
 			<!-- Cancel has the focus, so that Enter does no harm. -->
 			<div class="flex flex-wrap justify-end gap-2">
 				<Button
@@ -47,7 +70,8 @@
 				</Button>
 				<Button
 					variant={q?.destructive === false ? 'default' : 'destructive'}
-					onclick={() => void answer(true)}
+					blocked={wrong}
+					onclick={() => void answer(true, count)}
 				>
 					{q?.action}
 				</Button>

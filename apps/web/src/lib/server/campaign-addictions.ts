@@ -4,7 +4,7 @@
 // rules/addictions.ts.
 import { and, eq, sql } from 'drizzle-orm';
 import type { RulesIndex } from '@chummer/data';
-import { parseCharacter, type AnyCommand, type Character } from '@chummer/engine';
+import { allGear, parseCharacter, type AnyCommand, type Character } from '@chummer/engine';
 import { isDate } from '#lib/campaign-dates.ts';
 import {
 	answerCraving,
@@ -47,7 +47,12 @@ export async function countDoses(
 	commands: readonly AnyCommand[]
 ) {
 	const names = commands.flatMap((c) =>
-		c.type === 'useDose' ? (doc.drugs.find((d) => d.id === c.id)?.name ?? []) : []
+		c.type === 'useDose'
+			? (doc.drugs.find((d) => d.id === c.id)?.name ?? [])
+			: c.type === 'useGear'
+				? // Drugs can be gear too. What is not a drug in the rules counts for nothing.
+					(allGear(doc).find((g) => g.id === c.id)?.name ?? [])
+				: []
 	);
 	if (!names.length) return;
 	const found = await locked(tx, characterId);
