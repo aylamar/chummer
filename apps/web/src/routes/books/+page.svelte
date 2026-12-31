@@ -47,8 +47,9 @@
 				problem = 'There are no PDFs in there.';
 				return;
 			}
-			// Copies would otherwise be the first thing to go when the device runs low on space.
-			if (!remembers) await navigator.storage?.persist?.();
+			// Copies would otherwise be the first thing to go when the device runs low on space. Not waited
+			// for: Firefox asks the reader first, who may leave the question open.
+			if (!remembers) void navigator.storage?.persist?.().catch(() => {});
 			const result = await library.add(files, data.known, (done, name) => {
 				reading = `Reading ${done + 1} of ${files.length}: ${name}`;
 			});
