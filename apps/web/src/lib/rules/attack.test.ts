@@ -10,10 +10,12 @@ import {
 	conditionDice,
 	conditionsFor,
 	diceParts,
+	fireModes,
 	modifierTotals,
 	newModifier,
 	PRESETS,
 	presetsFor,
+	recoilDice,
 	sheetAttack,
 	tapPreset,
 	typedAttack,
@@ -29,6 +31,7 @@ const predator = {
 	accuracy: '7',
 	mode: 'SA',
 	rc: '3',
+	modes: [],
 	reach: 0,
 	pool: 11,
 	breakdown: [
@@ -94,6 +97,9 @@ describe('bonuses and deductions', () => {
 		expect(names('Ranged')).not.toContain('Charging');
 		expect(names('Melee')).not.toContain('Recoil');
 		expect(names()).toHaveLength(PRESETS.length);
+		expect(presetsFor('Ranged', ['SA']).map((p) => p.name)).not.toContain('Recoil');
+		expect(presetsFor('Spell')).toEqual([]);
+		expect(conditionsFor('Spell').map((c) => c.key)).toEqual(['light', 'visibility']);
 		expect(conditionsFor('Melee').map((c) => c.key)).toEqual(['light', 'visibility']);
 		expect(conditionsFor('Ranged')).toHaveLength(4);
 		expect(conditionsFor()).toHaveLength(4);
@@ -152,6 +158,44 @@ describe('bonuses and deductions', () => {
 	});
 });
 
+describe('firing modes', () => {
+	const names = (...modes: string[]) => fireModes(modes).map((m) => m.name);
+	it('are those of the weapon', () => {
+		expect(names('SS')).toEqual(['Single']);
+		expect(names('SA')).toEqual(['Single', 'Burst']);
+		expect(names('SA', 'BF', 'FA')).toEqual([
+			'Single',
+			'Burst',
+			'Long burst',
+			'Full auto',
+			'Suppressive'
+		]);
+		expect(names()).toEqual([]);
+	});
+
+	it('lose a die for each round above the recoil compensation', () => {
+		const [single, burst, , auto, suppressive] = fireModes(['SA', 'BF', 'FA']);
+		expect(recoilDice('2', 0, burst)).toBe(-1);
+		expect(recoilDice('2 (5)', 0, burst)).toBe(0);
+		expect(recoilDice('2 (5)', 3, burst)).toBe(-1);
+		expect(recoilDice('3', 0, auto)).toBe(-7);
+		expect(recoilDice(undefined, 0, single)).toBe(-1);
+		expect(recoilDice('0', 9, suppressive)).toBe(0);
+		expect(recoilDice('0', 9, fireModes(['SS'])[0])).toBe(0);
+		expect(recoilDice('0', 9)).toBe(0);
+	});
+
+	it('come with an attack, and take the rounds only where the sheet can be changed', () => {
+		const rifle = { ...predator, modes: ['SA', 'BF'] } as SheetWeapon;
+		const fire = () => {};
+		expect(attackRequest(sheetAttack(rifle, unhurt), fire).attack).toMatchObject({
+			modes: ['SA', 'BF'],
+			fire
+		});
+		expect(attackRequest(sheetAttack(rifle, unhurt)).attack).not.toHaveProperty('fire');
+	});
+});
+
 describe('damage', () => {
 	it.each([
 		['8P', 2, '10P'],
@@ -192,5 +236,13 @@ describe('damage', () => {
 		expect(attackResult(a, 4, 5)).toBe('Miss');
 		expect(attackResult({ damage: '', ap: '' }, 2, null)).toBe('Damage plus net hits');
 		expect(attackResult({ damage: '', ap: '' }, 2, 0)).toBe('2 net hits');
+	});
+
+	it('of suppressive fire has no net hits', () => {
+		const shot = (defense: number | null) =>
+			attackResult({ damage: '8P', ap: '-1' }, 3, defense, { defense: 0, suppressive: true });
+		expect(shot(null)).toContain('needs 3 hits on Reaction + Edge or takes 8P, AP -1');
+		expect(shot(3)).toBe('Avoided');
+		expect(shot(2)).toBe('Hit: damage 8P, AP -1, without net hits');
 	});
 });

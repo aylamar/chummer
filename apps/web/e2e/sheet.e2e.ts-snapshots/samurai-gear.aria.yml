@@ -8,13 +8,13 @@
     - option "Location"
     - option "Equipped"
   - heading "Weapons(7)" [level=3]
-  - group: Goring Horns DV 9P · AP -1 · Reach 0 · Acc 9 0
-  - group: Unarmed Attack DV 10P · AP - · Reach 0 · Acc 9
+  - group: Goring Horns DV 9P · AP -1 · Reach 1 · Acc 9 0
+  - group: Unarmed Attack DV 10P · AP - · Reach 1 · Acc 9
   - 'button "Roll Unarmed Attack: 6"'
-  - group: Goring Horns DV 9P · AP -1 · Reach 0 · Acc 9 0
+  - group: Goring Horns DV 9P · AP -1 · Reach 1 · Acc 9 0
   - group: Ares Antioch-2 DV Grenade · AP - · SS · RC 4 · Acc 7 · Ammo 8(m)
   - 'button /Roll Ares Antioch-2: \d+/'
-  - group: Katana DV 10P · AP -3 · Reach 1 · Acc 8
+  - group: Katana DV 10P · AP -3 · Reach 2 · Acc 8
   - 'button /Roll Katana: \d+/'
   - group: "/Minigrenade: Flash-Bang DV 10S \\([\\d,.]+[bkmBKM]+ Radius\\) · AP -4 · RC 4 · Acc 0 · Ammo 0/"
   - 'button /Roll Minigrenade: Flash-Bang: \d+/'
@@ -25,18 +25,23 @@
     - listitem:
       - button "Armor Jacket (Nonconductivity, Fire Resistance)"
       - text: /\d+/
+      - button "Unequip Armor Jacket"
     - listitem:
       - button "Forearm Guards (YNT Softweave Armor)"
       - text: "1"
+      - button "Unequip Forearm Guards"
     - listitem:
       - 'button "Securetech PPP: Legs Kit"'
       - text: "1"
+      - 'button "Unequip Securetech PPP: Legs Kit"'
     - listitem:
       - 'button "Securetech PPP: Arms Kit"'
       - text: "1"
+      - 'button "Unequip Securetech PPP: Arms Kit"'
     - listitem:
       - button "Custom Ballistic Mask"
       - text: "2"
+      - button "Unequip Custom Ballistic Mask"
   - heading "Cyberware and bioware(6)" [level=3]
   - list:
     - listitem:

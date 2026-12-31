@@ -70,7 +70,10 @@
 			</dd>
 			<dt class="text-muted-foreground">Dodge</dt>
 			<dd class="text-right tabular-nums">
-				<PoolValue roll={{ ...defenseRequest(sheet.defenses, 'ranged'), label: 'Dodge' }} formulas={f.dodge} />
+				<PoolValue
+					roll={{ ...defenseRequest(sheet.defenses, 'ranged'), label: 'Dodge' }}
+					formulas={f.dodge}
+				/>
 			</dd>
 			<dt class="text-muted-foreground">Surprise</dt>
 			<dd class="text-right tabular-nums">
@@ -112,6 +115,10 @@
 					formulas={f.publicAwareness}
 				/>
 			</dd>
+			{#if sheet.astralReputation}
+				<dt class="text-muted-foreground">Astral reputation</dt>
+				<dd class="text-right tabular-nums">{sheet.astralReputation}</dd>
+			{/if}
 		</dl>
 	</Section>
 </div>

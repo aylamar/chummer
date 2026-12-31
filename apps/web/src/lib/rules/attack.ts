@@ -25,6 +25,9 @@ export interface Attack {
 	line: string;
 }
 
+/** What the attack is made with. The range, wind and a weapon's tricks do not matter to a spell. */
+export type AttackType = SheetWeapon['type'] | 'Spell';
+
 /** The dice lost to wounds and to sustaining, both 0 or less. */
 export interface Penalties {
 	wounds: number;
@@ -168,8 +171,8 @@ export const PRESETS: Preset[] = [
 ];
 
 /** Those that fit the weapon, or all of them if its type is not known. */
-export const presetsFor = (type?: SheetWeapon['type'], modes?: readonly string[]) =>
-	PRESETS.filter(
+export const presetsFor = (type?: AttackType, modes?: readonly string[]) =>
+	(type === 'Spell' ? [] : PRESETS).filter(
 		// The firing mode works out the recoil by itself.
 		(p) => (!p.type || !type || p.type === type) && !(modes && p.name === 'Recoil')
 	);
@@ -209,7 +212,7 @@ export const CONDITIONS = [
 export type Conditions = Record<(typeof CONDITIONS)[number]['key'], number>;
 export const CLEAR: Conditions = { range: 0, light: 0, visibility: 0, wind: 0 };
 
-export const conditionsFor = (type?: SheetWeapon['type']) =>
+export const conditionsFor = (type?: AttackType) =>
 	CONDITIONS.filter((c) => !('type' in c) || !type || c.type === type);
 
 const LEVEL_DICE = [0, -1, -3, -6, -10];

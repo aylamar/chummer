@@ -181,10 +181,14 @@
 		error = '';
 	};
 	let shown = $state<HTMLElement>();
+	/** The weapon the fired rounds are of. */
+	let weapon = '';
 	$effect.pre(() => {
 		void request;
 		untrack(() => {
 			clear();
+			if (request.label !== weapon) fired = 0;
+			weapon = request.label;
 			if (!keep) modifiers = [];
 			conditions = { ...CLEAR };
 			limitChosen = [];

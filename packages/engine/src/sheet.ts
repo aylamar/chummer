@@ -80,6 +80,8 @@ import {
 } from './essence.ts';
 import { improvement, valueOf, type Improvement } from './improvement.ts';
 import { defenses, type Defenses } from './defense.ts';
+import { activeFocusForce } from './foci.ts';
+import { changesSheet } from './sustained-spells.ts';
 import { playActions, type PlayAction } from './play-actions.ts';
 import { metatypeQualities, naturalWeapons } from './metatype.ts';
 import { attributeName } from './describe.ts';
@@ -344,6 +346,8 @@ export interface Sheet {
 		drainAttributes?: string;
 		drainPool?: number;
 		initiateGrade: number;
+		/** The Force of all bonded foci in use: above Magic they can be addictive. */
+		activeFoci: number;
 		mentor?: string;
 		spells: SheetSpell[];
 		powers: SheetPower[];
@@ -402,6 +406,8 @@ export interface Sheet {
 		force: number;
 		netHits: number;
 		self: boolean;
+		/** Its net hits change the sheet when it is on the character (see sustained-spells.ts). */
+		changesSheet: boolean;
 	}[];
 	/** Dice lost to sustaining (negative or 0). */
 	sustainingPenalty: number;
@@ -1912,6 +1918,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			drainAttributes,
 			drainPool,
 			initiateGrade: doc.initiationGrades.length,
+			activeFoci: activeFocusForce(doc),
 			mentor,
 			spells,
 			powers,
@@ -2092,7 +2099,11 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 						: doc.critterPowers;
 			const source = from.find((o) => o.id === x.objectId);
 			const name = source && x.kind === 'Spell' ? spellName(source) : source?.name;
-			return { ...x, name: name ?? '' };
+			return {
+				...x,
+				name: name ?? '',
+				changesSheet: x.kind === 'Spell' && !!source && changesSheet(source)
+			};
 		}),
 		sustainingPenalty: sustainPenalty,
 		testPenalties,

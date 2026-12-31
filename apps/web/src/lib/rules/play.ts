@@ -9,7 +9,8 @@ import type {
 	PlayAction,
 	PlayRoll,
 	PoolPart,
-	ResistTest
+	ResistTest,
+	Sheet
 } from '@chummer/engine';
 import type { RollRequest } from '#lib/components/sheet/dice-context.ts';
 import type { Preset } from './attack.ts';
@@ -19,7 +20,7 @@ export const TROUBLE: Preset[] = [
 	{ name: 'Suppressed', dice: -1, adds: true },
 	{ name: 'Shocked', dice: -1 }
 ];
-const MAGIC: Preset[] = [{ name: 'Background count', dice: -1, adds: true }];
+export const MAGIC: Preset[] = [{ name: 'Background count', dice: -1, adds: true }];
 
 const interruptPreset = (i: Interrupt): Preset => ({
 	name: i.name,
@@ -260,4 +261,30 @@ export function scatter(
 ): { metres: number; clock: number } {
 	const rolled = Array.from({ length: dice }, d6).reduce((n, x) => n + x, 0);
 	return { metres: Math.max(0, rolled - hits), clock: (d6() - 1) * 2 + 1 + (d6() % 2) };
+}
+
+/** What full condition monitors mean: out cold, dying or dead (SR5 p. 170 and 207 to 209). */
+export function downState(
+	d: Pick<DerivedValues, 'physicalCM' | 'stunCM' | 'cmOverflow'>,
+	filled: Pick<Sheet['condition'], 'physical' | 'stun'>,
+	attributes: Pick<Sheet['attributes'][number], 'abbrev' | 'totalValue'>[]
+): { state: string; text: string } | undefined {
+	const body = attributes.find((a) => a.abbrev === 'BOD')?.totalValue ?? 0;
+	// Chummer counts the box that kills among the overflow. An A.I. has none and does not die this way.
+	if (d.cmOverflow && filled.physical >= d.physicalCM + d.cmOverflow)
+		return {
+			state: 'Dead',
+			text: 'The overflow is full. Burning a point of Edge can still save you.'
+		};
+	if (d.cmOverflow && filled.physical >= d.physicalCM)
+		return {
+			state: 'Dying',
+			text: `You are out cold and take another box every ${body === 1 ? 'minute' : `${body} minutes`} until someone stabilizes you with First Aid or Medicine (3).`
+		};
+	if (d.stunCM && filled.stun >= d.stunCM)
+		return {
+			state: 'Unconscious',
+			text: 'Every 2 boxes of further Stun damage are a box of Physical damage.'
+		};
+	return undefined;
 }
