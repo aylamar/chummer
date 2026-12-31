@@ -387,22 +387,22 @@
 {#snippet vehicleMonitor(v: SheetVehicle, track: 'physical' | 'matrix')}
 	{@const label = track === 'physical' ? 'Damage' : 'Matrix damage'}
 	{@const boxes = track === 'physical' ? v.physicalCM : v.matrixCM}
-	<div class="flex items-center gap-2">
+	<div class="flex items-center gap-1.5">
+		<!-- On a phone the two are under each other, with their buttons lined up. -->
+		<span class="max-sm:w-22">{label}</span>
 		<Stepper
+			compact
 			label="{label} on {v.name}"
 			value={actions?.vehicleDamage(v, track) ?? 0}
 			max={boxes}
 			onchange={(n: number) => void actions?.setVehicleDamage(v.id, track, n)}
-		/>
-		<span class="text-xs tabular-nums">
-			/
-			<ExplainedValue
-				title="{v.name}: {label}"
-				value={boxes}
-				formulas={track === 'physical' ? v.formulas.physicalCM : v.formulas.matrixCM}
-			/>
-			{label}
-		</span>
+		>
+			{#snippet after()}/<ExplainedValue
+					title="{v.name}: {label}"
+					value={boxes}
+					formulas={track === 'physical' ? v.formulas.physicalCM : v.formulas.matrixCM}
+				/>{/snippet}
+		</Stepper>
 	</div>
 {/snippet}
 
@@ -415,12 +415,10 @@
 					{@render stats(v.name, vehicleStats(v))}
 				</p>
 				{#if actions}
-					<p class="text-xs tabular-nums">
-						{@render stats(v.name, [['DR', v.deviceRating, v.formulas.deviceRating]])}
-					</p>
-					<div class="my-1 flex flex-wrap gap-x-6 gap-y-2">
+					<div class="my-1 flex flex-wrap items-center gap-x-4 gap-y-3 text-xs tabular-nums">
 						{@render vehicleMonitor(v, 'physical')}
 						{@render vehicleMonitor(v, 'matrix')}
+						<p>{@render stats(v.name, [['DR', v.deviceRating, v.formulas.deviceRating]])}</p>
 					</div>
 				{:else}
 					<p class="text-xs tabular-nums">

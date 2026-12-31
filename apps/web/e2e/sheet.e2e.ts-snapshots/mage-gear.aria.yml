@@ -52,23 +52,21 @@
   - paragraph:
     - button "Festo Pigeon 2.0 (Minidrone)"
   - paragraph: Handling 4 · Speed 2 · Accel 1 · Body 1 · Armor 0 · Pilot 2 · Sensor 2
+  - text: Damage
+  - group "Damage on Festo Pigeon 2.0 (Minidrone)":
+    - button "Lower Damage on Festo Pigeon 2.0 (Minidrone)" [disabled]: −
+    - text: 0/
+    - 'button "Explain Festo Pigeon 2.0 (Minidrone): Damage: 7"'
+    - button "Raise Damage on Festo Pigeon 2.0 (Minidrone)": +
+  - text: Matrix damage
+  - group "Matrix damage on Festo Pigeon 2.0 (Minidrone)":
+    - button "Lower Matrix damage on Festo Pigeon 2.0 (Minidrone)" [disabled]: −
+    - text: 0/
+    - 'button "Explain Festo Pigeon 2.0 (Minidrone): Matrix damage: 9"'
+    - button "Raise Matrix damage on Festo Pigeon 2.0 (Minidrone)": +
   - paragraph:
     - text: DR
     - 'button "Explain Festo Pigeon 2.0 (Minidrone): DR: 2"'
-  - group "Damage on Festo Pigeon 2.0 (Minidrone)":
-    - button "Lower Damage on Festo Pigeon 2.0 (Minidrone)" [disabled]: −
-    - text: ""
-    - button "Raise Damage on Festo Pigeon 2.0 (Minidrone)": +
-  - text: /
-  - 'button "Explain Festo Pigeon 2.0 (Minidrone): Damage: 7"'
-  - text: Damage
-  - group "Matrix damage on Festo Pigeon 2.0 (Minidrone)":
-    - button "Lower Matrix damage on Festo Pigeon 2.0 (Minidrone)" [disabled]: −
-    - text: ""
-    - button "Raise Matrix damage on Festo Pigeon 2.0 (Minidrone)": +
-  - text: /
-  - 'button "Explain Festo Pigeon 2.0 (Minidrone): Matrix damage: 9"'
-  - text: Matrix damage
   - group: Realistic Features (Drone) (1)
   - heading /Gear\(\d+\)/ [level=3]
   - list:

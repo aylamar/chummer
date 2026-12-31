@@ -76,86 +76,78 @@
   - paragraph:
     - button "Harley-Davidson Nightmare"
   - paragraph: Handling 4/3 · Speed 5 · Accel 2 · Body 8 · Armor 8 · Pilot 2 · Sensor 3 · Seats 2
+  - text: Damage
+  - group "Damage on Harley-Davidson Nightmare":
+    - button "Lower Damage on Harley-Davidson Nightmare" [disabled]: −
+    - text: 0/
+    - 'button /Explain Harley-Davidson Nightmare: Damage: \d+/'
+    - button "Raise Damage on Harley-Davidson Nightmare": +
+  - text: Matrix damage
+  - group "Matrix damage on Harley-Davidson Nightmare":
+    - button "Lower Matrix damage on Harley-Davidson Nightmare" [disabled]: −
+    - text: 0/
+    - 'button "Explain Harley-Davidson Nightmare: Matrix damage: 9"'
+    - button "Raise Matrix damage on Harley-Davidson Nightmare": +
   - paragraph:
     - text: DR
     - 'button "Explain Harley-Davidson Nightmare: DR: 2"'
-  - group "Damage on Harley-Davidson Nightmare":
-    - button "Lower Damage on Harley-Davidson Nightmare" [disabled]: −
-    - text: "0"
-    - button "Raise Damage on Harley-Davidson Nightmare": +
-  - text: /
-  - 'button /Explain Harley-Davidson Nightmare: Damage: \d+/'
-  - text: Damage
-  - group "Matrix damage on Harley-Davidson Nightmare":
-    - button "Lower Matrix damage on Harley-Davidson Nightmare" [disabled]: −
-    - text: "0"
-    - button "Raise Matrix damage on Harley-Davidson Nightmare": +
-  - text: /
-  - 'button "Explain Harley-Davidson Nightmare: Matrix damage: 9"'
-  - text: Matrix damage
   - group: Spoof Chips, Morphing License Plate, GridLink Override, Vehicle Tag Eraser (4)
   - paragraph:
     - button "MCT Fly-Spy (Minidrone)"
   - paragraph: Handling 4 · Speed 3 · Accel 2 · Body 1 · Armor 0 · Pilot 3 · Sensor 3
+  - text: Damage
+  - group "Damage on MCT Fly-Spy (Minidrone)":
+    - button "Lower Damage on MCT Fly-Spy (Minidrone)" [disabled]: −
+    - text: 0/
+    - 'button "Explain MCT Fly-Spy (Minidrone): Damage: 7"'
+    - button "Raise Damage on MCT Fly-Spy (Minidrone)": +
+  - text: Matrix damage
+  - group "Matrix damage on MCT Fly-Spy (Minidrone)":
+    - button "Lower Matrix damage on MCT Fly-Spy (Minidrone)" [disabled]: −
+    - text: 0/
+    - 'button /Explain MCT Fly-Spy \(Minidrone\): Matrix damage: \d+/'
+    - button "Raise Matrix damage on MCT Fly-Spy (Minidrone)": +
   - paragraph:
     - text: DR
     - 'button "Explain MCT Fly-Spy (Minidrone): DR: 3"'
-  - group "Damage on MCT Fly-Spy (Minidrone)":
-    - button "Lower Damage on MCT Fly-Spy (Minidrone)" [disabled]: −
-    - text: "0"
-    - button "Raise Damage on MCT Fly-Spy (Minidrone)": +
-  - text: /
-  - 'button "Explain MCT Fly-Spy (Minidrone): Damage: 7"'
-  - text: Damage
-  - group "Matrix damage on MCT Fly-Spy (Minidrone)":
-    - button "Lower Matrix damage on MCT Fly-Spy (Minidrone)" [disabled]: −
-    - text: "0"
-    - button "Raise Matrix damage on MCT Fly-Spy (Minidrone)": +
-  - text: /
-  - 'button /Explain MCT Fly-Spy \(Minidrone\): Matrix damage: \d+/'
-  - text: Matrix damage
   - group: Realistic Features (1)
   - paragraph:
     - button "MCT Fly-Spy (Minidrone)"
   - paragraph: Handling 4 · Speed 3 · Accel 2 · Body 1 · Armor 0 · Pilot 3 · Sensor 3
+  - text: Damage
+  - group "Damage on MCT Fly-Spy (Minidrone)":
+    - button "Lower Damage on MCT Fly-Spy (Minidrone)" [disabled]: −
+    - text: 0/
+    - 'button "Explain MCT Fly-Spy (Minidrone): Damage: 7"'
+    - button "Raise Damage on MCT Fly-Spy (Minidrone)": +
+  - text: Matrix damage
+  - group "Matrix damage on MCT Fly-Spy (Minidrone)":
+    - button "Lower Matrix damage on MCT Fly-Spy (Minidrone)" [disabled]: −
+    - text: 0/
+    - 'button /Explain MCT Fly-Spy \(Minidrone\): Matrix damage: \d+/'
+    - button "Raise Matrix damage on MCT Fly-Spy (Minidrone)": +
   - paragraph:
     - text: DR
     - 'button "Explain MCT Fly-Spy (Minidrone): DR: 3"'
-  - group "Damage on MCT Fly-Spy (Minidrone)":
-    - button "Lower Damage on MCT Fly-Spy (Minidrone)" [disabled]: −
-    - text: "0"
-    - button "Raise Damage on MCT Fly-Spy (Minidrone)": +
-  - text: /
-  - 'button "Explain MCT Fly-Spy (Minidrone): Damage: 7"'
-  - text: Damage
-  - group "Matrix damage on MCT Fly-Spy (Minidrone)":
-    - button "Lower Matrix damage on MCT Fly-Spy (Minidrone)" [disabled]: −
-    - text: "0"
-    - button "Raise Matrix damage on MCT Fly-Spy (Minidrone)": +
-  - text: /
-  - 'button /Explain MCT Fly-Spy \(Minidrone\): Matrix damage: \d+/'
-  - text: Matrix damage
   - group: Realistic Features (1)
   - paragraph:
     - button "Telestrian Shamus"
   - paragraph: Handling 3 · Speed 3 · Accel 1 · Body 4 · Armor 4 · Pilot 3 · Sensor 8
+  - text: Damage
+  - group "Damage on Telestrian Shamus":
+    - button "Lower Damage on Telestrian Shamus" [disabled]: −
+    - text: 0/
+    - 'button "Explain Telestrian Shamus: Damage: 8"'
+    - button "Raise Damage on Telestrian Shamus": +
+  - text: Matrix damage
+  - group "Matrix damage on Telestrian Shamus":
+    - button "Lower Matrix damage on Telestrian Shamus" [disabled]: −
+    - text: 0/
+    - 'button /Explain Telestrian Shamus: Matrix damage: \d+/'
+    - button "Raise Matrix damage on Telestrian Shamus": +
   - paragraph:
     - text: DR
     - 'button "Explain Telestrian Shamus: DR: 3"'
-  - group "Damage on Telestrian Shamus":
-    - button "Lower Damage on Telestrian Shamus" [disabled]: −
-    - text: "0"
-    - button "Raise Damage on Telestrian Shamus": +
-  - text: /
-  - 'button "Explain Telestrian Shamus: Damage: 8"'
-  - text: Damage
-  - group "Matrix damage on Telestrian Shamus":
-    - button "Lower Matrix damage on Telestrian Shamus" [disabled]: −
-    - text: "0"
-    - button "Raise Matrix damage on Telestrian Shamus": +
-  - text: /
-  - 'button /Explain Telestrian Shamus: Matrix damage: \d+/'
-  - text: Matrix damage
   - heading /Gear\(\d+\)/ [level=3]
   - list:
     - listitem:
