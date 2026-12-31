@@ -76,7 +76,7 @@ import {
 	type EssenceContext,
 	type EssenceSettings
 } from './essence.ts';
-import { valueOf, type Improvement } from './improvement.ts';
+import { ownerOf, valueOf, type Improvement } from './improvement.ts';
 import { attributeName } from './describe.ts';
 import type { ImprovementType } from './improvement-types.ts';
 import { cyberlimbTotals, limbAttributeTotal, type LimbContext, type LimbWare } from './limbs.ts';
@@ -1757,7 +1757,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 				.filter((i) => i.type === 'LimitModifier' && i.enabled && !i.custom)
 				.map((i, n) => ({
 					id: `${i.sourceName}-${n}`,
-					name: itemName(doc, i.sourceName) ?? i.source,
+					name: itemName(doc, ownerOf(i.sourceName)) ?? i.source,
 					// Chummer names a saved improvement after its LimitModifier's id, not after the limit.
 					limit: (LIMITS as readonly string[]).includes(i.improvedName) ? i.improvedName : '',
 					bonus: i.value,

@@ -4,7 +4,7 @@
 // Port of Chummer/Backend/Characters/Character.cs (the properties named on each function).
 import { penaltyParts, penaltySum, type TestPenalty } from './test-penalties.ts';
 import { evaluate, standardRound } from '@chummer/expr';
-import { valueOf, type Improvement, type ImprovementType } from './improvement.ts';
+import { ownerOf, valueOf, type Improvement, type ImprovementType } from './improvement.ts';
 
 /** Character settings used here, with Chummer's defaults (Character Settings/CharacterSettings.cs). */
 export interface DerivedSettings {
@@ -261,8 +261,8 @@ export function computeArmor(
 	for (const imp of used) {
 		if (imp.source !== 'Armor' && imp.source !== 'ArmorMod') continue;
 		const owner =
-			armors.find((a) => a.id === imp.sourceName) ??
-			armors.find((a) => a.modIds?.includes(imp.sourceName));
+			armors.find((a) => a.id === ownerOf(imp.sourceName)) ??
+			armors.find((a) => a.modIds?.includes(ownerOf(imp.sourceName)));
 		if (!owner) continue;
 		owners.set(imp, owner);
 		general -= imp.value;
