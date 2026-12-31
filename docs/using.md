@@ -15,9 +15,9 @@ the same credit, the licence and a link to the source.
 3. Choose **Start building** and work through the tabs. Changes save as you go, and a message after
    each one offers **Undo**.
 4. The **Finish** tab lists anything the build check found. That includes the limits at creation: spells,
-   rituals and preparations up to twice Magic each, complex forms up to Logic, bonded foci with a total
-   Force up to twice Magic, and gear with a device rating of 6 at most. The house rule **Complex forms may
-   pass Logic** turns the one for complex forms off.
+   rituals and preparations up to twice Magic each, complex forms up to Logic, no more bonded
+   foci than Magic with a total Force up to twice Magic, and gear with a device rating of 6 at most. The
+   house rule **Complex forms may pass Logic** turns the one for complex forms off.
 
 To bring in a character you already have, see [importing characters](importing.md).
 
@@ -118,7 +118,8 @@ name in **Spirits you can summon**.
 - Set the **Force** at the top of the list to compare spirits before you summon one. Technomancers
   have the same list for sprites, with **Level**.
 - To add a spirit, choose **Edit**, pick its type and choose **Bind** (**Register** for a sprite). Set
-  its Force and services there too.
+  its Force and services there too. In play, a technomancer can have as many registered sprites as
+  their Logic.
 - A spirit gets one optional power for every 3 full points of Force. Pick them under the spirit on
   the same page.
 - With the **Custom** tradition, choose the spirit for each spell category on that page first.
@@ -169,7 +170,24 @@ target resists. Tap its dice to roll it.
 - While you sustain a spell that changes your own numbers, such as Armor or Increase
   Agility, set its **Net hits on you** under **Sustaining**. The sheet counts them until you
   choose **Stop**. Increase Reflexes adds to your Initiative and its dice, up to 5 dice in all.
+- The drain dice include your initiate grade when you know **Centering**, and the Force of a centering
+  focus with it.
 - With active foci whose total Force is above your Magic, a line warns of focus addiction.
+
+### Use foci
+
+A focus counts while it is bonded and equipped. Only one focus adds its Force to a test, so the app uses
+the best one that fits.
+
+- Power, alchemical, disenchanting and spellcasting foci are already in your dice.
+- Summoning, binding, counterspelling and ritual spellcasting foci fit only some spirits or spells. Tap
+  the dice of the action, or of the ritual, and then the focus if it fits. If another focus is
+  already in the dice, the button adds only the difference.
+- A banishing focus raises the limit instead of the dice.
+- **Spell defense**, when you resist a spell, adds your Counterspelling dice, your initiate grade if you
+  know **Shielding**, and a counterspelling focus for that kind of spell.
+- You can bond no more foci than your Magic, with a total Force of at most five times your Magic. A
+  stacked focus counts as one focus.
 
 ### Attack with a weapon
 

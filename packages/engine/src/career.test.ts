@@ -1085,4 +1085,39 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 		const blind = doc.qualities.find((q) => q.name === 'Blind')!;
 		expect(upgradeCosts(doc, sheetOf(doc), rules).buyOff[blind.id]).toBe(10);
 	});
+
+	it('registers no more sprites in play than Logic (SR5 p. 256, errata)', () => {
+		const techno = () => ({
+			...applyCommands(
+				newCharacter({
+					buildMethod: 'Karma',
+					metatype: { name: 'Human', category: 'Metahuman' }
+				}),
+				[
+					{ type: 'addItem', kind: 'quality', name: 'Technomancer' },
+					{ type: 'setAttribute', abbrev: 'LOG', karma: 1 }
+				],
+				ctx
+			),
+			created: true
+		});
+		const add: AnyCommand = { type: 'addSpirit', name: 'Crack Sprite', force: 1, services: 1 };
+		const full = applyCareerCommands(techno(), [add, add], ctx);
+		expect(full.spirits).toHaveLength(2);
+		expect(() => applyCareerCommand(full, add, ctx)).toThrow(
+			'Logic 2 allows no more than 2 registered sprites.'
+		);
+		const { id } = full.spirits[0]!;
+		const freed = applyCareerCommand(full, { type: 'removeSpirit', id }, ctx);
+		expect(applyCareerCommand(freed, add, ctx).spirits).toHaveLength(2);
+
+		// A ruleset with a rule of its own is left to the GM.
+		const bundle = dataBundle();
+		const settings = structuredClone(bundle.files['settings.xml']!.settings!);
+		for (const { node } of settings)
+			for (const c of node.c ?? []) if (c.n === 'registeredspriteexpression') c.t = '{LOG} * 2';
+		const files = { ...bundle.files, 'settings.xml': { settings } };
+		const custom = { ...ctx, rules: new RulesIndex({ ...bundle, files } as typeof bundle) };
+		expect(applyCareerCommand(full, add, custom).spirits).toHaveLength(3);
+	});
 });

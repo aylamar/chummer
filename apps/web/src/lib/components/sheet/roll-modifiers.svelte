@@ -75,7 +75,7 @@
 					aria-pressed={p.adds ? undefined : on}
 					onclick={() => tap(p)}
 				>
-					{p.name}{p.dice || !p.raisesLimit ? ` ${signed(p.dice)}` : ''}{p.raisesLimit
+					{p.name}{p.dice || !(p.raisesLimit || p.limit) ? ` ${signed(p.dice)}` : ''}{p.raisesLimit
 						? `, limit ${signed(p.raisesLimit)}`
 						: ''}{p.damage ? `, ${signed(p.damage)} DV` : ''}{p.cost ? `, -${p.cost}` : ''}
 				</Button>

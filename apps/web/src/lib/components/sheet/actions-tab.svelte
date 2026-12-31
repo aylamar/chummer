@@ -120,7 +120,7 @@
 							{@render testRow(
 								t.name,
 								t.parts.map((p) => p.label).join(' + '),
-								resistRequest(t, d, sheet.derived)
+								resistRequest(t, sheet.derived)
 							)}
 						{/if}
 					{/each}
