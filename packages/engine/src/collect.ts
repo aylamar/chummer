@@ -72,7 +72,8 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 			if (!bonus) continue;
 			const r = createImprovements(bonus, {
 				source,
-				sourceName: it.id,
+				// Port of RefreshWirelessBonuses in Gear.cs, Armor.cs and the rest.
+				sourceName: b === 'wirelessbonus' ? `${it.id}Wireless` : it.id,
 				rating,
 				friendlyName: it.name,
 				forcedValue: it.extra ?? '',
@@ -150,18 +151,20 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 	for (const c of doc.complexForms) run('complexForm', 'ComplexForm', c);
 	for (const p of doc.aiPrograms) run('aiProgram', 'AIProgram', p);
 
-	const gear = (g: Gear) => {
+	// Port of RefreshWirelessBonuses: a wireless bonus also needs the wireless of what holds it.
+	const gear = (g: Gear, parentWireless = true) => {
 		if (!g.equipped) return;
 		// Port of Gear.cs: Create, Copy and ChangeEquippedStatus: a focus does nothing until bonded.
 		const category = g.category ?? textOf(recordOf('gear', g), 'category');
 		if (!category?.endsWith('Foci') || g.bonded)
-			run('gear', 'Gear', g, g.rating || 1, g.wirelessOn);
-		for (const c of g.children) gear(c);
+			run('gear', 'Gear', g, g.rating || 1, g.wirelessOn && parentWireless);
+		for (const c of g.children) gear(c, g.wirelessOn);
 	};
-	const ware = (w: Cyberware) => {
-		run(w.kind === 'Bioware' ? 'bioware' : 'cyberware', w.kind, w, w.rating || 1, w.wirelessOn);
-		for (const c of w.children) ware(c);
-		for (const g of w.gear) gear(g);
+	const ware = (w: Cyberware, parentWireless = true) => {
+		const kind = w.kind === 'Bioware' ? 'bioware' : 'cyberware';
+		run(kind, w.kind, w, w.rating || 1, w.wirelessOn && parentWireless);
+		for (const c of w.children) ware(c, w.wirelessOn);
+		for (const g of w.gear) gear(g, w.wirelessOn);
 	};
 	for (const w of doc.cyberware) ware(w);
 	const wareNode = (w: Cyberware) => recordOf(w.kind === 'Bioware' ? 'bioware' : 'cyberware', w);
@@ -185,12 +188,13 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 		if (!a.equipped) continue;
 		run('armor', 'Armor', a, a.rating || 1, a.wirelessOn);
 		for (const m of a.mods)
-			if (m.equipped) run('armorMod', 'ArmorMod', m, m.rating || 1, m.wirelessOn);
-		for (const g of a.gear) gear(g);
+			if (m.equipped) run('armorMod', 'ArmorMod', m, m.rating || 1, m.wirelessOn && a.wirelessOn);
+		for (const g of a.gear) gear(g, a.wirelessOn);
 	}
 	for (const w of doc.weapons)
 		for (const a of w.accessories)
-			if (a.equipped) run('accessory', 'WeaponAccessory', a, a.rating || 1, a.wirelessOn);
+			if (a.equipped)
+				run('accessory', 'WeaponAccessory', a, a.rating || 1, a.wirelessOn && w.wirelessOn);
 	for (const g of doc.gear) gear(g);
 	// Port of Gear.ReaddImprovements: a bonded stacked focus applies its foci while its item is
 	// equipped.

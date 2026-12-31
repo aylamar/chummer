@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Matrix play: the Overwatch Score, what the situation does to the dice, defenses and actions. -->
 <script lang="ts">
+	import BookRef from '#lib/components/books/book-ref.svelte';
 	import {
 		MATRIX_ATTRIBUTES,
 		MATRIX_ATTRIBUTE_NAMES,
@@ -242,9 +243,9 @@
 						</p>
 					{/if}
 					<p class="mt-1 text-xs text-muted-foreground">
-						{a.source} p. {a.page}{a.initiativeCost
-							? ` · Costs ${a.initiativeCost} initiative`
-							: ''}
+						<BookRef source={a.source} page={a.page}>
+							{a.source} p. {a.page}
+						</BookRef>{a.initiativeCost ? ` · Costs ${a.initiativeCost} initiative` : ''}
 					</p>
 				</PoolRow>
 			{:else}

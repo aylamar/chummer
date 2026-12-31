@@ -11,7 +11,10 @@ export type { ImprovementSource, ImprovementType } from './improvement-types.ts'
 export interface Improvement {
 	type: ImprovementType;
 	source: ImprovementSource;
-	/** Instance id of the item that created this improvement (Chummer's SourceName). */
+	/**
+	 * Instance id of the item that created this improvement (Chummer's SourceName), with "Wireless"
+	 * after it for its wireless bonus. See ownerOf.
+	 */
 	sourceName: string;
 	/** What is improved: an attribute abbreviation, a skill name, and so on. */
 	improvedName: string;

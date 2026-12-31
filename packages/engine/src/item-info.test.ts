@@ -139,6 +139,7 @@ describe.skipIf(!haveCharacters)('Chummer data', () => {
 			],
 			record: { file: 'bioware.xml', id: 'b04871a1-6b7b-4a78-89fc-af8ec69bdd3d' },
 			book: 'Shadowrun 5th Edition',
+			source: 'SR5',
 			page: '459'
 		});
 		expect(info.p!.effects).toContain('+2 Reaction');

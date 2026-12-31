@@ -13,7 +13,7 @@ import {
 	type DerivedValues,
 	type Movement
 } from './derived.ts';
-import { augmentedValueOf, valueOf, type Improvement } from './improvement.ts';
+import { augmentedValueOf, ownerOf, valueOf, type Improvement } from './improvement.ts';
 import type { ImprovementType } from './improvement-types.ts';
 import { penaltyParts } from './test-penalties.ts';
 
@@ -99,7 +99,7 @@ export function improvementNamer(doc: Character): Namer {
 		if (i.sourceName.startsWith('SEEKER_')) return 'Redliner';
 		if (i.source === 'ArmorEncumbrance') return 'Armor too heavy for STR';
 		return (
-			names.get(i.sourceName) ??
+			names.get(ownerOf(i.sourceName)) ??
 			SOURCES[i.source] ??
 			// "MartialArtTechnique" reads as "Martial art technique".
 			i.source.replace(/(?<=[a-z])[A-Z]/g, (c) => ` ${c.toLowerCase()}`)

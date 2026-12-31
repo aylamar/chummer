@@ -137,6 +137,52 @@ describe('mergeImprovements', () => {
 		expect(on(doc(false, true))).toEqual([false, false, false, true, true]);
 	});
 
+	it.skipIf(!have)('adds the wireless bonus of an imported item once its wireless is on', () => {
+		const base: Record<string, string> = {};
+		for (const f of readdirSync(DATA))
+			if (f.endsWith('.xml')) base[f] = readFileSync(join(DATA, f), 'utf8');
+		const rules = new RulesIndex(compileRuleset({ base }).bundle);
+		const suit = 'aaaaaaaa-0000-4000-8000-000000000201';
+		const file = (wirelessOn: string, improvements: string) => `<character>
+			<appversion>5.225.999</appversion><name>Test</name><metatype>Human</metatype>
+			<buildmethod>Priority</buildmethod><created>True</created>
+			<armors><armor>
+				<guid>${suit}</guid><name>Chameleon Suit</name><category>Armor</category>
+				<equipped>True</equipped><wirelesson>${wirelessOn}</wirelesson>
+				<wirelessbonus><specificskill><name>Sneaking</name><bonus>2</bonus></specificskill></wirelessbonus>
+			</armor></armors>
+			<improvements>${improvements}</improvements>
+		</character>`;
+		const saved = `<improvement>
+			<improvedname>Sneaking</improvedname><sourcename>${suit}Wireless</sourcename><val>2</val>
+			<rating>1</rating><improvementttype>Skill</improvementttype>
+			<improvementsource>Armor</improvementsource><enabled>1</enabled></improvement>`;
+		const dice = (r: ReturnType<typeof importChum5>, change: object) => {
+			const doc = { ...r.character, armor: [{ ...r.character.armor[0]!, ...change }] };
+			return mergeImprovements(
+				r.savedImprovements,
+				collectImprovements(doc, rules).improvements,
+				doc,
+				itemIds(r.character)
+			)
+				.filter((i) => i.type === 'Skill' && i.enabled)
+				.map((i) => [i.sourceName, i.value]);
+		};
+		const bonus = [[`${suit}Wireless`, 2]];
+		const off = importChum5(file('False', ''), { rules });
+		expect(dice(off, {})).toEqual([]);
+		expect(dice(off, { wirelessOn: true })).toEqual(bonus);
+		expect(dice(off, { wirelessOn: true, equipped: false })).toEqual([]);
+
+		const on = importChum5(file('True', saved), { rules });
+		expect(on.report.improvements).toMatchObject({ saved: 1, matched: 1, extra: [] });
+		expect(dice(on, {})).toEqual(bonus);
+		expect(dice(on, { wirelessOn: false })).toEqual([]);
+		// It goes with the item.
+		const gone = { ...on.character, armor: [] };
+		expect(mergeImprovements(on.savedImprovements, [], gone, itemIds(on.character))).toEqual([]);
+	});
+
 	it.skipIf(!have)('changes nothing on the sample characters as they were saved', () => {
 		const changed: string[] = [];
 		for (const file of readdirSync(CHARACTERS).filter((f) => f.endsWith('.chum5'))) {

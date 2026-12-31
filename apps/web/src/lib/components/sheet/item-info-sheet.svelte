@@ -2,6 +2,7 @@
 <!-- What one item of the character does, and what is fitted to it. -->
 <script lang="ts">
 	import type { ItemInfo } from '@chummer/engine';
+	import BookRef from '#lib/components/books/book-ref.svelte';
 	import { Sheet } from '#lib/components/ui/index.ts';
 	import { recordKey, type Description } from '#lib/rules/descriptions.ts';
 	import RecordDescription from './record-description.svelte';
@@ -35,10 +36,14 @@
 	const key = $derived(item?.record && recordKey(item.record));
 </script>
 
+{#snippet place()}
+	<BookRef source={item?.source} page={item?.page}>{where}</BookRef>
+{/snippet}
+
 <Sheet
 	open={!!item}
 	title={item?.name ?? ''}
-	description={where || undefined}
+	description={where ? place : undefined}
 	onOpenChange={(o: boolean) => {
 		if (!o) openId = undefined;
 	}}

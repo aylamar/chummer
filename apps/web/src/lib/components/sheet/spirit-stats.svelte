@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- What a spirit or sprite can do at a Force or Level: attributes, dice pools and powers. -->
 <script lang="ts">
+	import BookRef from '#lib/components/books/book-ref.svelte';
 	import { spiritStats, type SpiritType } from '@chummer/engine';
 	import PoolValue from './pool-value.svelte';
 
@@ -117,6 +118,8 @@
 		<p><span class="font-medium">Weaknesses:</span> {type.weaknesses.join(', ')}</p>
 	{/if}
 	{#if type.source}
-		<p class="text-xs text-muted-foreground">{type.source} {type.page}</p>
+		<p class="text-xs text-muted-foreground">
+			<BookRef source={type.source} page={type.page}>{type.source} {type.page}</BookRef>
+		</p>
 	{/if}
 </div>

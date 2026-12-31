@@ -117,7 +117,9 @@ export function itemBonuses(ch: Node, saved: readonly Improvement[]): ItemBonus[
 				if (active)
 					for (const b of blocks) {
 						const bonus = child(c, b);
-						if (bonus?.c?.length) out.push({ ...base, bonus });
+						if (!bonus?.c?.length) continue;
+						const sourceName = b === 'wirelessbonus' ? `${guid}Wireless` : guid;
+						out.push({ ...base, sourceName, bonus });
 					}
 			}
 			walk(c);
@@ -174,8 +176,8 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * added.
  *
  * Gear, armor, weapon accessories and foci follow the document: the saved improvements of one that
- * is not equipped (or bonded) now are off, and on again once it is. A focus bonded since the import
- * gets the engine's improvements.
+ * is not equipped (or bonded) now are off, and on again once it is. A focus bonded, or wireless turned
+ * on, since the import gets the engine's improvements.
  *
  * CHUMMER: Character.Load reads the saved improvements and never creates an item's improvements
  * again, so a file keeps what the Chummer that saved it created (SCSi, saved by 5.202, has no
@@ -188,17 +190,18 @@ export function mergeImprovements(
 	imported: ReadonlySet<string>
 ): Improvement[] {
 	const ids = itemIds(doc);
+	const owner = (i: Improvement) => ownerOf(i.sourceName).toLowerCase();
 	const added = (id: string) => imported.size > 0 && ids.has(id) && !imported.has(id);
 	// Custom improvements are the document's own choices, so the engine's copy always wins.
 	const custom = (i: Improvement) => i.custom || i.source === 'Custom';
 	const keyOf = (i: Improvement) => `${i.source}|${i.sourceName.toLowerCase()}`;
 	const savedKeys = new Set(saved.map(keyOf));
 	const active = new Map<string, boolean>();
-	const bondedSince = new Set<string>();
+	const turnedOn = new Set<string>();
 	for (const f of itemStates(doc)) {
 		for (const k of f.keys) active.set(k, f.active);
-		if (f.focus && imported.size && f.active && !f.keys.some((k) => savedKeys.has(k)))
-			for (const k of f.keys) bondedSince.add(k);
+		if (f.kind && imported.size && f.active && !f.keys.some((k) => savedKeys.has(k)))
+			for (const k of f.keys) turnedOn.add(k);
 	}
 	return [
 		...saved
@@ -206,9 +209,7 @@ export function mergeImprovements(
 				(i) =>
 					!custom(i) &&
 					// A metatype's bonus carries the id of its record, which no item has.
-					(i.source === 'Metatype' ||
-						!GUID.test(ownerOf(i.sourceName)) ||
-						ids.has(ownerOf(i.sourceName).toLowerCase()))
+					(i.source === 'Metatype' || !GUID.test(owner(i)) || ids.has(owner(i)))
 			)
 			.map((i) => {
 				const on = active.get(keyOf(i));
@@ -222,8 +223,8 @@ export function mergeImprovements(
 				custom(i) ||
 				i.source === 'BurnedEdge' ||
 				isSustained(i) ||
-				added(ownerOf(i.sourceName).toLowerCase()) ||
-				bondedSince.has(keyOf(i))
+				added(owner(i)) ||
+				turnedOn.has(keyOf(i))
 		)
 	];
 }

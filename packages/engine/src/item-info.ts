@@ -225,6 +225,8 @@ export interface ItemInfo extends RecordInfo {
 	record?: RecordRef;
 	/** The book's name, or its code when the ruleset does not know it. */
 	book?: string;
+	/** The book's code, such as SR5. */
+	source?: string;
 	page?: string;
 	/** Ids of the things fitted to it, such as armor mods and accessories. */
 	parts?: string[];
@@ -268,7 +270,10 @@ export function characterItemInfo(
 			...infoOf(node, kind, rules, { rating: o.rating ?? 1, extra: it.extra })
 		};
 		if (place?.record.id) info.record = { file: place.file, id: place.record.id.toLowerCase() };
-		if (source) info.book = books.get(source) ?? source;
+		if (source) {
+			info.source = source;
+			info.book = books.get(source) ?? source;
+		}
 		const page = it.page || textOf(node, 'page');
 		if (page) info.page = page;
 		if (parts.length) info.parts = parts;
