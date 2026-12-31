@@ -37,12 +37,17 @@ const DEFENSE: (Preset & { against?: 'ranged' | 'melee' })[] = [
 	{ name: 'Burst', dice: -2, group: 'burst', against: 'ranged' },
 	{ name: 'Long burst', dice: -5, group: 'burst', against: 'ranged' },
 	{ name: 'Full auto', dice: -9, group: 'burst', against: 'ranged' },
+	{ name: 'Shotgun, narrow spread', dice: -1, group: 'spread', against: 'ranged' },
+	{ name: 'Shotgun, medium spread', dice: -3, group: 'spread', against: 'ranged' },
+	{ name: 'Shotgun, wide spread', dice: -5, group: 'spread', against: 'ranged' },
+	{ name: 'Blast or area spell', dice: -2, against: 'ranged' },
 	{ name: 'You are in melee', dice: -3, against: 'ranged' },
 	{ name: 'In a moving vehicle', dice: 3, against: 'ranged' },
 	{ name: 'Your reach is longer', dice: 1, adds: true, against: 'melee' },
 	{ name: 'Their reach is longer', dice: -1, adds: true, against: 'melee' },
 	{ name: 'They charge', dice: 1, against: 'melee' },
 	{ name: 'Running', dice: 2, group: 'pace' },
+	// The book takes these 4 dice from the attacker instead (SR5 p. 163).
 	{ name: 'Sprinting', dice: 4, group: 'pace' },
 	{ name: 'Prone', dice: -2 },
 	{ name: 'Earlier attack', dice: -1, adds: true }
@@ -83,8 +88,11 @@ export const surpriseRequest = (d: Defenses): RollRequest => ({
 	label: 'Surprise',
 	parts: d.surprise.parts,
 	threshold: 3,
-	note: 'Without 3 hits you are surprised: 10 off your Initiative Score, and no defense tests until your next Action Phase (SR5 p. 192 and 194).',
-	presets: [{ name: 'On the alert', dice: 3 }]
+	note: 'Without 3 hits you are surprised: 10 off your Initiative Score, and no defense tests until your next Action Phase, unless you spend a point of Edge to defend (SR5 p. 192 to 194).',
+	presets: [
+		{ name: 'On the alert', dice: 3, group: 'ready' },
+		{ name: 'Lying in ambush', dice: 6, group: 'ready' }
+	]
 });
 
 /** What opens the dice roller to resist something. */
@@ -249,19 +257,31 @@ export const SCATTER = [
 	{ name: 'Standard grenade', dice: 1 },
 	{ name: 'Aerodynamic grenade', dice: 2 },
 	{ name: 'Grenade launcher', dice: 3 },
-	{ name: 'Rocket', dice: 4 },
-	{ name: 'Missile', dice: 5 }
+	{ name: 'Missile', dice: 4 },
+	{ name: 'Rocket', dice: 5 },
+	{ name: 'Area combat spell', dice: 2 }
 ] as const;
 
-/** Where it lands: each hit of the attack brings it a metre closer. */
+/**
+ * Where it lands: each hit of the attack brings it a metre closer, and 2d6 on the Scatter Diagram give
+ * the direction.
+ */
 export function scatter(
 	dice: number,
 	hits: number,
 	d6: () => number
-): { metres: number; clock: number } {
+): { metres: number; direction: number } {
 	const rolled = Array.from({ length: dice }, d6).reduce((n, x) => n + x, 0);
-	return { metres: Math.max(0, rolled - hits), clock: (d6() - 1) * 2 + 1 + (d6() % 2) };
+	return { metres: Math.max(0, rolled - hits), direction: d6() + d6() };
 }
+
+/** The Scatter Diagram in words: 7 goes on past the target, 2 and 12 come back (SR5 p. 182). */
+export const scatterWay = (direction: number): string =>
+	direction === 7
+		? 'straight on past the target'
+		: direction === 2 || direction === 12
+			? 'back toward you'
+			: `toward ${direction} on the Scatter Diagram, where 7 is straight on (SR5 p. 182)`;
 
 /** What full condition monitors mean: out cold, dying or dead (SR5 p. 170 and 207 to 209). */
 export function downState(

@@ -133,7 +133,7 @@ export function defenses(input: DefenseInput): Defenses {
 			'electricity',
 			'Electricity damage',
 			'ElectricityArmor',
-			'If it does damage: 1 die less on all actions for a Combat Turn and 5 off the Initiative Score. More hits only make it last longer (SR5 p. 170).'
+			'If it does damage: 1 die less on all actions and defense tests for a Combat Turn, but not on resisting damage, and 5 off the Initiative Score. More hits only make it last longer (SR5 p. 171).'
 		],
 		[
 			'acid',

@@ -109,7 +109,7 @@ const BOOK_TESTS: Omit<Test, 'id' | 'source'>[] = [
 		dice: '{LOG} + {First Aid}',
 		limit: '{Mental}',
 		versus: '{Threshold: 2}',
-		text: 'Within an hour of the wound, with a medkit. Each hit above 2 heals 1 box, up to the skill rating, and half of that, rounded up, through full body armor. It takes a Combat Turn for each box. Once for each set of wounds, and never after magical healing. A critical glitch does 1D3 more boxes of damage.',
+		text: 'Within an hour of the wound, with a medkit, whose rating also raises the limit. Each hit above 2 heals 1 box, up to the skill rating, and half of that, rounded up, through full body armor. It takes a Combat Turn for each box. Once for each set of wounds, and never after magical healing. A critical glitch does 1D3 more boxes of damage.',
 		page: '205'
 	},
 	{
@@ -145,7 +145,7 @@ const BOOK_TESTS: Omit<Test, 'id' | 'source'>[] = [
 		type: 'Extended',
 		dice: '{MAG} + {Alchemy}',
 		versus: '{Spell: Force}',
-		text: "Choose the Force first, which is the limit. The net hits are the preparation's potency: it lasts 2 hours for each, and then loses 1 an hour. It takes a minute for each point of Force. Then resist the spell's Drain, with 2 more for a command trigger, 1 for contact or 2 for time.",
+		text: "Choose the Force first, which is the limit. The net hits are the preparation's potency: it lasts 2 hours for each, and then loses 1 an hour. It takes a minute for each point of Force. Then resist the spell's Drain, with 2 more for a command trigger, 1 for contact or 2 for time. It is Physical when your hits are more than your Magic.",
 		page: '304'
 	},
 	{
@@ -154,7 +154,7 @@ const BOOK_TESTS: Omit<Test, 'id' | 'source'>[] = [
 		type: 'Extended',
 		dice: '{MAG} + {Ritual Spellcasting}',
 		versus: '2 × {Spell: Force}',
-		text: 'Choose the Force first, which is the limit, and use at least as many drams of reagents. Then resist Drain of twice the hits of the ritual, at least 2, and Physical when its hits are more than your Magic.',
+		text: 'Choose the Force first, which is the limit, and use at least as many drams of reagents. Then everyone who took part resists Drain of twice the hits of the ritual, at least 2. Every further Force drams take 1 off it, down to 2. It is Physical when your hits are more than your Magic.',
 		page: '296'
 	},
 	{
@@ -202,7 +202,7 @@ const BOOK_TESTS: Omit<Test, 'id' | 'source'>[] = [
 			['Fit in', 'Etiquette', '{CHA} + {Perception}', '141'],
 			['Impersonate', 'Impersonation', '{INT} + {Perception}', '139'],
 			['Threaten', 'Intimidation', '{CHA} + {WIL}', '139'],
-			['Lead', 'Leadership', '{CHA} + {WIL}', '141'],
+			['Lead', 'Leadership', '{WIL} + {Leadership}', '141'],
 			['Bargain', 'Negotiation', '{CHA} + {Negotiation}', '139'],
 			['Perform', 'Performance', '{CHA} + {WIL}', '141']
 		] as const
@@ -220,7 +220,7 @@ const BOOK_TESTS: Omit<Test, 'id' | 'source'>[] = [
 /** What the book says and the data leaves out. */
 const MORE: Record<string, string> = {
 	Ramming:
-		"The target resists damage of your vehicle's Body plus the net hits, and your vehicle resists half its Body (SR5 p. 203).",
+		"In a chase the target resists damage of your vehicle's Body plus the net hits, and your vehicle resists half its Body (SR5 p. 204). Otherwise the damage goes by the speed in metres a turn: half the Body up to 10, Body up to 50, twice it up to 200, 3 times up to 300, 5 times up to 500 and 10 times above, and your vehicle resists half of it. Then keep control with a Vehicle Test: 2 hits for you, 3 for the other driver (SR5 p. 203).",
 	'Catch-Up/Break Away':
 		'Ranges in a Speed environment: Short to 10 m, Medium to 50, Long to 150, Extreme to 300. In a Handling environment: 5, 20, 80 and 150 m (SR5 p. 204).',
 	Stunt: 'A failure also puts a pursuer one range category further behind.',

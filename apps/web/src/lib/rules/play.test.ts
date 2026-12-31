@@ -6,7 +6,9 @@ import {
 	downState,
 	playRequest,
 	resistRequest,
+	SCATTER,
 	scatter,
+	scatterWay,
 	spiritDrain,
 	strengthOf,
 	suppressiveRequest,
@@ -43,6 +45,9 @@ describe('defending', () => {
 		const [ranged, melee] = [defenseRequest(defenses, 'ranged'), defenseRequest(defenses, 'melee')];
 		expect(ranged).toMatchObject({ dice: 9, label: 'Defense against a ranged attack' });
 		expect(names(ranged)).toEqual(expect.arrayContaining(['Dodge', 'Full Defense', 'Good cover']));
+		expect(names(ranged)).toEqual(
+			expect.arrayContaining(['Shotgun, wide spread', 'Blast or area spell'])
+		);
 		expect(names(ranged)).not.toContain('Parry');
 		expect(names(melee)).toEqual(expect.arrayContaining(['Parry', 'Your reach is longer']));
 		expect(names(melee)).not.toContain('Good cover');
@@ -58,7 +63,11 @@ describe('defending', () => {
 			'Full Defense',
 			'Earlier test this phase'
 		]);
-		expect(surpriseRequest(defenses)).toMatchObject({ dice: 9, threshold: 3 });
+		expect(surpriseRequest(defenses)).toMatchObject({
+			dice: 9,
+			threshold: 3,
+			presets: [{ dice: 3 }, { dice: 6 }]
+		});
 	});
 
 	it('resists damage with armor, and spells with counterspelling', () => {
@@ -158,7 +167,12 @@ describe('damage', () => {
 			(...rolls: number[]) =>
 			() =>
 				rolls.shift()!;
-		expect(scatter(2, 3, d6(5, 4, 1, 2))).toEqual({ metres: 6, clock: 1 });
-		expect(scatter(1, 9, d6(5, 6, 1))).toEqual({ metres: 0, clock: 12 });
+		expect(scatter(2, 3, d6(5, 4, 1, 2))).toEqual({ metres: 6, direction: 3 });
+		expect(scatter(1, 9, d6(5, 6, 1))).toEqual({ metres: 0, direction: 7 });
+		expect(SCATTER.find((s) => s.name === 'Rocket')?.dice).toBe(5);
+		expect(SCATTER.find((s) => s.name === 'Missile')?.dice).toBe(4);
+		expect(scatterWay(7)).toContain('straight on');
+		expect([2, 12].map(scatterWay)).toEqual(Array(2).fill('back toward you'));
+		expect(scatterWay(9)).toContain('toward 9');
 	});
 });

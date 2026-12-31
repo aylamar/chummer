@@ -140,7 +140,8 @@ pick a group. **Out of reach** says what is missing for the rest. Where an actio
 to pick one. For summoning and compiling, set the Force or Level, and the hits of the spirit or sprite to
 resist the drain.
 
-**Scatter** rolls where a grenade or rocket lands when the attack has fewer than 3 hits.
+**Scatter** rolls where a grenade, rocket, missile or area spell lands when the attack has fewer than 3
+hits. The direction is the number on the Scatter Diagram of the core rulebook.
 
 ### Cast a spell
 
@@ -148,7 +149,8 @@ On the **Magic** tab, tap a spell to set its Force and see its drain, its area o
 target resists. Tap its dice to roll it.
 
 - **Reagents** set the limit in place of the Force. Take the drams off your gear with **Use** there.
-- For a combat spell, type the **Target's hits** to see the damage.
+- For a combat spell, type the **Target's hits** to see the damage. A spell with an area is aimed at a
+  spot instead, like a grenade: 3 hits put it there.
 - While you sustain a spell that changes your own numbers, such as Armor or Increase
   Agility, set its **Net hits on you** under **Sustaining**. The sheet counts them until you
   choose **Stop**. Increase Reflexes itself is not counted.
@@ -160,7 +162,7 @@ The dice roller starts with the weapon's dice, its Accuracy as the limit, and it
 wounds and sustained spells take off is already included.
 
 1. For a gun, pick the **Firing mode**. The app takes off the dice for recoil and says what the mode takes
-   off the target's defense. It counts the rounds you fired with the weapon in **Rounds fired before**. Set
+   off the target's defense. It counts the rounds you fired, with any weapon, in **Rounds fired before**. Set
    that to 0 after an action without shooting.
 2. Pick the range, light and weather. They do not add up: only the worst counts, or one step worse if
    two are equally bad.

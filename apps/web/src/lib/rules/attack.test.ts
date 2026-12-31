@@ -6,6 +6,7 @@ import {
 	addDamage,
 	attackRequest,
 	attackResult,
+	blastResult,
 	CLEAR,
 	conditionDice,
 	conditionsFor,
@@ -236,6 +237,24 @@ describe('damage', () => {
 		expect(attackResult(a, 4, 5)).toBe('Miss');
 		expect(attackResult({ damage: '', ap: '' }, 2, null)).toBe('Damage plus net hits');
 		expect(attackResult({ damage: '', ap: '' }, 2, 0)).toBe('2 net hits');
+	});
+
+	it('of a blast needs 3 hits, and only a spell adds the rest', () => {
+		const grenade = { damage: '16P (-2/m)', ap: '-2' };
+		expect(blastResult(grenade, 5, 'weapon')).toBe('On the spot: damage 16P (-2/m), AP -2');
+		expect(blastResult(grenade, 1, 'weapon')).toMatch(/^Off the spot.* with 1 hit$/);
+		expect(blastResult({ damage: '6P', ap: '-6' }, 5, 'spell')).toBe(
+			'On the spot: damage 8P, AP -6'
+		);
+		expect(blastResult({ damage: '6P', ap: '-6' }, 2, 'spell')).toContain('damage 6P');
+		expect(blastResult({ damage: 'Missile', ap: 'Missile' }, 3, 'weapon')).toContain('is loaded');
+		const throws = (damage: string) =>
+			attackRequest({ name: 'x', damage, ap: '', accuracy: '4', dice: 5, parts: [], line: '' })
+				.attack!.blast;
+		expect(['16P (-2/m)', '10S (10m Radius)', 'Grenade', '8P'].map(throws)).toEqual([
+			...['weapon', 'weapon', 'weapon'],
+			undefined
+		]);
 	});
 
 	it('of suppressive fire has no net hits', () => {

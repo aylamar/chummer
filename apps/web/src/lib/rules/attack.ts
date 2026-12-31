@@ -78,11 +78,16 @@ export function attackRequest(a: Attack, fire?: (rounds: number) => void): RollR
 		attack: {
 			...{ damage: a.damage, ap: a.ap, type: a.type, rc: a.rc },
 			...(a.modes ? { modes: a.modes } : {}),
-			...(a.modes && fire ? { fire } : {})
+			...(a.modes && fire ? { fire } : {}),
+			...(explodes(a.damage) ? { blast: 'weapon' as const } : {})
 		},
 		...(accuracy > 0 ? { limit: { name: 'Accuracy', value: accuracy } } : {})
 	};
 }
+
+/** Damage that spreads, such as "16P (-2/m)", or that of the grenade or missile in a launcher. */
+const LOADED = /^(Grenade|Missile|Torpedo)$/;
+const explodes = (damage: string) => /\/m\)|Radius\)/.test(damage) || LOADED.test(damage.trim());
 
 // ---------------------------------------------------------------- bonuses and deductions
 
@@ -298,4 +303,23 @@ export function attackResult(
 	if (net === 0) return 'Tie: a grazing hit, which does no damage';
 	const hit = net === 1 ? '1 net hit' : `${net} net hits`;
 	return a.damage ? `${hit}: damage ${addDamage(a.damage, net)}${ap}` : `${hit}${ap}`;
+}
+
+/**
+ * What something aimed at a spot does: 3 hits land it there. Only a spell adds the hits above that to
+ * its damage (SR5 p. 181 and 283).
+ */
+export function blastResult(
+	a: { damage: string; ap: string },
+	hits: number,
+	blast: 'weapon' | 'spell'
+): string {
+	const more = blast === 'spell' ? Math.max(0, hits - 3) : 0;
+	const does =
+		!a.damage || LOADED.test(a.damage.trim())
+			? 'the damage of what is loaded'
+			: `damage ${addDamage(a.damage, more)}${a.ap && `, AP ${a.ap}`}`;
+	return hits >= 3
+		? `On the spot: ${does}`
+		: `Off the spot: ${does}, where it lands. Roll Scatter on the Actions tab with ${hits} ${hits === 1 ? 'hit' : 'hits'}`;
 }

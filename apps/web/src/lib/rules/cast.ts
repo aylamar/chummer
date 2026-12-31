@@ -32,11 +32,16 @@ export function reachOf(s: Spell, force: number, magic: number): string | undefi
 export function resistedBy(s: Spell): string | undefined {
 	const physical = s.type === 'P';
 	if (s.category === 'Combat') {
+		if (has(s, 'Indirect') && has(s, 'Area'))
+			return 'Three hits put it where you aim. Everyone there resists the damage with Body + armor.';
 		if (has(s, 'Indirect'))
 			return 'The target avoids it with Reaction + Intuition, then resists the damage with Body + armor.';
 		if (has(s, 'Direct'))
 			return `The target resists with ${physical ? 'Body' : 'Willpower'} alone, once: no armor and no other test.`;
 	}
+	if (s.category === 'Detection' && has(s, 'Active'))
+		return 'Whoever it would sense resists with Logic + Willpower.';
+	if (s.name.startsWith('Decrease [')) return 'The target resists with that attribute + Willpower.';
 	if (s.category === 'Illusion')
 		return `The target resists with ${physical ? 'Intuition + Logic' : 'Logic + Willpower'}.`;
 	if (s.category === 'Manipulation' && has(s, 'Mental'))
@@ -44,11 +49,13 @@ export function resistedBy(s: Spell): string | undefined {
 	return undefined;
 }
 
-/** What else to know about it, for the spells that heal. */
+/** What else to know about it, for the spells that act on a body. */
 export const healingNote = (s: Spell): string | undefined =>
 	s.name === 'Heal'
-		? 'Each net hit heals a box of Physical damage. Magic can heal the same injuries only once.'
-		: undefined;
+		? 'Each hit heals a box of Physical damage. Magic can heal the same injuries only once.'
+		: s.name === 'Increase [Attribute]'
+			? 'The Force must be at least the attribute as it is now, with its bonuses (SR5 p. 288).'
+			: undefined;
 
 const PATIENT: Preset = { name: "A point of the patient's lost Essence", dice: -1, adds: true };
 
@@ -70,7 +77,8 @@ export function castRequest(s: Spell, force: number, drams = 0): RollRequest {
 						// A direct spell does its net hits, an indirect one its Force with them.
 						damage: addDamage(`${indirect ? force : 0}${code[2]}`, bonus),
 						ap: indirect ? `-${force}` : '',
-						type: 'Spell' as const
+						type: 'Spell' as const,
+						...(indirect && has(s, 'Area') ? { blast: 'spell' as const } : {})
 					}
 				}
 			: {}),

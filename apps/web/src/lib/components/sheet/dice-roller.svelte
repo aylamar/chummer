@@ -24,6 +24,7 @@
 		addAp,
 		addDamage,
 		attackResult,
+		blastResult,
 		CLEAR,
 		diceParts,
 		fireModes,
@@ -73,7 +74,10 @@
 	const modes = $derived(fireModes(request.attack?.modes ?? []));
 	let modeName = $state('');
 	const mode = $derived(modes.find((m) => m.name === modeName) ?? modes[0]);
-	/** Rounds fired before without a break, whose recoil still counts. */
+	/**
+	 * Rounds fired before without a break. Their recoil still counts, also with another weapon (SR5
+	 * p. 175 and 176).
+	 */
 	let fired = $state(0);
 	/** The mode of the shown result. */
 	let rolledMode = $state.raw<ReturnType<typeof fireModes>[number]>();
@@ -181,14 +185,10 @@
 		error = '';
 	};
 	let shown = $state<HTMLElement>();
-	/** The weapon the fired rounds are of. */
-	let weapon = '';
 	$effect.pre(() => {
 		void request;
 		untrack(() => {
 			clear();
-			if (request.label !== weapon) fired = 0;
-			weapon = request.label;
 			if (!keep) modifiers = [];
 			conditions = { ...CLEAR };
 			limitChosen = [];
@@ -719,12 +719,16 @@
 				{/if}
 				{#if rolledAttack}
 					<div class="flex items-end gap-3 text-sm">
-						<label class="w-28 shrink-0 space-y-1">
-							<span class="block text-xs text-muted-foreground">Target's hits</span>
-							<Input type="number" min="0" placeholder="Not yet" bind:value={defense} />
-						</label>
+						{#if !request.attack?.blast}
+							<label class="w-28 shrink-0 space-y-1">
+								<span class="block text-xs text-muted-foreground">Target's hits</span>
+								<Input type="number" min="0" placeholder="Not yet" bind:value={defense} />
+							</label>
+						{/if}
 						<p class="flex min-h-10 items-center font-medium" data-testid="attack-result">
-							{attackResult(rolledAttack, result.counted, defense, rolledMode)}
+							{request.attack?.blast
+								? blastResult(rolledAttack, result.counted, request.attack.blast)
+								: attackResult(rolledAttack, result.counted, defense, rolledMode)}
 						</p>
 					</div>
 					{#if rolledMode && request.attack?.fire}

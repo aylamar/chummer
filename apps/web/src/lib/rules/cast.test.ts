@@ -31,7 +31,13 @@ describe('casting', () => {
 			attack: { damage: '6P', ap: '-6', type: 'Spell' }
 		});
 		expect(castRequest({ ...fireball, damage: '2P' }, 6).attack!.damage).toBe('8P');
-		expect(resistedBy(fireball)).toContain('Reaction + Intuition');
+		expect(resistedBy({ ...fireball, descriptors: 'Indirect' })).toContain('Reaction + Intuition');
+	});
+
+	it('an indirect area spell is aimed at a spot', () => {
+		expect(castRequest(fireball, 6).attack).toMatchObject({ blast: 'spell' });
+		expect(castRequest(manabolt, 6).attack).not.toHaveProperty('blast');
+		expect(resistedBy(fireball)).toContain('Three hits');
 	});
 
 	it('a direct spell does its net hits against one attribute', () => {
@@ -47,6 +53,11 @@ describe('casting', () => {
 	it('names what resists illusions and mental manipulations', () => {
 		expect(resistedBy(spell({ category: 'Illusion', type: 'M' }))).toContain('Logic + Willpower');
 		expect(resistedBy(spell({ category: 'Illusion' }))).toContain('Intuition + Logic');
+		expect(resistedBy(spell({ category: 'Detection', descriptors: 'Active' }))).toContain('Logic');
+		expect(resistedBy(spell({ category: 'Detection', descriptors: 'Passive' }))).toBeUndefined();
+		expect(resistedBy(spell({ category: 'Health', name: 'Decrease [Attribute]' }))).toContain(
+			'Willpower'
+		);
 		expect(resistedBy(spell({ category: 'Manipulation', descriptors: 'Mental' }))).toContain(
 			'Logic'
 		);
@@ -68,6 +79,7 @@ describe('casting', () => {
 		const heal = spell({ name: 'Heal', category: 'Health', descriptors: 'Essence' });
 		expect(healingNote(heal)).toContain('only once');
 		expect(castRequest(heal, 3).presets![0].name).toContain('lost Essence');
+		expect(healingNote({ ...heal, name: 'Increase [Attribute]' })).toContain('at least');
 		expect(healingNote(manabolt)).toBeUndefined();
 	});
 });

@@ -44,6 +44,8 @@ export interface RollRequest {
 		rc?: string;
 		/** The firing modes of the weapon, where it has them. */
 		modes?: string[];
+		/** Aimed at a spot, which takes 3 hits, instead of at someone. */
+		blast?: 'weapon' | 'spell';
 		/** Takes the rounds from the clip. Left out where the sheet can't be changed. */
 		fire?: (rounds: number) => void;
 	};
