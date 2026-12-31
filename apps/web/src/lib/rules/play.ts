@@ -5,6 +5,7 @@
 import type {
 	Defenses,
 	DerivedValues,
+	FocusOption,
 	Interrupt,
 	PlayAction,
 	PlayRoll,
@@ -20,6 +21,19 @@ export const TROUBLE: Preset[] = [
 	{ name: 'Suppressed', dice: -1, adds: true },
 	{ name: 'Shocked', dice: -1 }
 ];
+/** Foci for some spells or spirits, one for each test. A banishing focus adds to `limit` instead. */
+export const focusPresets = (
+	foci: readonly FocusOption[] = [],
+	limit?: { name: string; value: number }
+): Preset[] =>
+	foci.map((f) => ({
+		name: f.name,
+		dice: f.dice,
+		group: 'focus',
+		...(f.limit && limit
+			? { limit: { name: `${limit.name} + ${f.name}`, value: limit.value + f.limit } }
+			: {})
+	}));
 export const MAGIC: Preset[] = [{ name: 'Background count', dice: -1, adds: true }];
 
 const interruptPreset = (i: Interrupt): Preset => ({
@@ -98,21 +112,24 @@ export const surpriseRequest = (d: Defenses): RollRequest => ({
 /** What opens the dice roller to resist something. */
 export function resistRequest(
 	t: ResistTest,
-	d: Pick<Defenses, 'counterspelling'>,
 	derived: Pick<DerivedValues, 'limitPhysical'>
 ): RollRequest {
 	return {
 		dice: t.pool ?? 0,
 		label: t.name,
 		parts: t.parts,
-		note: t.note,
+		note: [
+			t.note,
+			t.spellDefense &&
+				`Spell defense: ${t.spellDefense.parts.map((p) => `${p.label} ${p.value}`).join(', ')}. You share these dice out each Combat Turn.`
+		]
+			.filter(Boolean)
+			.join(' '),
 		...(t.limit ? { limit: t.limit } : {}),
 		...(t.armor === undefined
 			? {}
 			: { incoming: { armor: t.armor, knockdown: derived.limitPhysical } }),
-		...(t.spell && d.counterspelling
-			? { presets: [{ name: 'Counterspelling', dice: d.counterspelling }] }
-			: {})
+		...(t.spellDefense ? { presets: [{ name: 'Spell defense', dice: t.spellDefense.total }] } : {})
 	};
 }
 
@@ -224,7 +241,7 @@ export function playRequest(
 				? { limit: a.limit.name }
 				: {}),
 		...(a.threshold ? { threshold: a.threshold } : {}),
-		presets: presetsOf(a, roll.name)
+		presets: [...focusPresets(roll.foci, a.limit), ...presetsOf(a, roll.name)]
 	};
 }
 

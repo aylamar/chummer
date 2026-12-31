@@ -22,7 +22,6 @@ const defenses = {
 	attack: sum(9),
 	surprise: sum(9),
 	suppressive: sum(7),
-	counterspelling: 5,
 	reach: 1,
 	resist: [],
 	interrupts: [
@@ -72,11 +71,18 @@ describe('defending', () => {
 
 	it('resists damage with armor, and spells with counterspelling', () => {
 		const test = (more: Partial<ResistTest>) =>
-			resistRequest({ id: 'x', name: 'Fire', parts: [], pool: 8, note: '', ...more }, defenses, {
-				limitPhysical: 5
-			});
+			resistRequest(
+				{ id: 'x', name: 'Fire', parts: [], pool: 8, note: '', ...more },
+				{ limitPhysical: 5 }
+			);
 		expect(test({ armor: 12 })).toMatchObject({ incoming: { armor: 12, knockdown: 5 } });
-		expect(test({ spell: true }).presets).toEqual([{ name: 'Counterspelling', dice: 5 }]);
+		const parts = [
+			{ label: 'Counterspelling', value: 4 },
+			{ label: 'Shielding', value: 1 }
+		];
+		const spell = test({ spellDefense: { total: 5, parts } });
+		expect(spell.presets).toEqual([{ name: 'Spell defense', dice: 5 }]);
+		expect(spell.note).toContain('Counterspelling 4, Shielding 1.');
 		expect(test({ limit: { name: 'Mental', value: 4 } as never }).limit).toMatchObject({
 			value: 4
 		});
@@ -131,6 +137,24 @@ describe('actions', () => {
 			limit: { name: 'Force', value: 4 },
 			threshold: 2
 		});
+	});
+
+	it('offer the foci that fit some spirits, for the dice or the limit', () => {
+		const banish = action({ test: 'x', limit: { name: 'Astral', value: 6 } });
+		const foci = [
+			{ name: 'Banishing Focus (Spirit of Fire)', dice: 0, limit: 3 },
+			{ name: 'Other', dice: 2 }
+		];
+		const r = playRequest(banish, { ...(roll('Banishing') as object), foci } as never);
+		expect(r.presets!.slice(0, 2)).toEqual([
+			{
+				name: 'Banishing Focus (Spirit of Fire)',
+				dice: 0,
+				group: 'focus',
+				limit: { name: 'Astral + Banishing Focus (Spirit of Fire)', value: 9 }
+			},
+			{ name: 'Other', dice: 2, group: 'focus' }
+		]);
 	});
 
 	it('that call a spirit drain twice its hits, at least 2', () => {

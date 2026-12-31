@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Bonding foci and binding spirits at creation: their karma.
+// Foci: which are in use, the dice they add, and the karma and limits of bonding them. Also the karma
+// for binding spirits.
 import { standardRound } from '@chummer/expr';
 import { gear as gearSchema, type Character, type Gear } from './character.ts';
-import type { Improvement } from './improvement.ts';
+import type { PoolPart } from './formulas.ts';
+import { ownerOf, type Improvement } from './improvement.ts';
 
 /** Settings key of each focus type's karma multiplier (CharacterSettings.Karma...Focus). */
 export const FOCUS_KARMA_KEYS: Record<string, string> = {
@@ -39,16 +41,144 @@ export function allGear(doc: Character): Gear[] {
 	return out;
 }
 
-/** The Force of all foci in use: bonded and equipped, a stack counting every focus in it. */
-export function activeFocusForce(doc: Character): number {
-	const inUse = new Set(allGear(doc).flatMap((g) => (g.equipped ? [g.id] : [])));
-	const force = (list: readonly Gear[]) => list.reduce((n, g) => n + g.rating, 0);
-	return (
-		force(allGear(doc).filter((g) => g.category?.endsWith('Foci') && g.bonded && g.equipped)) +
-		doc.stackedFoci
-			.filter((s) => s.bonded && inUse.has(s.gearId))
-			.reduce((n, s) => n + force(s.gear), 0)
+const isFocus = (g: Gear) => !!g.category?.endsWith('Foci');
+
+/** A focus in use: bonded, and equipped with everything it sits in. */
+export interface ActiveFocus {
+	/** The name without its category, such as "Counterspelling Focus". */
+	kind: string;
+	/** What it is attuned to: a spell category, or for a spirit focus the choice made for it. */
+	category: string;
+	force: number;
+}
+
+/** The foci in use. Each focus of a stack counts by itself. */
+export function activeFoci(doc: Character): ActiveFocus[] {
+	const inUse: Gear[] = [];
+	const walk = (list: readonly Gear[]) => {
+		for (const g of list) {
+			if (!g.equipped) continue;
+			inUse.push(g);
+			walk(g.children);
+		}
+	};
+	walk(doc.gear);
+	for (const a of doc.armor) if (a.equipped) walk(a.gear);
+	const ware = (list: Character['cyberware']) => {
+		for (const w of list) {
+			walk(w.gear);
+			ware(w.children);
+		}
+	};
+	ware(doc.cyberware);
+	const stacks = doc.stackedFoci.filter((s) => s.bonded && inUse.some((g) => g.id === s.gearId));
+	return [...inUse.filter((g) => isFocus(g) && g.bonded), ...stacks.flatMap((s) => s.gear)].map(
+		(g) => {
+			// "Counterspelling Focus, Combat, Individualized, Partial" or "Binding Focus (2050)".
+			const [, kind, category] =
+				/^(.*? Focus)(?:,? \(?(Combat|Detection|Health|Illusion|Manipulation)\b)?/.exec(g.name) ??
+				[];
+			return { kind: kind ?? g.name, category: category ?? g.extra?.trim() ?? '', force: g.rating };
+		}
 	);
+}
+
+/** The Force of all foci in use, a stack counting every focus in it. */
+export const activeFocusForce = (doc: Character): number =>
+	activeFoci(doc).reduce((n, f) => n + f.force, 0);
+
+/** The highest Force of the foci in use of a kind, and of a category where one is given. */
+export const bestFocus = (foci: readonly ActiveFocus[], kind: string, category?: string): number =>
+	Math.max(
+		0,
+		...foci
+			.filter((f) => f.kind === kind && (category === undefined || f.category === category))
+			.map((f) => f.force)
+	);
+
+/** Whether an improvement is the dice of a focus. The adept power that a qi focus holds is not. */
+export function focusTest(doc: Character): (i: Improvement) => boolean {
+	const ids = new Set(
+		[...allGear(doc).filter(isFocus), ...doc.stackedFoci, ...doc.stackedFoci.flatMap((s) => s.gear)]
+			.filter((g) => !('name' in g) || !g.name.startsWith('Qi Focus'))
+			.map((g) => g.id.toLowerCase())
+	);
+	return (i) => !/-power-\d+$/.test(i.sourceName) && ids.has(ownerOf(i.sourceName).toLowerCase());
+}
+
+/**
+ * The dice of one more focus on a pool that already has `counted` dice from another. Only one focus
+ * may add its Force to a test (SR5 p. 318), so the best one counts.
+ */
+export function oneFocus(label: string, force: number, counted: number): PoolPart[] {
+	if (force <= counted) return [];
+	return [
+		{ label, value: force },
+		...(counted ? [{ label: 'Only one focus counts', value: -counted }] : [])
+	];
+}
+
+/** A focus that helps with some spells or spirits only, for the player to pick when it fits. */
+export interface FocusOption {
+	name: string;
+	/** The dice it adds, less those of the focus it takes the place of. */
+	dice: number;
+	/** What it adds to the limit. */
+	limit?: number;
+}
+
+/**
+ * The foci of a kind that beat the `counted` dice of the focus already in the pool.
+ * CHUMMER: a spirit focus is for a spell category, so it goes by the spirits that the tradition
+ * gives that category. The book attunes it to a type of spirit (SR5 p. 320).
+ */
+export function focusOptions(
+	foci: readonly ActiveFocus[],
+	kind: string,
+	counted: number,
+	spiritsOf: (category: string) => readonly string[] = () => []
+): FocusOption[] {
+	// SR5 p. 320: a banishing focus adds to the limit, which other foci do not touch.
+	const limit = kind === 'Banishing Focus';
+	return [...new Set(foci.filter((f) => f.kind === kind).map((f) => f.category))].flatMap(
+		(category) => {
+			const force = bestFocus(foci, kind, category);
+			const dice = limit ? 0 : force - counted;
+			if (force <= 0 || (!limit && dice <= 0)) return [];
+			const fits = spiritsOf(category).join(' or ') || category;
+			const name = `${kind}${fits ? ` (${fits})` : ''}`;
+			return [
+				{
+					name: !limit && counted ? `${name} instead of the other` : name,
+					dice,
+					...(limit ? { limit: force } : {})
+				}
+			];
+		}
+	);
+}
+
+/** How many foci are bonded and their total Force. A stack is bonded as one focus. */
+export function bondedFoci(doc: Character): { count: number; force: number } {
+	const gear = new Map(allGear(doc).map((g) => [g.id, g]));
+	const forces = [
+		...doc.foci.flatMap((f) => gear.get(f.gearId)?.rating ?? []),
+		...doc.stackedFoci.filter((s) => s.bonded).map(stackedFocusForce)
+	];
+	return { count: forces.length, force: forces.reduce((n, f) => n + f, 0) };
+}
+
+/**
+ * What is wrong with the bonded foci in play: no more foci than Magic, and a total Force of at most
+ * five times Magic (SR5 p. 318).
+ * CHUMMER: Gear.RefreshSingleFocusRating has only the limit on Force.
+ */
+export function bondingProblem(doc: Character, magic: number): string | undefined {
+	const { count, force } = bondedFoci(doc);
+	if (count > magic) return `You can bond at most ${magic} foci (Magic).`;
+	if (force > magic * 5)
+		return `The Force of your bonded foci would be ${force}, more than ${magic * 5} (Magic × 5).`;
+	return undefined;
 }
 
 /**

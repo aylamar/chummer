@@ -76,7 +76,9 @@
 					onclick={() => tap(p)}
 				>
 					{p.name}
-					{signed(p.dice)}{p.damage ? `, ${signed(p.damage)} DV` : ''}{p.cost ? `, -${p.cost}` : ''}
+					{p.dice || !p.limit ? signed(p.dice) : ''}{p.damage
+						? `, ${signed(p.damage)} DV`
+						: ''}{p.cost ? `, -${p.cost}` : ''}
 				</Button>
 			{/each}
 		</div>

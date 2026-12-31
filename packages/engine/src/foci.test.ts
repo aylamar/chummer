@@ -7,7 +7,7 @@ import { newCharacter, type Character, type Gear } from './character.ts';
 import { collectImprovements } from './collect.ts';
 import { applyCommands, CommandError, type Command } from './commands.ts';
 import { spiritOptions } from './spirits.ts';
-import { focusBindingKarma, spiritKarma } from './foci.ts';
+import { activeFoci, activeFocusForce, focusBindingKarma, spiritKarma } from './foci.ts';
 import type { Improvement } from './improvement.ts';
 import { buildSheet } from './sheet.ts';
 import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
@@ -234,5 +234,225 @@ describe.skipIf(!haveCharacters)('spirits and foci in the builder', () => {
 		expect(() => applyCareerCommands(byHand, [{ type: 'undoExpense', index }], ctx)).toThrow(
 			'cannot be undone here'
 		);
+	});
+
+	/** A magician with Magic 6 and these foci in use. */
+	const withFoci = (foci: [string, number, string?][], more: Partial<Character> = {}) => {
+		const skills = [
+			'Spellcasting',
+			'Alchemy',
+			'Summoning',
+			'Binding',
+			'Banishing',
+			'Counterspelling',
+			'Ritual Spellcasting'
+		].map((name) => ({ id: name, sourceId: '', name, base: 4, karma: 0, specializations: [] }));
+		const doc = newCharacter({
+			buildMethod: 'Priority',
+			metatype: human,
+			magEnabled: true,
+			magician: true,
+			created: true,
+			tradition: { name: 'Hermetic', drain: '{WIL} + {LOG}' },
+			attributes: {
+				MAG: { base: 5, karma: 0 },
+				WIL: { base: 3, karma: 0 },
+				LOG: { base: 3, karma: 0 }
+			},
+			skills,
+			gear: foci.map(([name, rating, extra], i) => ({
+				id: `g${i}`,
+				sourceId: '',
+				name,
+				rating,
+				extra,
+				category: 'Foci',
+				equipped: true,
+				bonded: true
+			})),
+			...more
+		} as never);
+		const { improvements } = collectImprovements(doc, rules);
+		return { doc, sheet: buildSheet(doc, { rules, improvements }) };
+	};
+	const skillPool = (s: ReturnType<typeof withFoci>['sheet'], name: string) =>
+		s.skills.find((x) => x.name === name)!.pool;
+	const rollOf = (s: ReturnType<typeof withFoci>['sheet'], name: string) =>
+		s.actions.find((a) => a.name.startsWith(name))!.rolls[0]!;
+	const addsUp = (parts: { value: number }[]) => parts.reduce((n, p) => n + p.value, 0);
+
+	it('counts only the best focus in a skill', () => {
+		const { sheet } = withFoci([
+			['Power Focus', 2],
+			['Power Focus', 1],
+			['Alchemical Focus', 3]
+		]);
+		expect(skillPool(sheet, 'Summoning')).toBe(6 + 4 + 2);
+		expect(skillPool(sheet, 'Alchemy')).toBe(6 + 4 + 3);
+		const alchemy = sheet.skills.find((s) => s.name === 'Alchemy')!;
+		expect(addsUp(alchemy.breakdown)).toBe(13);
+		expect(alchemy.breakdown).not.toContainEqual({ label: 'Power Focus', value: 2 });
+	});
+
+	it('counts a power focus or the spellcasting focus of the category, not both', () => {
+		const spells = ['Manabolt', 'Heal', 'Ward', 'Prodigal Spell'].map((name) => ({
+			id: name,
+			name
+		}));
+		const poolsWith = (power: number) => {
+			const { sheet } = withFoci(
+				[
+					['Power Focus', power],
+					['Spellcasting Focus, Combat', 3],
+					['Ritual Spellcasting Focus, Health', 4]
+				],
+				{ spells } as never
+			);
+			for (const s of sheet.magic!.spells) expect(addsUp(s.breakdown)).toBe(s.pool);
+			return sheet.magic!.spells;
+		};
+		expect(poolsWith(2).map((s) => s.pool)).toEqual([13, 12, 14, 12]);
+		expect(poolsWith(5).map((s) => s.pool)).toEqual([15, 15, 15, 15]);
+		// A spellcasting focus does not help a preparation.
+		const { sheet } = withFoci([['Spellcasting Focus, Combat', 3]], {
+			spells: [{ id: 'p', name: 'Manabolt', alchemical: true }]
+		} as never);
+		expect(sheet.magic!.spells[0]!.pool).toBe(10);
+		// Only the player knows the category of the spell in a ritual.
+		expect(poolsWith(2)[3]!.foci).toEqual([
+			{ name: 'Ritual Spellcasting Focus (Health) instead of the other', dice: 2 }
+		]);
+		expect(poolsWith(5)[3]!.foci).toBeUndefined();
+	});
+
+	it('offers the foci for some spirits or spells, and raises the limit for banishing', () => {
+		const { sheet } = withFoci([
+			['Summoning Focus', 3, 'Combat'],
+			['Summoning Focus, Individualized, Partial', 2, 'Combat'],
+			['Binding Focus', 2, 'Spirit of Beasts'],
+			['Banishing Focus', 4],
+			['Counterspelling Focus, Health', 1]
+		]);
+		expect(rollOf(sheet, 'Summoning')).toMatchObject({
+			pool: 10,
+			foci: [{ name: 'Summoning Focus (Spirit of Fire)', dice: 3 }]
+		});
+		expect(rollOf(sheet, 'Binding').foci).toEqual([
+			{ name: 'Binding Focus (Spirit of Beasts)', dice: 2 }
+		]);
+		expect(rollOf(sheet, 'Banish').foci).toEqual([{ name: 'Banishing Focus', dice: 0, limit: 4 }]);
+		expect(rollOf(sheet, 'Dispelling').foci).toEqual([
+			{ name: 'Counterspelling Focus (Health)', dice: 1 }
+		]);
+		expect(rollOf(sheet, 'Alchemy').foci).toBeUndefined();
+	});
+
+	const grades = [1, 2].map((grade) => ({ id: `i${grade}`, grade }));
+	const knows = (name: string) =>
+		({ initiationGrades: grades, metamagics: [{ id: 'm', name }] }) as never;
+
+	it('adds the initiate grade and a centering focus to drain, with Centering only', () => {
+		const foci: [string, number][] = [['Centering Focus', 3]];
+		expect(withFoci(foci).sheet.magic!.drainPool).toBe(8);
+		expect(withFoci([], knows('Centering')).sheet.magic!.drainPool).toBe(10);
+		const { sheet } = withFoci(foci, knows('Centering'));
+		expect(sheet.magic!.drainPool).toBe(13);
+		expect(sheet.formulas.drain![0]!.parts.slice(-2)).toEqual([
+			{ label: 'Centering', value: 2 },
+			{ label: 'Centering Focus', value: 3 }
+		]);
+	});
+
+	it('adds Shielding and the fitting counterspelling focus to spell defense', () => {
+		const { sheet } = withFoci(
+			[
+				['Power Focus', 1],
+				['Counterspelling Focus, Combat', 3]
+			],
+			knows('Shielding')
+		);
+		const dice = (id: string) =>
+			sheet.defenses.resist.find((t) => t.id === id)!.spellDefense?.total;
+		expect(dice('direct-mana')).toBe(4 + 2 + 3);
+		expect(dice('decrease-BOD')).toBe(4 + 2 + 1);
+		expect(dice('fire')).toBeUndefined();
+		// Not for any other use of Counterspelling.
+		expect(rollOf(sheet, 'Dispelling').pool).toBe(6 + 4 + 1);
+		const untrained = withFoci([], { ...(knows('Shielding') as object), skills: [] });
+		expect(untrained.sheet.defenses.resist.some((t) => t.spellDefense)).toBe(false);
+	});
+
+	it('leaves out foci that are not in use, and finds them wherever they are worn', () => {
+		const focus = (id: string, more = {}) => ({
+			id,
+			name: 'Centering Focus',
+			category: 'Foci',
+			rating: 1,
+			equipped: true,
+			bonded: true,
+			children: [],
+			...more
+		});
+		const doc = {
+			gear: [
+				focus('a', { equipped: false, children: [focus('b')] }),
+				focus('c', { bonded: false }),
+				{ id: 'stack', name: 'Stacked Focus', equipped: true, children: [], rating: 0 }
+			],
+			armor: [
+				{ equipped: true, gear: [focus('d', { rating: 2 })] },
+				{ equipped: false, gear: [focus('e')] }
+			],
+			cyberware: [{ gear: [], children: [{ gear: [focus('f', { rating: 3 })], children: [] }] }],
+			stackedFoci: [
+				{ gearId: 'stack', bonded: true, gear: [focus('g', { rating: 4 })] },
+				{ gearId: 'stack', bonded: false, gear: [focus('h')] }
+			]
+		} as unknown as Character;
+		expect(activeFoci(doc).map((f) => f.force)).toEqual([2, 3, 4]);
+		expect(activeFocusForce(doc)).toBe(9);
+	});
+
+	it('limits bonded foci by Magic: their number, and in play five times it in Force', () => {
+		const loose = (ratings: number[], mag: number) => {
+			const { doc } = withFoci(
+				ratings.map((r) => ['Masking Focus', r]),
+				{ attributes: { MAG: { base: mag - 1, karma: 0 } } } as never
+			);
+			for (const g of doc.gear) g.bonded = false;
+			doc.expenses = [{ type: 'Karma', amount: 500, date: '', reason: '' }] as never;
+			return doc;
+		};
+		const bond = (doc: Character) =>
+			applyCareerCommands(
+				doc,
+				doc.gear.map((g) => ({ type: 'bondFocus' as const, gearId: g.id })),
+				ctx
+			);
+		expect(bond(loose([1, 1], 2)).foci).toHaveLength(2);
+		expect(() => bond(loose([1, 1, 1], 2))).toThrow('You can bond at most 2 foci (Magic).');
+		expect(bond(loose([6, 4], 2)).foci).toHaveLength(2);
+		expect(() => bond(loose([6, 5], 2))).toThrow('would be 11, more than 10 (Magic × 5).');
+
+		// A stack is one focus, with the Force of all in it.
+		const stacked = applyCommands(
+			loose([3, 3, 5], 2),
+			[{ type: 'createStackedFocus', gearIds: ['g0', 'g1'] }],
+			ctx
+		);
+		const stack = { type: 'bondStackedFocus', id: stacked.stackedFoci[0]!.id } as const;
+		expect(applyCareerCommands(stacked, [stack], ctx).stackedFoci[0]!.bonded).toBe(true);
+		expect(() =>
+			applyCareerCommands(stacked, [{ type: 'bondFocus', gearId: 'g2' }, stack], ctx)
+		).toThrow('would be 11');
+
+		const { doc } = withFoci([], { created: false } as never);
+		const many = applyCommands(
+			{ ...loose([1, 1, 1], 2), created: false } as Character,
+			['g0', 'g1', 'g2'].map((gearId) => ({ type: 'bondFocus' as const, gearId })),
+			ctx
+		);
+		expect(check(many).problems).toContain('3 bonded foci, more than 2 (Magic).');
+		expect(check(doc).problems.join()).not.toContain('foci');
 	});
 });
