@@ -31,7 +31,9 @@
 		CLEAR,
 		diceParts,
 		fireModes,
+		isDirect,
 		modifierTotals,
+		netHitDamage,
 		PRESETS,
 		recoilDice,
 		spreadText,
@@ -42,6 +44,7 @@
 	import { lifted, takenDamage } from '#lib/rules/play.ts';
 	import type { NamedLimit, RollRequest } from './dice-context.ts';
 	import { usesOwnDice } from './own-dice.ts';
+	import { partName } from '../attribute-names.ts';
 	import FormulaLines from '../formula/formula-lines.svelte';
 	import RollModifiers from './roll-modifiers.svelte';
 
@@ -181,7 +184,7 @@
 	/** The limit the shown result was rolled under, and whether Edge ignored it. */
 	let rolledLimit = $state.raw<{ name: string; value: number; ignored: boolean } | null>(null);
 	/** What the shown attack does without net hits, and the target's hits once they are typed. */
-	let rolledAttack = $state.raw<{ damage: string; ap: string } | null>(null);
+	let rolledAttack = $state.raw<{ damage: string; ap: string; direct: boolean } | null>(null);
 	let defense = $state<number | null>(null);
 	/** What the shown result was rolled with. */
 	let rolledWith = $state.raw<DiceOptions>({ dice: 0 });
@@ -210,6 +213,16 @@
 	let miscounted = $state(false);
 	/** What the pool comes to with the dice from Edge. */
 	const ownPool = $derived(Math.max(0, pool) + (push ? edge : 0));
+	/** What the Roll button rolls, such as "9 dice" or "3d6". */
+	const rolling = $derived(
+		request.initiative !== undefined
+			? `${blitz ? 5 : Number(dice)}d6`
+			: pool < 1
+				? ''
+				: ownPool === 1
+					? '1 die'
+					: `${ownPool} dice`
+	);
 	const clear = () => {
 		result = initiative = rolledLimit = rolledAttack = defense = null;
 		ownHits = ownOnes = ownTotal = counted = null;
@@ -297,7 +310,8 @@
 			rolledAttack = attack
 				? {
 						damage: addDamage(attack.damage, change.damage),
-						ap: addAp(attack.ap, change.ap)
+						ap: addAp(attack.ap, change.ap),
+						direct: isDirect(attack) && !change.ap
 					}
 				: null;
 			defense = null;
@@ -484,7 +498,7 @@
 						<span class="block text-xs text-muted-foreground">
 							{request.incoming.fall ? 'Metres fallen' : 'Damage'}
 						</span>
-						<Input type="number" min="0" bind:value={incoming.damage} />
+						<Input type="number" min="0" placeholder="None" bind:value={incoming.damage} />
 					</label>
 					<label class="space-y-1">
 						<span class="block text-xs text-muted-foreground">AP</span>
@@ -568,7 +582,7 @@
 					<ul class="space-y-0.5 text-muted-foreground">
 						{#each parts as p, i (i)}
 							<li class="flex justify-between gap-2">
-								<span class="min-w-0 wrap-anywhere">{p.label}</span>
+								<span class="min-w-0 wrap-anywhere">{partName(p.label)}</span>
 								<span class="tabular-nums">{p.value > 0 && i > 0 ? '+' : ''}{p.value}</span>
 							</li>
 						{/each}
@@ -583,13 +597,18 @@
 					{/if}
 					{#if request.attack && (request.attack.damage || request.attack.ap || change.damage || change.ap)}
 						<p class="mt-1 flex justify-between gap-2" data-testid="attack-damage">
-							<span>Damage and AP</span>
-							<span>
-								{addDamage(request.attack.damage, change.damage) || '?'}, AP {addAp(
-									request.attack.ap,
-									change.ap
-								) || '?'}
-							</span>
+							{#if isDirect(request.attack) && !change.ap}
+								<span>Damage</span>
+								<span>{netHitDamage(addDamage(request.attack.damage, change.damage))}</span>
+							{:else}
+								<span>Damage and AP</span>
+								<span>
+									{addDamage(request.attack.damage, change.damage) || '?'}, AP {addAp(
+										request.attack.ap,
+										change.ap
+									) || '?'}
+								</span>
+							{/if}
 						</p>
 					{/if}
 				</div>
@@ -615,7 +634,7 @@
 						<span class="block text-xs text-muted-foreground">
 							{edgeLeft < 1
 								? 'No Edge left to spend.'
-								: `Spends 1 of ${edgeLeft} Edge: +${edge} dice, sixes roll again, and the limit is ignored.`}
+								: `Spends 1 of ${edgeLeft} Edge: +${edge} ${edge === 1 ? 'die' : 'dice'}, sixes roll again, and the limit is ignored.`}
 						</span>
 					</span>
 				</label>
@@ -704,15 +723,18 @@
 			</label>
 		{/if}
 		{#if !own}
-			<Button
-				type="button"
-				class="w-full"
-				blocked={request.initiative === undefined && pool < 1 && 'No dice are left to roll'}
-				disabled={busy}
-				onclick={() => void roll()}
-			>
-				{result || initiative ? 'Roll again' : 'Roll'}
-			</Button>
+			<!-- Stays in view, because on a phone the choices above can be longer than the screen. -->
+			<div class="sticky -bottom-4 -mx-4 border-t bg-background px-4 py-3">
+				<Button
+					type="button"
+					class="w-full"
+					blocked={request.initiative === undefined && pool < 1 && 'No dice are left to roll'}
+					disabled={busy}
+					onclick={() => void roll()}
+				>
+					{result || initiative ? 'Roll again' : ['Roll', rolling].filter(Boolean).join(' ')}
+				</Button>
+			</div>
 		{:else if request.initiative !== undefined}
 			<label class="block space-y-1 text-sm">
 				<span class="block text-xs text-muted-foreground">Total of your {dice}d6</span>
@@ -893,7 +915,7 @@
 					>
 						{edgeLeft < 1
 							? 'Push the limit: no Edge left'
-							: `Push the limit now: +${edge} dice (spends 1 Edge)`}
+							: `Push the limit now: +${edge} ${edge === 1 ? 'die' : 'dice'} (spends 1 Edge)`}
 					</Button>
 				{/if}
 				{#if edge > 0 && !edgeUsed && (own ? result.hits < rolledWith.dice : result.dice.some((d) => !d.hit && !d.bubble))}

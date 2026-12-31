@@ -22,6 +22,9 @@ export async function logout(page: Page) {
 	await expect(page).toHaveURL(/\/login/);
 }
 
+/** The button of the dice roller, such as "Roll 9 dice" or "Roll 3d6". */
+export const ROLL = /^Roll( 1 die| \d+ dice| \d+d6)?$/;
+
 /** Chummer's sample characters from pnpm fixtures. */
 export const CHARACTERS_DIR = resolve(import.meta.dirname, '../../../.fixtures/characters');
 

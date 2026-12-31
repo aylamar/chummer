@@ -273,7 +273,15 @@
 	{#if !searching && section === 'wishlist'}<WishlistSection {editor} />{/if}
 	{#each shown as s (s.kind)}
 		{#if s.kind === 'cyberware' || (s.kind === 'bioware' && section === 'bioware')}
-			<div class="flex items-center justify-end gap-2 text-sm">
+			<div class="flex items-center gap-2 text-sm">
+				<p class="mr-auto text-muted-foreground">
+					Essence
+					<ExplainedValue
+						title="Essence"
+						value={Number(sheet.essence.toFixed(2))}
+						formulas={sheet.formulas.essence}
+					/>
+				</p>
 				<label for="grade">Grade for new ware</label>
 				<Select id="grade" bind:value={grade} class="h-9">
 					{#each GRADES as g (g)}<option value={g}>{g}</option>{/each}
@@ -298,12 +306,4 @@
 	{#if searching && !shown.length && !drugs}
 		<p class="text-sm text-muted-foreground">Nothing matches the search.</p>
 	{/if}
-	<p class="text-sm text-muted-foreground">
-		Essence
-		<ExplainedValue
-			title="Essence"
-			value={Number(sheet.essence.toFixed(2))}
-			formulas={sheet.formulas.essence}
-		/>
-	</p>
 </div>

@@ -64,14 +64,6 @@ export function inventoryGroups(doc: Character): Group[] {
 			items: doc.armor.map((a) => ({ ...a, kind: 'armor', children: [] }))
 		},
 		{
-			id: 'gear',
-			title: 'Gear',
-			list: 'gear',
-			equip: true,
-			buy: [{ kind: 'gear', label: 'gear' }],
-			items: doc.gear.map(gearItem)
-		},
-		{
 			id: 'ware',
 			title: 'Cyberware and bioware',
 			equip: false,
@@ -90,6 +82,14 @@ export function inventoryGroups(doc: Character): Group[] {
 				notes: c.notes,
 				children: []
 			}))
+		},
+		{
+			id: 'gear',
+			title: 'Gear',
+			list: 'gear',
+			equip: true,
+			buy: [{ kind: 'gear', label: 'gear' }],
+			items: doc.gear.map(gearItem)
 		},
 		{
 			id: 'vehicle',

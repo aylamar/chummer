@@ -424,6 +424,16 @@ export function addDamage(damage: string, add: number): string {
 	return text && add ? `${text} ${signed(add)}` : text;
 }
 
+/** A spell that does its net hits as damage: "0S", or "2S" with what a bonus adds. */
+export const isDirect = (a: { ap: string; type?: AttackType }) => a.type === 'Spell' && !a.ap;
+
+/** Damage such as "0S" that only the net hits add to: "net hits, Stun". */
+export function netHitDamage(damage: string): string {
+	const [, more, kind] = /^(\d+)([PS])/.exec(damage) ?? [];
+	const hits = Number(more) ? `net hits + ${more}` : 'net hits';
+	return kind ? `${hits}, ${kind === 'P' ? 'Physical' : 'Stun'}` : hits;
+}
+
 /** AP such as "-1" or "-" with some added, written the way Chummer does. */
 export function addAp(ap: string, add: number): string {
 	const text = ap.trim().replace(/[−–]/g, '-');
@@ -438,7 +448,7 @@ export function addAp(ap: string, add: number): string {
  * grazes the target (SR5 p. 173).
  */
 export function attackResult(
-	a: { damage: string; ap: string },
+	a: { damage: string; ap: string; direct?: boolean },
 	hits: number,
 	defense: number | null,
 	mode?: Pick<FireMode, 'defense' | 'suppressive'>
@@ -450,6 +460,7 @@ export function attackResult(
 			return defense === null ? `${shot} or takes ${a.damage || 'the damage'}${ap}` : 'Avoided';
 		return `Hit: damage ${a.damage || 'of the weapon'}${ap}, without net hits`;
 	}
+	if (defense === null && a.direct) return `Damage: ${netHitDamage(a.damage)}`;
 	if (defense === null)
 		return a.damage ? `Damage ${a.damage} plus net hits${ap}` : `Damage plus net hits${ap}`;
 	const net = hits - defense;

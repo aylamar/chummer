@@ -13,32 +13,32 @@
   - heading /Active skills\(\d+\)/ [level=3]
   - checkbox "Show unrated skills"
   - text: Show unrated skills
-  - group: Blades AGI, rating 6 · Close Combat group
+  - group: Blades AGI · Rating 6 · Close Combat group
   - 'button /Roll Blades: \d+/'
-  - group: Etiquette CHA, rating 1 · Influence group · Magic (5)
+  - group: Etiquette CHA · Rating 1 · Influence group · Magic (5)
   - 'button "Roll Etiquette: 3"'
-  - group: Flight AGI, rating 2 · Athletics group 0
-  - group: Gymnastics AGI, rating 2 · Athletics group
+  - group: Flight AGI · Rating 2 · Athletics group 0
+  - group: Gymnastics AGI · Rating 2 · Athletics group
   - 'button "Roll Gymnastics: 9"'
-  - group: Heavy Weapons AGI, rating 6
+  - group: Heavy Weapons AGI · Rating 6
   - 'button /Roll Heavy Weapons: \d+/'
-  - group: Perception INT, rating 6
+  - group: Perception INT · Rating 6
   - 'button /Roll Perception: \d+/'
-  - group: Running STR, rating 2 · Athletics group
+  - group: Running STR · Rating 2 · Athletics group
   - 'button "Roll Running: 9"'
-  - group: /Sneaking AGI, rating 1 · Stealth group · Urban \(\d+\)/
+  - group: /Sneaking AGI · Rating 1 · Stealth group · Urban \(\d+\)/
   - 'button "Roll Sneaking: 8"'
-  - group: Swimming STR, rating 2 · Athletics group
+  - group: Swimming STR · Rating 2 · Athletics group
   - 'button "Roll Swimming: 9"'
-  - group: Exotic Melee Weapon (Horns) AGI, rating 6
+  - group: Exotic Melee Weapon (Horns) AGI · Rating 6
   - 'button /Roll Exotic Melee Weapon \(Horns\): \d+/'
   - heading "Knowledge and languages(4)" [level=3]
   - group: English Language, native N
-  - group: "Area Knowledge: Seattle Street · INT, rating 6"
+  - group: "Area Knowledge: Seattle Street · INT · Rating 6"
   - 'button /Roll Area Knowledge: Seattle: \d+/'
-  - group: Syndicates Street · INT, rating 4
+  - group: Syndicates Street · INT · Rating 4
   - 'button "Roll Syndicates: 9"'
-  - group: "Street Gangs: Seattle Street · INT, rating 4"
+  - group: "Street Gangs: Seattle Street · INT · Rating 4"
   - 'button "Roll Street Gangs: Seattle: 9"'
   - heading /Qualities\(\d+\)/ [level=3]
   - paragraph: Positive

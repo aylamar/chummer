@@ -22,7 +22,7 @@
 
 <svelte:head><title>Account settings · Chummer Web</title></svelte:head>
 
-<div class="mx-auto max-w-sm space-y-4 pt-6">
+<div class="mx-auto max-w-sm space-y-4">
 	<h1 class="text-2xl font-semibold">Account settings</h1>
 	<div class="flex items-center justify-between gap-3">
 		<p class="text-sm text-muted-foreground">Signed in as {data.user?.username}.</p>

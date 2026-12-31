@@ -4,6 +4,7 @@
 	range and weather take off.
 -->
 <script lang="ts">
+	import PlusIcon from '@lucide/svelte/icons/plus';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { Button, Input, Select } from '#lib/components/ui/index.ts';
 	import {
@@ -171,6 +172,6 @@
 		variant="outline"
 		onclick={() => (modifiers = [...modifiers, newModifier(modifiers)])}
 	>
-		Add bonus or deduction
+		<PlusIcon class="size-3.5" aria-hidden="true" /> Add bonus or deduction
 	</Button>
 </section>

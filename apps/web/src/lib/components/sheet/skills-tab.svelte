@@ -29,7 +29,7 @@
 	const knowledge = $derived(sorted(sheet.knowledgeSkills.filter(found)));
 	const detail = (s: SheetSkill) =>
 		[
-			`${s.attribute}, rating ${s.rating}`,
+			`${s.attribute} · Rating ${s.rating}`,
 			s.group ? `${s.group} group` : '',
 			s.specializations.map((x) => `${x.name} (${x.pool})`).join(', ')
 		]

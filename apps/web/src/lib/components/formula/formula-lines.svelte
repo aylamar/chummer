@@ -2,6 +2,7 @@
 <!-- Formulas line by line, each with its total under it. -->
 <script lang="ts">
 	import type { Formula } from '@chummer/engine';
+	import { partName } from '../attribute-names.ts';
 	import { signed } from './formula.svelte.ts';
 
 	let { formulas }: { formulas: Formula[] } = $props();
@@ -13,7 +14,7 @@
 			<ul class="space-y-0.5 text-muted-foreground">
 				{#each f.parts as p, i (i)}
 					<li class="flex justify-between gap-4">
-						<span class="min-w-0 wrap-anywhere">{p.label}</span>
+						<span class="min-w-0 wrap-anywhere">{partName(p.label)}</span>
 						<span class="tabular-nums">{signed(p.value, i)}</span>
 					</li>
 				{/each}

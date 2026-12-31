@@ -4,6 +4,7 @@
 // root layout.
 import type { Formula, PoolPart } from '@chummer/engine';
 import { formatExact, nuyen } from '#lib/rules/numbers.ts';
+import { partName } from '../attribute-names.ts';
 import { createAttachmentKey, type Attachment } from 'svelte/attachments';
 
 interface Shown {
@@ -39,7 +40,7 @@ export const spoken = (formulas: Formula[]) =>
 		.map(
 			(f) =>
 				`${f.label ? `${f.label}: ` : ''}${
-					f.parts.map((p) => `${p.label} ${p.value}`).join(', ') || 'nothing'
+					f.parts.map((p) => `${partName(p.label)} ${p.value}`).join(', ') || 'nothing'
 				}. Total ${f.total}.`
 		)
 		.join(' ');

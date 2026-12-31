@@ -13,6 +13,8 @@
 		suppressiveRequest,
 		surpriseRequest
 	} from '#lib/rules/play.ts';
+	import { partName } from '../attribute-names.ts';
+	import BookRef from '../books/book-ref.svelte';
 	import Stepper from '../build/stepper.svelte';
 	import { matches } from '../search.ts';
 	import type { RollRequest } from './dice-context.ts';
@@ -109,18 +111,18 @@
 				{@render testRow('Damage', 'Body + armor', damage)}
 			</div>
 		</Section>
-		<Section title="Resist spells, toxins and special damage" count={d.resist.length}>
+		<Section title="Resistance" count={d.resist.length}>
 			<!-- Closed at first, so that on a phone the actions are not far down. -->
 			<details>
-				<summary class="cursor-pointer py-1 text-sm">Dice for what is done to you</summary>
+				<summary class="cursor-pointer py-1 text-sm"> Spells, toxins and special damage </summary>
 				<div class="pt-2" data-testid="resist-tests">
 					{#each d.resist as t (t.id)}
 						{#if t.pool === null}
-							<PoolRow name={t.name} pool="–" detail="Immune" />
+							<PoolRow name={t.name} aside="Immune" />
 						{:else}
 							{@render testRow(
 								t.name,
-								t.parts.map((p) => p.label).join(' + '),
+								t.parts.map((p) => partName(p.label)).join(' + '),
 								resistRequest(t, sheet.derived)
 							)}
 						{/if}
@@ -128,7 +130,12 @@
 				</div>
 			</details>
 		</Section>
-		<Section title="Scatter"><Scatter /></Section>
+		<Section title="Scatter">
+			<details>
+				<summary class="cursor-pointer py-1 text-sm">Where a missed grenade or spell lands</summary>
+				<div class="pt-2"><Scatter /></div>
+			</details>
+		</Section>
 	</div>
 	<Section title="Actions" count={sheet.actions.length}>
 		<div class="mb-2">
@@ -149,10 +156,12 @@
 			{#each listed as a (a.id)}
 				{@const best = a.rolls[0]}
 				{@const kind = strengthOf(a)}
+				{@const weapons = weaponsFor(a)}
 				{@const roll = best && playRequest(a, best, undefined, strength(a), sheet.vehicles)}
 				<PoolRow
 					name={a.name}
-					pool={roll ? roll.dice : '–'}
+					pool={roll?.dice}
+					aside={weapons.length ? 'By weapon' : undefined}
 					breakdown={roll?.parts}
 					detail={detail(a)}
 					{roll}
@@ -183,7 +192,7 @@
 							</p>
 						{/each}
 					{/each}
-					{#each weaponsFor(a) as w (w.id)}
+					{#each weapons as w (w.id)}
 						<p class="mt-1 flex justify-between gap-2">
 							{w.name}
 							<PoolValue roll={withWeapon(a, w)} />
@@ -217,9 +226,11 @@
 							</span>
 						</div>
 					{/if}
-					{#if a.test}<p class="mt-2">{a.test}</p>{/if}
+					{#if a.test && a.missing}<p class="mt-2">{a.test}</p>{/if}
 					{#if a.text}<p class="mt-1 text-muted-foreground">{a.text}</p>{/if}
-					<p class="mt-1 text-xs text-muted-foreground">{a.source} p. {a.page}</p>
+					<p class="mt-1 text-xs text-muted-foreground">
+						<BookRef source={a.source} page={a.page}>{a.source} p. {a.page}</BookRef>
+					</p>
 				</PoolRow>
 			{:else}
 				<p class="text-sm text-muted-foreground">No action matches.</p>

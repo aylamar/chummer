@@ -82,7 +82,10 @@
 <svelte:head><title>Rulebook PDFs · Chummer Web</title></svelte:head>
 
 <div class="mx-auto max-w-2xl space-y-4">
-	<h1 class="text-2xl font-semibold">Rulebook PDFs</h1>
+	<div class="space-y-1">
+		<a class="text-sm text-muted-foreground hover:underline" href="/rules">← Rules</a>
+		<h1 class="text-2xl font-semibold">Rulebook PDFs</h1>
+	</div>
 	<p>
 		Link the rulebook PDFs you own, and a page reference such as SR5 168 opens the book at that
 		page. They stay on this device and are never uploaded.

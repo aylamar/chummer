@@ -14,3 +14,7 @@ export const ATTRIBUTE_NAMES: Record<string, string> = {
 	RES: 'Resonance',
 	DEP: 'Depth'
 };
+
+/** A line of a sum, with an attribute written out: "Reaction" for "REA". */
+export const partName = (label: string) =>
+	Object.hasOwn(ATTRIBUTE_NAMES, label) ? ATTRIBUTE_NAMES[label] : label;

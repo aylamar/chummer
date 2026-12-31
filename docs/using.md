@@ -138,15 +138,15 @@ and for surprise.
    yourself, or let the GM do it.
 3. Roll. If the attacker has more hits, tap **Damage** and type the damage with their net hits, the AP and
    the kind. The result says how many boxes are left, whether armor turns them into Stun, and whether they
-   knock you down. Fill in the boxes yourself. For a fall, open **Falling damage** under **Resist spells,
-   toxins and special damage** and type the metres.
+   knock you down. Fill in the boxes yourself. For a fall, open **Spells, toxins and special
+   damage** under **Resistance**, then **Falling damage**, and type the metres.
 
-**Resist spells, toxins and special damage** has the dice against each kind of spell, toxins, fire, fear
+**Resistance** has the dice against each kind of spell, toxins, fire, fear
 and the like, with what your gear and qualities add.
 
 **Actions** lists what the books let you do, with your dice, the limit and what it costs. Search it, or
-pick a group. **Out of reach** says what is missing for the rest. Where an action needs a weapon, open it
-to pick one. For summoning and compiling, set the Force or Level, and the hits of the spirit or sprite to
+pick a group. **Out of reach** says what is missing for the rest. An action marked
+**By weapon** uses the dice of a weapon: open it to pick one. For summoning and compiling, set the Force or Level, and the hits of the spirit or sprite to
 resist the drain.
 
 The tests for driving, under **Vehicles**, take the Handling of your vehicle as the limit. With more than one
@@ -213,7 +213,8 @@ wounds and sustained spells take off is already included.
    for Accuracy**. With a smartgun it adds both. Half your Willpower, rounded up, is the most that counts.
    **Add bonus or deduction** is for everything else. Every number can be changed, and each one can also
    change the damage or AP.
-5. Check the list of what adds up to the dice, then choose **Roll**.
+5. Check the list of what adds up to the dice, then choose **Roll**. The button says how many dice it
+   rolls.
 6. Type the **Target's hits** to see whether it hits, and for how much damage.
 
 The app does not roll for the target or mark the damage. If the target resists, roll that from its own

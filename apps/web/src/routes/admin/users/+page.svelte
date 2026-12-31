@@ -143,7 +143,7 @@
 							<input type="hidden" name="userId" value={u.id} />
 							<Button
 								size="sm"
-								variant="destructive"
+								variant="ghost"
 								type="submit"
 								{...confirmFirst({
 									title: `Delete ${u.username}?`,

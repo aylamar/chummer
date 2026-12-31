@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { adminNav, isActive, navFor } from './nav.ts';
+import { adminNav, isActive, mainNav, navFor } from './nav.ts';
 
 describe('isActive', () => {
 	it('matches home only on the root path', () => {
@@ -13,6 +13,10 @@ describe('isActive', () => {
 		expect(isActive('/characters/12', { href: '/characters' })).toBe(true);
 		expect(isActive('/characters-old', { href: '/characters' })).toBe(false);
 	});
+});
+
+it('marks Rules on the rulebook PDFs page', () => {
+	expect(mainNav.filter((n) => isActive('/books', n)).map((n) => n.label)).toEqual(['Rules']);
 });
 
 it('keeps Admin marked on every admin page', () => {

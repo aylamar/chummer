@@ -16,41 +16,41 @@
   - heading /Active skills\(\d+\)/ [level=3]
   - checkbox "Show unrated skills"
   - text: Show unrated skills
-  - group: Con CHA, rating 4 · Acting group
+  - group: Con CHA · Rating 4 · Acting group
   - 'button "Roll Con: 9"'
-  - group: Etiquette CHA, rating 6 · Influence group
+  - group: Etiquette CHA · Rating 6 · Influence group
   - 'button /Roll Etiquette: \d+/'
-  - group: /Gymnastics AGI, rating 3 · Athletics group · Climbing \(\d+\)/
+  - group: /Gymnastics AGI · Rating 3 · Athletics group · Climbing \(\d+\)/
   - 'button "Roll Gymnastics: 8"'
-  - group: Impersonation CHA, rating 4 · Acting group
+  - group: Impersonation CHA · Rating 4 · Acting group
   - 'button "Roll Impersonation: 9"'
-  - group: /Intimidation CHA, rating 3 · Interrogation \(\d+\)/
+  - group: /Intimidation CHA · Rating 3 · Interrogation \(\d+\)/
   - 'button "Roll Intimidation: 8"'
-  - group: Leadership CHA, rating 6 · Influence group
+  - group: Leadership CHA · Rating 6 · Influence group
   - 'button /Roll Leadership: \d+/'
-  - group: /Locksmith AGI, rating 4 · Tumbler \(\d+\)/
+  - group: /Locksmith AGI · Rating 4 · Tumbler \(\d+\)/
   - 'button "Roll Locksmith: 9"'
-  - group: Negotiation CHA, rating 6 · Influence group
+  - group: Negotiation CHA · Rating 6 · Influence group
   - 'button /Roll Negotiation: \d+/'
-  - group: Palming AGI, rating 5 · Stealth group
+  - group: Palming AGI · Rating 5 · Stealth group
   - 'button /Roll Palming: \d+/'
-  - group: /Perception INT, rating 5 · Visual \(\d+\)/
+  - group: /Perception INT · Rating 5 · Visual \(\d+\)/
   - 'button /Roll Perception: \d+/'
-  - group: Performance CHA, rating 4 · Acting group
+  - group: Performance CHA · Rating 4 · Acting group
   - 'button "Roll Performance: 9"'
-  - group: /Pilot Aircraft REA, rating 6 · Remote Operation \(\d+\)/
+  - group: /Pilot Aircraft REA · Rating 6 · Remote Operation \(\d+\)/
   - 'button "Roll Pilot Aircraft: 9"'
-  - group: /Pistols AGI, rating 6 · Firearms group · Semi-Automatics \(\d+\)/
+  - group: /Pistols AGI · Rating 6 · Firearms group · Semi-Automatics \(\d+\)/
   - 'button /Roll Pistols: \d+/'
-  - group: Tracking INT, rating 6 · Outdoors group
+  - group: Tracking INT · Rating 6 · Outdoors group
   - 'button /Roll Tracking: \d+/'
   - heading "Knowledge and languages(4)" [level=3]
   - group: English Language, native N
-  - group: "/Area Knowledge: Seattle Street · INT, rating 6 · Safe Houses \\(\\d+\\)/"
+  - group: "/Area Knowledge: Seattle Street · INT · Rating 6 · Safe Houses \\(\\d+\\)/"
   - 'button /Roll Area Knowledge: Seattle: \d+/'
-  - group: /Bars and Clubs Street · INT, rating 5 · High-Class \(\d+\)/
+  - group: /Bars and Clubs Street · INT · Rating 5 · High-Class \(\d+\)/
   - 'button /Roll Bars and Clubs: \d+/'
-  - group: /Gangs Street · INT, rating 6 · Seattle \(\d+\)/
+  - group: /Gangs Street · INT · Rating 6 · Seattle \(\d+\)/
   - 'button /Roll Gangs: \d+/'
   - heading "Qualities(6)" [level=3]
   - paragraph: Positive

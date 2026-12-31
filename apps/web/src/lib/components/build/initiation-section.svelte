@@ -95,7 +95,7 @@
 			]}
 			{@const paid = list.some((m) => m.kind === 'metamagic')}
 			<li class="py-1.5">
-				<div class="flex items-center justify-between gap-2">
+				<div class="flex flex-wrap items-center justify-between gap-2">
 					<span class="min-w-0 flex-1 font-medium">Grade {g.grade}</span>
 					<Button
 						size="sm"
@@ -108,7 +108,7 @@
 							picking = true;
 						}}
 					>
-						+ {thing}{paid ? ` · ${editor.career?.costs.metamagic ?? 15} karma` : ''}
+						Add {thing}{paid ? ` · ${editor.career?.costs.metamagic ?? 15} karma` : ''}
 					</Button>
 					{#if !technomancer}
 						<Button
@@ -122,7 +122,7 @@
 								picking = true;
 							}}
 						>
-							+ art
+							Add art
 						</Button>
 						{#if doc.adept}
 							<Button
@@ -136,7 +136,7 @@
 									picking = true;
 								}}
 							>
-								+ enhancement
+								Add enhancement
 							</Button>
 						{/if}
 					{/if}

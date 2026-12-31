@@ -12,6 +12,8 @@ export interface NavItem {
 	label: string;
 	/** The pages it stands for, when they are more than those below `href`. */
 	section?: string;
+	/** Pages elsewhere that belong to it. */
+	also?: string[];
 	icon: Component;
 }
 
@@ -20,7 +22,7 @@ export const mainNav: NavItem[] = [
 	{ href: '/characters', label: 'Characters', icon: UsersIcon },
 	{ href: '/campaigns', label: 'Campaigns', icon: CampaignIcon },
 	{ href: '/notes', label: 'Notes', icon: NotesIcon },
-	{ href: '/rules', label: 'Rules', icon: BookIcon }
+	{ href: '/rules', label: 'Rules', also: ['/books'], icon: BookIcon }
 ];
 
 export const adminNav: NavItem = {
@@ -38,8 +40,9 @@ export function navFor(user: { role: string } | null): NavItem[] {
 /** True when `pathname` is inside the section that the item links to. */
 export function isActive(
 	pathname: string,
-	{ href: link, section }: Pick<NavItem, 'href' | 'section'>
+	{ href: link, section, also }: Pick<NavItem, 'href' | 'section' | 'also'>
 ): boolean {
+	if (also?.includes(pathname)) return true;
 	const href = section ?? link;
 	if (href === '/') return pathname === '/';
 	return pathname === href || pathname.startsWith(href + '/');

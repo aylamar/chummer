@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { ADMIN, CHARACTERS_DIR, importFiles, login, confirm } from './helpers.ts';
+import { ADMIN, CHARACTERS_DIR, importFiles, login, confirm, ROLL } from './helpers.ts';
 
 test.skip(!existsSync(CHARACTERS_DIR), 'Run pnpm fixtures to get the sample characters');
 
@@ -141,7 +141,7 @@ test('the GM adds NPCs, and players see only the one that is shown', async ({ br
 		await roller.getByRole('button', { name: /^Called shot, vitals/ }).click();
 		await expect(roller.getByTestId('dice-parts')).toContainText(/Dice to roll\s*4/);
 		await accessible(gm);
-		await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+		await roller.getByRole('button', { name: ROLL }).click();
 		await expect(roller.getByRole('list', { name: 'Dice' }).getByRole('listitem')).toHaveCount(4);
 		await expect(roller.getByTestId('attack-result')).toHaveText('Damage 10P plus net hits, AP -1');
 		await gm.keyboard.press('Escape');
@@ -157,7 +157,7 @@ test('the GM adds NPCs, and players see only the one that is shown', async ({ br
 			.first()
 			.click();
 		await roller.getByLabel(/Push the limit/).check();
-		await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+		await roller.getByRole('button', { name: ROLL }).click();
 		await expect(roller.getByTestId('dice-result')).toHaveText(/limit ignored/);
 		await gm.keyboard.press('Escape');
 		await expect(edge).toContainText(new RegExp(`${left - 1} /`));
