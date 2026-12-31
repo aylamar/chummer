@@ -7,6 +7,7 @@ import type { CampaignCalendar } from '#lib/server/campaign-calendar.ts';
 import { approveRequest, createCampaign, joinCampaign } from '#lib/server/campaigns.ts';
 import { passTime, type CampaignTime, type CharacterTime } from '#lib/server/campaign-time.ts';
 import type { GmScreen } from '#lib/server/gm-screen.ts';
+import type { TrainingItem } from '#lib/rules/training.ts';
 import * as schema from '#lib/server/db/schema.ts';
 import { PackStorage } from '#lib/server/rules/storage.ts';
 import {
@@ -159,8 +160,12 @@ const row = async (to = '', id = grit) =>
 type Form = Record<string, string | string[]>;
 const act = (name: keyof typeof page.actions, form: Form, who: Who = 'gm') =>
 	call(page.actions[name], { ...people[who], params: { id: campaign }, form });
-const move = (name: 'advance' | 'today', form: Form) =>
+const move = (name: 'advance' | 'today' | 'set' | 'back', form: Form) =>
 	call(calendar.actions[name], { ...people.gm, params: { id: campaign }, form });
+const training = (days: number): TrainingItem => ({
+	...{ id: 't', name: 'Body 4', karma: 5, days, done: 0, paused: false, delayed: false },
+	command: { type: 'improveAttribute', abbrev: 'BOD' }
+});
 const today = async () => (await load()).time.today;
 /** Move on with everyone, or those given. */
 const pass = async (to: string, include?: string[]) => {
@@ -362,6 +367,96 @@ it('counts no day twice when the date is set back', async () => {
 	expect(await move('today', { date: '2077-07-01' })).toEqual({
 		redirect: `${timePage()}?to=2077-07-01`
 	});
+});
+
+it('goes back a day at a time, and what happened stays', async () => {
+	await db
+		.update(schema.campaignCharacters)
+		.set({ training: [training(5)] })
+		.where(eq(schema.campaignCharacters.characterId, grit));
+	expect(await move('advance', { unit: 'day' })).toEqual(ok);
+	expect(await move('back', {})).toEqual(ok);
+	expect(await today()).toBe('2077-05-01');
+	expect((await row()).training).toMatchObject([{ done: 1 }]);
+	// The day does not count again.
+	expect(await move('advance', { unit: 'day' })).toEqual(ok);
+	expect((await row()).training).toMatchObject([{ done: 1 }]);
+	expect(await move('advance', { unit: 'day' })).toEqual(ok);
+	expect((await row()).training).toMatchObject([{ done: 2 }]);
+	await move('back', {});
+	await move('back', {});
+	expect(await move('back', {})).toMatchObject(says(/before the campaign starts/));
+	expect(await today()).toBe('2077-05-01');
+});
+
+it('sets the date without time passing', async () => {
+	const at = eq(schema.campaignCharacters.characterId, grit);
+	const read = async () => (await db.select().from(schema.campaignCharacters).where(at))[0];
+	await pass('2077-06-03');
+	const craving = { next: '2077-06-10', clean: '2077-06-01', withdrawal: null };
+	const drug = { name: 'Cram', rating: 4, threshold: 2, type: 'Psychological' };
+	const health = (o: { next: string; clean: string; off: string; night: string }) => ({
+		addictions: {
+			cravings: { q: { ...craving, next: o.next, clean: o.clean } },
+			drugs: [{ ...drug, since: o.clean, last: o.clean }]
+		},
+		recovery: {
+			rest: { since: o.clean, next: o.off, stunDay: o.night, stunTests: 2 },
+			care: null,
+			nights: [{ date: o.night, slept: true }]
+		},
+		busy: [o.off]
+	});
+	await db
+		.update(schema.campaignCharacters)
+		.set({
+			training: [training(5)],
+			...health({ next: '2077-06-10', clean: '2077-06-01', off: '2077-06-04', night: '2077-06-03' })
+		})
+		.where(at);
+	const ends = async () =>
+		(
+			(await call(calendar.load, { ...people.gm, params: { id: campaign }, url: '/' })) as {
+				calendar: CampaignCalendar;
+			}
+		).calendar.training[0].end;
+	expect(await ends()).toBe('2077-06-09');
+	const before = await read();
+	const waits = (await row()).waiting!.dues;
+
+	expect(await move('set', { date: '2077-08-13' })).toEqual(ok);
+	expect(await today()).toBe('2077-08-13');
+	expect(await ends()).toBe('2077-08-19');
+	const after = await read();
+	expect(after).toMatchObject({
+		settled: '2077-08-13',
+		owedPay: before.owedPay,
+		training: before.training,
+		...health({ next: '2077-08-20', clean: '2077-08-11', off: '2077-08-14', night: '2077-08-13' })
+	});
+	expect(after.revision).toBeGreaterThan(before.revision);
+	const { pay, lifestyles, short } = (await row()).waiting!.dues;
+	expect({ pay, short, due: lifestyles[0].due }).toEqual({
+		pay: waits.pay,
+		short: waits.short,
+		due: waits.lifestyles[0].due
+	});
+
+	// Back to where it was, also for a character that cannot be read.
+	await db.update(schema.characters).set({ doc: {} }).where(eq(schema.characters.id, grit));
+	expect(await move('set', { date: '2077-06-03' })).toEqual(ok);
+	expect(await read()).toMatchObject({
+		settled: before.settled,
+		busy: before.busy,
+		addictions: before.addictions,
+		recovery: before.recovery
+	});
+
+	expect(await move('set', { date: '2077-04-30' })).toMatchObject(says(/before the campaign/));
+	expect(await move('set', { date: 'soon' })).toMatchObject(says(/Pick a date/));
+	const { revision } = await read();
+	expect(await move('set', { date: '2077-06-03' })).toEqual(ok);
+	expect((await read()).revision).toBe(revision);
 });
 
 it('charges a hospital by the day, and nothing for what is free or owned', async () => {

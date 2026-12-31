@@ -4,7 +4,7 @@
 // it for them. The sums are in rules/dues.ts and rules/training.ts; nothing of them is stored on the
 // character until then.
 import { formatNumber, nuyen } from '#lib/rules/numbers.ts';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import {
 	balances,
@@ -19,6 +19,7 @@ import type { RulesIndex } from '@chummer/data';
 import {
 	addDays,
 	daysBetween,
+	inside,
 	isDate,
 	later,
 	mediumDate,
@@ -27,7 +28,7 @@ import {
 	UNITS,
 	type Unit
 } from '#lib/campaign-dates.ts';
-import { addictionsAhead, passAddictions } from '#lib/rules/addictions.ts';
+import { addictionsAhead, passAddictions, shiftAddictions } from '#lib/rules/addictions.ts';
 import {
 	anyDue,
 	canSettle,
@@ -39,6 +40,7 @@ import {
 	duesStamp,
 	FAME,
 	JOBS,
+	shiftDues,
 	type Dues,
 	type PayRates,
 	type TimeState,
@@ -62,6 +64,7 @@ import {
 	patientOf,
 	recovers,
 	recoveryAhead,
+	shiftRecovery,
 	type Patient
 } from '#lib/rules/recovery.ts';
 import { awardCommands, awardText, withAwards, type WaitingAward } from '#lib/rules/awards.ts';
@@ -441,8 +444,70 @@ export async function advance(
 	}
 }
 
-/** Set the day it is in the campaign. A later one is time passing; an earlier one changes no more. */
-export async function setToday(
+const BEFORE_START =
+	'That is before the campaign starts. Change its start date in the settings first.';
+
+/**
+ * Go back a day. As with any earlier day in goTo(), what happened stays: trained days, pay that
+ * waits and what is on the characters. `settled` keeps it from counting twice when time moves on.
+ */
+export async function backOneDay(db: AppDb, viewer: Viewer, id: string) {
+	await managed(db, viewer, id);
+	const moved = await db
+		.update(campaigns)
+		.set({ today: sql`${campaigns.today} - 1` })
+		.where(and(eq(campaigns.id, id), gt(campaigns.today, campaigns.startDate)))
+		.returning({ id: campaigns.id });
+	if (!moved.length) throw new CampaignError(BEFORE_START);
+}
+
+/**
+ * Set the date without any time passing. Whatever the campaign counts for its characters moves by as
+ * many days, so that as many are left of it. Events stay on their dates.
+ */
+export async function setDate(
+	db: AppDb,
+	storage: PackStorage,
+	viewer: Viewer,
+	id: string,
+	date: string
+) {
+	const c = await managed(db, viewer, id);
+	if (!isDate(date)) throw new CampaignError('Pick a date.');
+	if (date < c.startDate) throw new CampaignError(BEFORE_START);
+	const known = new Map((await membersOf(db, storage, id)).map((m) => [m.row.id, m]));
+	await db.transaction(async (tx) => {
+		const [now] = await tx
+			.select({ today: campaigns.today })
+			.from(campaigns)
+			.where(eq(campaigns.id, id))
+			.for('update');
+		if (!now || now.today === date) return;
+		const from = now.today;
+		const days = daysBetween(from, date);
+		await tx.update(campaigns).set({ today: date }).where(eq(campaigns.id, id));
+		const rows = await tx
+			.select()
+			.from(members)
+			.where(and(eq(members.campaignId, id), eq(members.status, 'member')))
+			.orderBy(asc(members.characterId))
+			.for('update');
+		for (const m of rows) {
+			const found = known.get(m.characterId);
+			const shift = (doc: Character | null) => shiftDues(doc, found!.rules, m, from, date);
+			await saveState(tx, m.characterId, {
+				...m,
+				...((found && unlessBroken(m.characterId, () => shift(found.doc))) ?? shift(null)),
+				busy: m.busy.map((d) => inside(addDays(d, days))),
+				addictions: shiftAddictions(m.addictions, days),
+				recovery: shiftRecovery(m.recovery, days)
+			});
+		}
+	});
+}
+
+/** Go to a day in the campaign. To a later one time passes; an earlier one changes no more. */
+export async function goTo(
 	db: AppDb,
 	storage: PackStorage,
 	viewer: Viewer,
@@ -451,8 +516,7 @@ export async function setToday(
 ): Promise<string | undefined> {
 	const c = await managed(db, viewer, id);
 	if (!isDate(date)) throw new CampaignError('Pick a date.');
-	if (date < c.startDate)
-		throw new CampaignError('That is before the campaign starts. Change its start date first.');
+	if (date < c.startDate) throw new CampaignError(BEFORE_START);
 	if (date > c.today) return moveOn(db, storage, viewer, id, date);
 	await db.update(campaigns).set({ today: date }).where(eq(campaigns.id, id));
 }
