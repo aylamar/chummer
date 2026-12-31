@@ -168,7 +168,7 @@ describe.skipIf(!haveCharacters)('item prompts', () => {
 		expect(itemPrompt(node('gear', 'Weapon Focus'), d, rules)).toEqual({
 			kind: 'choice',
 			label: 'Weapon',
-			options: ['Combat Knife', 'Katana']
+			options: ['Combat Knife', 'Katana', 'Combat Knife (2)']
 		});
 	});
 

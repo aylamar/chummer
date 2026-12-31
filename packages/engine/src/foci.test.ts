@@ -455,4 +455,51 @@ describe.skipIf(!haveCharacters)('spirits and foci in the builder', () => {
 		expect(check(many).problems).toContain('3 bonded foci, more than 2 (Magic).');
 		expect(check(doc).problems.join()).not.toContain('foci');
 	});
+
+	it('keeps a weapon focus on its own weapon, also with two of a name', () => {
+		const knife: Command = { type: 'addItem', kind: 'weapon', name: 'Combat Knife' };
+		const focusOn = (extra: string): Command => ({
+			type: 'addItem',
+			kind: 'gear',
+			name: 'Weapon Focus',
+			rating: 2,
+			extra
+		});
+		const base = applyCommands(
+			withFoci([], {
+				skills: [{ sourceId: '', name: 'Blades', base: 3 }]
+			} as never).doc,
+			[knife, knife],
+			ctx
+		);
+		const added = (doc: Character) => {
+			for (const g of doc.gear) g.bonded = true;
+			const { improvements } = collectImprovements(doc, rules);
+			const bonuses = (list: Improvement[]) =>
+				buildSheet(doc, { rules, improvements: list })
+					.weapons.filter((w) => w.name === 'Combat Knife')
+					.map((w) => w.pool);
+			const plain = bonuses(improvements.filter((i) => i.type !== 'WeaponSpecificDice'));
+			return bonuses(improvements).map((n, i) => n - plain[i]!);
+		};
+		const second = applyCommands(base, [focusOn('Combat Knife (2)')], ctx);
+		expect(second.gear[0]).toMatchObject({ extra: 'Combat Knife', weaponId: base.weapons[1]!.id });
+		expect(added(second)).toEqual([0, 2]);
+		// It does not move to the other knife when its own is gone.
+		const sold = applyCommands(
+			second,
+			[{ type: 'removeItem', kind: 'weapon', id: base.weapons[1]!.id }],
+			ctx
+		);
+		expect(added(sold)).toEqual([0]);
+
+		// A focus from before weapons were told apart has a name only.
+		const byName = (doc: Character) => {
+			for (const g of doc.gear) delete g.weaponId;
+			return doc;
+		};
+		expect(added(byName(applyCommands(base, [focusOn('Combat Knife')], ctx)))).toEqual([2, 0]);
+		const two = [focusOn('Combat Knife'), focusOn('Combat Knife')];
+		expect(added(byName(applyCommands(base, two, ctx)))).toEqual([2, 2]);
+	});
 });

@@ -93,6 +93,8 @@ export interface Gear {
 	includedInParent: boolean;
 	/** Bonded foci and similar. */
 	bonded: boolean;
+	/** The weapon a weapon focus is part of. Without it, the first weapon that `extra` names. */
+	weaponId?: string;
 	/** The item that granted this gear (<addgear>); it goes when that item does. */
 	addedBy?: string;
 	/** A cyberdeck's attributes after swaps; otherwise they come from the record. */
@@ -116,6 +118,7 @@ export const gear: z.ZodType<Gear, unknown> = z.lazy(() =>
 		location: optStr,
 		includedInParent: z.boolean().default(false),
 		bonded: z.boolean().default(false),
+		weaponId: optStr,
 		addedBy: optStr,
 		matrixAttributes: z
 			.object({

@@ -235,10 +235,9 @@ export function itemPrompt(
 				case 'weaponspecificdice': {
 					// Port of CreateWeaponSpecificImprovement: the character's weapons of the type.
 					const type = c.a?.type;
-					const options = doc.weapons
-						.filter((w) => !type || weaponRangeType(w, rules) === type)
-						.map((w) => w.name)
-						.filter((n, i, all) => all.indexOf(n) === i);
+					const options = weaponLabels(doc.weapons)
+						.filter(({ weapon }) => !type || weaponRangeType(weapon, rules) === type)
+						.map((w) => w.label);
 					return { kind: 'choice', label: 'Weapon', options };
 				}
 				case 'skillgroupdisablechoice': {
@@ -356,6 +355,13 @@ export function itemPrompt(
 		return { kind: 'choice', label: 'Side', options: [...(opts.sides ?? ['Left', 'Right'])] };
 	return undefined;
 }
+
+/** The character's weapons by name, numbered from the second of a name on: "Katana (2)". */
+export const weaponLabels = <T extends { name: string }>(weapons: readonly T[]) =>
+	weapons.map((weapon, i) => {
+		const n = weapons.slice(0, i).filter((w) => w.name === weapon.name).length + 1;
+		return { weapon, label: n > 1 ? `${weapon.name} (${n})` : weapon.name };
+	});
 
 /**
  * Check the answer to an item's prompt. Returns the extra to store, or a message. A list with one

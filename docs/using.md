@@ -187,6 +187,10 @@ the best one that fits.
 - A banishing focus raises the limit instead of the dice.
 - **Spell defense**, when you resist a spell, adds your Counterspelling dice, your initiate grade if you
   know **Shielding**, and a counterspelling focus for that kind of spell.
+- A weapon focus is part of the weapon you pick when you buy it, and adds its dice to that weapon only,
+  also for a parry. With two weapons of the same name, the second is listed as **(2)**. If the focus is
+  switched off in play, open the character for editing, clear **Equipped** on the focus, and tick it again
+  once you have reactivated it.
 - You can bond no more foci than your Magic, with a total Force of at most five times your Magic. A
   stacked focus counts as one focus.
 
