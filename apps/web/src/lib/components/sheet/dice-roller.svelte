@@ -457,7 +457,10 @@
 				<div class="grid grid-cols-2 gap-3 text-sm" data-testid="firing-mode">
 					<label class="space-y-1">
 						<span class="block text-xs text-muted-foreground">Firing mode</span>
-						<Select class="w-full" bind:value={() => mode?.name ?? '', (name: string) => (modeName = name)}>
+						<Select
+							class="w-full"
+							bind:value={() => mode?.name ?? '', (name: string) => (modeName = name)}
+						>
 							{#each modes as m (m.name)}
 								<option value={m.name}>{m.name} ({m.rounds})</option>
 							{/each}

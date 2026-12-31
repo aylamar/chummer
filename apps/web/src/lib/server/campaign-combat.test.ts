@@ -36,10 +36,11 @@ describe.skipIf(!existsSync(join(FIXTURES, 'characters')))('sample characters', 
 			'cold 8 + 3d6',
 			'hot 8 + 4d6'
 		]);
-		// A technomancer with a living persona.
+		// A technomancer with a living persona. Chummer saved 11, with a custom limb count of 5: with
+		// the usual 6, Strength is 7 instead of 8 and +9 of add-on armor takes one off Reaction.
 		expect(modes('Bastion.chum5')).toEqual([
-			'physical 11 + 1d6',
-			'ar 11 + 1d6',
+			'physical 10 + 1d6',
+			'ar 10 + 1d6',
 			'cold 12 + 3d6',
 			'hot 12 + 4d6'
 		]);

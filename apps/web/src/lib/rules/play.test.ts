@@ -63,11 +63,9 @@ describe('defending', () => {
 
 	it('resists damage with armor, and spells with counterspelling', () => {
 		const test = (more: Partial<ResistTest>) =>
-			resistRequest(
-				{ id: 'x', name: 'Fire', parts: [], pool: 8, note: '', ...more },
-				defenses,
-				{ limitPhysical: 5 }
-			);
+			resistRequest({ id: 'x', name: 'Fire', parts: [], pool: 8, note: '', ...more }, defenses, {
+				limitPhysical: 5
+			});
 		expect(test({ armor: 12 })).toMatchObject({ incoming: { armor: 12, knockdown: 5 } });
 		expect(test({ spell: true }).presets).toEqual([{ name: 'Counterspelling', dice: 5 }]);
 		expect(test({ limit: { name: 'Mental', value: 4 } as never }).limit).toMatchObject({
