@@ -53,6 +53,8 @@ export interface MatrixDevice {
 	programLimit: number;
 	/** Equipped programs on the device. */
 	programs: number;
+	/** What runs on it: equipped programs, an A.I.'s own, and those that echoes stand in for. */
+	running: string[];
 	matrixCM: number;
 	matrixCMFilled: number;
 	/** Cyberdecks: the attributes can be swapped. */
@@ -282,6 +284,52 @@ function deviceFormulas(g: Gear, input: MatrixInput): MatrixDevice['formulas'] {
 	return out;
 }
 
+/** The programs that raise an attribute by 1 while they run (SR5 p. 245 and 246). */
+const ATTRIBUTE_PROGRAMS: Record<MatrixAttribute, string> = {
+	attack: 'Decryption',
+	sleaze: 'Stealth',
+	dataProcessing: 'Toolbox',
+	firewall: 'Encryption'
+};
+
+/** What Virtual Machine adds to the program limit (SR5 p. 245). */
+const VIRTUAL_MACHINE = 2;
+
+/**
+ * The names of the programs that run on a device. CHUMMER: Chummer counts programs but knows none of
+ * their effects, so what they do here is from the core rulebook.
+ */
+export function runningPrograms(doc: Character, g: Gear, input: Pick<MatrixInput, 'node'>) {
+	const own = g.children
+		.filter((c) => c.equipped && isProgram(c.category ?? textOf(input.node(c), 'category')))
+		.map((c) => c.name);
+	const ai = doc.ai && (g.homeNode || g.activeCommlink) ? doc.aiPrograms.map((p) => p.name) : [];
+	// The echo Resonance [Program] (SR5 p. 258).
+	const echoes =
+		g.name === 'Living Persona'
+			? doc.metamagics.flatMap((m) => (m.kind === 'Echo' && m.extra ? [m.extra] : []))
+			: [];
+	return [...new Set([...own, ...ai, ...echoes])];
+}
+
+/** Add what the running programs do to the device's own numbers. */
+function applyPrograms(device: MatrixDevice): MatrixDevice {
+	const add = (key: MatrixAttribute | 'programLimit', program: string, value: number) => {
+		if (!device.running.includes(program)) return;
+		const before = device[key];
+		// A commlink has no Attack or Sleaze to raise.
+		if (before <= 0) return;
+		device[key] = before + value;
+		const parts = device.formulas[key]?.[0]?.parts ?? [{ label: AS_LISTED, value: before }];
+		device.formulas[key] = [
+			{ parts: [...parts, { label: program, value }], total: before + value }
+		];
+	};
+	for (const a of MATRIX_ATTRIBUTES) add(a, ATTRIBUTE_PROGRAMS[a], 1);
+	add('programLimit', 'Virtual Machine', VIRTUAL_MACHINE);
+	return device;
+}
+
 const DEVICE_CATEGORIES = new Set([
 	'Commlinks',
 	'Commlink',
@@ -319,28 +367,31 @@ export function matrixDevices(doc: Character, input: MatrixInput): MatrixDevice[
 		const node = input.node(g);
 		const total = (n: string) => totalMatrixAttribute(g, n, input);
 		const matrixCM = matrixConditionMonitor(g, input);
-		out.push({
-			id: g.id,
-			name: g.name,
-			category: g.category ?? textOf(node, 'category') ?? '',
-			deviceRating: total('Device Rating'),
-			attack: total('Attack'),
-			sleaze: total('Sleaze'),
-			dataProcessing: total('Data Processing'),
-			firewall: total('Firewall'),
-			programLimit: total('Program Limit'),
-			programs: g.children.filter(
-				(c) => c.equipped && isProgram(c.category ?? textOf(input.node(c), 'category'))
-			).length,
-			matrixCM,
-			matrixCMFilled: Math.min(g.matrixCMFilled ?? 0, matrixCM),
-			canSwap: !!textOf(node, 'attributearray'),
-			...(g.overclocked ? { overclocked: g.overclocked as MatrixAttribute } : {}),
-			active: !!g.activeCommlink,
-			homeNode: !!g.homeNode,
-			commlink: isCommlink(g, input),
-			formulas: deviceFormulas(g, input)
-		});
+		out.push(
+			applyPrograms({
+				id: g.id,
+				name: g.name,
+				category: g.category ?? textOf(node, 'category') ?? '',
+				deviceRating: total('Device Rating'),
+				attack: total('Attack'),
+				sleaze: total('Sleaze'),
+				dataProcessing: total('Data Processing'),
+				firewall: total('Firewall'),
+				programLimit: total('Program Limit'),
+				programs: g.children.filter(
+					(c) => c.equipped && isProgram(c.category ?? textOf(input.node(c), 'category'))
+				).length,
+				running: runningPrograms(doc, g, input),
+				matrixCM,
+				matrixCMFilled: Math.min(g.matrixCMFilled ?? 0, matrixCM),
+				canSwap: !!textOf(node, 'attributearray'),
+				...(g.overclocked ? { overclocked: g.overclocked as MatrixAttribute } : {}),
+				active: !!g.activeCommlink,
+				homeNode: !!g.homeNode,
+				commlink: isCommlink(g, input),
+				formulas: deviceFormulas(g, input)
+			})
+		);
 	});
 	return out;
 }

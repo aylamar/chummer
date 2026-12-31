@@ -193,14 +193,20 @@ Matrix actions from the ruleset's books, each with its dice and limit.
 
 1. Check the device you act through. If you have several, pick one: it becomes the active device,
    which also counts for Matrix initiative.
-2. Under **Situation**, turn on what applies, such as **Hot sim** or **Running silent**, and set the noise
-   that is left after noise reduction. This changes the dice of every action until you turn it off or
-   leave the page.
+2. Under **Situation**, turn on what applies, such as **Hot sim** or **Target on another grid**, and set
+   the noise that is left after noise reduction. This changes the dice of every action until you turn it
+   off or leave the page.
 3. Tap an action's dice to roll it. Tap its name to see the test, what it does, and the dice for more
    marks at once or with a specialization.
 
 **Out of reach** lists the actions you can't take now and why, such as a device without Attack.
-**Matrix defense** has the dice for when someone acts against you.
+**Matrix defense** has the dice for when someone acts against you, and to resist Matrix and biofeedback
+damage.
+
+A program runs while it is equipped in the device. Those that change your own numbers are counted:
+Encryption, Toolbox, Stealth and Decryption raise an attribute, Edit, Exploit and Track raise the limit
+of their action, Armor, Shell, Biofeedback Filter, Defuse and Sneak add defense dice, Virtual Machine
+makes room for two more, and Signal Scrub takes 2 off the noise.
 
 The **Overwatch Score** is the GM's secret. In a campaign only the GM sees and counts it, on this tab or on
 the [GM screen](#the-gm-screen). A player sees and counts it too while their character runs the
