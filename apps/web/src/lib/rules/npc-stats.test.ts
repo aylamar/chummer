@@ -2,7 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import { compileRuleset, RulesIndex } from '@chummer/data';
 import { buildSheet, newCharacter, type Formula } from '@chummer/engine';
-import { npcNumbers, readNpcStats, weaponLine, withNpcStats, type NpcStats } from './npc-stats.ts';
+import {
+	isTyped,
+	npcNumbers,
+	readNpcStats,
+	weaponLine,
+	withNpcStats,
+	type NpcStats
+} from './npc-stats.ts';
 
 const typed = (numbers: NpcStats['numbers']): NpcStats => ({
 	quick: false,
@@ -28,6 +35,16 @@ it('replaces the Perception pool of the sheet, less what wounds take off', () =>
 });
 
 describe('formulas of an NPC', () => {
+	it('tell a typed attribute from one of the character', () => {
+		const at = (...labels: string[]) =>
+			({
+				formula: { parts: labels.map((label) => ({ label, value: 3 })), total: 3 }
+			}) as Parameters<typeof isTyped>[0];
+		expect(isTyped(at('Typed in', 'Wounds and sustaining'))).toBe(true);
+		expect(isTyped(at('Points', 'Muscle Toner'))).toBe(false);
+		expect(isTyped({ ...at(), formula: undefined })).toBe(false);
+	});
+
 	const doc = newCharacter({ buildMethod: 'Karma', metatype: { name: 'Human' } });
 	doc.condition.physical = 6;
 	const own = buildSheet(doc, {

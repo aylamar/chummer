@@ -6,6 +6,7 @@ import {
 	insomniaOf,
 	NO_RECOVERY,
 	passRecovery,
+	shiftRecovery,
 	recovers,
 	recoveryAhead,
 	recoveryDays,
@@ -253,6 +254,17 @@ it('shows on the calendar only what has a day', () => {
 		...['Slept badly', 'Slept well', 'Insomnia test']
 	]);
 	expect(recoveryDays(nights({ ...p, edge: 0 }))).toEqual([]);
+});
+
+it('moves along with the date, and stays inside the calendar', () => {
+	const state = { ...resting, nights: night(false, '2077-05-01').nights };
+	const moved = shiftRecovery(state, -3);
+	expect(moved.nights).toMatchObject([{ date: '2077-04-28', slept: false }]);
+	const back = shiftRecovery(moved, 3);
+	expect(back).toEqual(state);
+	expect(moved.rest).not.toEqual(state.rest);
+	expect(shiftRecovery(NO_RECOVERY, 5)).toEqual(NO_RECOVERY);
+	expect(shiftRecovery(state, 9_999_999 / 2).rest!.since).toBe('8999-12-31');
 });
 
 it('counts time as rest, unless the character is left out or has healed', () => {

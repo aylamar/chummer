@@ -113,6 +113,10 @@ describe('time in training', () => {
 it('raises Edge without training', () => {
 	expect(isTrainable({ type: 'improveAttribute', abbrev: 'EDG' })).toBe(false);
 	expect(isTrainable(body)).toBe(true);
+	// Only the attribute, not anything else that names it.
+	expect(isTrainable({ type: 'learnSpell', name: 'x', abbrev: 'EDG' } as TrainingCommand)).toBe(
+		true
+	);
 	expect(() => trainingCommand({ type: 'improveAttribute', abbrev: 'EDG' })).toThrow(
 		'does not take training'
 	);
@@ -125,6 +129,10 @@ it('takes the time of spells, complex forms and initiation from a test', () => {
 	expect(kind({ type: 'initiate' }, 'Initiation grade 2')).toBe('initiate');
 	expect(kind({ type: 'initiate' }, 'Submersion grade 1')).toBeNull();
 	expect(kind(body)).toBeNull();
+	expect(kind({ type: 'learnSpell', name: 'Initiation grade 1' }, 'Initiation grade 1')).toBe(
+		'learn'
+	);
+	expect(kind(body, 'Initiation grade 1')).toBeNull();
 	const free = { qualities: [] };
 	expect([1, 3, 5, 20].map((hits) => testedDays(free, 'learn', hits))).toEqual([12, 4, 3, 1]);
 	expect([1, 2].map((rolls) => testedDays(free, 'initiate', rolls))).toEqual([30, 60]);
@@ -141,6 +149,10 @@ it('limits how far one downtime raises each thing', () => {
 	expect(pastLimit(times(2, pistols), pistols)).toBeNull();
 	expect(pastLimit(times(3, pistols), pistols)).toMatch('raise a skill by 3 at most');
 	expect(pastLimit(times(1, group), group)).toMatch('raise a skill group by 1 at most');
+	expect(pastLimit([], group)).toBeNull();
+	const gangs: TrainingCommand = { type: 'improveKnowledgeSkill', id: 'k' };
+	expect(pastLimit(times(2, gangs), gangs)).toBeNull();
+	expect(pastLimit(times(3, gangs), gangs)).toMatch('raise a skill by 3 at most');
 	const spell: TrainingCommand = { type: 'learnSpell', name: 'Fireball' };
 	expect(raiseOf('x', spell)).toEqual([]);
 	expect(pastLimit(times(5, body), spell)).toBeNull();
@@ -216,7 +228,24 @@ describe.skipIf(!existsSync(dataDir))('training with real data (needs pnpm fixtu
 			name: 'Initiation grade 1',
 			days: null
 		});
+		const emerged = { ...start, resEnabled: true, technomancer: true };
+		emerged.attributes = { ...emerged.attributes, RES: { base: 5, karma: 0 } };
+		expect(plan({ type: 'initiate' }, emerged).name).toBe('Submersion grade 1');
 		expect(() => plan({ type: 'learnSpell', name: 'Fireball' })).toThrow('Only magicians');
+	});
+
+	it('can teach a Knowledge skill, but not what has no time yet', () => {
+		const known = applyCareerCommands(
+			start,
+			[{ type: 'addKnowledgeSkill', name: 'Seattle Gangs', kind: 'Street' }],
+			ctx
+		);
+		const cmd: TrainingCommand = { type: 'improveKnowledgeSkill', id: known.knowledgeSkills[0].id };
+		expect(isTeachable(cmd)).toBe(true);
+		expect(planTraining(known, rules, [], cmd, true).instructor).toBe(true);
+		expect(planTraining(known, rules, [], cmd)).not.toHaveProperty('instructor');
+		const style: TrainingCommand = { type: 'learnMartialArt', name: 'Aikido' };
+		expect(planTraining(start, rules, [], style, true)).toEqual(plan(style));
 	});
 
 	it('is slower with Dependents and faster with an instructor', () => {

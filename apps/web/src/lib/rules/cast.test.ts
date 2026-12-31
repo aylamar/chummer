@@ -46,6 +46,32 @@ describe('casting', () => {
 		expect(resistedBy({ ...manabolt, type: 'P' })).toContain('Body');
 	});
 
+	it('other than in combat, or that does no damage, makes no attack', () => {
+		const lookalike = { damage: 'P', descriptors: 'Direct' };
+		expect(castRequest(spell({ ...lookalike, category: 'Health' }), 6)).not.toHaveProperty(
+			'attack'
+		);
+		expect(castRequest(spell({ descriptors: 'Direct' }), 6)).not.toHaveProperty('attack');
+		expect(castRequest(spell({ damage: 'P' }), 6)).not.toHaveProperty('attack');
+		expect(resistedBy(spell({ damage: 'P' }))).toBeUndefined();
+		expect(resistedBy(spell({ category: 'Health', descriptors: 'Direct' }))).toBeUndefined();
+	});
+
+	it('that is aimed at one target, or needs no aim, is no blast', () => {
+		const bolt = { ...fireball, descriptors: 'Indirect, Elemental', range: 'LOS' };
+		expect(castRequest(bolt, 6).attack).not.toHaveProperty('blast');
+		const manaball = { ...manabolt, name: 'Manaball', descriptors: 'Direct, Area' };
+		expect(castRequest(manaball, 6).attack).toEqual({ damage: '0P', ap: '', type: 'Spell' });
+		expect(resistedBy(manaball)).toContain('Willpower alone');
+	});
+
+	it('lists what makes up the dice, and what the target rolls', () => {
+		const breakdown = [{ label: 'Spellcasting', value: 10 }];
+		expect(castRequest({ ...manabolt, breakdown }, 6).parts).toEqual(breakdown);
+		expect(castRequest(manabolt, 6)).not.toHaveProperty('parts');
+		expect(castRequest(manabolt, 6).note).toBe(resistedBy(manabolt));
+	});
+
 	it('uses reagents as the limit', () => {
 		expect(castRequest(manabolt, 2, 8).limit).toEqual({ name: 'Reagents', value: 8 });
 	});
@@ -64,20 +90,34 @@ describe('casting', () => {
 		expect(
 			resistedBy(spell({ category: 'Manipulation', descriptors: 'Physical' }))
 		).toBeUndefined();
+		// Only the word of its own category counts.
+		expect(
+			resistedBy(spell({ category: 'Health', descriptors: 'Active, Mental' }))
+		).toBeUndefined();
 		expect(castRequest(spell({ category: 'Manipulation' }), 3)).not.toHaveProperty('note');
 	});
 
 	it('tells how far it reaches', () => {
 		expect(reachOf(fireball, 5, 6)).toContain('radius of 5 m');
 		expect(reachOf(manabolt, 5, 6)).toBeUndefined();
+		// Either the descriptor or the range says that it is an area.
+		expect(reachOf({ ...fireball, range: 'LOS' }, 5, 6)).toContain('radius of 5 m');
+		expect(reachOf({ ...fireball, descriptors: 'Indirect' }, 5, 6)).toContain('radius of 5 m');
 		const detect = spell({ category: 'Detection', descriptors: 'Active, Area' });
 		expect(reachOf(detect, 5, 6)).toContain('30 m');
 		expect(reachOf({ ...detect, descriptors: 'Active, Extended Area' }, 5, 6)).toContain('300 m');
+		expect(reachOf({ ...detect, descriptors: 'Active, Directional' }, 5, 6)).toContain('30 m');
+		expect(reachOf({ ...detect, descriptors: 'Active' }, 5, 6)).toBeUndefined();
 	});
 
 	it('heals with the patient in mind', () => {
 		const heal = spell({ name: 'Heal', category: 'Health', descriptors: 'Essence' });
 		expect(healingNote(heal)).toContain('only once');
+		const lost = (s: SheetSpell) =>
+			castRequest(s, 3).presets!.find((p) => p.name.includes('lost Essence'));
+		expect(lost(heal)).toMatchObject({ dice: -1, adds: true });
+		expect(lost({ ...heal, descriptors: '' })).toBeUndefined();
+		expect(lost({ ...heal, category: 'Manipulation' })).toBeUndefined();
 		expect(castRequest(heal, 3).presets![0].name).toContain('lost Essence');
 		expect(healingNote({ ...heal, name: 'Increase [Attribute]' })).toContain('at least');
 		expect(healingNote(manabolt)).toBeUndefined();

@@ -5,7 +5,7 @@ import { compileRuleset } from '@chummer/data';
 import { buildSheet, collectImprovements, type Character, type Improvement } from '@chummer/engine';
 import { describe, expect, it } from 'vitest';
 import { importChum5, savedImprovementsOf } from './import.ts';
-import { itemIds, mergeImprovements } from './improvements.ts';
+import { itemBonuses, itemIds, mergeImprovements } from './improvements.ts';
 import { RulesIndex } from './link.ts';
 
 const ROOT = resolve(import.meta.dirname, '../../../.fixtures');
@@ -112,7 +112,121 @@ describe('savedImprovements', () => {
 	});
 });
 
+describe('itemBonuses', () => {
+	const id = (n: number) => `aaaaaaaa-0000-4000-8000-00000000030${n}`;
+	const el = (n: string, t: string) => ({ n, t });
+	const bonus = (n: string, t: string) => ({ n, c: [el('text', t)] });
+	const of = (item: object, saved: object[] = []) =>
+		itemBonuses({ n: 'character', c: [item] } as never, saved as never).map((b) => [
+			b.sourceName,
+			b.extra,
+			b.rating,
+			b.bonus.c![0]!.t
+		]);
+
+	it('keeps what was picked for each choice of a mentor spirit', () => {
+		const mentor = (...more: object[]) => ({
+			n: 'mentorspirit',
+			c: [
+				el('guid', id(1)),
+				el('name', 'Sea'),
+				el('extra', 'Swimming'),
+				bonus('bonus', 'own'),
+				bonus('choice1', 'first'),
+				bonus('choice2', 'second'),
+				...more
+			]
+		});
+		expect(of(mentor(el('extrachoice1', 'Diving')))).toEqual([
+			[id(1), 'Swimming', 1, 'own'],
+			[id(1), 'Diving', 1, 'first'],
+			[id(1), 'Swimming', 1, 'second']
+		]);
+	});
+
+	it('names a wireless bonus after its item, and leaves out what is not worn', () => {
+		const gear = (...more: object[]) => ({
+			n: 'gear',
+			c: [
+				el('guid', id(2)),
+				el('rating', '3'),
+				bonus('bonus', 'own'),
+				bonus('wirelessbonus', 'online'),
+				...more
+			]
+		});
+		expect(of(gear(el('wirelesson', 'True')))).toEqual([
+			[id(2), '', 3, 'own'],
+			[`${id(2)}Wireless`, '', 3, 'online']
+		]);
+		expect(of(gear())).toHaveLength(1);
+		expect(of(gear(el('equipped', 'False')))).toEqual([]);
+	});
+
+	it('adds the free levels of an adept power to those bought', () => {
+		const power = (rating: string) => ({
+			n: 'power',
+			c: [
+				el('guid', id(3)),
+				el('name', 'Attribute Boost'),
+				el('extra', 'AGI'),
+				el('rating', rating),
+				bonus('bonus', 'boost')
+			]
+		});
+		const free = (uniqueName: string, type = 'AdeptPowerFreeLevels', improvedName = '') => ({
+			type,
+			uniqueName,
+			improvedName: improvedName || 'Attribute Boost',
+			rating: 2
+		});
+		const rating = (bought: string, ...saved: object[]) => of(power(bought), saved)[0]?.[2];
+		expect(rating('1', free('AGI'))).toBe(3);
+		expect(rating('0', free('AGI'), free('AGI'))).toBe(4);
+		expect(rating('1', free('STR'), free('AGI', 'Text'), free('AGI', undefined, 'Kinesics'))).toBe(
+			1
+		);
+		expect(rating('0', free('STR'))).toBeUndefined();
+	});
+});
+
 describe('mergeImprovements', () => {
+	it('keeps the saved ones of what is still owned, and adds those of what is new', () => {
+		const id = (n: number) => `aaaaaaaa-0000-4000-8000-00000000040${n}`;
+		const imp = (source: string, sourceName: string, more: object = {}) =>
+			({ source, sourceName, enabled: true, type: 'Text', ...more }) as unknown as Improvement;
+		const doc = { qualities: [{ id: id(1).toUpperCase() }, { id: id(2) }] } as unknown as Character;
+		const names = (saved: Improvement[], collected: Improvement[], imported = [id(1)]) =>
+			mergeImprovements(saved, collected, doc, new Set(imported)).map((i) => i.sourceName);
+		// Its owner is here, gone, a metatype's record, or no item at all.
+		expect(
+			names(
+				[
+					imp('Quality', id(1)),
+					imp('Quality', id(9)),
+					imp('Metatype', id(8)),
+					imp('Skill', 'Pistols'),
+					imp('Custom', 'mine'),
+					imp('Quality', id(1), { custom: true })
+				],
+				[]
+			)
+		).toEqual([id(1), id(8), 'Pistols']);
+		// Added since, the document's own, or already among the saved ones.
+		const collected = [
+			imp('Quality', id(1)),
+			imp('Quality', id(2)),
+			imp('Quality', id(9)),
+			imp('Custom', 'mine'),
+			imp('Quality', 'also mine', { custom: true }),
+			imp('BurnedEdge', 'edge'),
+			imp('Spell', 'armor', { uniqueName: 'sustained' })
+		];
+		const own = ['mine', 'also mine', 'edge', 'armor'];
+		expect(names([], collected)).toEqual([id(2), ...own]);
+		expect(names([], collected, [])).toEqual(own);
+	});
+
 	it('follows what is equipped now, for gear and armor from the file', () => {
 		const id = (n: number) => `aaaaaaaa-0000-4000-8000-00000000010${n}`;
 		const imp = (source: string, sourceName: string, enabled = true) =>

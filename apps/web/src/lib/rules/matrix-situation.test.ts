@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import {
 	actionRequest,
 	defenseRequest,
+	MATRIX_MODIFIERS,
 	resistRequest,
 	situationParts,
 	type MatrixSituation
@@ -22,6 +23,12 @@ const action: MatrixAction = {
 	opposed: 'Intuition + Firewall',
 	overwatch: true
 };
+
+it('has the modifiers of the book (SR5 p. 230 to 235)', () => {
+	expect(MATRIX_MODIFIERS.map((m) => `${m.name} ${m.dice}`)).toEqual([
+		...['Hot sim 2', 'Running silent -2', 'Public grid -2', 'Target on another grid -2']
+	]);
+});
 
 it('adds the situation to an action', () => {
 	expect(situationParts(quiet)).toEqual([]);

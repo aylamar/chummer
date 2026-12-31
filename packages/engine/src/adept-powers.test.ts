@@ -2,10 +2,17 @@
 // Adept powers that a mentor spirit or a qi focus gives, with the real records.
 import { describe, expect, it } from 'vitest';
 import { RulesIndex } from '@chummer/data';
-import { mentorQuestions, qiFocusPowers, splitPowerName, withAnswer } from './adept-powers.ts';
+import {
+	adeptPowers,
+	mentorQuestions,
+	qiFocusPowers,
+	splitPowerName,
+	withAnswer
+} from './adept-powers.ts';
 import { newCharacter, type CharacterInput } from './character.ts';
 import { collectImprovements } from './collect.ts';
 import { applyCommands } from './commands.ts';
+import { improvement, type ImprovementType } from './improvement.ts';
 import { characterItemInfo } from './item-info.ts';
 import { itemPrompt } from './prompts.ts';
 import { buildSheet } from './sheet.ts';
@@ -22,6 +29,9 @@ describe('the answers of a mentor spirit', () => {
 			name: 'Improved Ability (skill)',
 			extra: 'Gymnastics'
 		});
+		// A power whose own name ends in brackets stays whole.
+		const both = (n: string) => ['Natural Immunity', 'Natural Immunity (Toxins)'].includes(n);
+		expect(splitPowerName('Natural Immunity (Toxins)', both).extra).toBe('');
 		for (const name of ['Improved Ability (skill)', 'Kinesics', 'Unknown (thing)'])
 			expect(splitPowerName(name, known)).toEqual({ name, extra: '' });
 	});
@@ -163,5 +173,154 @@ describe.skipIf(!haveCharacters)('free adept powers, with the Chummer data', () 
 		expect(cast(0)).toMatchObject({ initiativeValue: 7, initiativeDice: 1 });
 		expect(cast(3)).toMatchObject({ initiativeValue: 10, initiativeDice: 2 });
 		expect(cast(10)).toMatchObject({ initiativeDice: 5 });
+	});
+
+	describe('what a power costs with a free part', () => {
+		const boost = (type: ImprovementType, rating: number, more: object = {}) =>
+			improvement({
+				type,
+				source: 'Gear',
+				sourceName: 'g',
+				improvedName: 'Improved Reflexes',
+				rating,
+				...more
+			});
+		const quarters = (n: number, more: object = {}) => boost('AdeptPowerFreePoints', n, more);
+		const levels = (n: number, more: object = {}) => boost('AdeptPowerFreeLevels', n, more);
+		const cost = (name: string, rating: number, boosts: ReturnType<typeof boost>[] = [], mag = 6) =>
+			adeptPowers(
+				{ powers: rating ? [{ id: 'p', sourceId: '', name, rating }] : [] } as never,
+				boosts.map((b) => ({ ...b, improvedName: name })),
+				rules,
+				mag
+			).map((p) => [p.total, p.free, p.points])[0];
+
+		it('counts the first level of Improved Reflexes in full (SR5 p. 310)', () => {
+			const reflexes = (rating: number, boosts: ReturnType<typeof boost>[] = []) =>
+				cost('Improved Reflexes', rating, boosts);
+			expect([1, 2, 3].map((n) => reflexes(n)![2])).toEqual([1.5, 2.5, 3.5]);
+			// Without a level of one's own, a focus has to pay for all of it.
+			expect([5, 6, 9, 10, 14].map((n) => reflexes(0, [quarters(n)])![0])).toEqual([0, 1, 1, 2, 3]);
+			// It adds whole levels to those bought, and takes points off for less.
+			expect(reflexes(1, [quarters(4)])).toEqual([2, 1, 1.5]);
+			expect(reflexes(1, [quarters(3)])).toEqual([1, 0, 0.75]);
+			// Three levels at most.
+			expect(reflexes(3, [quarters(4)])).toEqual([3, 1, 3.5]);
+			expect(reflexes(2, [levels(1)])).toEqual([3, 1, 2.5]);
+		});
+
+		it('takes the points a level does not use off the cost', () => {
+			expect(cost('Mystic Armor', 2, [quarters(1)])).toEqual([2, 0, 0.75]);
+			expect(cost('Mystic Armor', 2, [quarters(2)])).toEqual([3, 1, 1]);
+			expect(cost('Mystic Armor', 0, [quarters(1)])).toEqual([0, 0, 0]);
+		});
+
+		it('stops at Magic', () => {
+			expect(cost('Mystic Armor', 0, [levels(5)], 3)).toEqual([3, 3, 0]);
+			expect(cost('Mystic Armor', 4, [], 3)).toEqual([3, 0, 2]);
+		});
+
+		it('has one level of a power without levels, free or paid', () => {
+			expect(cost('Killing Hands', 1)).toEqual([1, 0, 0.5]);
+			expect(cost('Killing Hands', 1, [levels(1)])).toEqual([1, 1, 0]);
+			expect(cost('Killing Hands', 0, [quarters(2)])).toEqual([1, 1, 0]);
+		});
+
+		it('adds up what two sources give, and skips what is turned off', () => {
+			const given = adeptPowers(
+				{ powers: [] } as never,
+				[
+					levels(1, { improvedName: 'Mystic Armor' }),
+					levels(1, { improvedName: 'Mystic Armor', sourceName: 'h' }),
+					levels(1, { improvedName: 'Combat Sense', enabled: false }),
+					levels(1, { improvedName: 'Kinesics', sourceName: 'h' })
+				],
+				rules
+			);
+			expect(given.map((p) => [p.power.name, p.total, p.granted])).toEqual([
+				['Mystic Armor', 2, true],
+				['Kinesics', 1, true]
+			]);
+			expect(new Set(given.map((p) => p.power.id)).size).toBe(2);
+			expect(given[0]!.power).toMatchObject({
+				source: 'SR5',
+				page: rules.find('power', '', 'Mystic Armor')!.page,
+				rating: 0,
+				discountedAdeptWay: false,
+				discountedGeas: false
+			});
+			expect(given[0]!.power.extra).toBeUndefined();
+		});
+
+		it('gives a level to the power with the same choice, or to a new one', () => {
+			const own = (extra: string) =>
+				adeptPowers(
+					{
+						powers: [
+							{ id: 'a', sourceId: '', name: 'Attribute Boost', extra: 'STR', rating: 1 },
+							{ id: 'b', sourceId: '', name: 'Attribute Boost', extra: 'AGI', rating: 1 }
+						]
+					} as never,
+					[levels(1, { improvedName: 'Attribute Boost', uniqueName: extra })],
+					rules
+				).map((p) => [p.power.extra, p.total]);
+			expect(own('AGI')).toEqual([
+				['STR', 1],
+				['AGI', 2]
+			]);
+			expect(own('BOD')).toEqual([
+				['STR', 1],
+				['AGI', 1],
+				['BOD', 1]
+			]);
+			// Nothing chosen yet: it can be that of a power the character has.
+			expect(own('')).toEqual([
+				['STR', 2],
+				['AGI', 1]
+			]);
+		});
+	});
+
+	it('asks for the attribute, the limit or the power itself', () => {
+		const ask = (name: string, choice1: string) =>
+			sheetOf(adept({ mentorSpirits: mentor(name, { choice1 }) })).magic!.mentorPowers!.map((q) => [
+				q.choice,
+				q.index,
+				q.label,
+				q.options
+			]);
+		expect(ask('Mutation', 'Adept: 2 free levels of Attribute Boost')).toEqual([
+			[1, 0, 'Attribute Boost', ['AGI', 'BOD', 'REA', 'STR']]
+		]);
+		expect(ask('Artist', 'Adept: 1 free level of Improved Potential.')).toEqual([
+			[
+				1,
+				0,
+				'Power',
+				['Social', 'Physical', 'Mental'].map((limit) => `Improved Potential (${limit})`)
+			]
+		]);
+		expect(ask('Chaos', 'Adept: 2 free levels of Improved Potential')).toContainEqual([
+			1,
+			1,
+			'Improved Potential (Chaos Mentor)',
+			['Physical', 'Mental', 'Social']
+		]);
+		expect(
+			ask('Holy Text', 'Adept: Gain 1 free level of Mystic Armor or Empathic Healing (choose one).')
+		).toEqual([[1, 0, 'Power', ['Mystic Armor', 'Empathic Healing']]]);
+	});
+
+	it('lists a power that asks for a skill or an attribute once for each', () => {
+		const list = qiFocusPowers(adept(), rules, [
+			{ name: 'Gymnastics', totalBaseRating: 3 },
+			{ name: 'Pistols', totalBaseRating: 0 }
+		]);
+		expect(list).toEqual(
+			expect.arrayContaining(['Attribute Boost (AGI)', 'Attribute Boost (STR)'])
+		);
+		expect(list).not.toContain('Attribute Boost');
+		expect(list).toEqual([...new Set(list)].sort((a, b) => a.localeCompare(b)));
+		expect(list.filter((n) => !n || n.includes(','))).toEqual([]);
 	});
 });

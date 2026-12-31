@@ -6,6 +6,7 @@ import {
 	addDamage,
 	attackRequest,
 	attackResult,
+	BLIND_FIRE,
 	blastResult,
 	CHOKES,
 	CLEAR,
@@ -80,6 +81,26 @@ describe('the weapon', () => {
 		expect(a.line).toContain('reach 1');
 	});
 
+	it('for melee has nothing of a gun', () => {
+		const odd = {
+			type: 'Melee',
+			modes: ['SA'],
+			category: 'Shotguns',
+			breakdown: predator.breakdown
+		};
+		const { attack } = attackRequest(
+			sheetAttack({ ...predator, ...odd } as SheetWeapon, unhurt, 5)
+		);
+		expect(attack).toEqual({ damage: '8P', ap: '-1', type: 'Melee', rc: undefined });
+		const bow = sheetAttack({ ...predator, breakdown: [] }, unhurt);
+		for (const key of ['modes', 'shotgun', 'aim']) {
+			expect(bow).not.toHaveProperty(key);
+			expect(attackRequest(bow, () => {}).attack).not.toHaveProperty(key);
+			expect(typedAttack(typed, unhurt)).not.toHaveProperty(key);
+		}
+		expect(attackRequest(bow, () => {}).attack).not.toHaveProperty('fire');
+	});
+
 	it('typed in by the GM loses the same dice', () => {
 		const a = typedAttack(typed, { wounds: -2, sustaining: 0 });
 		expect(a).toMatchObject({ dice: 7, line: '7 dice, accuracy 4, 7P, reach 1' });
@@ -95,6 +116,33 @@ describe('the weapon', () => {
 });
 
 describe('bonuses and deductions', () => {
+	it('have the dice of the book (SR5 p. 166, 176, 186 and 195)', () => {
+		const dice = (type?: SheetWeapon['type']) =>
+			Object.fromEntries(PRESETS.filter((p) => p.type === type).map((p) => [p.name, p.dice]));
+		expect(dice()).toEqual({ 'Called shot': -4, 'Called shot, vitals': -4, 'Off-hand weapon': -2 });
+		expect(dice('Ranged')).toEqual({
+			'Take Aim': 1,
+			'Take Aim for Accuracy': 0,
+			Recoil: -1,
+			Running: -2,
+			'In melee': -3,
+			'Moving vehicle': -2,
+			'From cover, by camera': -3
+		});
+		expect(dice('Melee')).toEqual({
+			Charging: 2,
+			'Superior position': 2,
+			'Target is prone': 1,
+			'Attacker is prone': -1,
+			'Touch only': 2,
+			'Friends in the melee': 1
+		});
+		expect(preset('Called shot, vitals').damage).toBe(2);
+		expect(PRESETS.filter((p) => p.adds).map((p) => p.name)).toEqual([
+			...['Take Aim', 'Take Aim for Accuracy', 'Recoil']
+		]);
+	});
+
 	it('offers those that fit the weapon, and all if its type is not known', () => {
 		const names = (type?: SheetWeapon['type']) => presetsFor(type).map((p) => p.name);
 		expect(names('Ranged')).toContain('Recoil');
@@ -107,6 +155,20 @@ describe('bonuses and deductions', () => {
 		expect(conditionsFor('Melee').map((c) => c.key)).toEqual(['light', 'visibility']);
 		expect(conditionsFor('Ranged')).toHaveLength(4);
 		expect(conditionsFor()).toHaveLength(4);
+	});
+
+	it('hides only what the mode and the spread work out', () => {
+		const names = (o: Parameters<typeof presetsFor>[1]) =>
+			presetsFor('Ranged', o).map((p) => p.name);
+		const all = names({});
+		expect(names({ modes: ['SA'] })).toEqual(all.filter((n) => n !== 'Recoil'));
+		expect(names({ choke: CHOKES[2] })).toEqual(all.filter((n) => !n.startsWith('Called shot')));
+		expect(names({ aim: { both: true } })).toEqual(
+			all.filter((n) => n !== 'Take Aim for Accuracy')
+		);
+		// The aim changes nothing about the others.
+		const others = presetsFor('Ranged', { aim: { max: 3, both: true } }).filter((p) => !p.action);
+		expect(others).toEqual(PRESETS.filter((p) => p.type !== 'Melee' && !p.action));
 	});
 
 	it('puts one on and takes it off again', () => {
@@ -126,6 +188,10 @@ describe('bonuses and deductions', () => {
 	it('aims for a die or for Accuracy, up to half of Willpower rounded up', () => {
 		const { attack } = attackRequest(sheetAttack({ ...predator, breakdown: [] }, unhurt, 5));
 		expect(attack!.aim).toEqual({ max: 3 });
+		// Only a smartlink lets one aim for both.
+		const breakdown = [{ label: 'Specialization', value: 2 }];
+		const special = attackRequest(sheetAttack({ ...predator, breakdown }, unhurt, 5));
+		expect(special.attack!.aim).toEqual({ max: 3 });
 		const presets = presetsFor('Ranged', { aim: attack!.aim });
 		const [die, accuracy] = ['Take Aim', 'Take Aim for Accuracy'].map((n) =>
 			presets.find((p) => p.name === n)!
@@ -138,6 +204,16 @@ describe('bonuses and deductions', () => {
 		expect(usedUp(list, die, presets)).toBe(true);
 		expect(tapPreset(list, die, presets)).toBe(list);
 		expect(usedUp(tap('Take Aim', 'Take Aim', 'Take Aim'), preset('Take Aim'))).toBe(false);
+		// What else is on the list is no aiming, and one short of the most still counts.
+		const running = tapPreset(tapPreset([], preset('Running'), presets), preset('Recoil'), presets);
+		const aimed = tapPreset(tapPreset(running, die, presets), accuracy, presets);
+		expect(usedUp(aimed, die, presets)).toBe(false);
+		expect(usedUp(tapPreset(aimed, die, presets), accuracy, presets)).toBe(true);
+	});
+
+	it('leaves the limit alone unless a preset raises it', () => {
+		expect(tap('Recoil')[0]).not.toHaveProperty('raisesLimit');
+		expect(tap('Recoil', 'Recoil')[0]).not.toHaveProperty('raisesLimit');
 	});
 
 	it('aims for both with a smartgun', () => {
@@ -200,7 +276,12 @@ describe('bonuses and deductions', () => {
 			{ label: 'Other', value: 1 }
 		]);
 		expect(sum(parts)).toBe(8);
+		expect(modifierTotals(list, { ...CLEAR, range: 1 }).dice).toBe(-4);
 		expect(diceParts({ dice: 5 }, 5, [])).toEqual([{ label: 'Pool', value: 5 }]);
+		expect(diceParts({ dice: 9 }, 9, [], { ...CLEAR, blind: true })).toEqual([
+			{ label: 'Pool', value: 9 },
+			{ label: 'Blind fire and conditions', value: BLIND_FIRE.dice }
+		]);
 	});
 });
 
@@ -217,6 +298,20 @@ describe('firing modes', () => {
 			'Suppressive'
 		]);
 		expect(names()).toEqual([]);
+	});
+
+	it('take the rounds and the defense dice of the book (SR5 p. 178 to 180)', () => {
+		const suppressive = { name: 'Suppressive', rounds: 20, defense: 0 };
+		expect(fireModes(['SA', 'BF', 'FA'])).toEqual([
+			{ name: 'Single', rounds: 1, defense: 0 },
+			{ name: 'Burst', rounds: 3, defense: -2 },
+			{ name: 'Long burst', rounds: 6, defense: -5 },
+			{ name: 'Full auto', rounds: 10, defense: -9 },
+			{ ...suppressive, steady: true, suppressive: true }
+		]);
+		expect(fireModes(['SS'])).toEqual([{ name: 'Single', rounds: 1, defense: 0, steady: true }]);
+		expect(names('BF')).toEqual(['Burst', 'Long burst']);
+		expect(names('FA')).toEqual(['Long burst', 'Full auto', 'Suppressive']);
 	});
 
 	it('lose a die for each round above the recoil compensation', () => {
@@ -268,6 +363,36 @@ describe('a shotgun', () => {
 		);
 		expect(spreadText(wide, 3)).toContain('Damage -9 and Accuracy -1 at this range');
 		expect(spreadText(wide, 3)).toContain('6 targets within 12 m');
+		const targets = (choke: (typeof CHOKES)[number]) =>
+			[0, 1, 2, 3].map((r) =>
+				/up to (\d) targets within (\d+) m/.exec(spreadText(choke, r))!.slice(1)
+			);
+		expect(targets(medium)).toEqual([
+			...[
+				['2', '2'],
+				['3', '4']
+			],
+			...[
+				['4', '6'],
+				['6', '8']
+			]
+		]);
+		expect(targets(wide)).toEqual([
+			...[
+				['2', '3'],
+				['3', '6']
+			],
+			...[
+				['4', '9'],
+				['6', '12']
+			]
+		]);
+		expect([medium, wide].map((c) => c.accuracy)).toEqual([
+			[0, 0, -1, -1],
+			[0, 0, -1, -1]
+		]);
+		expect(narrow.accuracy).toEqual([0, 0, 0, 0]);
+		expect([narrow, medium, wide].map((c) => c.defense)).toEqual([-1, -3, -5]);
 		const called = (choke: (typeof CHOKES)[number]) =>
 			presetsFor('Ranged', { choke }).some((p) => p.group === 'called');
 		expect([narrow, medium, wide].map(called)).toEqual([true, false, false]);
@@ -330,6 +455,9 @@ describe('damage', () => {
 			'On the spot: damage 8P, AP -6'
 		);
 		expect(blastResult({ damage: '6P', ap: '-6' }, 2, 'spell')).toContain('damage 6P');
+		expect(blastResult({ damage: '6P', ap: '' }, 3, 'spell')).toBe('On the spot: damage 6P');
+		expect(blastResult(grenade, 2, 'weapon')).toMatch(/^Off the spot.* with 2 hits$/);
+		expect(blastResult({ damage: '', ap: '' }, 3, 'weapon')).toContain('is loaded');
 		expect(blastResult({ damage: 'Missile', ap: 'Missile' }, 3, 'weapon')).toContain('is loaded');
 		const throws = (damage: string) =>
 			attackRequest({ name: 'x', damage, ap: '', accuracy: '4', dice: 5, parts: [], line: '' })
@@ -345,6 +473,10 @@ describe('damage', () => {
 			attackResult({ damage: '8P', ap: '-1' }, 3, defense, { defense: 0, suppressive: true });
 		expect(shot(null)).toContain('needs 3 hits on Reaction + Edge or takes 8P, AP -1');
 		expect(shot(3)).toBe('Avoided');
+		const bare = (defense: number | null) =>
+			attackResult({ damage: '', ap: '' }, 3, defense, { defense: 0, suppressive: true });
+		expect(bare(null)).toMatch(/or takes the damage$/);
+		expect(bare(0)).toBe('Hit: damage of the weapon, without net hits');
 		expect(shot(2)).toBe('Hit: damage 8P, AP -1, without net hits');
 	});
 });

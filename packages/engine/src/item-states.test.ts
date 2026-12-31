@@ -114,4 +114,82 @@ describe('itemStates', () => {
 		expect(on(true, false)).toEqual(parents);
 		expect(on(false, true)).toEqual([]);
 	});
+
+	const docOf = (more: object) =>
+		newCharacter({
+			buildMethod: 'Priority',
+			metatype: { sourceId: '', name: 'Human' },
+			...more
+		} as Parameters<typeof newCharacter>[0]);
+	const item = (id: string, more: object = {}) => ({ id, sourceId: '', name: id, ...more });
+	const activeOf = (doc: object, start: string) =>
+		itemStates(docOf(doc))
+			.filter((s) => s.active)
+			.flatMap((s) => s.keys)
+			.filter((k) => k.startsWith(start));
+
+	it('gives the power of a qi focus while it is worn and bonded', () => {
+		const qi = (equipped: boolean, bonded: boolean, name = 'Qi Focus') => ({
+			gear: [item('Q', { name, category: 'Foci', equipped, bonded })]
+		});
+		expect(activeOf(qi(true, true), 'Power')).toEqual(['Power|q-power-0']);
+		expect(activeOf(qi(true, false), 'Power')).toEqual([]);
+		expect(activeOf(qi(false, true), 'Power')).toEqual([]);
+		expect(activeOf(qi(true, true, 'Power Focus'), 'Power')).toEqual([]);
+	});
+
+	it('gives the bonuses of a stack while it is worn and bonded, and none of its foci alone', () => {
+		const stack = (equipped: boolean, bonded: boolean) => ({
+			gear: [item('other'), item('s', { equipped })],
+			stackedFoci: [
+				{ id: 'st', gearId: 's', bonded, gear: [item('F1', { category: 'Foci' }), item('F2')] }
+			]
+		});
+		expect(activeOf(stack(true, true), 'StackedFocus')).toEqual([
+			'StackedFocus|st',
+			'StackedFocus|f1',
+			'StackedFocus|f2'
+		]);
+		expect(activeOf(stack(true, true), 'Gear|f')).toEqual([]);
+		expect(activeOf(stack(true, false), 'StackedFocus')).toEqual([]);
+		expect(activeOf(stack(false, true), 'StackedFocus')).toEqual([]);
+	});
+
+	it('needs the wireless of a piece and of what holds it for the bonus of a pair', () => {
+		const pair = (parent: boolean, child: boolean) =>
+			activeOf(
+				{
+					cyberware: [
+						item('arm', { wirelessOn: parent, children: [item('hand', { wirelessOn: child })] })
+					]
+				},
+				'Cyberware'
+			).filter((k) => k.endsWith('pair'));
+		expect(pair(true, true)).toEqual(['Cyberware|armwirelesspair', 'Cyberware|handwirelesspair']);
+		expect(pair(true, false)).toEqual(['Cyberware|armwirelesspair']);
+		expect(pair(false, true)).toEqual([]);
+	});
+
+	it('turns off the gear on an underbarrel weapon with either weapon, or with its accessory', () => {
+		const gun = (on: boolean, under: boolean, accessory: boolean) => ({
+			weapons: [
+				item('gun', {
+					equipped: on,
+					underbarrel: [
+						item('under', {
+							equipped: under,
+							accessories: [item('rail', { equipped: accessory, gear: [item('lens')] })]
+						})
+					]
+				})
+			]
+		});
+		expect(activeOf(gun(true, true, true), 'Gear')).toEqual(['Gear|lens']);
+		for (const [a, b, c] of [
+			[false, true, true],
+			[true, false, true],
+			[true, true, false]
+		] as const)
+			expect(activeOf(gun(a, b, c), 'Gear')).toEqual([]);
+	});
 });

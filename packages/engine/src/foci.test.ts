@@ -397,7 +397,10 @@ describe.skipIf(!haveCharacters)('spirits and foci in the builder', () => {
 			gear: [
 				focus('a', { equipped: false, children: [focus('b')] }),
 				focus('c', { bonded: false }),
-				{ id: 'stack', name: 'Stacked Focus', equipped: true, children: [], rating: 0 }
+				{ id: 'stack', name: 'Stacked Focus', equipped: true, children: [], rating: 0 },
+				{ id: 'home', name: 'Stacked Focus', equipped: false, children: [], rating: 0 },
+				// Bonded or not, only a focus is one.
+				focus('i', { name: 'Medkit', category: 'Tools', rating: 6 })
 			],
 			armor: [
 				{ equipped: true, gear: [focus('d', { rating: 2 })] },
@@ -406,7 +409,8 @@ describe.skipIf(!haveCharacters)('spirits and foci in the builder', () => {
 			cyberware: [{ gear: [], children: [{ gear: [focus('f', { rating: 3 })], children: [] }] }],
 			stackedFoci: [
 				{ gearId: 'stack', bonded: true, gear: [focus('g', { rating: 4 })] },
-				{ gearId: 'stack', bonded: false, gear: [focus('h')] }
+				{ gearId: 'stack', bonded: false, gear: [focus('h')] },
+				{ gearId: 'home', bonded: true, gear: [focus('j', { rating: 6 })] }
 			]
 		} as unknown as Character;
 		expect(activeFoci(doc).map((f) => f.force)).toEqual([2, 3, 4]);

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rules the sheet used to leave out, with the real records that bring them into play.
 import { describe, expect, it } from 'vitest';
-import { RulesIndex } from '@chummer/data';
+import { childNode, childNodes, RulesIndex, textOf } from '@chummer/data';
 import { newCharacter, type CharacterInput } from './character.ts';
 import { collectImprovements } from './collect.ts';
-import { naturalWeapons } from './metatype.ts';
+import { metatypeQualities, naturalWeapons } from './metatype.ts';
 import { itemPrompt } from './prompts.ts';
 import { buildSheet } from './sheet.ts';
 import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
@@ -63,16 +63,68 @@ describe.skipIf(!haveCharacters)('missed rules, with the Chummer data', () => {
 			expect(fomorian.weapons.find((w) => w.id === 'g')!.reach).toBe(0);
 		});
 
-		it('gives claws and bites, once', () => {
-			const doc = docOf({ metatype: { name: 'Wolf', category: 'Shapeshifter' } });
+		it('gives a shapeshifter its bite, once', () => {
+			const metavariant = { name: 'Human' };
+			const doc = docOf({
+				metatype: { name: 'Shapeshifter: Lupine', category: 'Shapeshifter', metavariant },
+				attributes: { STR: { base: 0, karma: 0 } }
+			});
 			const own = naturalWeapons(doc, rules);
-			expect(own.length).toBe(1);
+			expect(own.map((w) => w.name)).toEqual(['Unarmed Attack', 'Bite (Lupine Form)']);
+			const s = sheetOf(doc as Partial<CharacterInput>);
+			expect(s.warnings).toEqual([]);
+			const STR = attribute(s, 'STR');
+			expect(s.weapons.map((w) => [w.name, w.damage, w.ap, w.skill, w.natural])).toEqual([
+				['Unarmed Attack', `${STR}S`, '-', 'Unarmed Combat', true],
+				['Bite (Lupine Form)', `${STR + 1}P`, '-1', 'Unarmed Combat', true]
+			]);
 			const listed = docOf({
 				metatype: doc.metatype,
 				weapons: own.map((w) => ({ id: w.id, name: w.name }))
 			});
 			expect(naturalWeapons(listed, rules)).toEqual([]);
-			expect(collectImprovements(doc, rules).warnings).toEqual([]);
+		});
+
+		it('gives the weapons of critter powers, but no fists to an A.I.', () => {
+			const powers = (...names: string[]) => ({
+				critterPowers: names.map((name, i) => ({ id: `p${i}`, name }))
+			});
+			const s = sheetOf({
+				...powers('Spines', 'Natural Weapon (Tail)', 'Spines'),
+				attributes: attrs({ AGI: 3, STR: 5 }),
+				skills: [skill('Unarmed Combat', 2), skill('Exotic Melee Weapon (Spines)', 4)]
+			});
+			expect(s.weapons.map((w) => w.name)).toEqual(['Unarmed Attack', 'Spines', 'Tail']);
+			const of = (name: string) => s.weapons.find((w) => w.name === name)!;
+			expect(of('Tail')).toMatchObject({ skill: 'Unarmed Combat', pool: 5, reach: 1 });
+			expect(of('Spines')).toMatchObject({ skill: 'Exotic Melee Weapon (Spines)', pool: 7 });
+			expect(naturalWeapons(docOf({ ai: true } as object), rules)).toEqual([]);
+			expect(naturalWeapons(docOf({}), rules).map((w) => w.id)).toEqual(['natural-unarmed']);
+		});
+
+		it('finds a metavariant by its id, and gives a quality only once', () => {
+			const troll = rules.find('metatype', '', 'Troll')!.node;
+			const fomorian = childNodes(childNode(troll, 'metavariants'), 'metavariant').find(
+				(v) => textOf(v, 'name') === 'Fomorian'
+			)!;
+			const names = (metavariant: object, qualities: object[] = []) =>
+				metatypeQualities(
+					docOf({
+						metatype: { name: 'Troll', category: 'Metahuman', metavariant },
+						qualities
+					} as Partial<CharacterInput>),
+					rules
+				).map((q) => q.name);
+			const byName = names({ name: 'Fomorian' });
+			expect(byName).toContain('Arcane Arrester');
+			expect(names({ name: 'Renamed', sourceId: textOf(fomorian, 'id')!.toUpperCase() })).toEqual(
+				byName
+			);
+			expect(names({ name: 'Renamed', sourceId: 'other' })).not.toContain('Arcane Arrester');
+			const own = [{ id: 'q', name: 'Arcane Arrester', type: 'Positive' }];
+			expect(names({ name: 'Fomorian' }, own)).toEqual(
+				byName.filter((n) => n !== 'Arcane Arrester')
+			);
 		});
 	});
 
@@ -91,6 +143,23 @@ describe.skipIf(!haveCharacters)('missed rules, with the Chummer data', () => {
 			expect([attribute(s, 'AGI'), attribute(s, 'REA')]).toEqual([3, 2]);
 			expect(s.derived.armor).toBe(15);
 			expect(JSON.stringify(s.attributes)).toContain('Armor too heavy for STR');
+		});
+		it('spares everyone when the ruleset says so', () => {
+			const bundle = dataBundle();
+			const file = bundle.files['settings.xml']!;
+			const settings = file.settings!.map((r) => {
+				const rest = (r.node.c ?? []).filter((c) => c.n !== 'noarmorencumbrance');
+				return {
+					...r,
+					node: { ...r.node, c: [...rest, { n: 'noarmorencumbrance', t: 'True' }] }
+				};
+			});
+			const files = { ...bundle.files, 'settings.xml': { ...file, settings } };
+			const own = new RulesIndex({ ...bundle, files } as typeof bundle);
+			const d = docOf(heavy(3));
+			const { improvements } = collectImprovements(d, own);
+			const s = buildSheet(d, { rules: own, improvements });
+			expect(s.attributes.find((a) => a.abbrev === 'AGI')!.totalValue).toBe(5);
 		});
 		it('spares the strong', () => {
 			const s = sheetOf(heavy(6, 2));
@@ -199,6 +268,86 @@ describe.skipIf(!haveCharacters)('missed rules, with the Chummer data', () => {
 				children: [soft]
 			};
 			expect(pools(rigged('GM-Nissan Doberman (Medium)', [], [rcc])).Pilot).toBe(7);
+			// Only from a console that is the active device.
+			const off = { ...rcc, activeCommlink: false };
+			expect(pools(rigged('GM-Nissan Doberman (Medium)', [], [off])).Pilot).toBe(2);
+			const link = { ...rcc, name: 'Meta Link', category: 'Commlinks' };
+			expect(pools(rigged('GM-Nissan Doberman (Medium)', [], [link])).Pilot).toBe(2);
+		});
+
+		describe('with a smartgun', () => {
+			const alpha = (more: Partial<CharacterInput>, gear: object[], books?: string[]) => {
+				const d = docOf({
+					attributes: attrs({ AGI: 3, LOG: 5 }),
+					skills: [skill('Gunnery', 4)],
+					vehicles: [
+						{
+							id: 'v',
+							name: 'GMC Bulldog Step-Van (Van)',
+							gear,
+							weapons: [
+								{
+									id: 'w',
+									name: 'Ares Alpha',
+									equipped: true,
+									wirelessOn: true,
+									accessories: [
+										{ id: 's', name: 'Smartgun System, Internal', equipped: true, wirelessOn: true }
+									]
+								}
+							]
+						}
+					] as CharacterInput['vehicles'],
+					...more
+				});
+				const own = books ? new RulesIndex({ ...dataBundle(), enabledBooks: books }) : rules;
+				const { improvements } = collectImprovements(d, own);
+				return buildSheet(d, { rules: own, improvements }).vehicles[0]!.weapons[0]!;
+			};
+			const item = (name: string, children: object[] = []) => ({
+				id: `${name}${children.length}`,
+				name,
+				rating: 1,
+				equipped: true,
+				children
+			});
+			const eyes = {
+				cyberware: [{ id: 'e', name: 'Smartlink', grade: 'Standard' }]
+			} as Partial<CharacterInput>;
+			const camera = item('Camera', [item('Smartlink')]);
+
+			it('adds the smartlink of the gunner, or of the vehicle to a remote gunner', () => {
+				expect(pools(alpha({}, []))).toEqual({ Manual: 7, Remote: 9, Pilot: 0 });
+				expect(pools(alpha(eyes, []))).toEqual({ Manual: 9, Remote: 11, Pilot: 0 });
+				expect(pools(alpha({}, [camera]))).toMatchObject({ Manual: 7, Remote: 10 });
+				// They do not add up.
+				const both = alpha(eyes, [camera]);
+				expect(pools(both)).toMatchObject({ Manual: 9, Remote: 11 });
+				expect(both.operations![1]!.breakdown).toContainEqual({ label: 'Smartlink', value: 2 });
+				expect(alpha({}, []).operations![0]!.breakdown).toHaveLength(1);
+			});
+
+			it('adds a die to the Pilot for a Smartsoft, or a camera with a smartlink without Rigger 5.0', () => {
+				const pilot = (gear: object[], books?: string[]) =>
+					alpha({}, gear, books).operations!.find((x) => x.by === 'Pilot')!;
+				const soft = item('Smartsoft');
+				expect(pilot([soft]).pool).toBe(1);
+				expect(pilot([soft]).breakdown).toContainEqual({ label: 'Smartsoft', value: 1 });
+				expect(pilot([camera]).pool).toBe(0);
+				expect(pilot([camera], ['SR5']).pool).toBe(1);
+				expect(pilot([soft], ['SR5']).pool).toBe(0);
+				expect(pilot([item('Camera')], ['SR5']).pool).toBe(0);
+				const off = item('Camera', [{ ...item('Smartlink'), equipped: false }]);
+				expect(pilot([off], ['SR5']).pool).toBe(0);
+			});
+
+			it('leaves nothing to a gunner who cannot default', () => {
+				const w = alpha({ attributes: attrs({ AGI: 1, LOG: 1 }), skills: [] }, [camera]);
+				expect(w.operations!.slice(0, 2)).toEqual([
+					{ by: 'Manual', pool: 0, breakdown: [{ label: 'Gunnery', value: 0 }] },
+					{ by: 'Remote', pool: 0, breakdown: [{ label: 'Gunnery', value: 0 }] }
+				]);
+			});
 		});
 	});
 

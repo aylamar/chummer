@@ -34,6 +34,8 @@ describe('qualities that cost dice at times', () => {
 		expect(offered(sneaking, mild)).toEqual(['Allergic reaction (Sunlight) -2']);
 		expect(offered(pistol, mild)).toEqual(['Allergic reaction (Sunlight) -2']);
 		expect(offered(roll('Agility', 'Points'), mild)).toHaveLength(1);
+		// One Physical attribute among others makes it a Physical test.
+		expect(offered(roll('Defense', 'REA', 'INT'), mild)).toHaveLength(1);
 		expect(offered(hacking, mild)).toEqual([]);
 		expect(offered(con, q('Allergy (Uncommon, Moderate)'))).toEqual([]);
 		expect(offered(sneaking, q('Allergy (Uncommon, Moderate)'))).toEqual(['Allergic reaction -4']);
@@ -65,6 +67,8 @@ describe('qualities that cost dice at times', () => {
 		expect(offered(pistol, hands, vertigo)).toEqual(['Unsteady Hands -2', dizzy]);
 		expect(offered(hacking, hands, vertigo)).toEqual([dizzy]);
 		expect(offered(soak, hands, vertigo)).toEqual([]);
+		const drain = { ...roll('Drain', 'WIL', 'CHA'), resist: { what: 'Drain', value: 4 } };
+		expect(offered(drain, vertigo)).toEqual([]);
 		// Gunnery goes with Logic from afar, and a drone's Pilot has steady hands.
 		const gunnery = (part: string) => ({ ...pistol, parts: [{ label: part, value: 6 }] });
 		expect(offered(gunnery('Gunnery + AGI'), hands)).toHaveLength(1);
@@ -90,6 +94,8 @@ describe('qualities that cost dice at times', () => {
 			'Unsteady Hands -2',
 			'Suppressed -1'
 		]);
+		// The worse of two counts, in whichever order they come.
+		expect(offered({ dice: 1, label: '', presets }, ...[...all].reverse())).toContain(list[0]);
 		expect(offered({ ...sneaking, notOwn: true }, ...all)).toEqual([]);
 		expect(situational(all).map((x) => x.name)).not.toContain('Bilingual');
 	});
@@ -99,7 +105,11 @@ describe('qualities that cost dice at times', () => {
 		const initiative: RollRequest = { dice: 1, label: 'Initiative', initiative: 9 };
 		expect(withQualities(initiative, frozen).halves).toBe('Combat Paralysis');
 		expect(withQualities(initiative, [q('Unsteady Hands')])).toEqual(initiative);
-		expect(withQualities(roll('Composure', 'CHA', 'WIL'), frozen).note).toContain('1 higher');
+		const composure = roll('Composure', 'CHA', 'WIL');
+		const { note } = withQualities(composure, frozen);
+		expect(note).toMatch(/^Combat Paralysis: the threshold is 1 higher/);
+		expect(withQualities({ ...composure, note: 'Stay.' }, frozen).note).toBe(`Stay. ${note}`);
+		expect(withQualities(composure, [q('Unsteady Hands')])).toEqual(composure);
 		expect(withQualities(sneaking, frozen)).toEqual(sneaking);
 		expect(halvesFirst([{ ...frozen[0], suppressedBy: 'Chill' }])).toBe(false);
 	});
