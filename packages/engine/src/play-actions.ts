@@ -219,6 +219,9 @@ const BOOK_TESTS: Omit<Test, 'id' | 'source'>[] = [
 
 /** What the book says and the data leaves out. */
 const MORE: Record<string, string> = {
+	'Activate Focus': 'Deactivating one is a Free Action (SR5 p. 318, errata).',
+	'Multiple Attacks':
+		'Dice from Edge count before the pool is split, and one point of Edge rolls the misses of both pools again (SR5 p. 196, errata).',
 	Ramming:
 		"In a chase the target resists damage of your vehicle's Body plus the net hits, and your vehicle resists half its Body (SR5 p. 204). Otherwise the damage goes by the speed in metres a turn: half the Body up to 10, Body up to 50, twice it up to 200, 3 times up to 300, 5 times up to 500 and 10 times above, and your vehicle resists half of it. Then keep control with a Vehicle Test: 2 hits for you, 3 for the other driver (SR5 p. 203).",
 	'Catch-Up/Break Away':

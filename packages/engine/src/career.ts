@@ -526,6 +526,22 @@ export function purchase(
 	return { next, cost: buy.free ? 0 : cost, id: ids[0]! };
 }
 
+/**
+ * A technomancer registers at most as many sprites as their Logic (SR5 p. 256, as the errata of
+ * 02/07/2014 has it).
+ * CHUMMER: Chummer checks only at creation, by default against Charisma (SR5 p. 98). A ruleset with a
+ * RegisteredSpriteExpression that names something else than Charisma alone is left to the GM.
+ */
+function checkSpriteLimit(doc: Character, rules: RulesIndex) {
+	const count = doc.spirits.filter((s) => s.kind === 'Sprite').length;
+	if (!count) return;
+	const { registeredSpriteExpression } = buildSettings(doc, rules);
+	if (!/^\{(CHA|LOG)\}$/.test(registeredSpriteExpression.trim())) return;
+	const logic = sheetOf(doc, rules).attributes.find((a) => a.abbrev === 'LOG')!.totalValue;
+	if (count > logic)
+		throw new CommandError(`Logic ${logic} allows no more than ${logic} registered sprites.`);
+}
+
 /** Apply one career-mode command. Creation-only commands are refused. */
 export function applyCareerCommand(
 	input: Character,
@@ -550,6 +566,11 @@ export function applyCareerCommand(
 					? 'Pay for another month from the lifestyle instead.'
 					: 'That would cost nuyen; buy it instead.'
 			);
+		return next;
+	}
+	if (cmd.type === 'addSpirit') {
+		const next = applyCommand(input, cmd, ctx);
+		checkSpriteLimit(next, ctx.rules);
 		return next;
 	}
 	if ((FREE_CAREER_COMMANDS as readonly string[]).includes(cmd.type))

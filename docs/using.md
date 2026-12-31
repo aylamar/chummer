@@ -118,7 +118,8 @@ name in **Spirits you can summon**.
 - Set the **Force** at the top of the list to compare spirits before you summon one. Technomancers
   have the same list for sprites, with **Level**.
 - To add a spirit, choose **Edit**, pick its type and choose **Bind** (**Register** for a sprite). Set
-  its Force and services there too.
+  its Force and services there too. In play, a technomancer can have as many registered sprites as
+  their Logic.
 - A spirit gets one optional power for every 3 full points of Force. Pick them under the spirit on
   the same page.
 - With the **Custom** tradition, choose the spirit for each spell category on that page first.

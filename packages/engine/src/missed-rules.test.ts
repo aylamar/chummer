@@ -349,6 +349,13 @@ describe.skipIf(!haveCharacters)('missed rules, with the Chummer data', () => {
 			expect(act(s, 'Blitz')).toMatchObject({ group: 'Edge', edgeCost: 1, rolls: [] });
 		});
 
+		it('says what the errata add to an action', () => {
+			const s = actor();
+			const text = (name: string) => act(s, name).text;
+			expect(text('Activate Focus')).toContain('Free Action (SR5 p. 318, errata)');
+			expect(text('Multiple Attacks')).toContain('SR5 p. 196, errata');
+		});
+
 		it('says why an action is out of reach', () => {
 			const s = actor({ magEnabled: false, attributes: attrs({ AGI: 4 }) });
 			expect(act(s, 'Banish Spirit').missing).toMatch(/^Needs/);
