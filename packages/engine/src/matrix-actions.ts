@@ -135,7 +135,7 @@ export function personaDevice(devices: readonly MatrixDevice[]): MatrixDevice | 
 }
 
 /** Split at a separator outside braces, keeping what separated each piece. */
-function splitTop(text: string, separator: RegExp): { by: string; text: string }[] {
+export function splitTop(text: string, separator: RegExp): { by: string; text: string }[] {
 	const out = [{ by: '', text: '' }];
 	let depth = 0;
 	for (let i = 0; i < text.length; i++) {
@@ -153,7 +153,7 @@ function splitTop(text: string, separator: RegExp): { by: string; text: string }
 }
 
 /** "{Max: {Hacking} or {Cybercombat}}" as its choices; anything else as the only one. */
-function choices(token: string): string[] {
+export function choices(token: string): string[] {
 	const max = /^\{Max: (.*)\}$/.exec(token)?.[1];
 	return (max ? splitTop(max, /^ or /).map((c) => c.text) : [token]).map((c) =>
 		c.replace(/^\{(.*)\}$/, '$1')
@@ -167,7 +167,7 @@ const iconAttribute = (token: string): MatrixAttribute | undefined =>
 const DEFENSE = /^([A-Z]{3}) (Attack|Sleaze|Data Processing|Firewall) Defense$/;
 
 /** An expression or description from the data as a person would write it. */
-function words(text: string): string {
+export function words(text: string): string {
 	return text
 		.replace(/\{Action: ([^{}]*)\}/g, (_, name: string) =>
 			name.replace(DEFENSE, (_, a: string, icon: string) => `{${a}} + ${icon}`)

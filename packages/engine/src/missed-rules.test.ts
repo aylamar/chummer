@@ -223,4 +223,149 @@ describe.skipIf(!haveCharacters)('missed rules, with the Chummer data', () => {
 		expect(fv([])).toBe('L+1');
 		expect(fv([{ id: 'q', name: 'Resonant Stream: Cyberadept', type: 'Positive' }])).toBe('L-1');
 	});
+
+	describe('defense and resistance', () => {
+		const fighter = (more: Partial<CharacterInput> = {}) =>
+			sheetOf({
+				attributes: attrs({ BOD: 4, AGI: 4, REA: 5, STR: 3, CHA: 2, INT: 4, LOG: 3, WIL: 3 }),
+				skills: [
+					{ ...skill('Gymnastics', 3), specializations: [{ name: 'Dodging' }] },
+					skill('Unarmed Combat', 2),
+					skill('Blades', 4)
+				],
+				weapons: [{ id: 'k', name: 'Katana', equipped: true }],
+				armor: [{ id: 'j', name: 'Armor Jacket', equipped: true }],
+				...more
+			});
+		const resist = (s: ReturnType<typeof fighter>, id: string) =>
+			s.defenses.resist.find((r) => r.id === id)!;
+
+		it('adds up the pools of the book', () => {
+			const { defenses: d } = fighter();
+			expect([d.attack.total, d.surprise.total]).toEqual([9, 9]);
+			// Edge 2, the minimum of a human.
+			expect(d.suppressive.total).toBe(7);
+			expect(Object.fromEntries(d.resist.map((r) => [r.id, r.pool]))).toMatchObject({
+				fire: 16,
+				'direct-physical': 4,
+				'direct-mana': 3,
+				indirect: 16,
+				detection: 6,
+				'illusion-mana': 6,
+				'illusion-physical': 7,
+				'manipulation-mental': 6,
+				'manipulation-physical': 7,
+				'decrease-WIL': 6,
+				'decrease-AGI': 7,
+				'Toxin-Contact': 7,
+				sonic: 3
+			});
+		});
+
+		it('offers the interrupts the character has the skill for (SR5 p. 168)', () => {
+			const { interrupts } = fighter().defenses;
+			const of = (name: string) => interrupts.find((i) => i.name === name);
+			expect(of('Dodge')).toMatchObject({ cost: 5, dice: 5, meleeOnly: false });
+			expect(of('Block')).toMatchObject({ cost: 5, dice: 2, meleeOnly: true });
+			expect(of('Parry with Katana')).toMatchObject({ dice: 4, limit: { name: 'Accuracy' } });
+			expect(of('Full Defense')).toMatchObject({
+				cost: 10,
+				dice: 3,
+				wholeTurn: true,
+				suppressive: true
+			});
+			expect(of('Acrobatic Defender')).toBeUndefined();
+			expect(fighter({ skills: [] }).defenses.interrupts.map((i) => i.name)).toEqual([
+				'Full Defense'
+			]);
+		});
+
+		it('applies wounds to defending but not to resisting', () => {
+			const hurt = fighter({ condition: { physical: 6, stun: 0 } } as object);
+			expect(hurt.derived.woundModifier).toBe(-2);
+			expect(hurt.defenses.attack.total).toBe(7);
+			expect(resist(hurt, 'detection').pool).toBe(6);
+		});
+
+		it('counts resistances from qualities and gear', () => {
+			const s = fighter({
+				qualities: [
+					{ id: 'm', name: 'Magic Resistance', type: 'Positive' },
+					{ id: 't', name: 'Resistance to Pathogens/Toxins', type: 'Positive' }
+				]
+			});
+			expect(s.warnings).toEqual([]);
+			expect(resist(s, 'direct-mana').pool).toBeGreaterThan(3);
+			expect(resist(s, 'Toxin-Contact').pool).toBeGreaterThan(7);
+			const ai = sheetOf({ ai: true } as object);
+			expect(resist(ai, 'Toxin-Contact').pool).toBeNull();
+		});
+	});
+
+	describe('actions', () => {
+		const actor = (more: Partial<CharacterInput> = {}) =>
+			sheetOf({
+				magEnabled: true,
+				attributes: {
+					...attrs({ AGI: 4, LOG: 4, CHA: 3, INT: 3 }),
+					MAG: { base: 4, karma: 0 }
+				},
+				skills: [
+					{ ...skill('Summoning', 3), specializations: [{ name: 'Spirits of Fire' }] },
+					skill('First Aid', 2),
+					skill('Medicine', 4),
+					skill('Throwing Weapons', 2)
+				],
+				weapons: [{ id: 'k', name: 'Katana', equipped: true }],
+				...more
+			});
+		const act = (s: ReturnType<typeof actor>, name: string) =>
+			s.actions.find((a) => a.name === name)!;
+
+		it('works out the dice, limit and threshold of an action', () => {
+			const s = actor();
+			expect(act(s, 'Summoning')).toMatchObject({
+				group: 'Magic',
+				drain: 'spirit',
+				rolls: [{ name: 'Summoning', specializations: [{ name: 'Spirits of Fire', dice: 2 }] }]
+			});
+			expect(act(s, 'First Aid')).toMatchObject({
+				group: 'Healing',
+				threshold: 2,
+				limit: { name: 'Mental' },
+				rolls: [{ pool: 6 }]
+			});
+			// The better skill comes first.
+			expect(act(s, 'Stabilize a dying character').rolls.map((r) => [r.name, r.pool])).toEqual([
+				['Medicine', 8],
+				['First Aid', 6]
+			]);
+			expect(act(s, 'Throw Weapon (Grenade)')).toMatchObject({
+				threshold: 3,
+				rolls: [{ pool: 6 }]
+			});
+			expect(act(s, 'Suppressive Fire')).toMatchObject({ weapon: { type: 'Ranged', dice: 0 } });
+			expect(act(s, 'Quick Draw').rolls).not.toEqual([]);
+			expect(act(s, 'Blitz')).toMatchObject({ group: 'Edge', edgeCost: 1, rolls: [] });
+		});
+
+		it('says why an action is out of reach', () => {
+			const s = actor({ magEnabled: false, attributes: attrs({ AGI: 4 }) });
+			expect(act(s, 'Banish Spirit').missing).toMatch(/^Needs/);
+			expect(act(s, 'Kip-Up').missing).toBe('Needs the martial arts technique Kip-Up');
+			const trained = actor({
+				martialArts: [
+					{ id: 'a', name: 'Aikido', techniques: [{ id: 't', name: 'Kip-Up' }] }
+				] as CharacterInput['martialArts']
+			});
+			expect(act(trained, 'Kip-Up').missing).toBeUndefined();
+			expect(trained.defenses.interrupts.map((i) => i.name)).toContain('Agile Defender');
+		});
+
+		it('leaves out what other tabs and the GM roll', () => {
+			const names = actor().actions.map((a) => a.name);
+			expect(names.filter((n) => / IC$|^Cast Spell|Defense$/.test(n))).toEqual([]);
+			expect(names.join()).not.toMatch(/[{}]/);
+		});
+	});
 });

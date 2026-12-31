@@ -79,6 +79,8 @@ import {
 	type EssenceSettings
 } from './essence.ts';
 import { improvement, valueOf, type Improvement } from './improvement.ts';
+import { defenses, type Defenses } from './defense.ts';
+import { playActions, type PlayAction } from './play-actions.ts';
 import { metatypeQualities, naturalWeapons } from './metatype.ts';
 import { attributeName } from './describe.ts';
 import type { ImprovementType } from './improvement-types.ts';
@@ -373,6 +375,10 @@ export interface Sheet {
 	matrixDevices: MatrixDevice[];
 	/** Matrix actions and defenses with their dice. */
 	matrix: MatrixPlay;
+	/** The dice against attacks, spells, toxins and the like. */
+	defenses: Defenses;
+	/** What the character can do in play besides the Matrix, with the dice for it. */
+	actions: PlayAction[];
 	/** The Overclocker quality: one device attribute can be raised by 1. */
 	overclocker: boolean;
 	/** Named limit modifiers: the user's own and those from items. They only show; Chummer adds
@@ -1242,21 +1248,23 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		return sp ? sp.pool : s.pool;
 	};
 
+	/** A skill with an attribute that need not be its own (Skill.PoolOtherAttribute). */
+	const skillWith = (name: string, attribute: string) => {
+		const s = skillNamed(name);
+		const input = skillInputs.get(name);
+		return (
+			s &&
+			input && {
+				values: computeSkill(input, skillCtx, attribute),
+				specializations: s.specializations
+			}
+		);
+	};
 	const matrix = matrixActions({
 		rules,
 		devices,
 		attr: attrTotal,
-		skill: (name, attribute) => {
-			const s = skillNamed(name);
-			const input = skillInputs.get(name);
-			return (
-				s &&
-				input && {
-					values: computeSkill(input, skillCtx, attribute),
-					specializations: s.specializations
-				}
-			);
-		},
+		skill: skillWith,
 		specializationBonus: specBonus,
 		improvements: list,
 		woundModifier: derived.woundModifier,
@@ -1584,6 +1592,31 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			)
 		)
 	];
+
+	/**
+	 * What a skill adds to a test that has its attribute already: its rating and bonuses, without
+	 * wounds, and the named specialization.
+	 */
+	const skillDice = (name: string, specialization?: string): PoolPart[] => {
+		const s = skillNamed(name);
+		const input = skillInputs.get(name);
+		if (!s || !input) return [];
+		const v = computeSkill(input, skillCtx);
+		if (v.rating <= 0) return [];
+		const spec = s.specializations.find((x) => x.name === specialization);
+		return [
+			{ label: name, value: v.rating },
+			...(v.poolModifiers ? [{ label: 'Modifiers', value: v.poolModifiers }] : []),
+			...(spec
+				? [{ label: `Specialization (${spec.name})`, value: specBonus + +spec.expertise }]
+				: [])
+		];
+	};
+	/** The dice of a weapon focus, which also count when parrying. */
+	const focusDice = (id: string, name: string): PoolPart[] =>
+		[...new Set([id, name])].flatMap((improvedName) =>
+			improvementParts(valueOf(list, 'WeaponSpecificDice', { ...o, improvedName }).used, nameOf)
+		);
 
 	// Armor for the sheet.
 	const armorModParts = (a: Character['armor'][number], total: number): PoolPart[] => {
@@ -1968,6 +2001,39 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		gear,
 		matrixDevices: devices,
 		matrix,
+		defenses: defenses({
+			doc,
+			rules,
+			derivedInput,
+			derived,
+			nameOf,
+			sustainingPenalty: sustainPenalty,
+			testPenalties,
+			skill: skillDice,
+			melee: weapons
+				.filter((w) => w.type === 'Melee' && w.equipped)
+				.map((w) => ({
+					name: w.name,
+					skill: w.skill,
+					accuracy: Number.parseInt(w.accuracy, 10) || 0,
+					reach: w.reach,
+					bonus: focusDice(w.id, w.name)
+				}))
+		}),
+		actions: playActions({
+			rules,
+			attr: attrTotal,
+			skill: skillWith,
+			specializationBonus: specBonus,
+			improvements: list,
+			created,
+			derived,
+			sustainingPenalty: sustainPenalty,
+			testPenalties,
+			nameOf,
+			techniques: new Set(doc.martialArts.flatMap((m) => m.techniques.map((t) => t.name))),
+			weaponSkills: [...new Set(weapons.filter((w) => w.equipped).map((w) => w.skill))]
+		}),
 		overclocker: list.some((i) => i.type === 'Overclocker' && i.enabled),
 		limitModifiers: [
 			...doc.limitModifiers.map((m) => ({
