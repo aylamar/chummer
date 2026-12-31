@@ -156,7 +156,9 @@ describe.skipIf(!haveCharacters)('granted bonuses, with the Chummer data', () =>
 		).toEqual([]);
 
 		const busted = run(docOf(), quality('Busted Cyberware', 'Left ear'));
-		expect(busted.cyberware).toMatchObject([{ name: 'Busted Ware', cost: '0' }]);
+		// It costs nothing by its record, so no price is kept.
+		expect(busted.cyberware).toMatchObject([{ name: 'Busted Ware' }]);
+		expect(busted.cyberware[0]).not.toHaveProperty('cost');
 		expect(sheetOf(busted).essence).toBe(5.5);
 
 		const innate = run(docOf(), {
