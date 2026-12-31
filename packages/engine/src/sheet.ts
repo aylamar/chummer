@@ -1309,6 +1309,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		improvements: list,
 		woundModifier: derived.woundModifier,
 		sustainingPenalty: sustainPenalty,
+		technomancer: doc.technomancer,
+		echoes: doc.metamagics.flatMap((m) => (m.kind === 'Echo' ? [m.name] : [])),
 		testPenalties
 	});
 

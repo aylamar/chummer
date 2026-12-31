@@ -13,6 +13,7 @@
 		actionRequest,
 		defenseRequest,
 		MATRIX_MODIFIERS,
+		resistRequest,
 		type MatrixModifierName,
 		type MatrixSituation
 	} from '#lib/rules/matrix-situation.ts';
@@ -40,6 +41,7 @@
 	const getActions = getSheetActions();
 	const actions = $derived(getActions?.());
 	const matrix = $derived(sheet.matrix);
+	const scrub = $derived(matrix.noiseReduction);
 	const persona = $derived(sheet.matrixDevices.find((d) => d.id === matrix.persona?.id));
 	const choices = $derived(sheet.matrixDevices.filter((d) => d.commlink || d.id === persona?.id));
 
@@ -124,6 +126,9 @@
 									formulas={persona.formulas[a]}
 								/>{/each}
 						</p>
+						{#if persona.running.length}
+							<p class="text-xs text-muted-foreground">Running: {persona.running.join(', ')}</p>
+						{/if}
 					</div>
 				{/if}
 				<div class="flex flex-wrap gap-2">
@@ -143,7 +148,11 @@
 					{/each}
 				</div>
 				<div class="flex items-center justify-between gap-3">
-					<span class="text-muted-foreground">Noise, after noise reduction</span>
+					<span class="text-muted-foreground">
+						Noise, after noise reduction{#if scrub}
+							<span class="block text-xs">{scrub.label} takes off {scrub.value} more.</span>
+						{/if}
+					</span>
 					<Stepper
 						label="Noise"
 						value={situation.noise}
@@ -158,7 +167,7 @@
 				<!-- Closed at first, so that on a phone the actions are not far down. -->
 				<details>
 					<summary class="cursor-pointer py-1 text-sm">
-						Dice for when someone acts against you
+						Dice for when someone acts against you or damages you
 					</summary>
 					<div class="pt-2">
 						{#if matrix.fullDefense}
@@ -187,6 +196,18 @@
 									{roll}
 								>
 									<p class="mt-1 text-muted-foreground">Against {d.against.join(', ')}</p>
+								</PoolRow>
+							{/each}
+							{#each matrix.resist as r (r.id)}
+								{@const roll = resistRequest(r)}
+								<PoolRow
+									name="Resist {r.name}"
+									pool={r.pool}
+									breakdown={r.parts}
+									detail={r.note}
+									{roll}
+								>
+									<p class="mt-1 text-muted-foreground">{r.note}</p>
 								</PoolRow>
 							{/each}
 						</div>
@@ -219,7 +240,7 @@
 		</div>
 		<div data-testid="matrix-actions">
 			{#each listed as a (a.id)}
-				{@const roll = actionRequest(a, situation)}
+				{@const roll = actionRequest(a, situation, undefined, scrub?.value)}
 				<PoolRow
 					name={a.name}
 					pool={a.pool === null ? '–' : roll.dice}
@@ -231,7 +252,7 @@
 						{#each [...a.marks, ...a.specializations.map( (s) => ({ ...s, with: true }) )] as x (x.name)}
 							<p class="mt-1 flex justify-between gap-2">
 								{'with' in x ? `With ${x.name}` : x.name}
-								<PoolValue roll={actionRequest(a, situation, x)} />
+								<PoolValue roll={actionRequest(a, situation, x, scrub?.value)} />
 							</p>
 						{/each}
 					{/if}

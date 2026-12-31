@@ -219,6 +219,108 @@ describe.skipIf(!haveCharacters)('matrix actions (actions.xml)', () => {
 		expect(actions.find((a) => a.name === 'Snoop')!.pool).toBe(5);
 	});
 
+	it('counts the programs that run (SR5 p. 245)', () => {
+		const deck = decker();
+		const run = (...names: string[]) =>
+			applyCommands(
+				deck,
+				names.map((name) => ({
+					type: 'addItem',
+					kind: 'gear',
+					name,
+					parentId: deck.gear[0]!.id
+				})),
+				ctx
+			);
+		const names = ['Encryption', 'Toolbox', 'Stealth', 'Decryption', 'Virtual Machine', 'Exploit'];
+		const doc = run(...names, 'Edit', 'Track', 'Sneak', 'Signal Scrub');
+		const [before, after] = [deck, doc].map(
+			(d) => buildSheet(d, { rules, improvements: [] }).matrixDevices[0]!
+		);
+		for (const a of ['attack', 'sleaze', 'dataProcessing', 'firewall'] as const) {
+			expect(after![a]).toBe(before![a] + 1);
+			const [formula] = after!.formulas[a]!;
+			expect(sum(formula!.parts)).toBe(after![a]);
+		}
+		expect(after!.programLimit).toBe(before!.programLimit + 2);
+		expect(after!.running).toEqual(expect.arrayContaining(names));
+		// Stealth and Exploit, Toolbox with Edit or Track.
+		expect(action(doc, 'Hack on the Fly').limit).toEqual({ name: 'Sleaze', value: 6 });
+		expect(action(doc, 'Hack on the Fly').text).toContain('Exploit adds 2 to the limit.');
+		expect(action(doc, 'Edit File').limit!.value).toBe(6);
+		expect(action(doc, 'Trace Icon').limit!.value).toBe(6);
+		expect(action(doc, 'Matrix Search').limit!.value).toBe(4);
+		const { defenses, noiseReduction } = play(doc);
+		expect(noiseReduction).toEqual({ label: 'Signal Scrub', value: 2 });
+		const sneak = defenses.find((d) => d.name.endsWith('with Sneak'))!;
+		expect(sneak.against).toEqual(['Trace Icon']);
+		expect(sum(sneak.parts)).toBe(sneak.pool);
+		expect(defenses.filter((d) => d.against.includes('Trace Icon'))).toHaveLength(1);
+		expect(play(deck).noiseReduction).toBeUndefined();
+
+		// One that is not equipped does not run, and a commlink has no Sleaze to raise.
+		doc.gear[0]!.children.find((g) => g.name === 'Exploit')!.equipped = false;
+		expect(action(doc, 'Hack on the Fly').limit!.value).toBe(4);
+		const link = start([{ type: 'addItem', kind: 'gear', name: 'Meta Link' }]);
+		const stealthy = applyCommand(
+			link,
+			{ type: 'addItem', kind: 'gear', name: 'Stealth', parentId: link.gear[0]!.id },
+			ctx
+		);
+		expect(buildSheet(stealthy, { rules, improvements: [] }).matrixDevices[0]!.sleaze).toBe(0);
+	});
+
+	it('resists damage taken in the Matrix (SR5 p. 228)', () => {
+		const pools = (doc: Character) =>
+			Object.fromEntries(play(doc).resist.map((r) => [r.id, r.pool]));
+		const deck = decker();
+		// Device Rating 1 and Firewall 1; Willpower 3.
+		expect(pools(deck)).toEqual({ 'matrix-damage': 2, biofeedback: 4 });
+		const doc = applyCommands(
+			deck,
+			['Armor', 'Shell', 'Biofeedback Filter', 'Defuse'].map((name) => ({
+				type: 'addItem',
+				kind: 'gear',
+				name,
+				parentId: deck.gear[0]!.id
+			})),
+			ctx
+		);
+		expect(pools(doc)).toEqual({ 'matrix-damage': 5, 'data-bomb': 9, biofeedback: 7 });
+		expect(play(start([])).resist).toEqual([]);
+	});
+
+	it('gives a technomancer 2 dice on Matrix Perception, and echoes their programs', () => {
+		const doc = decker();
+		const perceive = action(doc, 'Matrix Perception').pool!;
+		expect(action({ ...doc, technomancer: true }, 'Matrix Perception').pool).toBe(perceive + 2);
+		const echo = (name: string, extra?: string) => ({ id: name, sourceId: '', name, extra });
+		const persona = parseCharacter({
+			...doc,
+			technomancer: true,
+			gear: [{ ...doc.gear[0]!, name: 'Living Persona', children: [] }],
+			metamagics: [
+				{ ...echo('Resonance [Program]', 'Shell'), kind: 'Echo' },
+				{ ...echo('NeuroFilter'), kind: 'Echo' }
+			]
+		});
+		const { resist } = play(persona);
+		expect(resist.find((r) => r.id === 'biofeedback')!.parts).toEqual(
+			expect.arrayContaining([
+				{ label: 'Shell', value: 1 },
+				{ label: 'NeuroFilter', value: 1 }
+			])
+		);
+		expect(resist[0]!.note).toContain('Stun');
+		const ai = parseCharacter({
+			...doc,
+			ai: true,
+			gear: [{ ...doc.gear[0]!, homeNode: true }],
+			aiPrograms: [echo('Encryption')]
+		});
+		expect(buildSheet(ai, { rules, improvements: [] }).matrixDevices[0]!.firewall).toBe(2);
+	});
+
 	it('knows who runs Baby Monitor', () => {
 		const doc = decker();
 		expect(runsBabyMonitor(doc)).toBe(false);

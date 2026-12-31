@@ -8,16 +8,18 @@
   - heading "Situation" [level=3]
   - paragraph: Essy Motors DroneMaster
   - paragraph: Attack 0 · Sleaze 0 · Data Processing 4 · Firewall 4
+  - paragraph: "Running: Swarm, Clearsight Autosoft, [Model] Stealth Autosoft"
   - button "Hot sim +2"
   - button "Running silent -2"
   - button "Public grid -2"
+  - button "Target on another grid -2"
   - text: Noise, after noise reduction
   - group "Noise":
     - button "Lower Noise" [disabled]: −
     - text: "0"
     - button "Raise Noise": +
   - heading "Matrix defense" [level=3]
-  - group: Dice for when someone acts against you
+  - group: Dice for when someone acts against you or damages you
   - heading /Matrix actions\(\d+\)/ [level=3]
   - search:
     - searchbox "Search actions"

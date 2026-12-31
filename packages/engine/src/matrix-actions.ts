@@ -67,6 +67,10 @@ export interface MatrixPlay {
 	persona?: { id: string; name: string; chosen: boolean };
 	actions: MatrixAction[];
 	defenses: MatrixDefense[];
+	/** Dice to resist damage taken in the Matrix. No wounds count, and neither does Full Matrix Defense. */
+	resist: { id: string; name: string; pool: number; parts: PoolPart[]; note: string }[];
+	/** Noise that a running program takes off. */
+	noiseReduction?: { label: string; value: number };
 	/** What Full Matrix Defense adds to every defense for the rest of the Combat Turn. */
 	fullDefense?: { dice: number; initiativeCost: number };
 }
@@ -84,6 +88,9 @@ export interface MatrixActionsInput {
 	improvements: readonly Improvement[];
 	woundModifier: number;
 	sustainingPenalty: number;
+	/** Technomancers notice more in the Matrix, and echoes may protect them. */
+	technomancer?: boolean;
+	echoes?: readonly string[];
 	testPenalties?: readonly TestPenalty[];
 }
 
@@ -104,6 +111,14 @@ export function runsBabyMonitor(doc: Character): boolean {
 		doc.metamagics.some((m) => m.extra === name)
 	);
 }
+
+/** Programs that add 2 to the limit of one action while they run (SR5 p. 245 and 246). */
+const LIMIT_PROGRAMS: Record<string, string> = {
+	'Edit File': 'Edit',
+	'Hack on the Fly': 'Exploit',
+	'Trace Icon': 'Track'
+};
+const TRACE = 'Trace Icon';
 
 const NO_PERSONA = 'Needs a commlink, deck or living persona';
 
@@ -189,6 +204,8 @@ export function matrixActions(input: MatrixActionsInput): MatrixPlay {
 		(textOf(r.node, 'specname') || matrixActionName(r.name)).toLowerCase();
 	const actionSpecs = new Set(records.map(specName));
 
+	const runs = (program: string) => !!persona?.running?.includes(program);
+
 	/** Dice that improvements give to one action. */
 	const bonusFor = (name: string, skill?: string): number =>
 		input.improvements
@@ -272,6 +289,9 @@ export function matrixActions(input: MatrixActionsInput): MatrixPlay {
 		}
 		const bonus = bonusFor(name, skillName);
 		if (bonus) parts.push({ label: 'Bonus for this action', value: bonus });
+		// SR5 p. 251.
+		if (input.technomancer && name === 'Matrix Perception')
+			parts.push({ label: 'Technomancer', value: 2 });
 		if (input.woundModifier) parts.push({ label: 'Wounds', value: input.woundModifier });
 		if (input.sustainingPenalty)
 			parts.push({ label: 'Sustaining', value: input.sustainingPenalty });
@@ -323,7 +343,10 @@ export function matrixActions(input: MatrixActionsInput): MatrixPlay {
 		const pool = dice
 			? poolOf(dice, name, specName(r))
 			: { pool: null, parts: [], specializations: [] };
-		const { limit, missing: noLimit } = limitOf(limitText);
+		const { limit: baseLimit, missing: noLimit } = limitOf(limitText);
+		const helper = LIMIT_PROGRAMS[name];
+		const helped = baseLimit && helper && runs(helper);
+		const limit = helped ? { ...baseLimit, value: baseLimit.value + 2 } : baseLimit;
 		const missing = noLimit ?? pool.missing;
 		const defense = /^\{Action: (.*)\}$/.exec(versus)?.[1];
 		if (defense) resisted.set(defense, [...(resisted.get(defense) ?? []), name]);
@@ -339,11 +362,12 @@ export function matrixActions(input: MatrixActionsInput): MatrixPlay {
 		const boost = childNode(childNode(r.node, 'boosts'), 'boost');
 		const extra = /^\{(\w+)\}$/.exec(textOf(boost, 'dicebonus') ?? '')?.[1];
 		if (extra) fullDefense = { dice: attr(extra), initiativeCost: cost };
-		const text =
+		const about =
 			words(raw) ||
 			(extra
 				? `Adds ${words(`{${extra}}`)} to Matrix defense for the rest of the Combat Turn.`
 				: '');
+		const text = [about, helped ? `${helper} adds 2 to the limit.` : ''].filter(Boolean).join(' ');
 		const action: MatrixAction = {
 			id: r.id || r.name,
 			name,
@@ -376,17 +400,62 @@ export function matrixActions(input: MatrixActionsInput): MatrixPlay {
 		const dice = textOf(childNode(record?.node, 'test'), 'dice') ?? (a && `{${a}} + {Icon: ${i}}`);
 		if (!dice) return [];
 		const { pool, parts, missing } = poolOf(dice, name, '');
+		const defense = {
+			...{ id: record?.id ?? name, name: words(dice), pool, parts, against },
+			...(missing ? { missing } : {})
+		};
+		if (pool === null || !against.includes(TRACE) || !runs('Sneak')) return [defense];
+		// Sneak only helps against being traced (SR5 p. 246).
+		const sneak = parts.reduce((n, p) => n + p.value, 0) + 2;
 		return [
+			{ ...defense, against: against.filter((a) => a !== TRACE) },
 			{
-				id: record?.id ?? name,
-				name: words(dice),
-				pool,
-				parts,
-				against,
-				...(missing ? { missing } : {})
+				id: `${defense.id}-sneak`,
+				name: `${defense.name} with Sneak`,
+				pool: Math.max(0, sneak),
+				parts: [...parts, { label: 'Sneak', value: 2 }],
+				against: [TRACE]
 			}
-		];
+		].filter((d) => d.against.length);
 	});
+	const resist: MatrixPlay['resist'] = [];
+	if (persona) {
+		const firewall = { label: 'Firewall', value: persona.firewall };
+		const rating = { label: 'Device Rating', value: persona.deviceRating };
+		const program = (label: string, value: number): PoolPart[] =>
+			runs(label) ? [{ label, value }] : [];
+		const add = (id: string, name: string, note: string, parts: PoolPart[]) =>
+			resist.push({ id, name, note, parts, pool: parts.reduce((n, p) => n + p.value, 0) });
+		// SR5 p. 228 and 245.
+		const matrix = [rating, firewall, ...program('Armor', 2), ...program('Shell', 1)];
+		add(
+			'matrix-damage',
+			'Matrix damage',
+			persona.name === 'Living Persona'
+				? 'What is left is Stun damage to you.'
+				: 'What is left goes on the Matrix condition monitor of the device.',
+			matrix
+		);
+		if (runs('Defuse'))
+			add('data-bomb', 'Data Bomb', 'What is left is Matrix damage.', [
+				...matrix,
+				...program('Defuse', 4)
+			]);
+		// SR5 p. 229, and the echo NeuroFilter (p. 258).
+		const filters = (input.echoes ?? []).filter((e) => e === 'NeuroFilter').length;
+		add(
+			'biofeedback',
+			'Biofeedback damage',
+			'Only in VR. What is left is Stun damage in cold sim and Physical damage in hot sim.',
+			[
+				{ label: ATTRIBUTE_TITLES.WIL!, value: attr('WIL') },
+				firewall,
+				...program('Biofeedback Filter', 2),
+				...program('Shell', 1),
+				...(filters ? [{ label: 'NeuroFilter', value: filters }] : [])
+			]
+		);
+	}
 	const byTitle = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
 	return {
 		...(persona
@@ -400,6 +469,9 @@ export function matrixActions(input: MatrixActionsInput): MatrixPlay {
 			: {}),
 		actions: actions.sort(byTitle),
 		defenses: defenses.sort(byTitle),
+		resist,
+		// SR5 p. 245.
+		...(runs('Signal Scrub') ? { noiseReduction: { label: 'Signal Scrub', value: 2 } } : {}),
 		...(fullDefense ? { fullDefense } : {})
 	};
 }

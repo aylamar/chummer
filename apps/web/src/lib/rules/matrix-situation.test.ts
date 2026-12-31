@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import {
 	actionRequest,
 	defenseRequest,
+	resistRequest,
 	situationParts,
 	type MatrixSituation
 } from './matrix-situation.ts';
@@ -38,6 +39,12 @@ it('adds the situation to an action', () => {
 		{ label: 'Noise', value: -3 }
 	]);
 	expect(actionRequest(action, s).dice).toBe(7);
+	// A running Signal Scrub takes 2 off the noise, but adds no dice.
+	expect(actionRequest(action, s, undefined, 2).dice).toBe(9);
+	expect(situationParts({ ...quiet, noise: 1 }, 2)).toEqual([]);
+	expect(situationParts({ ...quiet, on: ['Target on another grid'] })).toEqual([
+		{ label: 'Target on another grid', value: -2 }
+	]);
 	// More marks at once cost dice, but never go below none.
 	expect(actionRequest(action, s, action.marks[0])).toMatchObject({
 		dice: 0,
@@ -60,4 +67,12 @@ it('adds only Full Matrix Defense to a defense', () => {
 	expect(defenseRequest(d, s, { dice: 3 })).toMatchObject({ dice: 7 });
 	expect(defenseRequest(d, { ...s, fullDefense: false }, { dice: 3 }).dice).toBe(4);
 	expect(defenseRequest(d, s, undefined).dice).toBe(4);
+});
+
+it('resists damage', () => {
+	const r = { id: 'r', name: 'Matrix damage', pool: 5, parts: [], note: 'Then more.' };
+	expect(resistRequest(r)).toEqual({
+		...{ dice: 5, label: 'Resist matrix damage', parts: [] },
+		note: 'Each hit takes 1 off the damage. Then more.'
+	});
 });
