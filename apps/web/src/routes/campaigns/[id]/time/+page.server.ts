@@ -10,6 +10,7 @@ import {
 	setPaidUntil,
 	setPay,
 	settleDues,
+	startDowntime,
 	waiveDues
 } from '#lib/server/campaign-time.ts';
 import type { Viewer } from '#lib/server/characters.ts';
@@ -80,5 +81,6 @@ export const actions: Actions = {
 			busy: text(form, 'busy') === 'yes'
 		})
 	),
+	downtime: act('A new downtime has begun.', (me, id) => startDowntime(db, me, id)),
 	pay: act('Pay changed.', (me, id, form) => setPay(db, me, id, (name) => text(form, name)))
 };

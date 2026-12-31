@@ -32,6 +32,7 @@ const runner = {
 	weapons: [],
 	formulas: {},
 	gremlins: 0,
+	qualities: [],
 	fight: { modes: {}, down: false, edge: 3, reaction: 4, intuition: 5 }
 } satisfies GmCharacter;
 const page = (changes: Partial<GmCharacter>) =>

@@ -33,6 +33,7 @@
 		type Modifier
 	} from '#lib/rules/attack.ts';
 	import { d6 } from '#lib/rules/d6.ts';
+	import { halved } from '#lib/rules/initiative.ts';
 	import { lifted, takenDamage } from '#lib/rules/play.ts';
 	import type { NamedLimit, RollRequest } from './dice-context.ts';
 	import { usesOwnDice } from './own-dice.ts';
@@ -167,6 +168,8 @@
 	let busy = $state(false);
 	let result = $state.raw<DiceRoll | null>(null);
 	let initiative = $state.raw<{ total: number; dice: number[] } | null>(null);
+	/** Whether this is the first initiative of a fight, for one whose score it halves. */
+	let firstOfFight = $state(false);
 	let error = $state('');
 	/** Read apart from `own`: spending Edge reloads the page's data, which must not undo a switch. */
 	const usuallyOwn = $derived(usesOwnDice());
@@ -196,6 +199,7 @@
 			conditions = { ...CLEAR };
 			limitChosen = [];
 			blitz = false;
+			firstOfFight = false;
 			incoming = { damage: null, ap: null, physical: true };
 			push = false;
 			threshold = request.threshold ?? 0;
@@ -632,6 +636,17 @@
 				</span>
 			</label>
 		{/if}
+		{#if request.halves}
+			<label class="flex items-start gap-2 rounded-md border p-3 text-sm">
+				<input type="checkbox" class="mt-0.5 size-4" bind:checked={firstOfFight} />
+				<span>
+					<span class="font-medium">First roll of the fight</span>
+					<span class="block text-xs text-muted-foreground">
+						{request.halves} halves this score, rounded up.
+					</span>
+				</span>
+			</label>
+		{/if}
 		{#if !own}
 			<Button
 				type="button"
@@ -691,7 +706,7 @@
 		{#if initiative}
 			<div class="space-y-1" aria-live="polite">
 				<p class="text-lg font-semibold" data-testid="dice-result">
-					Initiative {initiative.total}
+					Initiative {firstOfFight ? halved(initiative.total) : initiative.total}
 				</p>
 				{#if initiative.dice.length}
 					<p class="text-sm text-muted-foreground">Rolled {initiative.dice.join(', ')}</p>

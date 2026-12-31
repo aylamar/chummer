@@ -21,6 +21,10 @@ export interface RollRequest {
 	note?: string;
 	/** The value the dice are added to, for an initiative roll. */
 	initiative?: number;
+	/** What halves the first Initiative Score of a fight, offered as a switch. */
+	halves?: string;
+	/** Rolled by someone else, such as a spirit, so the character's qualities do not count. */
+	notOwn?: boolean;
 	/** The limit the test most likely has. The player can change it before rolling. */
 	limit?: LimitName | NamedLimit;
 	/** More limits to choose from, such as the Handling of each vehicle. */

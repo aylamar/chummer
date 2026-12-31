@@ -15,6 +15,7 @@ import {
 	joinCampaign,
 	removeFromCampaign
 } from '#lib/server/campaigns.ts';
+import { importCharacters } from '#lib/server/characters.ts';
 import * as schema from '#lib/server/db/schema.ts';
 import type { GmScreen } from '#lib/server/gm-screen.ts';
 import { PackStorage } from '#lib/server/rules/storage.ts';
@@ -150,6 +151,45 @@ it('runs a fight from the first roll to a new turn, and back', async () => {
 	await act('endCombat');
 	expect((await screen()).combat).toBeNull();
 	expect(await act('next', { at: '' })).toMatchObject(refusal(409, 'That combat has ended.'));
+});
+
+it('halves the first score of a fight for Combat Paralysis', async () => {
+	const xml = (name: string) =>
+		chum5(name).replace(
+			'<gears>',
+			`<qualities><quality><guid>b0000000-0000-0000-0000-000000000001</guid><name>Combat Paralysis</name><qualitytype>Negative</qualitytype><qualitysource>Selected</qualitysource><bp>-12</bp></quality></qualities><gears>`
+		);
+	const [out] = await importCharacters(db, storage, {
+		owner: player.user,
+		rulesetId: core,
+		files: [{ name: 'Frozen.chum5', bytes: new TextEncoder().encode(xml('Frozen')) }]
+	});
+	if (!out?.ok) throw new Error('import failed');
+	await joinCampaign(db, storage, player.user, campaign, { characterId: out.id });
+	await approveRequest(db, storage, gm.user, campaign, out.id);
+	const roll = () => rollScores(db, storage, gm.user, campaign, undefined, () => 5);
+	const initiative = async (name: string) => Number.parseInt((await fighter(name)).initiative, 10);
+	await act('startCombat', { fighter: [grit, out.id] });
+	expect(await fighter('Frozen')).toMatchObject({ halved: true });
+	expect(await fighter('Grit')).toMatchObject({ halved: false });
+	await roll();
+	const full = (await initiative('Frozen')) + 5;
+	expect(full % 2).toBe(1);
+	expect(await scores()).toEqual({ Grit: full, Frozen: (full + 1) / 2 });
+	expect(await fighter('Frozen')).toMatchObject({ halved: false });
+
+	// The next turn is a normal one.
+	while ((await combat()).turn === 1) await next();
+	expect(await fighter('Frozen')).toMatchObject({ halved: false });
+	await roll();
+	expect(await scores()).toEqual({ Grit: full, Frozen: full });
+
+	// Someone who joins later freezes then, and a typed score stays as it is.
+	await act('removeFighter', { id: (await fighter('Frozen')).id });
+	await act('addFighters', { fighter: out.id });
+	expect(await fighter('Frozen')).toMatchObject({ halved: true });
+	await score('Frozen', 7);
+	expect(await fighter('Frozen')).toMatchObject({ halved: false, score: 7 });
 });
 
 it('counts a double click on Next or Back once', async () => {

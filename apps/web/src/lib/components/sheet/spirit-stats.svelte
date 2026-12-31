@@ -30,7 +30,7 @@
 	<dt class="text-muted-foreground">{label}</dt>
 	<dd class="text-right tabular-nums">
 		<PoolValue
-			roll={{ dice: i.dice, initiative: i.value, label: `${name}: ${label}` }}
+			roll={{ notOwn: true, dice: i.dice, initiative: i.value, label: `${name}: ${label}` }}
 			text="{i.value} + {i.dice}d6"
 		/>
 	</dd>
@@ -54,13 +54,15 @@
 		{#if stats.defense !== undefined}
 			<dt class="text-muted-foreground">Defense</dt>
 			<dd class="text-right tabular-nums">
-				<PoolValue roll={{ dice: stats.defense, label: `${name}: Defense` }} />
+				<PoolValue roll={{ notOwn: true, dice: stats.defense, label: `${name}: Defense` }} />
 			</dd>
 		{/if}
 		{#if stats.resist !== undefined}
 			<dt class="text-muted-foreground">Damage resistance</dt>
 			<dd class="text-right tabular-nums">
-				<PoolValue roll={{ dice: stats.resist, label: `${name}: Damage resistance` }} />
+				<PoolValue
+					roll={{ notOwn: true, dice: stats.resist, label: `${name}: Damage resistance` }}
+				/>
 			</dd>
 		{/if}
 		{#if stats.hardenedArmor}
@@ -83,6 +85,7 @@
 						<span class="tabular-nums">
 							<PoolValue
 								roll={{
+									notOwn: true,
 									dice: s.pool,
 									label: `${name}: ${s.name}`,
 									limit: limit(s.limit),

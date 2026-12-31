@@ -290,6 +290,34 @@ test('attack with a weapon, with bonuses and deductions', async ({ page }) => {
 	await expect(total).toContainText(String(pool));
 });
 
+test('qualities that count at times are offered in the dice roller', async ({ page }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	const roller = page.getByTestId('dice-roller');
+
+	// An allergy counts for Physical tests, once the player turns it on.
+	await importOne(page, 'Bastion.chum5');
+	await page.getByRole('button', { name: /^Roll Agility: / }).click();
+	const allergy = roller.getByRole('button', { name: /^Allergic reaction .*-2$/ });
+	await expect(allergy).toHaveAttribute('aria-pressed', 'false');
+	await expect(roller.getByRole('button', { name: /^Your prejudice/ })).toHaveCount(0);
+	await allergy.click();
+	await expect(roller.getByTestId('dice-parts')).toContainText(/Allergic reaction .*-2/);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+	// Combat Paralysis halves the first initiative of a fight.
+	await importOne(page, 'Blindfire.chum5');
+	await page
+		.getByRole('button', { name: /^Roll Initiative: / })
+		.first()
+		.click();
+	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	const result = roller.getByTestId('dice-result');
+	const score = async () => Number(/\d+/.exec(await result.innerText())![0]);
+	const full = await score();
+	await roller.getByLabel('First roll of the fight').check();
+	await expect.poll(score).toBe(Math.ceil(full / 2));
+});
+
 test('imported mugshots become portraits, and more can be added', async ({ page, browser }) => {
 	await login(page, ADMIN.username, ADMIN.password);
 	await importOne(page, 'Glessner.chum5');

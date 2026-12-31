@@ -17,6 +17,7 @@
 	let open = $state(false);
 	let busy = $state(false);
 	let problem = $state('');
+	let instructor = $state(false);
 	let answer: ((done: boolean) => void) | null = null;
 	const free = $derived(quote ? quote.balance - quote.setAside : 0);
 
@@ -32,7 +33,7 @@
 			const res = await fetch(`/api/characters/${editor.id}/training`, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ command, start })
+				body: JSON.stringify({ command, start, instructor })
 			});
 			const body = (await res.json()) as TrainingQuote & { message?: string };
 			if (res.ok) return body;
@@ -43,14 +44,18 @@
 			busy = false;
 		}
 	}
+	async function price() {
+		const asked = [command, instructor];
+		const q = await ask(false);
+		if (command === asked[0] && instructor === asked[1]) quote = q ?? quote;
+	}
 	function offer(cmd: TrainingCommand): Promise<boolean> {
 		answer?.(false);
 		command = cmd;
 		quote = null;
+		instructor = false;
 		open = true;
-		void ask(false).then((q) => {
-			if (command === cmd) quote = q ?? null;
-		});
+		void price();
 		return new Promise((resolve) => (answer = resolve));
 	}
 	$effect(() => {
@@ -89,9 +94,15 @@
 				<div class="flex justify-between gap-4">
 					<dt>Time</dt>
 					<dd class="font-medium">
-						{quote.days === null
-							? 'The GM decides'
-							: `${quote.days} ${quote.days === 1 ? 'day' : 'days'}`}
+						{#if quote.test === 'learn'}
+							12 days ÷ hits on the learning test
+						{:else if quote.test === 'initiate'}
+							1 month for each roll of the test
+						{:else if quote.days === null}
+							The GM decides
+						{:else}
+							{quote.days} {quote.days === 1 ? 'day' : 'days'}
+						{/if}
 					</dd>
 				</div>
 				<div class="flex justify-between gap-4">
@@ -105,6 +116,18 @@
 					</dd>
 				</div>
 			</dl>
+			{#if quote.teachable}
+				<label class="flex items-center gap-2">
+					<input type="checkbox" bind:checked={instructor} onchange={() => void price()} />
+					An instructor teaches it, which takes a quarter off the time
+				</label>
+			{/if}
+			{#if quote.test}
+				<p class="text-muted-foreground">
+					Enter how the test went under Training once it has started.
+				</p>
+			{/if}
+			{#if quote.limit}<Alert variant="info">{quote.limit}</Alert>{/if}
 			<p class="text-muted-foreground">
 				The karma is set aside now and spent when the training is done.
 				{#if quote.karma > free}
@@ -112,7 +135,14 @@
 				{/if}
 			</p>
 			<div class="flex flex-wrap gap-2">
-				<Button type="button" disabled={busy} onclick={() => void train()}>Start training</Button>
+				<Button
+					type="button"
+					blocked={!!quote.limit && !time?.manages && quote.limit}
+					disabled={busy}
+					onclick={() => void train()}
+				>
+					Start training
+				</Button>
 				<Button
 					variant="outline"
 					type="button"
