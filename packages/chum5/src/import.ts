@@ -235,7 +235,11 @@ export function importChum5(input: Uint8Array | string, opts: ImportOptions = {}
 		recordName: rules ? (file, id) => rules.nameById(file, id) : undefined
 	});
 
-	const saved = savedImprovements(root);
+	// Burned Edge is the document's own, so that burning and raising Edge later count from it.
+	const all = savedImprovements(root);
+	const burned = all.filter((i) => i.source === 'BurnedEdge' && i.improvedName === 'EDG');
+	const saved = all.filter((i) => !burned.includes(i));
+	mapped.burnedEdge = Math.max(0, -burned.reduce((n, i) => n + i.min * i.rating, 0));
 	const languageLimit = saved
 		.filter((i) => i.type === 'NativeLanguageLimit')
 		.reduce((n, i) => n + i.value, 0);

@@ -2,6 +2,7 @@
 <!-- Damage, the wound modifier and Edge: on the overview, and beside every tab on wide screens. -->
 <script lang="ts">
 	import type { Sheet } from '@chummer/engine';
+	import { isTyped } from '#lib/rules/npc-stats.ts';
 	import { cn } from '#lib/utils.ts';
 	import ExplainedValue from '../formula/explained-value.svelte';
 	import ComfortControl from './comfort-control.svelte';
@@ -86,7 +87,12 @@
 			/>
 		{/if}
 		{#if edge}
-			<EdgeTracker edge={edge.totalValue} spent={sheet.condition.edge ?? 0} {editable} />
+			<EdgeTracker
+				edge={edge.totalValue}
+				spent={sheet.condition.edge ?? 0}
+				{editable}
+				burnable={sheet.created && !isTyped(edge)}
+			/>
 		{/if}
 	</div>
 </Section>

@@ -206,8 +206,14 @@ export function mergeImprovements(
 				const on = active.get(keyOf(i));
 				return on === undefined || on === i.enabled ? i : { ...i, enabled: on };
 			}),
+		// Burned Edge is the document's too. Characters imported before it was have the Edge burned until
+		// then among the saved ones, and only what was burned since in the document.
 		...collected.filter(
-			(i) => custom(i) || added(i.sourceName.toLowerCase()) || bondedSince.has(keyOf(i))
+			(i) =>
+				custom(i) ||
+				i.source === 'BurnedEdge' ||
+				added(i.sourceName.toLowerCase()) ||
+				bondedSince.has(keyOf(i))
 		)
 	];
 }

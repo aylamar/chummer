@@ -546,6 +546,31 @@ test('critter powers are on the Skills tab', async ({ page }) => {
 	await expect(page.getByTestId('item-info')).toBeVisible();
 });
 
+test('Edge is spent from the highest point down, and burned after a question', async ({ page }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	await importOne(page, 'Soma (Career).chum5');
+	const left = page.getByTestId('edge-left').locator('visible=true');
+	const point = (n: number) =>
+		page.getByRole('button', { name: new RegExp(`^Edge point ${n}\\b`) });
+	const all = Number((await left.innerText()).match(/\d+/g)![1]);
+	await point(all).click();
+	await expect(left).toHaveText(`${all - 1} of ${all} left`);
+	await expect(point(all)).toHaveAttribute('aria-pressed', 'true');
+	await expect(point(1)).toHaveAttribute('aria-pressed', 'false');
+
+	const burn = page.getByRole('button', { name: 'Burn a point' });
+	const question = page.getByRole('alertdialog', { name: 'Burn a point of Edge?' });
+	await burn.click();
+	await question.getByRole('button', { name: 'Cancel' }).click();
+	await expect(question).toHaveCount(0);
+	await expect(left).toHaveText(`${all - 1} of ${all} left`);
+	await burn.click();
+	await question.getByRole('button', { name: 'Burn Edge' }).click();
+	await expect(left).toHaveText(`${all - 2} of ${all - 1} left`);
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(left).toHaveText(`${all - 1} of ${all} left`);
+});
+
 test('misses can be rolled again for a point of Edge', async ({ page }) => {
 	await login(page, ADMIN.username, ADMIN.password);
 	await importOne(page, 'Gentle Earthquake.chum5');
