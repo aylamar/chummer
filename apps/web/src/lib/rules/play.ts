@@ -1,19 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What the dice roller offers for defending, resisting and the actions on the Actions tab. Chummer
-// has none of these rolls, so the numbers are from the core rulebook (SR5 p. 140, 168, 188 to 192,
-// 205 and 418).
-import type {
-	Defenses,
-	DerivedValues,
-	FocusOption,
-	Interrupt,
-	PlayAction,
-	PlayRoll,
-	PoolPart,
-	ResistTest,
-	Sheet
+// has none of these rolls, so the numbers are from the core rulebook (SR5 p. 140, 152, 168, 188 to 192,
+// 199, 205, 266 and 418).
+import {
+	KG_PER_HIT,
+	type Defenses,
+	type DerivedValues,
+	type FocusOption,
+	type Interrupt,
+	type PlayAction,
+	type PlayRoll,
+	type PoolPart,
+	type ResistTest,
+	type Sheet,
+	type SheetVehicle
 } from '@chummer/engine';
-import type { RollRequest } from '#lib/components/sheet/dice-context.ts';
+import type { NamedLimit, RollRequest } from '#lib/components/sheet/dice-context.ts';
 import type { Preset } from './attack.ts';
 
 /** What can take dice off anything the character does. */
@@ -200,12 +202,49 @@ const HEALING: Preset[] = [
 	{ name: "Each 2 points of the patient's lost Essence", dice: -1, adds: true }
 ];
 
+/** Jumped in is in VR. Its bonus in hot-sim is 1 die, not the 2 of Matrix actions (SR5 p. 266). */
+export const HOT_SIM: Preset = { name: 'Jumped in with hot-sim', dice: 1 };
+const PILOTING: Preset[] = [
+	{ name: 'In AR', dice: 0, raisesLimit: 1, group: 'interface' },
+	{ name: 'In VR or jumped in', dice: 0, raisesLimit: 2, group: 'interface' },
+	{ ...HOT_SIM, raisesLimit: 2, group: 'interface' }
+];
+const isVehicleTest = (a: PlayAction) => /\[(Speed or )?Handling\]/.test(a.test);
+
+/**
+ * The Handling of each vehicle, and its Speed where the test can go by that. "4/3" is on and off the
+ * road.
+ */
+function vehicleLimits(
+	a: PlayAction,
+	vehicles: readonly Pick<SheetVehicle, 'name' | 'handling' | 'speed' | 'drone'>[]
+): NamedLimit[] {
+	const found: NamedLimit[] = [];
+	for (const v of [...vehicles].sort((x, y) => Number(x.drone) - Number(y.drone)))
+		for (const [stat, text] of [
+			['Handling', v.handling],
+			...(a.test.includes('Speed') ? [['Speed', v.speed]] : [])
+		]) {
+			const values = text.split('/').map((x) => Number.parseInt(x, 10));
+			for (const [i, value] of values.entries()) {
+				if (!(value > 0) || (i && value === values[0])) continue;
+				const where = new Set(values).size > 1 ? (i ? ', off-road' : ', on-road') : '';
+				const name = `${stat}${where}: ${v.name}`;
+				const same = found.filter((l) => l.name.replace(/ #\d+$/, '') === name).length;
+				found.push({ name: same ? `${name} #${same + 1}` : name, value });
+			}
+		}
+	return found;
+}
+
 const presetsOf = (a: PlayAction, skill: string): Preset[] => {
 	if (a.name.startsWith('Buy gear'))
 		return [{ name: '25% more paid', dice: 1, adds: true }, ...TROUBLE];
 	if (/^Fence|^Hide Gear/.test(a.name)) return TROUBLE;
 	if (a.name.startsWith('Stabilize'))
 		return [{ name: 'Earlier try', dice: -2, adds: true }, ...HEALING, ...TROUBLE];
+	if (isVehicleTest(a)) return [...PILOTING, ...TROUBLE];
+	if (/^(Use Sensors|Fire Mounted)/.test(a.name)) return [HOT_SIM, ...TROUBLE];
 	if (a.group === 'Healing') return [...HEALING, ...TROUBLE];
 	if (a.limit?.name === 'Social') return [...(BY_SKILL[skill] ?? []), ...SOCIAL, ...TROUBLE];
 	return [...(a.group === 'Magic' ? MAGIC : []), ...TROUBLE];
@@ -224,7 +263,8 @@ export function playRequest(
 	a: PlayAction,
 	roll: PlayRoll,
 	extra?: { name: string; dice: number },
-	strength?: number
+	strength?: number,
+	vehicles: Parameters<typeof vehicleLimits>[1] = []
 ): RollRequest {
 	const parts: PoolPart[] = [
 		...roll.parts,
@@ -233,6 +273,14 @@ export function playRequest(
 	const versus = /\] v\. (.*)$| v\. (.*)$/.exec(a.test);
 	const against = versus?.[1] ?? versus?.[2];
 	const kind = strengthOf(a);
+	const driving = isVehicleTest(a);
+	const limits = driving ? vehicleLimits(a, vehicles) : [];
+	const notes = [
+		against && `Against ${against}.`,
+		driving &&
+			!limits.length &&
+			"The limit is the vehicle's Handling. Choose Other… under Limit to type it."
+	].filter(Boolean);
 	return {
 		dice: Math.max(
 			0,
@@ -240,12 +288,14 @@ export function playRequest(
 		),
 		label: extra ? `${a.name} (${extra.name})` : a.name,
 		parts,
-		...(against ? { note: `Against ${against}.` } : {}),
+		...(notes.length ? { note: notes.join(' ') } : {}),
 		...(kind && strength
 			? { limit: { name: kind, value: strength } }
 			: a.limit
 				? { limit: a.limit.name }
-				: {}),
+				: limits.length
+					? { limit: limits[0], limits }
+					: {}),
 		...(a.threshold ? { threshold: a.threshold } : {}),
 		presets: [...focusPresets(roll.foci, a.limit), ...presetsOf(a, roll.name)]
 	};
@@ -253,6 +303,22 @@ export function playRequest(
 
 /** The Drain or Fading of dealing with a spirit or sprite: twice its hits, and at least 2. */
 export const spiritDrain = (hits: number) => Math.max(2, hits * 2);
+
+// ---------------------------------------------------------------- lifting
+
+type Lift = NonNullable<RollRequest['lift']>;
+
+/** What opens the dice roller to lift or carry more than is possible without a test. */
+export const liftRequest = (d: Lift & Pick<DerivedValues, 'liftAndCarry'>): RollRequest => ({
+	dice: d.liftAndCarry,
+	label: 'Lift and carry',
+	lift: d,
+	note: `Without a test you lift ${d.liftLimit} kg, or ${d.overheadLimit} kg above your head, and carry ${d.carryLimit} kg. Each hit adds ${KG_PER_HIT.lift}, ${KG_PER_HIT.overhead} and ${KG_PER_HIT.carry} kg (SR5 p. 152).`
+});
+
+/** What the hits of the test make possible. */
+export const lifted = (l: Lift, hits: number): string =>
+	`You can lift ${l.liftLimit + hits * KG_PER_HIT.lift} kg, or ${l.overheadLimit + hits * KG_PER_HIT.overhead} kg above your head, or carry ${l.carryLimit + hits * KG_PER_HIT.carry} kg.`;
 
 // ---------------------------------------------------------------- damage
 

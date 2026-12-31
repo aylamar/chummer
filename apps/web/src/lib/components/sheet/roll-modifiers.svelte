@@ -109,7 +109,7 @@
 					blocked={usedUp(modifiers, p, offered) && `No more than ${p.max}, half your Willpower`}
 					onclick={() => tap(p)}
 				>
-					{p.name}
+					{p.name}{p.raisesLimit && !p.dice ? ',' : ''}
 					{effect(p)}
 				</Button>
 			{/each}

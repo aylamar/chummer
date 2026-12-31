@@ -4,6 +4,8 @@ import type { Defenses, PlayAction, ResistTest } from '@chummer/engine';
 import {
 	defenseRequest,
 	downState,
+	lifted,
+	liftRequest,
 	playRequest,
 	resistRequest,
 	SCATTER,
@@ -139,6 +141,61 @@ describe('actions', () => {
 			limit: { name: 'Force', value: 4 },
 			threshold: 2
 		});
+	});
+
+	describe('with a vehicle', () => {
+		const stunt = action({
+			name: 'Stunt',
+			group: 'Vehicles',
+			test: 'Reaction + piloting skill [Speed or Handling]'
+		});
+		const ram = action({
+			...stunt,
+			name: 'Ramming',
+			test: 'Reaction + piloting skill [Handling] v. Melee Defense'
+		});
+		const drone = { name: 'Fly-Spy', handling: '4', speed: '3', drone: true };
+		const bike = { name: 'Mirage', handling: '5/3', speed: '6', drone: false };
+		const of = (a: PlayAction, ...vehicles: (typeof bike)[]) =>
+			playRequest(a, roll('Pilot Ground Craft'), undefined, undefined, vehicles);
+
+		it('have its Handling, or its Speed where that can count, as the limit', () => {
+			const r = of(ram, drone, bike, drone);
+			expect(r.limit).toEqual({ name: 'Handling, on-road: Mirage', value: 5 });
+			expect(r.limits).toEqual([
+				r.limit,
+				{ name: 'Handling, off-road: Mirage', value: 3 },
+				{ name: 'Handling: Fly-Spy', value: 4 },
+				{ name: 'Handling: Fly-Spy #2', value: 4 }
+			]);
+			expect(r.note).toBe('Against Melee Defense.');
+			expect(of(stunt, drone).limits).toEqual([
+				{ name: 'Handling: Fly-Spy', value: 4 },
+				{ name: 'Speed: Fly-Spy', value: 3 }
+			]);
+			expect(of(ram)).not.toHaveProperty('limit');
+			expect(of(ram).note).toContain("vehicle's Handling");
+		});
+
+		it('offer AR, VR and hot-sim, and only the die of hot-sim for sensors and guns', () => {
+			expect(of(ram, bike).presets!.slice(0, 3)).toMatchObject([
+				{ dice: 0, raisesLimit: 1, group: 'interface' },
+				{ dice: 0, raisesLimit: 2, group: 'interface' },
+				{ dice: 1, raisesLimit: 2, group: 'interface' }
+			]);
+			const sensors = of(action({ name: 'Use Sensors', test: 'Intuition + Perception [Sensor]' }));
+			expect(sensors.presets![0]).toEqual({ name: 'Jumped in with hot-sim', dice: 1 });
+			expect(names(of(action({ group: 'Combat' })))).not.toContain('In AR');
+		});
+	});
+
+	it('that lift or carry gain 15, 5 and 10 kg for each hit', () => {
+		const d = { liftAndCarry: 7, liftLimit: 45, overheadLimit: 15, carryLimit: 30 };
+		expect(liftRequest(d)).toMatchObject({
+			dice: 7,
+			note: expect.stringContaining('Each hit adds 15, 5 and 10 kg') as string
+		});
+		expect(lifted(d, 2)).toBe('You can lift 75 kg, or 25 kg above your head, or carry 50 kg.');
 	});
 
 	it('offer the foci that fit some spirits, for the dice or the limit', () => {

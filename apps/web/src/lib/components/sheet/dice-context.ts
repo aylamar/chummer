@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Lets dice pools on the sheet open the page's dice roller. Opening never rolls: the player first
 // decides whether to spend Edge.
-import type { DiceRoll, Formula, LimitName, PoolPart } from '@chummer/engine';
+import type { DerivedValues, DiceRoll, Formula, LimitName, PoolPart } from '@chummer/engine';
 import { getContext, setContext } from 'svelte';
 import type { Aim, AttackType, Preset } from '#lib/rules/attack.ts';
 
@@ -27,10 +27,14 @@ export interface RollRequest {
 	notOwn?: boolean;
 	/** The limit the test most likely has. The player can change it before rolling. */
 	limit?: LimitName | NamedLimit;
+	/** More limits to choose from, such as the Handling of each vehicle. */
+	limits?: NamedLimit[];
 	/** Hits needed, when the test says. */
 	threshold?: number;
 	/** What the roll resists: each hit takes one off `value`. */
 	resist?: { what: string; value: number };
+	/** A test to lift or carry: the kilograms without a hit, which each hit adds to. */
+	lift?: Pick<DerivedValues, 'liftLimit' | 'overheadLimit' | 'carryLimit'>;
 	/** What adds up to `dice`. */
 	parts?: PoolPart[];
 	/** How an initiative roll's score and dice add up. */
