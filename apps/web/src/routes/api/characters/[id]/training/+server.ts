@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Training for an advancement. Body: { command, start? }. Without `start` it answers what the
+// Training for an advancement. Body: { command, start?, instructor? }. Without `start` it answers what the
 // training would take (TrainingQuote); with it, the training is started and the answer is { ok }.
 // Refusals are { message }.
 import { error, json } from '@sveltejs/kit';
@@ -14,12 +14,14 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 	const body = (await request.json().catch(() => null)) as {
 		command?: unknown;
 		start?: unknown;
+		instructor?: unknown;
 	} | null;
 	const { id } = params;
+	const instructor = body?.instructor === true;
 	try {
 		if (body?.start !== true)
-			return json(await quoteTraining(db, packStorage, locals.user, id, body?.command));
-		await startTraining(db, packStorage, locals.user, id, body.command);
+			return json(await quoteTraining(db, packStorage, locals.user, id, body?.command, instructor));
+		await startTraining(db, packStorage, locals.user, id, body.command, instructor);
 		return json({ ok: true });
 	} catch (e) {
 		if (e instanceof CampaignError) return json({ message: e.message }, { status: e.status });

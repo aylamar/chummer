@@ -17,6 +17,7 @@
 	import ManageSheet from '#lib/components/sheet/manage-sheet.svelte';
 	import { SheetActions, setSheetActions } from '#lib/components/sheet/sheet-actions.svelte.ts';
 	import SheetView from '#lib/components/sheet/sheet-view.svelte';
+	import { withQualities } from '#lib/rules/quality-penalties.ts';
 	import { Alert, Button } from '#lib/components/ui/index.ts';
 	import { buildMethodLabel } from '#lib/build-methods.ts';
 	import type { PageProps } from './$types';
@@ -48,7 +49,7 @@
 	let rolling = $state(false);
 	let request = $state.raw<RollRequest>({ dice: 1, label: '' });
 	const openRoller = (r: RollRequest) => {
-		request = r;
+		request = withQualities(r, s.qualities);
 		rolling = true;
 	};
 	setDiceRoller(openRoller);

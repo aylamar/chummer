@@ -23,6 +23,7 @@ import { overCapacity } from './capacity.ts';
 import {
 	allGear,
 	FOCUS_KARMA_KEYS,
+	bondedFoci,
 	focusBindingKarma,
 	spiritKarma,
 	stackedFocusBindingKarma
@@ -980,14 +981,12 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 			);
 	}
 	// CHUMMER: Gear.RefreshSingleFocusRating allows five times Magic, the limit in play. At creation it
-	// is twice Magic (SR5 p. 98).
+	// is twice Magic (SR5 p. 98). There can be no more foci than Magic at any time (SR5 p. 318).
 	{
-		const force =
-			doc.foci.reduce((n, f) => n + (gearById.get(f.gearId)?.rating ?? 0), 0) +
-			doc.stackedFoci
-				.filter((s) => s.bonded)
-				.reduce((n, s) => n + s.gear.reduce((m, g) => m + g.rating, 0), 0);
-		const limit = attrTotal('MAG') * 2;
+		const { count, force } = bondedFoci(doc);
+		const magic = attrTotal('MAG');
+		const limit = magic * 2;
+		if (count > magic) problems.push(`${count} bonded foci, more than ${magic} (Magic).`);
 		if (force > limit)
 			problems.push(`Bonded foci of Force ${force}, more than ${limit} at creation (Magic × 2).`);
 	}

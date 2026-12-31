@@ -121,6 +121,12 @@
 					.filter(Boolean)
 					.join(' · ')}
 			</span>
+			{#if f.halved}
+				<span class="block text-xs text-muted-foreground">
+					Combat Paralysis halves this first score. Roll does it for you, but type a score already
+					halved.
+				</span>
+			{/if}
 		</th>
 		<td class="whitespace-nowrap tabular-nums">
 			{f.initiative}

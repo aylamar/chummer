@@ -190,12 +190,30 @@ test('a month passes, and the player confirms pay and rent', async ({ browser },
 		await expect.poll(async () => Number(await karma.textContent())).toBeLessThan(before);
 	});
 
+	await test.step('a skill can have an instructor, and Edge takes no training', async () => {
+		const offer = page.getByRole('dialog');
+		const edge = page.getByRole('button', { name: /^Raise EDG:/ });
+		await expect(edge).toBeVisible();
+		await page
+			.getByRole('button', { name: /^Raise [A-Z][a-z].*: \+1/ })
+			.last()
+			.click();
+		await expect(offer).toContainText('Start training');
+		const days = offer.locator('dd').first();
+		const alone = parseInt((await days.textContent())!);
+		await offer.getByRole('checkbox', { name: /^An instructor/ }).check();
+		await expect.poll(async () => parseInt((await days.textContent())!)).toBeLessThan(alone);
+		await accessible(page);
+		await page.keyboard.press('Escape');
+		await expect(offer).toHaveCount(0);
+	});
+
 	await test.step('the GM sets the time and a busy day, and the training ends short of karma', async () => {
 		await gm.goto(`${home}/time`);
 		await gm.getByRole('spinbutton', { name: /^Training time in days: Body/ }).fill('3');
 		await gm.getByRole('button', { name: /^Save training time: Body/ }).click();
 		await expect(gm.getByTestId('training')).toContainText('0 of 3 days');
-		await gm.getByText('Days without training').click();
+		await gm.getByText('Days without training', { exact: true }).click();
 		await gm.getByRole('button', { name: 'No training then' }).click();
 		await expect(gm.getByText('No training on July 2, 2077.')).toBeVisible();
 		await accessible(gm);

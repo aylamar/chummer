@@ -111,6 +111,9 @@ export function playersMoment(now: Seen, seen: Seen | null, known: ReadonlySet<s
 	};
 }
 
+/** What is left of a score that Combat Paralysis halves (SR5 p. 80). */
+export const halved = (score: number) => Math.ceil(score / 2);
+
 /** What the passes before this one have taken off a roll. */
 export const spent = (pass: number) => PASS_COST * Math.max(0, pass - 1);
 

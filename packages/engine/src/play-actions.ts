@@ -6,6 +6,7 @@
 import { childNode, textOf, type RulesIndex } from '@chummer/data';
 import { ATTRIBUTE_TITLES } from './describe.ts';
 import type { DerivedValues } from './derived.ts';
+import { focusOptions, type ActiveFocus, type FocusOption } from './foci.ts';
 import { closeParts, improvementParts, type Namer, type PoolPart } from './formulas.ts';
 import { valueOf, type Improvement } from './improvement.ts';
 import type { ImprovementType } from './improvement-types.ts';
@@ -33,6 +34,8 @@ export interface PlayRoll {
 	pool: number;
 	parts: PoolPart[];
 	specializations: { name: string; dice: number }[];
+	/** Foci that count for some spells or spirits only. */
+	foci?: FocusOption[];
 }
 
 export interface PlayAction {
@@ -77,7 +80,20 @@ export interface PlayActionsInput {
 	techniques: ReadonlySet<string>;
 	/** The skills of the weapons at hand. */
 	weaponSkills: readonly string[];
+	/** The foci in use. */
+	foci: readonly ActiveFocus[];
+	/** The spirits that the tradition gives a spell category. */
+	spiritsOf: (category: string) => string[];
 }
+
+/** The skills whose foci are for one category of spell or type of spirit (SR5 p. 320). */
+const FOCUS_SKILLS = [
+	'Summoning',
+	'Binding',
+	'Banishing',
+	'Counterspelling',
+	'Ritual Spellcasting'
+];
 
 interface Test {
 	id: string;
@@ -219,6 +235,9 @@ const BOOK_TESTS: Omit<Test, 'id' | 'source'>[] = [
 
 /** What the book says and the data leaves out. */
 const MORE: Record<string, string> = {
+	'Activate Focus': 'Deactivating one is a Free Action (SR5 p. 318, errata).',
+	'Multiple Attacks':
+		'Dice from Edge count before the pool is split, and one point of Edge rolls the misses of both pools again (SR5 p. 196, errata).',
 	Ramming:
 		"In a chase the target resists damage of your vehicle's Body plus the net hits, and your vehicle resists half its Body (SR5 p. 204). Otherwise the damage goes by the speed in metres a turn: half the Body up to 10, Body up to 50, twice it up to 200, 3 times up to 300, 5 times up to 500 and 10 times above, and your vehicle resists half of it. Then keep control with a Vehicle Test: 2 hits for you, 3 for the other driver (SR5 p. 203).",
 	'Catch-Up/Break Away':
@@ -370,7 +389,15 @@ export function playActions(input: PlayActionsInput): PlayAction[] {
 				.map((s) => {
 					const v = s.values;
 					const own = s.specializations.find((x) => x.name === t.spec);
-					return finish(
+					const foci = FOCUS_SKILLS.includes(s.name)
+						? focusOptions(
+								input.foci,
+								`${s.name} Focus`,
+								v.focusDice,
+								/^(Summon|Bind|Banish)ing$/.test(s.name) ? input.spiritsOf : undefined
+							)
+						: [];
+					const roll = finish(
 						s.name,
 						[
 							v.rating > 0
@@ -381,6 +408,7 @@ export function playActions(input: PlayActionsInput): PlayAction[] {
 						],
 						own ? [] : s.specializations
 					);
+					return foci.length ? { ...roll, foci } : roll;
 				})
 				.sort((a, b) => b.pool - a.pool)
 		};

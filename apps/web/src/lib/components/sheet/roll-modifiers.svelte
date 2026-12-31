@@ -47,7 +47,7 @@
 	/** What a preset changes, such as "-4, +2 DV". */
 	const effect = (p: Preset) =>
 		[
-			p.dice || !p.raisesLimit ? signed(p.dice) : '',
+			p.dice || !(p.raisesLimit || p.limit) ? signed(p.dice) : '',
 			p.damage ? `${signed(p.damage)} DV` : '',
 			p.raisesLimit ? `limit ${signed(p.raisesLimit)}` : '',
 			p.cost ? `-${p.cost}` : ''

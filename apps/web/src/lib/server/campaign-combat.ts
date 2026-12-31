@@ -7,6 +7,7 @@ import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { rollInitiative, sumDice, type D6, type Sheet } from '@chummer/engine';
 import { d6 } from '#lib/rules/d6.ts';
 import {
+	halved,
 	inOrder,
 	isMode,
 	MODES,
@@ -22,6 +23,7 @@ import {
 	type Step
 } from '#lib/rules/initiative.ts';
 import type { NpcStats } from '#lib/rules/npc-stats.ts';
+import { halvesFirst } from '#lib/rules/quality-penalties.ts';
 import { managedCampaign } from './campaign-access.ts';
 import { CampaignError } from './campaigns.ts';
 import { logBroken, type CharacterRow, type Viewer } from './characters.ts';
@@ -52,6 +54,8 @@ export interface FightNumbers {
 	edge: number;
 	reaction: number;
 	intuition: number;
+	/** Their first score of a fight is halved. */
+	halvesFirst?: boolean;
 }
 
 /**
@@ -82,7 +86,8 @@ export function fightNumbers(sheet: Sheet, stats: NpcStats | null): FightNumbers
 		down: full(sheet.condition.physical, d.physicalCM) || full(sheet.condition.stun, d.stunCM),
 		edge: edgeOf(sheet),
 		reaction: attribute('REA'),
-		intuition: attribute('INT')
+		intuition: attribute('INT'),
+		halvesFirst: halvesFirst(sheet.qualities)
 	};
 }
 
@@ -97,6 +102,10 @@ export const plain = (row: FighterRow): FightNumbers => ({
 
 /** Stand-in numbers for one whose character cannot be worked out: they keep the score they rolled. */
 export const standIn = (row: FighterRow) => plain({ ...row, value: row.base });
+
+/** Whether their next score is their first in the fight, and halved. */
+const isHalved = (row: FighterRow, n: FightNumbers) =>
+	!!n.halvesFirst && row.score === null && row.base === 0;
 
 /** What a fighter rolls now. A place they can no longer act in counts as the physical one. */
 const initiativeOf = (n: FightNumbers, mode: Mode): Initiative =>
@@ -131,6 +140,8 @@ export interface CombatFighter {
 	acted: boolean;
 	seized: boolean;
 	down: boolean;
+	/** Whether the score they are about to roll is halved. */
+	halved: boolean;
 	/** Whether players see them in the turn order. Null for the players' characters: always. */
 	shown: boolean | null;
 }
@@ -203,6 +214,7 @@ export async function combatView(
 				acted: f.acted,
 				seized: f.seized,
 				down: f.down,
+				halved: isHalved(row, n),
 				shown: f.shown
 			};
 		})
@@ -378,15 +390,18 @@ export const rollScores = (
 	change(db, viewer, campaignId, async (tx, combat) => {
 		for (const row of await rowsOf(tx, combat)) {
 			if (row.score !== null || (id && row.id !== id)) continue;
-			const { value, dice } = initiativeOf(await numbersOf(tx, storage, row), row.mode);
+			const n = await numbersOf(tx, storage, row);
+			const { value, dice } = initiativeOf(n, row.mode);
 			const { total } = rollInitiative(value, dice, die);
-			await update(tx, row.id, { score: total - spent(combat.pass), base: value });
+			const rolled = isHalved(row, n) ? halved(total) : total;
+			await update(tx, row.id, { score: rolled - spent(combat.pass), base: value });
 		}
 	});
 
 /**
  * Set a score by hand. For someone without one it is what they rolled, which passes that are over
- * are taken off; otherwise it is the score they have now.
+ * are taken off; otherwise it is the score they have now. It is not halved, because the player may
+ * have done that already.
  */
 export const setScore = (
 	db: AppDb,
@@ -589,7 +604,7 @@ export const undoStep = (db: AppDb, viewer: Viewer, campaignId: string, at: stri
 		for (const row of await rowsOf(tx, combat)) {
 			const score = lowered && row.score !== null ? row.score + PASS_COST : row.score;
 			// Someone who came in during the new turn had no score in the old one.
-			const before = scores && (scores[row.id] ?? { score: null });
+			const before = scores && (scores[row.id] ?? { score: null, base: 0 });
 			await update(tx, row.id, { score, ...before, acted: acted.includes(row.id) });
 		}
 	});

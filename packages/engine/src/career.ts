@@ -3,7 +3,7 @@
 // undo it. Ports the career-mode parts of Chummer/Backend: the UpgradeKarmaCost properties of
 // Attributes/Attribute.Core.cs, Skills/Skill.cs, Skills/KnowledgeSkill.cs and Skills/SkillGroup.cs,
 // Uniques/InitiationGrade.cs: KarmaCost, and the ExpenseLogEntry undo records.
-import { allGear, focusBindingKarma, stackedFocusBindingKarma } from './foci.ts';
+import { allGear, bondingProblem, focusBindingKarma, stackedFocusBindingKarma } from './foci.ts';
 import { freeSpells, pickFreeSpells } from './free-spells.ts';
 import type { DataRecord, RulesIndex } from '@chummer/data';
 import { childNode, numberOf, textOf } from '@chummer/data';
@@ -420,6 +420,13 @@ function sheetOf(doc: Character, rules: RulesIndex): Sheet {
 	return buildSheet(doc, { rules, improvements: collectImprovements(doc, rules).improvements });
 }
 
+/** Refuses a bond that goes past what Magic allows. */
+function checkBonding(doc: Character, rules: RulesIndex) {
+	const mag = sheetOf(doc, rules).specialAttributes.find((a) => a.abbrev === 'MAG')?.totalValue;
+	const problem = bondingProblem(doc, mag ?? 0);
+	if (problem) throw new CommandError(problem);
+}
+
 const today = () => new Date().toISOString();
 
 function spend(
@@ -526,6 +533,22 @@ export function purchase(
 	return { next, cost: buy.free ? 0 : cost, id: ids[0]! };
 }
 
+/**
+ * A technomancer registers at most as many sprites as their Logic (SR5 p. 256, as the errata of
+ * 02/07/2014 has it).
+ * CHUMMER: Chummer checks only at creation, by default against Charisma (SR5 p. 98). A ruleset with a
+ * RegisteredSpriteExpression that names something else than Charisma alone is left to the GM.
+ */
+function checkSpriteLimit(doc: Character, rules: RulesIndex) {
+	const count = doc.spirits.filter((s) => s.kind === 'Sprite').length;
+	if (!count) return;
+	const { registeredSpriteExpression } = buildSettings(doc, rules);
+	if (!/^\{(CHA|LOG)\}$/.test(registeredSpriteExpression.trim())) return;
+	const logic = sheetOf(doc, rules).attributes.find((a) => a.abbrev === 'LOG')!.totalValue;
+	if (count > logic)
+		throw new CommandError(`Logic ${logic} allows no more than ${logic} registered sprites.`);
+}
+
 /** Apply one career-mode command. Creation-only commands are refused. */
 export function applyCareerCommand(
 	input: Character,
@@ -550,6 +573,11 @@ export function applyCareerCommand(
 					? 'Pay for another month from the lifestyle instead.'
 					: 'That would cost nuyen; buy it instead.'
 			);
+		return next;
+	}
+	if (cmd.type === 'addSpirit') {
+		const next = applyCommand(input, cmd, ctx);
+		checkSpriteLimit(next, ctx.rules);
 		return next;
 	}
 	if ((FREE_CAREER_COMMANDS as readonly string[]).includes(cmd.type))
@@ -1029,6 +1057,7 @@ export function applyCareerCommand(
 		case 'bondStackedFocus': {
 			// Port of CharacterCareer's stacked focus bonding: StackedFocus.BindingCost in karma.
 			const next = applyCommand(doc, { type: 'bondStackedFocus', id: career.id }, ctx);
+			checkBonding(next, rules);
 			const s = next.stackedFoci.find((x) => x.id === career.id)!;
 			spend(next, ctx, {
 				type: 'Karma',
@@ -1045,6 +1074,7 @@ export function applyCareerCommand(
 		case 'bondFocus': {
 			// Port of CharacterCareer's focus bonding: the binding karma becomes a BindFocus expense.
 			const next = applyCommand(doc, { type: 'bondFocus', gearId: career.gearId }, ctx);
+			checkBonding(next, rules);
 			const gear = allGear(next).find((g) => g.id === career.gearId)!;
 			spend(next, ctx, {
 				type: 'Karma',

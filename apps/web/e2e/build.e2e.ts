@@ -521,6 +521,41 @@ test('bind a spirit and bond a focus', async ({ page }) => {
 	await expect(page.getByTestId('callable-spirits')).toContainText(/Pick 1:.*Energy Aura/);
 });
 
+test('use a banishing focus for its spirits', async ({ page }) => {
+	await start(page, 'Exorcist', 'Point buy (karma)');
+	await tab(page, 'Qualities');
+	await pick(page, 'Add quality', 'Magician');
+	await tab(page, 'Magic');
+	await pick(page, 'Choose tradition', 'Hermetic');
+	await tab(page, 'Skills');
+	await skill(page, 'Karma', 'Banishing', 2);
+	await tab(page, 'Gear');
+	await page.getByRole('button', { name: 'Add gear' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('textbox').fill('Banishing Focus');
+	await dialog
+		.getByRole('button', { name: /^Banishing Focus/ })
+		.first()
+		.click();
+	await dialog.getByRole('combobox').last().fill('Combat');
+	await dialog.getByRole('button', { name: 'Add Banishing Focus' }).click();
+	await expect(dialog).toBeHidden();
+	await settled(page);
+	await tab(page, 'Magic');
+	await page.getByRole('button', { name: 'Bond Banishing Focus' }).click();
+	await settled(page);
+
+	await page.goto(page.url().replace(/\/build.*$/, ''));
+	await page.getByRole('tab', { name: 'Actions' }).click();
+	await page.getByLabel('Search actions').fill('banish spirit');
+	await page.getByTestId('play-actions').getByRole('button', { name: /^Roll/ }).first().click();
+	// Hermetic mages have spirits of fire for combat.
+	const focus = page.getByRole('button', { name: /^Banishing Focus \(Spirit of Fire/ });
+	await focus.click();
+	await expect(focus).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByRole('dialog')).toContainText('Astral + Banishing Focus');
+});
+
 test('install A.I. programs', async ({ page }) => {
 	await start(page, 'Ghost', 'Point buy (karma)');
 	await pick(page, 'Change', 'A.I.');

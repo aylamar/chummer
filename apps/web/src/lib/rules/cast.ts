@@ -4,11 +4,11 @@
 import type { SheetSpell } from '@chummer/engine';
 import type { RollRequest } from '#lib/components/sheet/dice-context.ts';
 import { addDamage, type Preset } from './attack.ts';
-import { MAGIC, TROUBLE } from './play.ts';
+import { focusPresets, MAGIC, TROUBLE } from './play.ts';
 
 type Spell = Pick<
 	SheetSpell,
-	'name' | 'category' | 'descriptors' | 'damage' | 'range' | 'type' | 'pool' | 'breakdown'
+	'name' | 'category' | 'descriptors' | 'damage' | 'range' | 'type' | 'pool' | 'breakdown' | 'foci'
 >;
 
 const words = (s: Spell) => s.descriptors.split(',').map((x) => x.trim());
@@ -83,6 +83,7 @@ export function castRequest(s: Spell, force: number, drams = 0): RollRequest {
 				}
 			: {}),
 		presets: [
+			...focusPresets(s.foci),
 			...(s.category === 'Health' && has(s, 'Essence') ? [PATIENT] : []),
 			...MAGIC,
 			...TROUBLE

@@ -140,6 +140,7 @@
 		t.days === null ? '' : `${t.done} of ${t.days} ${t.days === 1 ? 'day' : 'days'}`;
 	const trainingState = (t: CalendarTraining) => {
 		if (t.end) return `Done on ${mediumDate(t.end)}`;
+		if (t.days === null && t.test) return 'A test decides how long it takes.';
 		if (t.days === null) return 'The GM sets how long it takes.';
 		if (t.done >= t.days) return 'Done';
 		return t.paused ? 'Paused' : 'Not going on';

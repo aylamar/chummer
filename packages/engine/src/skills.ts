@@ -47,6 +47,8 @@ export interface SkillContext {
 	woundModifier?: number;
 	sustainingPenalty?: number;
 	testPenalties?: readonly TestPenalty[];
+	/** Tells the dice of foci apart. Only the best of them counts. */
+	isFocus?: (i: Improvement) => boolean;
 	/** Removes the defaulting penalty for this skill (a reflex recorder with the skill). */
 	reflexRecorder?: boolean;
 }
@@ -65,6 +67,8 @@ export interface SkillValues {
 	canDefault: boolean;
 	defaultModifier: number;
 	poolModifiers: number;
+	/** The part of poolModifiers that a focus adds. */
+	focusDice: number;
 	/** Dice pool with the linked attribute. Native languages have no pool (Infinity). */
 	pool: number;
 }
@@ -72,11 +76,13 @@ export interface SkillValues {
 /**
  * Improvements that touch this skill, ignoring any with a condition.
  * Port of Skill.RelevantImprovements (without conditionals).
+ * CHUMMER: Chummer adds up all foci. By the book only one adds its Force to a test (SR5 p. 318).
  */
 export function relevantImprovements(
 	skill: SkillInput,
 	list: readonly Improvement[],
-	useAttribute = skill.attribute
+	useAttribute = skill.attribute,
+	isFocus?: SkillContext['isFocus']
 ): Improvement[] {
 	const name = skill.name;
 	const out: Improvement[] = [];
@@ -129,7 +135,10 @@ export function relevantImprovements(
 				break;
 		}
 	}
-	return out;
+	const foci = isFocus ? out.filter((i) => !i.addToRating && i.value > 0 && isFocus(i)) : [];
+	if (foci.length < 2) return out;
+	const best = foci.reduce((a, b) => (b.value > a.value ? b : a));
+	return out.filter((i) => i === best || !foci.includes(i));
 }
 
 const hasAny = (
@@ -153,7 +162,7 @@ export function computeSkill(
 	const list = ctx.improvements;
 	const s = ctx.settings ?? {};
 	const o = { created: ctx.created };
-	const relevant = relevantImprovements(skill, list, useAttribute);
+	const relevant = relevantImprovements(skill, list, useAttribute, ctx.isFocus);
 
 	// Port of RatingMaximum.
 	const otherMax = relevant.filter((i) => i.type === 'Skill').reduce((n, i) => n + i.max, 0);
@@ -280,6 +289,13 @@ export function computeSkill(
 		canDefault,
 		defaultModifier,
 		poolModifiers,
+		focusDice: ctx.isFocus
+			? standardRound(
+					relevant
+						.filter((i) => !i.addToRating && i.value > 0 && ctx.isFocus!(i))
+						.reduce((n, i) => n + i.value, 0)
+				)
+			: 0,
 		pool
 	};
 }
