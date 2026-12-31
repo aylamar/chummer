@@ -78,6 +78,30 @@ const fresh = (level: AddictionLevel, day: string): Craving => ({
 	withdrawal: null
 });
 
+/**
+ * What the core rulebook lists as addictive besides the drugs of the data, with the Addiction Rating and
+ * threshold (SR5 414). They are in the mind, as BTLs are (SR5 413), where the book does not say.
+ */
+const HABITS: Record<string, [rating: number, threshold: number]> = {
+	alcohol: [3, 2],
+	soykaf: [1, 2],
+	dreamchip: [6, 1],
+	moodchip: [6, 2],
+	personafix: [7, 2],
+	tripchip: [8, 3],
+	'hot-sim': [3, 1],
+	simsense: [2, 1],
+	skillwires: [5, 2]
+};
+/** The habit in what a player typed, such as "Tripchips" or "BTL (Moodchip)". */
+function habitNamed(text: string) {
+	const key = text.toLowerCase().replace(/hot sim/g, 'hot-sim');
+	const found = Object.entries(HABITS).find(([name]) => key.includes(name));
+	if (!found) return undefined;
+	const [rating, threshold] = found[1];
+	return { name: text.trim(), rating, threshold, type: 'Psychological' };
+}
+
 /** What the rules say of a drug: one on the character, which may be its own, or one in the rules. */
 function drugNamed(doc: Character, rules: RulesIndex, name: string) {
 	const own = doc.drugs.find((d) => same(d.name, name));
@@ -85,7 +109,7 @@ function drugNamed(doc: Character, rules: RulesIndex, name: string) {
 	const record = own
 		? undefined
 		: rules.bundle.files['drugs.xml']?.drugs?.find((r) => same(r.name, name));
-	if (!own && !record) return undefined;
+	if (!own && !record) return habitNamed(name);
 	const s = drugStats(
 		own ?? {
 			...{ id: '', sourceId: record!.id, name: record!.name, grade: 'Standard' },
