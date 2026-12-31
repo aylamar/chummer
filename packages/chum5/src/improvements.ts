@@ -3,6 +3,7 @@
 // keeps, for the import report.
 import {
 	createImprovements,
+	focusStates,
 	improvement,
 	type Improvement,
 	type ImprovementSource,
@@ -170,6 +171,9 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * `imported`) and of the custom improvements. Without the import's ids, no item's improvements are
  * added.
  *
+ * Foci follow the document: one bonded since the import gets the engine's improvements, and one
+ * that is unbonded or not equipped now has its saved ones off.
+ *
  * CHUMMER: Character.Load reads the saved improvements and never creates an item's improvements
  * again, so a file keeps what the Chummer that saved it created (SCSi, saved by 5.202, has no
  * Hardwire improvements for its Active Hardwires, and Chummer gives those skills no rating).
@@ -177,21 +181,39 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function mergeImprovements(
 	saved: readonly Improvement[],
 	collected: readonly Improvement[],
-	doc: unknown,
+	doc: Parameters<typeof focusStates>[0],
 	imported: ReadonlySet<string>
 ): Improvement[] {
 	const ids = itemIds(doc);
 	const added = (id: string) => imported.size > 0 && ids.has(id) && !imported.has(id);
 	// Custom improvements are the document's own choices, so the engine's copy always wins.
 	const custom = (i: Improvement) => i.custom || i.source === 'Custom';
+	const keyOf = (i: Improvement) => `${i.source}|${i.sourceName.toLowerCase()}`;
+	const savedKeys = new Set(saved.map(keyOf));
+	const active = new Map<string, boolean>();
+	const bondedSince = new Set<string>();
+	for (const f of focusStates(doc)) {
+		for (const k of f.keys) active.set(k, f.active);
+		if (imported.size && f.active && !f.keys.some((k) => savedKeys.has(k)))
+			for (const k of f.keys) bondedSince.add(k);
+	}
 	return [
-		...saved.filter(
-			(i) => !custom(i) && (!GUID.test(i.sourceName) || ids.has(i.sourceName.toLowerCase()))
-		),
+		...saved
+			.filter(
+				(i) => !custom(i) && (!GUID.test(i.sourceName) || ids.has(i.sourceName.toLowerCase()))
+			)
+			.map((i) => {
+				const on = active.get(keyOf(i));
+				return on === undefined || on === i.enabled ? i : { ...i, enabled: on };
+			}),
 		// Burned Edge is the document's too. Characters imported before it was have the Edge burned until
 		// then among the saved ones, and only what was burned since in the document.
 		...collected.filter(
-			(i) => custom(i) || i.source === 'BurnedEdge' || added(i.sourceName.toLowerCase())
+			(i) =>
+				custom(i) ||
+				i.source === 'BurnedEdge' ||
+				added(i.sourceName.toLowerCase()) ||
+				bondedSince.has(keyOf(i))
 		)
 	];
 }
