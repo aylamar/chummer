@@ -4,7 +4,15 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { ADMIN, CHARACTERS_DIR, login, logout, importFiles } from './helpers.ts';
+import {
+	ADMIN,
+	CHARACTERS_DIR,
+	confirm,
+	expectNoZoom,
+	importFiles,
+	login,
+	logout
+} from './helpers.ts';
 
 test.skip(!existsSync(CHARACTERS_DIR), 'Run pnpm fixtures to get the sample characters');
 
@@ -703,4 +711,80 @@ test('the arrow keys move between tabs, and an item leads to what is fitted to i
 	await page.keyboard.press('Escape');
 	await panel.getByRole('searchbox').fill('no such thing');
 	await expect(panel).toContainText('Nothing matches');
+});
+
+test('damage a vehicle, use things up and change armor on the sheet', async ({ page }, info) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	const url = await importOne(page, 'Wesson.chum5');
+	const id = new URL(url, page.url()).pathname.split('/').at(-1);
+	const edited = await page.request.post(`/api/characters/${id}/edit`, {
+		headers: { origin: new URL(page.url()).origin },
+		data: {
+			version: 1,
+			commands: [
+				{ type: 'addExpense', kind: 'Nuyen', amount: 1000, reason: 'Run' },
+				{ type: 'buy', item: { type: 'addItem', kind: 'drug', name: 'Jazz', qty: 2 } }
+			]
+		}
+	});
+	expect([edited.status(), edited.ok() ? '' : await edited.text()]).toEqual([200, '']);
+	await page.reload();
+	await page.getByRole('tab', { name: 'Gear' }).click();
+	const status = page.getByRole('status');
+
+	// Quick taps all count.
+	const damage = page.getByRole('group', { name: /^Damage on / });
+	const raise = damage.getByRole('button', { name: /^Raise/ });
+	for (let i = 0; i < 4; i++) await raise.click();
+	await expect(damage.locator('[aria-live]')).toHaveText('4');
+	await expect(status).toHaveText(/^Changed the damage on /);
+	await damage.getByRole('button', { name: /^Lower/ }).click();
+	await expect(damage.locator('[aria-live]')).toHaveText('3');
+	await expect(raise).toBeEnabled();
+	await expect(async () => {
+		await page.reload();
+		await page.getByRole('tab', { name: 'Gear' }).click();
+		await expect(damage.locator('[aria-live]')).toHaveText('3', { timeout: 1000 });
+	}).toPass();
+
+	const search = page.getByRole('searchbox', { name: 'Search gear' });
+	await search.fill('stim patch');
+	const patch = page.getByRole('button', { name: 'Use Slap Patch, Stim Patch' });
+	await patch.click();
+	const question = page.getByRole('alertdialog');
+	await expect(question).toContainText('You have 2.');
+	await question.getByRole('button', { name: 'Cancel' }).click();
+	await expect(question).toHaveCount(0);
+	await patch.click();
+	await question.getByLabel('How many').fill('3');
+	await expect(question.getByRole('button', { name: 'Use', exact: true })).toBeDisabled();
+	await question.getByLabel('How many').fill('2');
+	if (info.project.name === 'phone') await expectNoZoom(page);
+	await confirm(page, 'Use');
+	await expect(status).toHaveText('Used 2 × Slap Patch, Stim Patch.');
+	await expect(patch).toHaveCount(0);
+	await page.getByRole('button', { name: 'Undo', exact: true }).click();
+	await expect(patch).toBeVisible();
+
+	await search.fill('');
+	const drugs = page.getByTestId('sheet-drugs');
+	await drugs.getByRole('button', { name: 'Take a dose of Jazz' }).click();
+	await confirm(page, 'Take a dose');
+	await expect(drugs).toContainText(/1\s+dose · Standard · In effect/);
+	await drugs.getByRole('button', { name: 'Jazz wore off' }).click();
+	await expect(drugs).not.toContainText('In effect');
+
+	await page
+		.getByRole('button', { name: /^Unequip/ })
+		.first()
+		.click();
+	await expect(status).toHaveText(/^Put away /);
+	await expect(page.getByText(/Not equipped ·/)).toBeVisible();
+	const weapon = page.getByTestId('weapons').locator('details', { hasText: 'Survival Knife' });
+	await weapon.locator('summary').click();
+	await weapon.getByRole('button', { name: 'Unequip Survival Knife' }).click();
+	await expect(weapon.locator('summary')).toContainText('Not equipped');
+	await weapon.getByRole('button', { name: 'Equip Survival Knife' }).click();
+	await expect(weapon.locator('summary')).not.toContainText('Not equipped');
+	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

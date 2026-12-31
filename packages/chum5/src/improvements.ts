@@ -3,6 +3,7 @@
 // keeps, for the import report.
 import {
 	createImprovements,
+	itemStates,
 	improvement,
 	type Improvement,
 	type ImprovementSource,
@@ -170,6 +171,10 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * `imported`) and of the custom improvements. Without the import's ids, no item's improvements are
  * added.
  *
+ * Gear, armor, weapon accessories and foci follow the document: the saved improvements of one that
+ * is not equipped (or bonded) now are off, and on again once it is. A focus bonded since the import
+ * gets the engine's improvements.
+ *
  * CHUMMER: Character.Load reads the saved improvements and never creates an item's improvements
  * again, so a file keeps what the Chummer that saved it created (SCSi, saved by 5.202, has no
  * Hardwire improvements for its Active Hardwires, and Chummer gives those skills no rating).
@@ -177,26 +182,44 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function mergeImprovements(
 	saved: readonly Improvement[],
 	collected: readonly Improvement[],
-	doc: unknown,
+	doc: Parameters<typeof itemStates>[0],
 	imported: ReadonlySet<string>
 ): Improvement[] {
 	const ids = itemIds(doc);
 	const added = (id: string) => imported.size > 0 && ids.has(id) && !imported.has(id);
 	// Custom improvements are the document's own choices, so the engine's copy always wins.
 	const custom = (i: Improvement) => i.custom || i.source === 'Custom';
+	const keyOf = (i: Improvement) => `${i.source}|${i.sourceName.toLowerCase()}`;
+	const savedKeys = new Set(saved.map(keyOf));
+	const active = new Map<string, boolean>();
+	const bondedSince = new Set<string>();
+	for (const f of itemStates(doc)) {
+		for (const k of f.keys) active.set(k, f.active);
+		if (f.focus && imported.size && f.active && !f.keys.some((k) => savedKeys.has(k)))
+			for (const k of f.keys) bondedSince.add(k);
+	}
 	return [
-		...saved.filter(
-			(i) =>
-				!custom(i) &&
-				// A metatype's bonus carries the id of its record, which no item has.
-				(i.source === 'Metatype' ||
-					!GUID.test(i.sourceName) ||
-					ids.has(i.sourceName.toLowerCase()))
-		),
+		...saved
+			.filter(
+				(i) =>
+					!custom(i) &&
+					// A metatype's bonus carries the id of its record, which no item has.
+					(i.source === 'Metatype' ||
+						!GUID.test(i.sourceName) ||
+						ids.has(i.sourceName.toLowerCase()))
+			)
+			.map((i) => {
+				const on = active.get(keyOf(i));
+				return on === undefined || on === i.enabled ? i : { ...i, enabled: on };
+			}),
 		// Burned Edge is the document's too. Characters imported before it was have the Edge burned until
 		// then among the saved ones, and only what was burned since in the document.
 		...collected.filter(
-			(i) => custom(i) || i.source === 'BurnedEdge' || added(i.sourceName.toLowerCase())
+			(i) =>
+				custom(i) ||
+				i.source === 'BurnedEdge' ||
+				added(i.sourceName.toLowerCase()) ||
+				bondedSince.has(keyOf(i))
 		)
 	];
 }

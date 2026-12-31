@@ -149,6 +149,7 @@ export const FREE_CAREER_COMMANDS = [
 	'setHomeNode',
 	'setMatrixDamage',
 	'setVehicleDamage',
+	'useGear',
 	'useDose',
 	'setLifestyle',
 	'addCalendarWeek',

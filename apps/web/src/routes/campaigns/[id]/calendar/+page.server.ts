@@ -4,7 +4,7 @@ import { answerAddiction } from '#lib/server/campaign-addictions.ts';
 import { campaignCalendar, deleteEntry, saveEntry } from '#lib/server/campaign-calendar.ts';
 import { campaignAction, text } from '#lib/server/campaign-form.ts';
 import { deleteSession, saveSession } from '#lib/server/campaign-sessions.ts';
-import { advance, setToday } from '#lib/server/campaign-time.ts';
+import { advance, backOneDay, goTo, setDate } from '#lib/server/campaign-time.ts';
 import { answerRecovery } from '#lib/server/campaign-recovery.ts';
 import { storageQuota } from '#lib/server/storage-quota.ts';
 import type { Viewer } from '#lib/server/characters.ts';
@@ -50,7 +50,11 @@ const save = (kind: 'event' | 'note') =>
 	);
 
 export const actions: Actions = {
-	today: move((me, id, form) => setToday(db, packStorage, me, id, text(form, 'date'))),
+	/** Go to another day: time passes up to a later one. */
+	today: move((me, id, form) => goTo(db, packStorage, me, id, text(form, 'date'))),
+	/** Set the date without any time passing. */
+	set: campaignAction((me, id, form) => setDate(db, packStorage, me, id, text(form, 'date'))),
+	back: campaignAction((me, id) => backOneDay(db, me, id)),
 	advance: move((me, id, form) => advance(db, packStorage, me, id, text(form, 'unit'))),
 	event: save('event'),
 	note: save('note'),

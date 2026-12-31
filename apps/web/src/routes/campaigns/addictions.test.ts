@@ -192,6 +192,28 @@ it('counts doses from the sheet up to the Addiction Test', async () => {
 	expect(await drug()).toBeUndefined();
 });
 
+it('counts a drug that is carried as gear, and nothing else that is used up', async () => {
+	const where = eq(schema.characters.id, grit);
+	const [{ doc, version }] = await db.select().from(schema.characters).where(where);
+	const gear = ['Cram', 'Medkit Supplies'].map((name, i) => ({
+		...{ id: `g${i}`, sourceId: '', name, qty: 5, rating: 0, equipped: true, children: [] }
+	})) as unknown as Character['gear'];
+	await db
+		.update(schema.characters)
+		.set({ doc: Object.assign({}, doc, { gear }) })
+		.where(where);
+	const drugs = async () => (await seen()).filter((a) => a.kind === 'drug');
+	const use = (id: string, version: number) =>
+		editCharacter(db, storage, people.player.user, grit, {
+			version,
+			commands: [{ type: 'useGear', id }]
+		});
+	await use('g1', version);
+	expect(await drugs()).toEqual([]);
+	await use('g0', version + 1);
+	expect(await drugs()).toMatchObject([{ last: '2077-07-01' }]);
+});
+
 it('counts no doses outside a campaign', async () => {
 	await db.delete(schema.campaignCharacters).where(eq(schema.campaignCharacters.characterId, grit));
 	await dose();

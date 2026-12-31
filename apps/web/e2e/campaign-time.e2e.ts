@@ -90,6 +90,7 @@ test('a month passes, and the player confirms pay and rent', async ({ browser },
 		await expect(gm.getByTestId('due-details')).toContainText('Next on Tuesday, June 1, 2077.');
 		await gm.keyboard.press('Escape');
 		await gm.getByRole('button', { name: 'Next month' }).click();
+		await confirm(gm, 'Move on a month');
 		await expect(gm.getByRole('heading', { name: /^Move on to .*June 1, 2077/ })).toBeVisible();
 		const table = gm.getByTestId('dues');
 		await expect(table).toContainText('+2,500¥');

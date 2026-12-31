@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { compileRuleset } from '@chummer/data';
-import { buildSheet, collectImprovements, type Improvement } from '@chummer/engine';
+import { buildSheet, collectImprovements, type Character, type Improvement } from '@chummer/engine';
 import { describe, expect, it } from 'vitest';
 import { importChum5, savedImprovementsOf } from './import.ts';
 import { itemIds, mergeImprovements } from './improvements.ts';
@@ -66,12 +66,106 @@ describe('savedImprovements', () => {
 		const [plain] = buildSheet(character, { rules, improvements: [] }).weapons;
 		expect(katana!.pool).toBe(plain!.pool + 2);
 		expect(katana!.breakdown).toContainEqual({ label: 'Weapon Focus', value: 2 });
+
+		// Bonding and equipping it in the app counts from there on.
+		const dice = (doc: Character, from = savedImprovements) => {
+			const merged = mergeImprovements(
+				from,
+				collectImprovements(doc, rules).improvements,
+				doc,
+				itemIds(character)
+			);
+			return buildSheet(doc, { rules, improvements: merged }).weapons[0]!.pool - plain!.pool;
+		};
+		const change = (gear: Partial<Character['gear'][number]>): Character => ({
+			...character,
+			gear: [{ ...character.gear[0]!, ...gear }]
+		});
+		const off = savedImprovements.map((i) => ({ ...i, enabled: false }));
+		expect(dice(character)).toBe(2);
+		expect(dice(change({ equipped: false }))).toBe(0);
+		expect(dice(change({ bonded: false }))).toBe(0);
+		// Not equipped, or not bonded, when it was imported.
+		expect(dice(character, off)).toBe(2);
+		expect(dice(character, [])).toBe(2);
+		expect(dice(change({ bonded: false }), [])).toBe(0);
+
+		// In a stack, only the stack counts.
+		const stacked = (bonded: boolean): Character => ({
+			...character,
+			gear: [
+				{
+					...character.gear[0]!,
+					id: 'stack-gear',
+					sourceId: '',
+					name: 'Stacked Focus',
+					category: 'Stacked Focus',
+					bonded: false
+				}
+			],
+			stackedFoci: [
+				{ id: 'stack', gearId: 'stack-gear', bonded, gearIds: [FOCUS], gear: [character.gear[0]!] }
+			]
+		});
+		expect(dice(stacked(true))).toBe(2);
+		expect(dice(stacked(false))).toBe(0);
 	});
 });
 
 describe('mergeImprovements', () => {
+	it('follows what is equipped now, for gear and armor from the file', () => {
+		const id = (n: number) => `aaaaaaaa-0000-4000-8000-00000000010${n}`;
+		const imp = (source: string, sourceName: string, enabled = true) =>
+			({ source, sourceName, enabled, type: 'Text' }) as unknown as Improvement;
+		const item = (n: number, equipped: boolean) => ({ id: id(n), equipped, wirelessOn: true });
+		const doc = (armor: boolean, mask: boolean) =>
+			({
+				armor: [{ ...item(1, armor), mods: [item(2, true)] }],
+				gear: [item(3, mask)]
+			}) as unknown as Character;
+		const saved = [
+			imp('Armor', id(1)),
+			imp('Armor', `${id(1)}Wireless`),
+			imp('ArmorMod', id(2)),
+			imp('Gear', id(3), false),
+			imp('Quality', id(4))
+		];
+		const all = { ...doc(true, true), qualities: [{ id: id(4) }] } as unknown as Character;
+		const on = (d: Character) =>
+			mergeImprovements(saved, [], { ...all, ...d }, itemIds(all)).map((i) => i.enabled);
+		expect(on(doc(true, false))).toEqual([true, true, true, false, true]);
+		expect(on(doc(false, true))).toEqual([false, false, false, true, true]);
+	});
+
+	it.skipIf(!have)('changes nothing on the sample characters as they were saved', () => {
+		const changed: string[] = [];
+		for (const file of readdirSync(CHARACTERS).filter((f) => f.endsWith('.chum5'))) {
+			const { character, savedImprovements } = importChum5(
+				new Uint8Array(readFileSync(join(CHARACTERS, file)))
+			);
+			const merged = mergeImprovements(savedImprovements, [], character, itemIds(character));
+			const on = (l: Improvement[]) => new Set(l.filter((i) => i.enabled).map(name));
+			const name = (i: Improvement) => `${i.source} ${i.sourceName} ${i.type}`;
+			const after = on(merged);
+			for (const i of savedImprovements)
+				if (
+					!i.custom &&
+					i.enabled &&
+					merged.some((m) => name(m) === name(i)) &&
+					!after.has(name(i))
+				)
+					changed.push(`${file}: ${i.type}`);
+			const before = on(savedImprovements);
+			for (const n of after) if (!before.has(n)) changed.push(`${file}: ${n}`);
+		}
+		// Chummer leaves an armor mod's bonus on when its armor is unequipped (see itemStates).
+		expect(changed).toEqual(['Mittens Chargen.chum5: FireArmor']);
+	});
+
 	it('merges saved improvements with those of items added after an import', () => {
-		const doc = { gear: [{ id: 'aaaaaaaa-0000-4000-8000-000000000001' }, { id: 'new-item' }] };
+		const doc = {
+			gear: [{ id: 'aaaaaaaa-0000-4000-8000-000000000001' }, { id: 'new-item' }]
+		} as unknown as Character;
 		const imp = (sourceName: string) =>
 			({ sourceName, type: 'Text', improvedName: sourceName }) as unknown as Improvement;
 		const gone = 'bbbbbbbb-0000-4000-8000-000000000002';

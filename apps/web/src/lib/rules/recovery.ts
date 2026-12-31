@@ -10,7 +10,7 @@ import {
 	type PoolPart,
 	type Sheet
 } from '@chummer/engine';
-import { addDays, daysBetween, isDate } from '#lib/campaign-dates.ts';
+import { addDays, daysBetween, inside, isDate, LAST } from '#lib/campaign-dates.ts';
 
 export type InsomniaLevel = 'Basic' | 'Full';
 /** Hits that a character with Insomnia needs on Intuition + Willpower to sleep well. */
@@ -61,7 +61,6 @@ export interface RecoveryState {
 export const NO_RECOVERY: RecoveryState = { rest: null, care: null, nights: [] };
 const MAX_NIGHTS = 60;
 
-const LAST = '8999-12-31';
 /** Some days later, but never outside the calendar. */
 function after(day: string, days: number): string {
 	// More days than there are in it would not even be a date.
@@ -342,6 +341,18 @@ export function sleep(
 	};
 }
 
+const shiftRest = (rest: Rest, days: number): Rest => {
+	const on = (day: string) => inside(addDays(day, days));
+	return { ...rest, since: on(rest.since), next: on(rest.next), stunDay: on(rest.stunDay) };
+};
+
+/** Everything some days later, or earlier. The nights go along, so that tonight's stays tonight's. */
+export const shiftRecovery = (state: RecoveryState, days: number): RecoveryState => ({
+	...state,
+	rest: state.rest && shiftRest(state.rest, days),
+	nights: state.nights.map((n) => ({ ...n, date: inside(addDays(n.date, days)) }))
+});
+
 /**
  * Count the time between two days. Who rests is taken to rest all of it, except a character that is
  * left out, for whom no time passes.
@@ -357,9 +368,5 @@ export function passRecovery(
 	if (!(doc.condition.physical || doc.condition.stun)) return { ...state, rest: null, care: null };
 	if (!rest) return state;
 	const days = leftOut ? Math.max(0, daysBetween(start, to)) : 0;
-	const on = (day: string) => after(day, days);
-	return {
-		...state,
-		rest: { ...rest, since: on(rest.since), next: on(rest.next), stunDay: on(rest.stunDay) }
-	};
+	return { ...state, rest: shiftRest(rest, days) };
 }

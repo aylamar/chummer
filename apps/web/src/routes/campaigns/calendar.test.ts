@@ -272,6 +272,8 @@ it('is open to the campaign, and changed by its GM and admins only', async () =>
 	}
 	for (const who of ['player', 'requester', 'outsider'] as const) {
 		expect(await act('today', { date: '2078-01-01' }, who)).toEqual(gone);
+		expect(await act('set', { date: '2078-01-01' }, who)).toEqual(gone);
+		expect(await act('back', {}, who)).toEqual(gone);
 		expect(await act('advance', { unit: 'day' }, who)).toEqual(gone);
 		expect(await note({ title: 'Mine' }, who)).toEqual(gone);
 		expect(await note({ id, title: 'Mine' }, who)).toEqual(gone);
