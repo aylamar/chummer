@@ -11,6 +11,7 @@ import {
 	type XmlNodeJson
 } from '@chummer/data';
 import {
+	adeptPowers,
 	ATTRIBUTE_NAMES,
 	buildSettings,
 	buildSheet,
@@ -639,6 +640,11 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 				const by = `${type}|${x.addedBy}`;
 				granted.set(by, [...(granted.get(by) ?? []), x.id]);
 			}
+	// The adept powers that only free levels bring, which Chummer keeps among the powers.
+	const grantedPowers = adeptPowers(doc, opts.improvements, opts.rules)
+		.filter((x) => x.granted)
+		.map(({ power }) => ({ was: power.id, power: { ...power, id: newId(), addedBy: undefined } }));
+	const powerIds = new Map(grantedPowers.map((x) => [x.was, x.power.id]));
 	const grantFor = (i: Improvement) =>
 		isGrant(i.type) && !i.improvedName
 			? (granted.get(`${i.type}|${i.sourceName}`)?.shift() ?? '')
@@ -650,6 +656,7 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 				improvementEl({
 					...i,
 					improvedName: grantFor(i),
+					sourceName: powerIds.get(i.sourceName) ?? i.sourceName,
 					custom: false,
 					enabled: i.enabled !== false
 				})
@@ -834,7 +841,7 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 		),
 		box(
 			'powers',
-			doc.powers.map((pw) =>
+			[...doc.powers, ...grantedPowers.map((x) => x.power)].map((pw) =>
 				item('power', 'power', pw, [
 					el('rating', pw.rating),
 					el('discounted', pw.discountedAdeptWay),

@@ -2,6 +2,7 @@
 // Edit commands: pure functions from one character document to the next. The browser sends
 // commands; the server applies them to the stored document, checks the result and saves it, so a
 // client cannot save what the commands do not allow.
+import { mentorQuestions, withAnswer } from './adept-powers.ts';
 import {
 	childNode,
 	childNodes,
@@ -197,6 +198,8 @@ export type Command =
 	| { type: 'setTradition'; name: string }
 	/** The spirit a custom tradition has for a spell category, or '' for none. */
 	| { type: 'setTraditionSpirit'; category: SpiritCategory; name: string }
+	/** The skill, attribute or power that a choice of the mentor spirit asks for (mentorPowers). */
+	| { type: 'setMentorPower'; choice: 1 | 2; index: number; value: string }
 	/** Mystic adepts: power points bought with karma. */
 	| { type: 'setPowerPoints'; value: number }
 	/** Life module build: add a module or one of its versions by id. `choice` answers its prompt. */
@@ -928,6 +931,24 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			if (cmd.name && !custom.includes(cmd.name))
 				throw new CommandError(`Unknown spirit ${cmd.name}.`);
 			doc.tradition.spirits[cmd.category] = cmd.name || undefined;
+			break;
+		}
+		case 'setMentorPower': {
+			const mentor = doc.mentorSpirits[0];
+			const question = mentorQuestions(doc, rules, requirementView(doc, rules).skills ?? []).find(
+				(q) => q.choice === cmd.choice && q.index === cmd.index
+			);
+			if (!mentor || !question) throw new CommandError('The mentor spirit does not ask for that.');
+			const value = String(cmd.value ?? '')
+				.trim()
+				.slice(0, 100);
+			if (value && question.options && !question.options.includes(value))
+				throw new CommandError(`Choose one of: ${question.options.join(', ')}.`);
+			const key = `extra${question.choice}`;
+			mentor.choices = {
+				...mentor.choices,
+				[key]: withAnswer(mentor.choices?.[key], question.index, value)
+			};
 			break;
 		}
 		case 'addSpirit': {

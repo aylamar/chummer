@@ -4,6 +4,7 @@
 // select again whenever the bonus runs (see createImprovements).
 import { childNode, childNodes, type RulesIndex, type XmlNodeJson } from '@chummer/data';
 import type { Character } from './character.ts';
+import { qiFocusPowers } from './adept-powers.ts';
 import { bookActions } from './matrix-actions.ts';
 import { optionalPowerLabel } from './handlers/rare.ts';
 
@@ -267,6 +268,14 @@ export function itemPrompt(
 							? 'Contact and what they teach'
 							: 'Contact',
 						suggestions: doc.contacts.map((x) => x.name).filter(Boolean)
+					};
+				case 'selectpowers':
+					// Port of AddImprovementCollection.selectpowers, which only asks an adept.
+					if (!doc.adept) break;
+					return {
+						kind: 'choice',
+						label: 'Power',
+						options: qiFocusPowers(doc, rules, opts.skills ?? [])
 					};
 				case 'selectspell': {
 					// Port of AddImprovementCollection.selectspell with SelectSpell.cs, by category.

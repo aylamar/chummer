@@ -86,7 +86,8 @@ export function grantItems(
 		if (r)
 			doc.cyberware.push({
 				...base(r),
-				cost: '0',
+				// As for anything else, a price is only kept where it is not the record's own.
+				...(textOf(r.node, 'cost') === '0' ? {} : { cost: '0' }),
 				kind: kind === 'bioware' ? 'Bioware' : 'Cyberware',
 				grade: textOf(n, 'grade') ?? 'None',
 				rating: numberOf(n, 'rating', 1),

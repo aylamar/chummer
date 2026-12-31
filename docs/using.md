@@ -72,6 +72,9 @@ To go back to creation, restore a version from before the move: see
   [link your rulebooks](#open-your-rulebook-pdfs).
 - **Spirits and sprites:** the **Magic** or **Resonance** tab lists the ones you have bound or
   registered, and the ones you can call. See [spirits and sprites](#spirits-and-sprites).
+- **Free adept powers** from a mentor spirit or a bonded qi focus are listed on the **Magic** tab with
+  the rest and cost no power points. If one needs a skill or another choice, pick it on the **Magic** tab
+  of the page that **Edit** opens.
 - **Notes** about the character are on the **Notes** tab. Tap one to read or change it without leaving
   the sheet. See [Take notes](#take-notes).
 
@@ -153,7 +156,7 @@ target resists. Tap its dice to roll it.
   spot instead, like a grenade: 3 hits put it there.
 - While you sustain a spell that changes your own numbers, such as Armor or Increase
   Agility, set its **Net hits on you** under **Sustaining**. The sheet counts them until you
-  choose **Stop**. Increase Reflexes itself is not counted.
+  choose **Stop**. Increase Reflexes adds to your Initiative and its dice, up to 5 dice in all.
 - With active foci whose total Force is above your Magic, a line warns of focus addiction.
 
 ### Attack with a weapon

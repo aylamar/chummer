@@ -178,7 +178,11 @@
 								{p.name}{p.extra ? ` (${p.extra})` : ''}{p.rating > 1 ? ` ${p.rating}` : ''}
 							</ItemName>
 						</span>
-						<span class="text-muted-foreground tabular-nums">{p.points} PP</span>
+						<span class="text-muted-foreground tabular-nums">
+							{p.granted ? 'Free' : `${p.points} PP`}{p.free && !p.granted
+								? ` · ${p.free} free`
+								: ''}
+						</span>
 					</li>
 				{/each}
 			</ul>

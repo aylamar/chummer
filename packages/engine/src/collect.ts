@@ -3,6 +3,7 @@
 // Port of the way Chummer recreates improvements when it loads a character
 // (Chummer/Backend/Characters/Character.cs: the Create calls of each item, and
 // ImprovementManager.CreateImprovements).
+import { adeptPowers } from './adept-powers.ts';
 import { customImprovements } from './effects.ts';
 import { drugImprovements } from './drugs.ts';
 import {
@@ -119,7 +120,6 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 		seen.add(q.name);
 		run('quality', 'Quality', q, 1, false, first ? ['firstlevelbonus', 'bonus'] : ['bonus']);
 	}
-	for (const p of doc.powers) if (p.rating > 0) run('power', 'Power', p, p.rating);
 	for (const c of doc.critterPowers) run('critterPower', 'CritterPower', c, c.rating || 1);
 	for (const m of doc.martialArts) {
 		run('martialArt', 'MartialArt', m);
@@ -143,7 +143,8 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 		for (const k of ['choice1', 'choice2']) {
 			const name = m.choices?.[k];
 			const choice = name ? options.find((o) => textOf(o, 'name') === name) : undefined;
-			if (choice) run('mentorSpirit', 'MentorSpirit', m, 1, false, ['bonus'], choice);
+			const extra = m.choices?.[k.replace('choice', 'extra')] ?? m.extra;
+			if (choice) run('mentorSpirit', 'MentorSpirit', { ...m, extra }, 1, false, ['bonus'], choice);
 		}
 	}
 	for (const s of doc.spells) run('spell', 'Spell', s);
@@ -202,6 +203,10 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 		if (!s.bonded || !doc.gear.find((g) => g.id === s.gearId)?.equipped) continue;
 		for (const g of s.gear) run('gear', 'StackedFocus', { ...g, id: s.id }, g.rating || 1);
 	}
+	// Adept powers come last, because the rest can give them free levels. Magic is not known here, so
+	// the sheet takes off the levels it does not allow.
+	for (const p of adeptPowers(doc, improvements, rules))
+		if (p.total > 0) run('power', 'Power', p.power, p.total);
 	// Port of Character.InitiateGrade and SubmersionGrade setters: each grade raises the MAG (and
 	// MAGAdept) or RES maximum by one.
 	const grade = (techno: boolean) =>

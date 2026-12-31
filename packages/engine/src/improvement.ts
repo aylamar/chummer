@@ -40,9 +40,15 @@ export interface Improvement {
 	notes?: string;
 }
 
-/** The id of the item an improvement's source name stands for. Port of the TrimEndOnce calls in Armor.cs. */
+/**
+ * The id of the item an improvement's source name stands for: port of the TrimEndOnce calls in
+ * Armor.cs, and for an adept power that an item brings along (see adept-powers.ts), that item.
+ */
 export const ownerOf = (sourceName: string): string =>
-	sourceName.replace(/Pair$/, '').replace(/Wireless$/, '');
+	sourceName
+		.replace(/-power-\d+$/, '')
+		.replace(/Pair$/, '')
+		.replace(/Wireless$/, '');
 
 /** An improvement with Chummer's defaults filled in (Improvement constructor: rating 1, enabled). */
 export function improvement(

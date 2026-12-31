@@ -55,6 +55,13 @@ export function itemStates(doc: Partial<Equipment>): ItemState[] {
 			const on = parentOn && g.equipped;
 			const focus = !!g.category?.endsWith('Foci');
 			add(['Gear'], g, on && (!focus || g.bonded), parentWireless, focus);
+			// The adept power that only a qi focus gives.
+			if (focus && g.name.startsWith('Qi Focus'))
+				out.push({
+					active: on && g.bonded,
+					keys: [key('Power', `${g.id}-power-0`)],
+					kind: 'focus'
+				});
 			walk(g.children, on, g.wirelessOn);
 		}
 	};

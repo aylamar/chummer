@@ -79,9 +79,14 @@ export interface ItemBonus {
  * Uses the saved copy of each bonus, which is what Chummer applied when the file was saved.
  */
 export function itemBonuses(ch: Node, saved: readonly Improvement[]): ItemBonus[] {
-	const freeLevels = (power: string) =>
+	const freeLevels = (power: string, extra: string) =>
 		saved
-			.filter((i) => i.type === 'AdeptPowerFreeLevels' && i.improvedName === power)
+			.filter(
+				(i) =>
+					i.type === 'AdeptPowerFreeLevels' &&
+					i.improvedName === power &&
+					(i.uniqueName ?? '') === extra
+			)
 			.reduce((n, i) => n + i.rating, 0);
 	const out: ItemBonus[] = [];
 	const walk = (n: Node) => {
@@ -97,7 +102,7 @@ export function itemBonuses(ch: Node, saved: readonly Improvement[]): ItemBonus[
 				const active = equipped === undefined || equipped.toLowerCase() === 'true';
 				let rating = num(c, 'rating', 1) || 1;
 				if (c.n === 'power') {
-					rating = num(c, 'rating', 0) + freeLevels(text(c, 'name') ?? '');
+					rating = num(c, 'rating', 0) + freeLevels(text(c, 'name') ?? '', text(c, 'extra') ?? '');
 					if (rating === 0) {
 						walk(c);
 						continue;
@@ -119,7 +124,14 @@ export function itemBonuses(ch: Node, saved: readonly Improvement[]): ItemBonus[
 						const bonus = child(c, b);
 						if (!bonus?.c?.length) continue;
 						const sourceName = b === 'wirelessbonus' ? `${guid}Wireless` : guid;
-						out.push({ ...base, sourceName, bonus });
+						// Port of MentorSpirit.cs: each choice keeps what was picked for it.
+						const extra = text(c, b.replace('choice', 'extrachoice')) || base.extra;
+						out.push({
+							...base,
+							extra: b.startsWith('choice') ? extra : base.extra,
+							sourceName,
+							bonus
+						});
 					}
 			}
 			walk(c);

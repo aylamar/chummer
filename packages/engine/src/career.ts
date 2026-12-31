@@ -130,6 +130,7 @@ export const FREE_CAREER_COMMANDS = [
 	'addKnowledgeSkill',
 	'setTradition',
 	'setTraditionSpirit',
+	'setMentorPower',
 	// Summoning and binding in play cost services and reagents, not karma.
 	'addSpirit',
 	'updateSpirit',

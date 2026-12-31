@@ -281,7 +281,8 @@ export function characterItemInfo(
 	};
 	for (const q of doc.qualities) add('quality', q);
 	for (const s of doc.spells) add('spell', s).name = spellName(s);
-	for (const p of doc.powers) add('power', p, { rating: p.rating });
+	const levels = new Map(sheet?.magic?.powers.map((p) => [p.id, p.rating]));
+	for (const p of doc.powers) add('power', p, { rating: levels.get(p.id) ?? p.rating });
 	for (const c of doc.complexForms) add('complexForm', c);
 	for (const c of doc.critterPowers) add('critterPower', c, { rating: c.rating });
 	for (const m of doc.metamagics) add(m.kind === 'Echo' ? 'echo' : 'metamagic', m);
@@ -305,16 +306,20 @@ export function characterItemInfo(
 			'choice'
 		);
 		// The choices taken are bonuses of the mentor too.
-		for (const c of choices)
-			if (Object.values(mentor.choices ?? {}).includes(nodeText(childNode(c, 'name'))))
-				info.effects.push(
-					...describeBonus(childNode(c, 'bonus'), { ...namesFrom(rules), extra: mentor.extra })
-				);
+		for (const c of choices) {
+			const taken = Object.entries(mentor.choices ?? {}).find(
+				([k, name]) => k.startsWith('choice') && name === nodeText(childNode(c, 'name'))
+			);
+			if (!taken) continue;
+			const extra = mentor.choices?.[taken[0].replace('choice', 'extra')] ?? mentor.extra;
+			info.effects.push(...describeBonus(childNode(c, 'bonus'), { ...namesFrom(rules), extra }));
+		}
 	}
 	if (doc.tradition) add('tradition', { ...doc.tradition, id: TRADITION_INFO });
 	// Powers and metamagics that other items give are on the sheet but not in the document.
 	for (const c of sheet?.critterPowers ?? [])
 		if (!out[c.id]) add('critterPower', c, { rating: c.rating });
+	for (const p of sheet?.magic?.powers ?? []) if (!out[p.id]) add('power', p, { rating: p.rating });
 	for (const m of sheet?.magic?.metamagics ?? []) if (!out[m.id]) add('metamagic', m);
 	return out;
 }

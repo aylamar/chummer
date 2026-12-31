@@ -5,7 +5,7 @@ its improvements collected from the document and the ruleset, then compared with
 improvements Chummer saved for the same items. Unlike the engine accuracy report, the bonuses
 come from the current data, so items whose data changed since the file was saved differ too.
 
-**918 of 1050 improvements match (87.4%).**
+**924 of 1050 improvements match (88.0%).**
 
 ## Apex Predator.chum5
 
@@ -194,11 +194,9 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Gangerbean.chum5
 
-39 of 43 matched.
+41 of 43 matched.
 
 - missing: Smartlink from Cyberware
-- missing: Skill "Impersonation" from Power value=1 (item ran no bonus)
-- missing: SocialLimit "Social" from Power value=1 (item ran no bonus)
 - missing: AdeptPowerFreePoints "Astral Perception" from Gear
 - extra: BlockSpellDescriptor "Spell" from Quality
 - extra: LimitSpellCategory "Rituals" from Quality
@@ -227,7 +225,7 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Ghile Mear.chum5
 
-33 of 40 matched.
+34 of 40 matched.
 
 - missing: AdeptPowerPoints from MentorSpirit value=1
 - missing: DrainValue from MentorSpirit value=-1
@@ -235,10 +233,8 @@ come from the current data, so items whose data changed since the file was saved
 - missing: WalkMultiplierPercent "Ground" from Cyberware value=100 (item ran no bonus)
 - missing: RunMultiplierPercent "Ground" from Cyberware value=100 (item ran no bonus)
 - missing: UnarmedReach from MartialArtTechnique value=1
-- missing: Dodge from Power value=1 (item ran no bonus)
 - extra: BlockSpellDescriptor "Spell" from Quality
 - extra: LimitSpellCategory "Rituals" from Quality
-- extra: DisableQuality "3564b678-7721-4a8d-ac79-1600cf92dc14" from Power
 - extra: SkillSpecializationOption "Unarmed Combat" from MartialArt
 - extra: UnarmedReach from MartialArtTechnique value=1
 - extra: DrugPositiveAttributeModifier "Custom Drugs" from Bioware value=1 aug=1
@@ -251,6 +247,7 @@ come from the current data, so items whose data changed since the file was saved
 - extra: WalkMultiplierPercent "Ground" from Cyberware value=100
 - extra: RunMultiplierPercent "Ground" from Cyberware value=100
 - extra: LimitModifier "Physical" from ArmorMod value=-2
+- extra: DisableQuality "3564b678-7721-4a8d-ac79-1600cf92dc14" from Power
 
 ## Glessner.chum5
 
@@ -364,9 +361,8 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Pañcama.chum5
 
-22 of 24 matched.
+23 of 24 matched.
 
-- missing: CMThresholdOffset from Power value=2 (item ran no bonus)
 - missing: Text "Puget Sound ORCA" from Quality (item ran no bonus)
 - extra: BlockSpellDescriptor "Spell" from Quality
 - extra: LimitSpellCategory "Rituals" from Quality
@@ -376,18 +372,18 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Popstar.chum5
 
-31 of 35 matched.
+32 of 35 matched.
 
-- missing: WeaponSkillAccuracy "Automatics" from Power value=1 (item ran no bonus)
 - missing: AdeptPowerFreeLevels "Enhanced Accuracy (skill)" from MentorSpirit
 - missing: SoftWeave from ArmorMod (item ran no bonus)
 - missing: Smartlink from Gear
 - extra: BlockSpellDescriptor "Spell" from Quality
 - extra: LimitSpellCategory "Rituals" from Quality
-- extra: SpecialSkills "Name" from Power
 - extra: AdeptPowerFreeLevels "Enhanced Accuracy (skill)" from MentorSpirit
 - extra: Text from ArmorMod
 - extra: Smartlink from Gear value=1
+- extra: SpecialSkills "Name" from Power
+- extra: Surprise from Power value=1
 
 ## Rez0luti0n2.0.chum5
 
@@ -456,9 +452,8 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Skink.chum5
 
-22 of 23 matched.
+23 of 23 matched.
 
-- missing: UnarmedDVPhysical from Power (item ran no bonus)
 - extra: SkillCategory "Social Active" from Quality value=-2
 - extra: Skill "Perception" from Quality value=-2
 - extra: BlockSpellDescriptor "Spell" from Quality
@@ -552,8 +547,8 @@ come from the current data, so items whose data changed since the file was saved
 - extra: Skill "Animal Handling" from Quality value=-2
 - extra: BlockSpellDescriptor "Spell" from Quality
 - extra: LimitSpellCategory "Rituals" from Quality
-- extra: ThrowRangeSTR from Power value=6
 - extra: Text "Disguise" from Gear
+- extra: ThrowRangeSTR from Power value=6
 
 ## Wesson.chum5
 
@@ -590,8 +585,6 @@ come from the current data, so items whose data changed since the file was saved
 - extra: SkillCategory "Social Active" from Quality value=-2
 - extra: BlockSpellDescriptor "Spell" from Quality
 - extra: LimitSpellCategory "Rituals" from Quality
-- extra: Surprise from Power value=1
-- extra: DisableQuality "3564b678-7721-4a8d-ac79-1600cf92dc14" from Power
 - extra: Skill "Free-Fall" from Bioware value=3
 - extra: SkillGroup "Stealth" from Bioware value=2
 - extra: DisableQuality "8ec5c9bb-aeb9-42f2-a436-a60f764adfe4" from Cyberware
@@ -603,6 +596,8 @@ come from the current data, so items whose data changed since the file was saved
 - extra: DisableQuality "4390735f-54fa-44a5-bce7-d23a67427f25" from Cyberware
 - extra: Text "Locksmith" from Gear
 - extra: WeaponSpecificDice "Spurs" from Gear value=1
+- extra: Surprise from Power value=1
+- extra: DisableQuality "3564b678-7721-4a8d-ac79-1600cf92dc14" from Power
 
 ## resub.chum5
 

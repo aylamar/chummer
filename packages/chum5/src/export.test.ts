@@ -136,6 +136,55 @@ describe.skipIf(!have)('exportChum5', () => {
 		);
 	});
 
+	it('writes the free powers of a mentor spirit and a qi focus as Chummer does', () => {
+		const item = { sourceId: '', equipped: true };
+		const doc = newCharacter({
+			buildMethod: 'Priority',
+			metatype: { sourceId: '', name: 'Human' },
+			adept: true,
+			magEnabled: true,
+			attributes: { MAG: { base: 4, karma: 0 } },
+			mentorSpirits: [
+				{
+					...item,
+					id: '10000000-0000-4000-8000-000000000001',
+					name: 'Dog',
+					choices: {
+						choice1: 'Adept: 2 free Improved Sense powers',
+						extra1: 'Smell, Hearing'
+					}
+				}
+			],
+			gear: [
+				{
+					...item,
+					id: '10000000-0000-4000-8000-000000000002',
+					name: 'Qi Focus',
+					category: 'Foci',
+					rating: 4,
+					bonded: true,
+					extra: 'Mystic Armor'
+				}
+			]
+		});
+		const { improvements } = collectImprovements(doc, rules!);
+		const xml = exportChum5(doc, { rules: rules!, improvements, karma: 0, nuyen: 0 });
+		expect(xml).not.toContain('-power-');
+		const again = importChum5(xml, { rules });
+		const { powers } = again.character;
+		expect(powers.map((p) => [p.name, p.extra ?? '', p.rating])).toEqual([
+			['Improved Sense', 'Smell', 0],
+			['Improved Sense', 'Hearing', 0],
+			['Mystic Armor', '', 0]
+		]);
+		const armor = again.savedImprovements.find((i) => i.source === 'Power' && i.type === 'Armor');
+		expect(armor?.sourceName).toBe(powers[2]!.id);
+		// Once they are back, the free levels go to those powers.
+		const magic = (d: Character, list = collectImprovements(d, rules!).improvements) =>
+			buildSheet(d, { rules: rules!, improvements: list }).magic!.powers.map((p) => p.rating);
+		expect(magic(again.character)).toEqual(magic(doc));
+	});
+
 	it('exports random characters so they import back the same', () => {
 		fc.assert(
 			fc.property(fc.integer({ min: 1, max: 2 ** 31 - 1 }), (seed) => {
@@ -167,14 +216,17 @@ describe.skipIf(!have)('exportChum5', () => {
 				for (const a of Object.values(again.character.attributes)) delete a?.metatypeMin;
 				const want = normalise(doc);
 				const got = normalise(again.character);
+				// The powers that a mentor spirit or a qi focus gives are written for Chummer.
+				got.powers = got.powers.filter((p) => p.rating > 0);
 				// The export names the setting the engine built with, by id, and the Essence a new
 				// magician or technomancer starts losing MAG or RES from (see the next test).
 				want.settings = got.settings;
 				want.essenceAtSpecialStart ??= got.essenceAtSpecialStart;
 				expect(got, `seed ${seed}`).toEqual(want);
 			}),
-			// The first has a martial art from a quality, whose owner an export once lost.
-			{ numRuns: Number(process.env.PROPERTY_RUNS ?? 20), examples: [[588887895]] }
+			// The first has a martial art from a quality, whose owner an export once lost, and the second
+			// ware from a quality that costs nothing anyway.
+			{ numRuns: Number(process.env.PROPERTY_RUNS ?? 20), examples: [[588887895], [701417416]] }
 		);
 	});
 

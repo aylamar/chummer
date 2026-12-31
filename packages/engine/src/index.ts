@@ -55,4 +55,5 @@ export * from './legality.ts';
 export * from './metatype.ts';
 export * from './defense.ts';
 export * from './sustained-spells.ts';
+export * from './adept-powers.ts';
 export * from './play-actions.ts';
