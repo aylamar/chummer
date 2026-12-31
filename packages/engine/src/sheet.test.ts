@@ -222,6 +222,50 @@ describe.skipIf(!haveCharacters)('buildSheet with the Chummer data', () => {
 		expect(s.knowledgeSkills.find((k) => k.name === 'Spanish')?.pool).toBe(int - 1);
 	});
 
+	it('resists drain with BOD + WIL as an adept, and by tradition as a mystic adept', () => {
+		const drain = (over: Parameters<typeof sheetOf>[0]) => {
+			const s = sheetOf({
+				magEnabled: true,
+				adept: true,
+				attributes: attrs({ BOD: 5, WIL: 4, CHA: 3 }),
+				tradition: { name: 'Shinto', drain: '{WIL} + {CHA}' },
+				...over
+			});
+			return {
+				kind: s.magic!.kind,
+				attributes: s.magic!.drainAttributes,
+				pool: s.magic!.drainPool,
+				parts: s.formulas.drain?.[0]?.parts.map((p) => [p.label, p.value])
+			};
+		};
+		const total = (a: string) =>
+			sheetOf({ attributes: attrs({ BOD: 5, WIL: 4, CHA: 3 }) }).attributes.find(
+				(x) => x.abbrev === a
+			)!.totalValue;
+		const [bod, wil, cha] = ['BOD', 'WIL', 'CHA'].map(total) as [number, number, number];
+		expect(bod).not.toBe(cha);
+		const adept = {
+			kind: 'Adept',
+			attributes: '{BOD} + {WIL}',
+			pool: bod + wil,
+			parts: [
+				['BOD', bod],
+				['WIL', wil]
+			]
+		};
+		expect(drain({})).toEqual(adept);
+		expect(drain({ tradition: undefined })).toEqual(adept);
+		expect(drain({ magician: true })).toEqual({
+			kind: 'Mystic Adept',
+			attributes: '{WIL} + {CHA}',
+			pool: wil + cha,
+			parts: [
+				['WIL', wil],
+				['CHA', cha]
+			]
+		});
+	});
+
 	it('applies spell dice pool, damage and drain improvements (Spell.RelevantImprovements)', () => {
 		const doc = newCharacter({
 			buildMethod: 'Priority',
