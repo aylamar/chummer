@@ -14,7 +14,10 @@ the same credit, the licence and a link to the source.
 2. Pick the ruleset and a build method: Priority, Sum to Ten, Point buy (karma) or Life modules.
 3. Choose **Start building** and work through the tabs. Changes save as you go, and a message after
    each one offers **Undo**.
-4. The **Finish** tab lists anything the build check found.
+4. The **Finish** tab lists anything the build check found. That includes the limits at creation: spells,
+   rituals and preparations up to twice Magic each, complex forms up to Logic, bonded foci with a total
+   Force up to twice Magic, and gear with a device rating of 6 at most. The house rule **Complex forms may
+   pass Logic** turns the one for complex forms off.
 
 To bring in a character you already have, see [importing characters](importing.md).
 
@@ -40,13 +43,18 @@ To go back to creation, restore a version from before the move: see
   mode, **Burn a point** under the numbers lowers your Edge for good, after asking. **Undo** takes it
   back if that was a mistake. Raising Edge again costs karma.
 - **Dice:** tap a dice pool to roll it, or **Roll dice** (the dice at the top on a phone) for any number of dice. The roller handles
-  limits and thresholds, and can spend Edge to push the limit or reroll misses. **Add a bonus or
-  deduction** changes the dice and keeps a note of what for.
+  limits and thresholds, and can spend Edge to push the limit, reroll misses, soften a glitch (**Close
+  Call**) or roll five initiative dice (**Blitz**). **Add bonus or deduction** changes the dice and
+  keeps a note of what for. Tick **Keep these for the next rolls** for one that stays, such as cover.
 - **How a number is worked out:** point at a calculated number, such as Armor, a limit, a vehicle's
   Handling, the Essence of an implant or the cost of a lifestyle, to see what adds up to it. On a
   phone, tap a number with a dashed line under it. A tap on a dice pool opens the roller, which shows
   the same. For a weapon's damage, AP, accuracy and recoil compensation on a phone, tap the weapon
   first. A number of an item without a line under it is simply what the item's book lists.
+- **Defending and other actions:** the **Actions** tab has the dice for when someone attacks you, and for
+  what you can do in a turn. See [defend, resist and act](#defend-resist-and-act).
+- **When you go down,** a line under the damage boxes says whether you are unconscious, dying or dead, and
+  how fast it gets worse.
 - **Attacks:** on the **Gear** tab, tap a weapon's dice pool. See [attack with a weapon](#attack-with-a-weapon).
 - **Weapons and armor:** on the **Gear** tab, choose **Equip** or **Unequip** beside a piece of armor. For
   a weapon, tap it first. What is not equipped says so.
@@ -111,21 +119,59 @@ name in **Spirits you can summon**.
 The dice are for an unhurt spirit. Take off its wounds with **Add bonus or deduction**. Optional
 powers are not part of Chummer's files, so an exported `.chum5` leaves them out.
 
+### Defend, resist and act
+
+**Defense**, on the **Actions** tab, has the dice against ranged and melee attacks and suppressive fire,
+and for surprise.
+
+1. Tap the dice of the kind of attack.
+2. Tap what applies, such as **Good cover**, **Prone** or how the attacker fires. **Dodge**, **Full
+   Defense** and the other interrupt actions say what they take off your initiative. Take that off
+   yourself, or let the GM do it.
+3. Roll. If the attacker has more hits, tap **Damage** and type the damage with their net hits, the AP and
+   the kind. The result says how many boxes are left, whether armor turns them into Stun, and whether they
+   knock you down. Fill in the boxes yourself.
+
+**Resist spells, toxins and special damage** has the dice against each kind of spell, toxins, fire, fear
+and the like, with what your gear and qualities add.
+
+**Actions** lists what the books let you do, with your dice, the limit and what it costs. Search it, or
+pick a group. **Out of reach** says what is missing for the rest. Where an action needs a weapon, open it
+to pick one. For summoning and compiling, set the Force or Level, and the hits of the spirit or sprite to
+resist the drain.
+
+**Scatter** rolls where a grenade or rocket lands when the attack has fewer than 3 hits.
+
+### Cast a spell
+
+On the **Magic** tab, tap a spell to set its Force and see its drain, its area or range, and how the
+target resists. Tap its dice to roll it.
+
+- **Reagents** set the limit in place of the Force. Take the drams off your gear with **Use** there.
+- For a combat spell, type the **Target's hits** to see the damage.
+- While you sustain a spell that changes your own numbers, such as Armor or Increase
+  Agility, set its **Net hits on you** under **Sustaining**. The sheet counts them until you
+  choose **Stop**. Increase Reflexes itself is not counted.
+- With active foci whose total Force is above your Magic, a line warns of focus addiction.
+
 ### Attack with a weapon
 
 The dice roller starts with the weapon's dice, its Accuracy as the limit, and its damage and AP. What
 wounds and sustained spells take off is already included.
 
-1. Pick the range, light and weather. They do not add up: only the worst counts, or one step worse if
+1. For a gun, pick the **Firing mode**. The app takes off the dice for recoil and says what the mode takes
+   off the target's defense. It counts the rounds you fired with the weapon in **Rounds fired before**. Set
+   that to 0 after an action without shooting.
+2. Pick the range, light and weather. They do not add up: only the worst counts, or one step worse if
    two are equally bad.
-2. Tap what else applies, such as **Called shot** or **Running**. Tap it again to take it off.
-   **Take Aim** and **Recoil** count one die for each tap. **Add bonus or deduction** is for
+3. Tap what else applies, such as **Called shot** or **Running**. Tap it again to take it off.
+   **Take Aim** counts one die for each tap. **Add bonus or deduction** is for
    everything else. Every number can be changed, and each one can also change the damage or AP.
-3. Check the list of what adds up to the dice, then choose **Roll**.
-4. Type the **Target's hits** to see whether it hits, and for how much damage.
+4. Check the list of what adds up to the dice, then choose **Roll**.
+5. Type the **Target's hits** to see whether it hits, and for how much damage.
 
-The app does not keep track of recoil between shots, roll for the target or mark the damage. If the
-target resists, roll that from its own sheet.
+The app does not roll for the target or mark the damage. If the target resists, roll that from its own
+sheet, on its **Actions** tab.
 
 Everyone has an **Unarmed Attack**, and claws, bites and the like that come with a metatype, quality or
 power are listed as weapons too. They can't be sold or changed, because they are not items.
@@ -473,6 +519,8 @@ reload and shows the same on every device.
 - **Back** takes back the last step, up to 20 of them.
 - **-5** and **-10** take an interrupt action off a score, such as Block or Full Defense. To change it
   to anything else, type the score and choose **Set**.
+- **Surprised**, in the first turn, takes 10 off the score of someone who failed the surprise test. They
+  can't defend in that Action Phase.
 - When wounds or anything else change the initiative on a sheet, the score changes with it. Whoever
   has a full condition monitor is marked as down and passed over.
 - The menu under someone's initiative switches between **Physical**, **Astral** and **Matrix** with AR,
