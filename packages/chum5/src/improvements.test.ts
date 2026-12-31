@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { compileRuleset } from '@chummer/data';
 import { buildSheet, collectImprovements, type Improvement } from '@chummer/engine';
 import { describe, expect, it } from 'vitest';
-import { importChum5 } from './import.ts';
+import { importChum5, savedImprovementsOf } from './import.ts';
 import { itemIds, mergeImprovements } from './improvements.ts';
 import { RulesIndex } from './link.ts';
 
@@ -12,6 +12,62 @@ const ROOT = resolve(import.meta.dirname, '../../../.fixtures');
 const CHARACTERS = join(ROOT, 'characters');
 const DATA = join(ROOT, 'data');
 const have = existsSync(join(CHARACTERS, 'SCSi.chum5')) && existsSync(DATA);
+
+const FOCUS = 'aaaaaaaa-0000-4000-8000-000000000001';
+const KATANA = 'aaaaaaaa-0000-4000-8000-000000000002';
+/** A made-up character with a bonded weapon focus, saved with the given <enabled> value. */
+const focusFile = (enabled: string, addToRating: string) => `<?xml version="1.0" encoding="utf-8"?>
+<character>
+	<appversion>5.225.999</appversion>
+	<name>Test</name>
+	<metatype>Human</metatype>
+	<buildmethod>Priority</buildmethod>
+	<created>True</created>
+	<newskills><skills><skill>
+		<guid>aaaaaaaa-0000-4000-8000-000000000003</guid><name>Blades</name><base>4</base><karma>0</karma>
+	</skill></skills></newskills>
+	<weapons><weapon>
+		<guid>${KATANA}</guid><name>Katana</name><weaponname>Old Faithful</weaponname>
+		<category>Blades</category><type>Melee</type><equipped>True</equipped>
+	</weapon></weapons>
+	<gears><gear>
+		<guid>${FOCUS}</guid><name>Weapon Focus</name><category>Foci</category><rating>2</rating>
+		<extra>Katana</extra><bonded>True</bonded><equipped>True</equipped>
+		<bonus><weaponspecificdice type="Melee">Rating</weaponspecificdice></bonus>
+	</gear></gears>
+	<improvements><improvement>
+		<improvedname>${KATANA}</improvedname><sourcename>${FOCUS}</sourcename><val>2</val><rating>1</rating>
+		<improvementttype>WeaponSpecificDice</improvementttype><improvementsource>Gear</improvementsource>
+		<custom>False</custom><addtorating>${addToRating}</addtorating><enabled>${enabled}</enabled>
+	</improvement></improvements>
+</character>`;
+
+describe('savedImprovements', () => {
+	it('reads <enabled> and <addtorating> as both numbers and words', () => {
+		const read = (enabled: string, add: string) => {
+			const [i] = savedImprovementsOf(focusFile(enabled, add));
+			return [i!.enabled, i!.addToRating];
+		};
+		expect(read('1', '1')).toEqual([true, true]);
+		expect(read('0', '0')).toEqual([false, false]);
+		expect(read('True', 'True')).toEqual([true, true]);
+		expect(read('False', 'False')).toEqual([false, false]);
+		expect(read('', '')).toEqual([true, false]);
+	});
+
+	it.skipIf(!have)("applies a weapon focus from a newer Chummer version's save", () => {
+		const base: Record<string, string> = {};
+		for (const f of readdirSync(DATA))
+			if (f.endsWith('.xml')) base[f] = readFileSync(join(DATA, f), 'utf8');
+		const rules = new RulesIndex(compileRuleset({ base }).bundle);
+		const { character, savedImprovements } = importChum5(focusFile('1', '0'), { rules });
+		const improvements = mergeImprovements(savedImprovements, [], character, itemIds(character));
+		const [katana] = buildSheet(character, { rules, improvements }).weapons;
+		const [plain] = buildSheet(character, { rules, improvements: [] }).weapons;
+		expect(katana!.pool).toBe(plain!.pool + 2);
+		expect(katana!.breakdown).toContainEqual({ label: 'Weapon Focus', value: 2 });
+	});
+});
 
 describe('mergeImprovements', () => {
 	it('merges saved improvements with those of items added after an import', () => {

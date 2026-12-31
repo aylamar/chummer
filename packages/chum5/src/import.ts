@@ -14,7 +14,13 @@ import { decodeLzma } from './lzma.ts';
 import { mapCharacter } from './map.ts';
 import { checkTotals, type TotalsCheck } from './totals-check.ts';
 import { resolveSettings, savedSettings, settingsCustomData } from './settings-match.ts';
-import { parseVersion, upgradeDocument, upgradeXmlText, type UpgradeNotes } from './upgrade.ts';
+import {
+	parseVersion,
+	upgradeDocument,
+	upgradeXmlText,
+	type UpgradeNotes,
+	type Version
+} from './upgrade.ts';
 import { list, text, type Node } from './xml.ts';
 
 export class ImportError extends Error {}
@@ -186,12 +192,8 @@ function docCounts(doc: Doc): Record<string, number> {
 	};
 }
 
-/**
- * Import a saved character. Throws ImportError when the file is not a character.
- * Port of the loading steps of Chummer/Backend/Characters/Character.cs: LoadCoreAsync.
- */
-export function importChum5(input: Uint8Array | string, opts: ImportOptions = {}): ImportResult {
-	const raw = chum5Text(input);
+/** Parse a character file and bring its XML up to date. Throws ImportError when it is not one. */
+function readRoot(raw: string): { root: XmlNodeJson; version: Version; xml: string } {
 	if (tagCount(raw) > MAX_TAGS) throw new ImportError('The file is too large for a character');
 	let root: XmlNodeJson;
 	try {
@@ -203,6 +205,19 @@ export function importChum5(input: Uint8Array | string, opts: ImportOptions = {}
 	const version = parseVersion(text(root, 'appversion'));
 	const xml = upgradeXmlText(raw, version);
 	if (xml !== raw) root = toNodeJson(rootOf(parseXml(xml)));
+	return { root, version, xml };
+}
+
+/** Only the improvements Chummer saved in a character file. Throws ImportError as importChum5. */
+export const savedImprovementsOf = (input: Uint8Array | string): Improvement[] =>
+	savedImprovements(readRoot(chum5Text(input)).root);
+
+/**
+ * Import a saved character. Throws ImportError when the file is not a character.
+ * Port of the loading steps of Chummer/Backend/Characters/Character.cs: LoadCoreAsync.
+ */
+export function importChum5(input: Uint8Array | string, opts: ImportOptions = {}): ImportResult {
+	const { root, version, xml } = readRoot(chum5Text(input));
 
 	const rules =
 		opts.rules instanceof RulesIndex

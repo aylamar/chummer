@@ -126,7 +126,10 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 
 	const gear = (g: Gear) => {
 		if (!g.equipped) return;
-		run('gear', 'Gear', g, g.rating || 1, g.wirelessOn);
+		// Port of Gear.cs: Create, Copy and ChangeEquippedStatus: a focus does nothing until bonded.
+		const category = g.category ?? textOf(recordOf('gear', g), 'category');
+		if (!category?.endsWith('Foci') || g.bonded)
+			run('gear', 'Gear', g, g.rating || 1, g.wirelessOn);
 		for (const c of g.children) gear(c);
 	};
 	const ware = (w: Cyberware) => {

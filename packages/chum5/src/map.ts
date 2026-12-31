@@ -16,6 +16,7 @@ import {
 	bool,
 	child,
 	EMPTY_GUID,
+	flag,
 	int,
 	isGuid,
 	list,
@@ -621,7 +622,7 @@ function equipment(ch: Node, ctx: MapContext) {
 			(i) =>
 				text(i, 'improvementsource') === 'Drug' &&
 				text(i, 'sourcename') === text(d, 'guid') &&
-				(/^\d+$/.test(text(i, 'enabled') ?? '') ? int(i, 'enabled') > 0 : bool(i, 'enabled', true))
+				flag(i, 'enabled', true)
 		),
 		components: list(d, 'drugcomponents', 'drugcomponent').map((c) => ({
 			...item(c, ctx),
@@ -761,9 +762,7 @@ function life(ch: Node, ctx: MapContext) {
 			group: opt(i, 'customgroup'),
 			name: text(i, 'customname') ?? '',
 			// Improvement.Save writes a count (1 or 0); older files write True or False.
-			enabled: /^\d+$/.test(text(i, 'enabled') ?? '')
-				? int(i, 'enabled') > 0
-				: bool(i, 'enabled', true),
+			enabled: flag(i, 'enabled', true),
 			notes: opt(i, 'notes')
 		}));
 	// Port of LimitModifier.cs: Load: the ones the user added can be deleted (candelete); the rest
