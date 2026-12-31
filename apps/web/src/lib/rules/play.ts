@@ -83,7 +83,7 @@ export const surpriseRequest = (d: Defenses): RollRequest => ({
 	label: 'Surprise',
 	parts: d.surprise.parts,
 	threshold: 3,
-	note: 'Without 3 hits you are surprised: 10 off your Initiative Score, and no defense tests until your next Action Phase (SR5 p. 192).',
+	note: 'Without 3 hits you are surprised: 10 off your Initiative Score, and no defense tests until your next Action Phase (SR5 p. 192 and 194).',
 	presets: [{ name: 'On the alert', dice: 3 }]
 });
 

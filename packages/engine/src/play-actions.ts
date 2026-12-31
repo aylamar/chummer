@@ -119,7 +119,7 @@ const BOOK_TESTS: Omit<Test, 'id' | 'source'>[] = [
 		dice: '{LOG} + {Medicine}',
 		limit: '{Mental}',
 		text: "Each hit adds 1 die to the patient's later healing tests. It takes 10 minutes for each hour that Stun heals, or 30 minutes for each day that Physical damage heals.",
-		page: '208'
+		page: '207'
 	},
 	{
 		name: 'Stabilize a dying character',
@@ -173,7 +173,7 @@ const BOOK_TESTS: Omit<Test, 'id' | 'source'>[] = [
 		dice: '{CHA} + {Negotiation}',
 		limit: '{Social}',
 		versus: 'the item’s Availability',
-		text: 'Every 25% you pay on top of the price adds 1 die, up to 12. The delivery time is divided by the net hits: 8 hours up to 100¥, a day up to 1,000¥, 2 days up to 10,000¥, a week up to 100,000¥ and a month above that. A tie doubles it. After a failure you can try again once twice the time has passed.',
+		text: 'Every 25% you pay on top of the price adds 1 die, up to 12. The delivery time is divided by the net hits: 6 hours up to 100¥, a day up to 1,000¥, 2 days up to 10,000¥, a week up to 100,000¥ and a month above that. A tie doubles it. After a failure you can try again once twice the time has passed.',
 		page: '418'
 	},
 	{
@@ -184,7 +184,7 @@ const BOOK_TESTS: Omit<Test, 'id' | 'source'>[] = [
 		limit: '{Social}',
 		versus: '{Threshold: 10}',
 		text: "One roll for each delivery time of the item. The item's Availability helps as a teamwork test. A contact who buys such goods pays 5% of the price for each point of Loyalty, without a test.",
-		page: '419'
+		page: '418'
 	},
 	{
 		name: 'Fence: agree on the price',
@@ -194,16 +194,16 @@ const BOOK_TESTS: Omit<Test, 'id' | 'source'>[] = [
 		limit: '{Social}',
 		versus: '{CHA} + {Negotiation}',
 		text: 'The offer starts at 25% of the price. Each of your net hits adds 5%, and each net hit of the buyer takes off 5%.',
-		page: '419'
+		page: '418'
 	},
 	...(
 		[
-			['Bluff', 'Con', '{CHA} + {Con}', '141'],
+			['Bluff', 'Con', '{CHA} + {Con}', '139'],
 			['Fit in', 'Etiquette', '{CHA} + {Perception}', '141'],
-			['Impersonate', 'Impersonation', '{INT} + {Perception}', '141'],
-			['Threaten', 'Intimidation', '{CHA} + {WIL}', '141'],
+			['Impersonate', 'Impersonation', '{INT} + {Perception}', '139'],
+			['Threaten', 'Intimidation', '{CHA} + {WIL}', '139'],
 			['Lead', 'Leadership', '{CHA} + {WIL}', '141'],
-			['Bargain', 'Negotiation', '{CHA} + {Negotiation}', '141'],
+			['Bargain', 'Negotiation', '{CHA} + {Negotiation}', '139'],
 			['Perform', 'Performance', '{CHA} + {WIL}', '141']
 		] as const
 	).map(([name, skill, versus, page]): Omit<Test, 'id' | 'source'> => ({
