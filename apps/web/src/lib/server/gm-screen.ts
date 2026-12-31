@@ -12,6 +12,7 @@ import {
 } from '@chummer/engine';
 import { sheetAttack, typedAttack, type Attack } from '#lib/rules/attack.ts';
 import { npcNumbers, type NpcStats } from '#lib/rules/npc-stats.ts';
+import { situational } from '#lib/rules/quality-penalties.ts';
 import { campaignFor } from './campaign-access.ts';
 import {
 	combatStamp,
@@ -67,6 +68,8 @@ export interface GmCharacter {
 	weapons: Attack[];
 	/** The rating of the Gremlins quality, which the dice roller counts. */
 	gremlins: number;
+	/** Those that can cost dice, which the dice roller offers. */
+	qualities: ReturnType<typeof situational>;
 	/** What the initiative tracker needs. */
 	fight: FightNumbers;
 }
@@ -315,6 +318,7 @@ function inPlay(sheet: Sheet, stats: NpcStats | null) {
 					.sort((a, b) => Number(b.equipped) - Number(a.equipped))
 					.map((w) => sheetAttack(w, penalties)),
 		gremlins: gremlinsRating(sheet),
+		qualities: situational(sheet.qualities),
 		fight
 	};
 }
