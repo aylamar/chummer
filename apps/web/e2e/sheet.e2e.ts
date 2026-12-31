@@ -255,7 +255,7 @@ test('attack with a weapon, with bonuses and deductions', async ({ page }) => {
 	).toHaveText(/^Accuracy \(\d+\)$/);
 
 	// Aiming adds up, a called shot goes on and off, and anything else is typed.
-	const aim = roller.getByRole('button', { name: /^Take Aim/ });
+	const aim = roller.getByRole('button', { name: /^Take Aim \+1/ });
 	await aim.click();
 	await aim.click();
 	const called = roller.getByRole('button', { name: /^Called shot -4/ });
@@ -288,6 +288,58 @@ test('attack with a weapon, with bonuses and deductions', async ({ page }) => {
 	await weapon.click();
 	await expect(roller.getByTestId('modifier')).toHaveCount(0);
 	await expect(total).toContainText(String(pool));
+});
+
+test('fire shot from a shotgun, aim for Accuracy and push the limit after the roll', async ({
+	page,
+	isMobile
+}) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	await importOne(page, 'Bastion.chum5');
+	await page.getByRole('tab', { name: 'Gear' }).click();
+	await page
+		.getByRole('button', { name: /^Roll Krime Boss: / })
+		.first()
+		.click();
+	const roller = page.getByTestId('dice-roller');
+	const parts = roller.getByTestId('dice-parts');
+	const limit = roller.getByRole('combobox', { name: 'Limit' }).locator('option:checked');
+	const accuracy = Number((await limit.innerText()).match(/^Accuracy \((\d+)\)/)![1]);
+
+	// Aiming stops at half of Willpower.
+	const aim = roller.getByRole('button', { name: /^Take Aim .*limit \+1$/ });
+	await aim.click();
+	await expect(limit).toHaveText(`Accuracy (${accuracy + 1})`);
+	for (let i = 0; i < 9 && (await aim.isEnabled()); i++) await aim.click();
+	await expect(aim).toBeDisabled();
+	await roller.getByRole('button', { name: /^Remove Take Aim/ }).click();
+
+	// A wide spread rules out called shots, and costs damage and Accuracy at long range.
+	await roller.getByRole('button', { name: /^Called shot -4/ }).click();
+	await roller.getByLabel('Range').selectOption('Long');
+	const before = Number((await roller.getByTestId('attack-damage').innerText()).match(/\d+/)![0]);
+	await roller.getByLabel('Shotgun ammunition').selectOption('Wide spread');
+	await expect(roller.getByRole('button', { name: /^Called shot/ })).toHaveCount(0);
+	await expect(parts).not.toContainText('Called shot');
+	await expect(limit).toHaveText(`Accuracy (${accuracy - 1})`);
+	await expect(roller.getByTestId('attack-damage')).toContainText(`${before - 7}P`);
+
+	// Blind fire is as bad as the dark, not worse.
+	await roller.getByRole('button', { name: /^Blind fire/ }).click();
+	await roller.getByRole('combobox', { name: /^Light/ }).selectOption('Dark');
+	await expect(parts).toContainText(/Blind fire and conditions\s*-6/);
+	if (isMobile) await expectNoZoom(page);
+
+	// Edge after the roll adds dice to those rolled and lifts the limit.
+	await roller.getByLabel('Dice', { exact: true }).fill('60');
+	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	await expect(roller.getByTestId('dice-result')).toContainText('limited to');
+	const dice = roller.getByRole('list', { name: 'Dice' }).getByRole('listitem');
+	const rolled = await dice.count();
+	await roller.getByRole('button', { name: /^Push the limit now/ }).click();
+	await expect(roller.getByTestId('dice-result')).toContainText('limit ignored');
+	expect(await dice.count()).toBeGreaterThan(rolled);
+	await expect(roller.getByRole('button', { name: /^(Push|Reroll)/ })).toHaveCount(0);
 });
 
 test('imported mugshots become portraits, and more can be added', async ({ page, browser }) => {
@@ -817,6 +869,16 @@ test('defend, resist and take actions with the dice of the book', async ({ page,
 	await expect(parts).toContainText(/AP\s*-2/);
 	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
 	await expect(roller).toContainText(/knock/i);
+	await page.keyboard.press('Escape');
+
+	// A fall does a box for each metre, and its AP is known.
+	await page.getByText('Dice for what is done to you').click();
+	await page.getByRole('button', { name: /^Roll Falling damage/ }).click();
+	await expect(roller.getByLabel('AP', { exact: true })).toHaveValue('-4');
+	await roller.getByLabel('Metres fallen').fill('90');
+	await expect(parts).toContainText(/AP\s*-4/);
+	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	await expect(roller.getByTestId('taken')).toContainText('Physical');
 	await page.keyboard.press('Escape');
 
 	// The actions can be searched, and say why one is out of reach.

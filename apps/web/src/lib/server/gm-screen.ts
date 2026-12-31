@@ -265,6 +265,9 @@ function inPlay(sheet: Sheet, stats: NpcStats | null) {
 	const perception = sheet.skills.find((s) => s.name === 'Perception');
 	const known = stats?.quick ? npcNumbers(stats) : undefined;
 	const penalties = { wounds: d.woundModifier, sustaining: sheet.sustainingPenalty };
+	const willpower = stats?.quick
+		? stats.attributes.WIL
+		: sheet.attributes.find((a) => a.abbrev === 'WIL')?.totalValue;
 	/** A quick NPC has only the pools that were typed or follow from its attributes. */
 	const pool = (key: keyof NpcStats['numbers'], dice: number | null) =>
 		known && known[key] === undefined ? null : dice;
@@ -307,13 +310,13 @@ function inPlay(sheet: Sheet, stats: NpcStats | null) {
 			astralInitiative: f.astralInitiative,
 			armor: f.armor
 		},
-		typedWeapons: (stats?.weapons ?? []).map((w) => typedAttack(w, penalties)),
+		typedWeapons: (stats?.weapons ?? []).map((w) => typedAttack(w, penalties, willpower)),
 		// The sheet behind a quick NPC is empty: its only weapon would be bare hands without dice.
 		weapons: stats?.quick
 			? []
 			: [...sheet.weapons]
 					.sort((a, b) => Number(b.equipped) - Number(a.equipped))
-					.map((w) => sheetAttack(w, penalties)),
+					.map((w) => sheetAttack(w, penalties, willpower)),
 		gremlins: gremlinsRating(sheet),
 		fight
 	};

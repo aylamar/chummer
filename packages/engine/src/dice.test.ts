@@ -5,6 +5,7 @@ import {
 	countDice,
 	DiceError,
 	gremlinsRating,
+	pushRoll,
 	rerollMisses,
 	rollDice,
 	rollInitiative,
@@ -91,6 +92,22 @@ describe('dice roller (DiceRoller.cs)', () => {
 		expect(re).toMatchObject({ hits: 3, glitch: true });
 		const allHits = rollDice({ dice: 2 }, fixed(5, 6));
 		expect(() => rerollMisses(allHits, { dice: 2 }, fixed())).toThrow(DiceError);
+	});
+
+	it('adds Edge dice after the roll, whose sixes alone roll again, and ignores the limit', () => {
+		const o = { dice: 4, limit: 1, threshold: 3 };
+		const first = rollDice(o, fixed(6, 5, 1, 1));
+		expect(first).toMatchObject({ hits: 2, counted: 1, glitch: true, success: false });
+		// The first six is not rolled again. Two ones among six dice are no glitch.
+		const pushed = pushRoll(first, o, 2, fixed(6, 6, 2, 5));
+		expect(pushed.dice.map((d) => d.result)).toEqual([6, 5, 1, 1, 6, 6, 2, 5]);
+		expect(pushed).toMatchObject({ hits: 5, counted: 5, glitch: false, success: true });
+		const none = rollDice({ dice: 2 }, fixed(1, 1));
+		expect(pushRoll(none, { dice: 2 }, 2, fixed(1, 3))).toMatchObject({ criticalGlitch: true });
+		const bubbled = { dice: 2, bubbleDie: true };
+		const re = pushRoll(rollDice(bubbled, fixed(2, 3, 1)), bubbled, 2, fixed(1, 4, 1));
+		expect(re.dice.map((d) => d.bubble)).toEqual([false, false, false, false, true]);
+		expect(re.glitch).toBe(true);
 	});
 
 	it('refuses bad pools and dice', () => {
