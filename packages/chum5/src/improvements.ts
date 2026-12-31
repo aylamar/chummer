@@ -167,6 +167,22 @@ export function itemIds(doc: unknown): Set<string> {
 	return ids;
 }
 
+/**
+ * What an item's bonus can add, by the type of the improvement that names it by its id. Port of
+ * AddImprovementCollection.cs: AddQuality, addgear, addspell, selectspell, selectinherentaiprogram,
+ * addecho, martialart and addware.
+ */
+export const GRANTS = [
+	['SpecificQuality', 'qualities'],
+	['Gear', 'gear'],
+	['Spell', 'spells'],
+	['AIProgram', 'aiPrograms'],
+	['Echo', 'metamagics'],
+	['MartialArt', 'martialArts'],
+	['FreeWare', 'cyberware']
+] as const;
+export const isGrant = (type: string): boolean => GRANTS.some(([t]) => t === type);
+
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**

@@ -64,7 +64,7 @@ describe('defending', () => {
 	it('resists damage with armor, and spells with counterspelling', () => {
 		const test = (more: Partial<ResistTest>) =>
 			resistRequest(
-				{ id: 'x', name: 'Fire', parts: [], pool: 8, note: '', ...more } as ResistTest,
+				{ id: 'x', name: 'Fire', parts: [], pool: 8, note: '', ...more },
 				defenses,
 				{ limitPhysical: 5 }
 			);
@@ -105,9 +105,9 @@ describe('actions', () => {
 		const of = (more: Partial<PlayAction>) => names(playRequest(action(more), roll('x')));
 		expect(of({ name: 'Buy gear: legal' })).toContain('25% more paid');
 		expect(of({ name: 'Fence gear' })).toEqual(['Suppressed', 'Shocked']);
-		expect(of({ name: 'Stabilize a patient', group: 'Healing' as never })).toContain('Earlier try');
-		expect(of({ name: 'First Aid', group: 'Healing' as never })).not.toContain('Earlier try');
-		expect(of({ group: 'Magic' as never })).toContain('Background count');
+		expect(of({ name: 'Stabilize a patient', group: 'Healing' })).toContain('Earlier try');
+		expect(of({ name: 'First Aid', group: 'Healing' })).not.toContain('Earlier try');
+		expect(of({ group: 'Magic' })).toContain('Background count');
 	});
 
 	it('of magic take the Force or Level as their limit', () => {
@@ -148,7 +148,7 @@ describe('damage', () => {
 		expect(at(0, 10)?.state).toBe('Unconscious');
 		expect(at(10)).toMatchObject({
 			state: 'Dying',
-			text: expect.stringContaining('every 4 minutes')
+			text: expect.stringContaining('every 4 minutes') as string
 		});
 		expect(at(10, 0, 1)?.text).toContain('every minute');
 		expect(at(15)?.state).toBe('Dead');

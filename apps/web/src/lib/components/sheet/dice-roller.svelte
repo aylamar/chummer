@@ -33,7 +33,7 @@
 	} from '#lib/rules/attack.ts';
 	import { d6 } from '#lib/rules/d6.ts';
 	import { takenDamage } from '#lib/rules/play.ts';
-	import type { RollRequest } from './dice-context.ts';
+	import type { NamedLimit, RollRequest } from './dice-context.ts';
 	import { usesOwnDice } from './own-dice.ts';
 	import FormulaLines from '../formula/formula-lines.svelte';
 	import RollModifiers from './roll-modifiers.svelte';
@@ -457,7 +457,7 @@
 				<div class="grid grid-cols-2 gap-3 text-sm" data-testid="firing-mode">
 					<label class="space-y-1">
 						<span class="block text-xs text-muted-foreground">Firing mode</span>
-						<Select class="w-full" bind:value={() => mode?.name ?? '', (name) => (modeName = name)}>
+						<Select class="w-full" bind:value={() => mode?.name ?? '', (name: string) => (modeName = name)}>
 							{#each modes as m (m.name)}
 								<option value={m.name}>{m.name} ({m.rounds})</option>
 							{/each}
@@ -482,7 +482,7 @@
 			<RollModifiers
 				attack={request.attack}
 				presets={request.presets}
-				onlimit={(l) =>
+				onlimit={(l?: NamedLimit) =>
 					(limitName = l
 						? limits.some((x) => x.name === l.name)
 							? `${l.name} limit`

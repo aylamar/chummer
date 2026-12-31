@@ -186,7 +186,7 @@ describe('firing modes', () => {
 	});
 
 	it('come with an attack, and take the rounds only where the sheet can be changed', () => {
-		const rifle = { ...predator, modes: ['SA', 'BF'] } as SheetWeapon;
+		const rifle = { ...predator, modes: ['SA', 'BF'] };
 		const fire = () => {};
 		expect(attackRequest(sheetAttack(rifle, unhurt), fire).attack).toMatchObject({
 			modes: ['SA', 'BF'],

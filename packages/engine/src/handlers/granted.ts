@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Bonus handlers for choices and for things an item brings along: spells, programs, echoes, martial
 // arts and ware. The things themselves are items of the document, added with the item that grants
-// them (see grants.ts), so those handlers only record the choice.
+// them (see grants.ts), so those handlers only record the choice, and that there is something.
 import { childOf, childrenOf, innerText, registerHandler, textIn } from '../bonus.ts';
 import type { ImprovementType } from '../improvement-types.ts';
 
@@ -90,15 +90,27 @@ registerHandler('selectcyberware', (_node, ctx) => {
 });
 
 /** Ports of the handlers whose choice names the thing added with the item. */
-for (const name of ['selectspell', 'selectinherentaiprogram', 'selectcontact'])
+for (const [name, type] of [
+	['selectspell', 'Spell'],
+	['selectinherentaiprogram', 'AIProgram'],
+	['selectcontact', undefined]
+] as const)
 	registerHandler(name, (_node, ctx) => {
 		// CHUMMER: selectcontact can also change the contact's loyalty or price; no record does.
-		if (ctx.forcedValue) ctx.select(ctx.forcedValue);
-		else ctx.warn(`${name} needs a choice`);
+		if (!ctx.forcedValue) return ctx.warn(`${name} needs a choice`);
+		ctx.select(ctx.forcedValue);
+		if (type) ctx.add(type, '');
 	});
-/** Ports of the handlers that name what is added themselves. */
-for (const name of ['addspell', 'addecho', 'addware', 'martialart'])
-	registerHandler(name, () => {});
+/** Ports of the handlers that name what is added themselves. As for gear, the export fills in its id. */
+for (const [name, type] of [
+	['addspell', 'Spell'],
+	['addecho', 'Echo'],
+	['addware', 'FreeWare'],
+	['martialart', 'MartialArt']
+] as const)
+	registerHandler(name, (node, ctx) =>
+		ctx.add(type, '', { rating: ctx.int(textIn(node, 'rating') ?? '1') })
+	);
 
 /** A side, for the few bonuses that ask for one (Crystal Limb). */
 registerHandler('selectside', (_node, ctx) => ctx.select(ctx.forcedValue));

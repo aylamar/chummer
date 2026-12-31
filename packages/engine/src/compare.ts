@@ -18,7 +18,12 @@ export const LINK_TYPES = new Set<ImprovementType>([
 	'ContactMakeFree',
 	'ContactForceGroup',
 	'MentorSpirit',
-	'Paragon'
+	'Paragon',
+	'Spell',
+	'AIProgram',
+	'Echo',
+	'MartialArt',
+	'FreeWare'
 ]);
 
 /** A stable text key for an improvement: everything that affects totals. */

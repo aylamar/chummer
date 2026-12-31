@@ -47,8 +47,8 @@
 	const missing = $derived(sheet.actions.filter((a) => a.missing));
 	const chips = $derived([
 		...PLAY_GROUPS.map((g) => ({
-			id: g as string,
-			label: g as string,
+			id: g,
+			label: g,
 			count: usable.filter((a) => a.group === g).length
 		})).filter((c) => c.count),
 		...(missing.length ? [{ id: 'missing', label: 'Out of reach', count: missing.length }] : [])

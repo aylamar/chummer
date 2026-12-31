@@ -147,6 +147,10 @@ describe.skipIf(!haveCharacters)('granted bonuses, with the Chummer data', () =>
 	it('adds what an item brings along, and takes it away with it', () => {
 		const pony = run(docOf(), quality('One Trick Pony'));
 		expect(pony.martialArts).toMatchObject([{ name: 'One Trick Pony', free: true }]);
+		// The improvement that links them in a .chum5; the export fills in the id.
+		expect(collectImprovements(pony, rules).improvements).toEqual(
+			expect.arrayContaining([expect.objectContaining({ type: 'MartialArt', improvedName: '' })])
+		);
 		expect(
 			run(pony, { type: 'removeItem', kind: 'quality', id: pony.qualities[0]!.id }).martialArts
 		).toEqual([]);
