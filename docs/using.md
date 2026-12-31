@@ -143,6 +143,14 @@ pick a group. **Out of reach** says what is missing for the rest. Where an actio
 to pick one. For summoning and compiling, set the Force or Level, and the hits of the spirit or sprite to
 resist the drain.
 
+The tests for driving, under **Vehicles**, take the Handling of your vehicle as the limit. With more than one
+vehicle, or a Speed that counts instead, choose it under **Limit**. Tap **In AR** (limit +1), **In VR or
+jumped in** (limit +2), or **Jumped in with hot-sim** (limit +2 and 1 die). Sensors and the guns of a vehicle
+only get the die for hot-sim.
+
+To lift or carry more than usual, tap the dice of **Lift and carry** on the **Overview** tab. The roller
+says how many kilograms you can manage without a test, and the result says how many with your hits.
+
 **Scatter** rolls where a grenade, rocket, missile or area spell lands when the attack has fewer than 3
 hits. The direction is the number on the Scatter Diagram of the core rulebook.
 

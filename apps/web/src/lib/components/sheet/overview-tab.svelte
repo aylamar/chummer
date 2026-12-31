@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Sheet } from '@chummer/engine';
-	import { defenseRequest, surpriseRequest } from '#lib/rules/play.ts';
+	import { defenseRequest, liftRequest, surpriseRequest } from '#lib/rules/play.ts';
 	import AttributeBlock from './attribute-block.svelte';
 	import ConditionSection from './condition-section.svelte';
 	import ExplainedValue from '../formula/explained-value.svelte';
@@ -63,10 +63,7 @@
 			</dd>
 			<dt class="text-muted-foreground">Lift and carry</dt>
 			<dd class="text-right tabular-nums">
-				<PoolValue
-					roll={{ dice: d.liftAndCarry, label: 'Lift and carry' }}
-					formulas={f.liftAndCarry}
-				/>
+				<PoolValue roll={liftRequest(d)} formulas={f.liftAndCarry} />
 			</dd>
 			<dt class="text-muted-foreground">Dodge</dt>
 			<dd class="text-right tabular-nums">

@@ -349,6 +349,20 @@ describe.skipIf(!haveCharacters)('missed rules, with the Chummer data', () => {
 			expect(act(s, 'Blitz')).toMatchObject({ group: 'Edge', edgeCost: 1, rolls: [] });
 		});
 
+		it('rolls Reaction and the best piloting skill for a vehicle test', () => {
+			const s = actor({
+				attributes: attrs({ REA: 5 }),
+				skills: [skill('Pilot Ground Craft', 4), skill('Pilot Aircraft', 1)]
+			});
+			for (const name of ['Make Vehicle Test', 'Ramming', 'Stunt', 'Cut-Off']) {
+				const a = act(s, name);
+				expect(a.group).toBe('Vehicles');
+				expect(a.rolls.map((r) => r.pool)).toEqual([9, 6]);
+				// The web app finds the vehicle's limit by this.
+				expect(a.test).toMatch(name === 'Stunt' ? /\[Speed or Handling\]/ : /\[Handling\]/);
+			}
+		});
+
 		it('says why an action is out of reach', () => {
 			const s = actor({ magEnabled: false, attributes: attrs({ AGI: 4 }) });
 			expect(act(s, 'Banish Spirit').missing).toMatch(/^Needs/);

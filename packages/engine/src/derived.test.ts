@@ -87,6 +87,7 @@ describe('computeDerived', () => {
 			memory: 7,
 			liftAndCarry: 7,
 			liftLimit: 45,
+			overheadLimit: 15,
 			carryLimit: 30,
 			encumbrance: 0,
 			armor: 0,
@@ -210,7 +211,8 @@ describe('computeDerived', () => {
 			settings: { doEncumbrancePenaltyWoundModifier: true, encumbrancePenaltyWoundModifier: 2 }
 		});
 		expect(d.carryLimit).toBe(40);
-		expect(d.liftLimit).toBe(55);
+		expect(d.liftLimit).toBe(60);
+		expect(d.overheadLimit).toBe(20);
 		expect(d.encumbrance).toBe(-2);
 		expect(d.woundModifier).toBe(-4);
 		const zero = computeDerived({

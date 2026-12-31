@@ -126,6 +126,9 @@ export interface Movement {
 	sprint: number;
 }
 
+/** What each hit on a lift and carry test adds, in kilograms (SR5 p. 152). */
+export const KG_PER_HIT = { lift: 15, overhead: 5, carry: 10 } as const;
+
 export interface DerivedValues {
 	essence: number;
 	limitPhysical: number;
@@ -156,6 +159,8 @@ export interface DerivedValues {
 	memory: number;
 	liftAndCarry: number;
 	liftLimit: number;
+	/** What the character can lift above the head. Chummer does not have it. */
+	overheadLimit: number;
 	carryLimit: number;
 	dodge: number;
 	damageResistance: number;
@@ -491,10 +496,13 @@ export function computeDerived(input: DerivedInput): DerivedValues {
 				: offsetFor(physicalFilled);
 
 	// Port of CarryLimit, LiftLimit, EncumbranceInterval and Encumbrance.
+	// CHUMMER: adds 10 kg for each hit to both. The book has 15 for lifting (SR5 p. 152).
+	const hits = input.liftCarryHits ?? 0;
 	const carryLimit =
-		attributeExpression(settings.carryLimitExpression, attr) + (input.liftCarryHits ?? 0) * 10;
+		attributeExpression(settings.carryLimitExpression, attr) + hits * KG_PER_HIT.carry;
 	const liftLimit =
-		attributeExpression(settings.liftLimitExpression, attr) + (input.liftCarryHits ?? 0) * 10;
+		attributeExpression(settings.liftLimitExpression, attr) + hits * KG_PER_HIT.lift;
+	const overheadLimit = attr('STR') * 5 + hits * KG_PER_HIT.overhead;
 	let interval = attributeExpression(settings.encumbranceIntervalExpression, attr);
 	// CHUMMER: guards the division with the smallest decimal.
 	if (interval <= 0) interval = 1e-28;
@@ -601,6 +609,7 @@ export function computeDerived(input: DerivedInput): DerivedValues {
 		memory,
 		liftAndCarry,
 		liftLimit,
+		overheadLimit,
 		carryLimit,
 		// Port of Character.Dodge.
 		// Reaction leads, so what lowers Physical tests lowers it.

@@ -18,6 +18,7 @@
 	import Stepper from '../build/stepper.svelte';
 	import { isConsumable } from '#lib/consumables.ts';
 	import { attackRequest, sheetAttack } from '#lib/rules/attack.ts';
+	import { HOT_SIM } from '#lib/rules/play.ts';
 	import { GROUP_OVER } from '../item-groups.ts';
 	import GroupByMenu from '../group-by-menu.svelte';
 	import ItemGroups from '../item-groups.svelte';
@@ -458,12 +459,15 @@
 										pool={way.pool}
 										breakdown={way.breakdown}
 										detail={weaponDetail(w)}
-										roll={attackRequest(
-											sheetAttack(
-												{ ...w, ...way },
-												way.by === 'Pilot' ? { wounds: 0, sustaining: 0 } : penalties
-											)
-										)}
+										roll={{
+											...attackRequest(
+												sheetAttack(
+													{ ...w, ...way },
+													way.by === 'Pilot' ? { wounds: 0, sustaining: 0 } : penalties
+												)
+											),
+											...(way.by === 'Remote' ? { presets: [HOT_SIM] } : {})
+										}}
 									/>
 								{/each}
 							{/each}

@@ -822,6 +822,28 @@ test('defend, resist and take actions with the dice of the book', async ({ page,
 	// The actions can be searched, and say why one is out of reach.
 	await page.getByLabel('Search actions').fill('first aid');
 	await expect(page.getByTestId('play-actions')).toContainText('First Aid');
+
+	// Driving in VR raises the limit, here one that is typed in, as there is no vehicle.
+	await page.getByLabel('Search actions').fill('make vehicle test');
+	await page.getByRole('button', { name: /^Roll Make Vehicle Test/ }).click();
+	await roller.getByRole('button', { name: 'In VR or jumped in, limit +2' }).click();
+	await roller.getByRole('combobox').first().selectOption('Other…');
+	await roller.getByLabel('Limit value').fill('1');
+	await expect(parts).toContainText(/Limit\s*3/);
+	await roller.getByLabel('Dice', { exact: true }).fill('9');
+	await roller.getByText('Real dice').click();
+	await roller.getByLabel('Your hits').fill('4');
+	await roller.getByRole('button', { name: 'Show result' }).click();
+	await expect(roller.getByTestId('dice-result')).toHaveText('4 hits, limited to 3');
+	await page.keyboard.press('Escape');
+
+	// Lifting says what the hits come to.
+	await page.getByRole('tab', { name: 'Overview' }).click();
+	await page.getByRole('button', { name: /^Roll Lift and carry/ }).click();
+	await expect(roller).toContainText('Each hit adds 15, 5 and 10 kg');
+	await roller.getByLabel('Your hits').fill('1');
+	await roller.getByRole('button', { name: 'Show result' }).click();
+	await expect(roller.getByTestId('lifted')).toContainText(/^You can lift \d+ kg/);
 });
 
 test('cast a spell with reagents and count its hits while it is sustained', async ({ page }) => {

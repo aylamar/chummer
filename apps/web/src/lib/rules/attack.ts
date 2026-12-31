@@ -99,12 +99,16 @@ export interface Modifier {
 	dice: number | null;
 	damage: number | null;
 	ap: number | null;
+	/** Added to the limit. */
+	raisesLimit?: number;
 }
 
 export interface Preset {
 	name: string;
 	dice: number;
 	damage?: number;
+	/** Added to the limit. */
+	raisesLimit?: number;
 	/** Only for these weapons. */
 	type?: SheetWeapon['type'];
 	/** Each tap adds the dice once more, instead of taking the modifier off again. */
@@ -195,11 +199,23 @@ export function tapPreset(
 ): Modifier[] {
 	const on = list.find((m) => m.name === p.name);
 	if (on && !p.adds) return list.filter((m) => m !== on);
-	if (on) return list.map((m) => (m === on ? { ...m, dice: (m.dice ?? 0) + p.dice } : m));
+	if (on)
+		return list.map((m) =>
+			m === on
+				? {
+						...m,
+						dice: (m.dice ?? 0) + p.dice,
+						...(p.raisesLimit ? { raisesLimit: (m.raisesLimit ?? 0) + p.raisesLimit } : {})
+					}
+				: m
+		);
 	const rivals = presets.filter((x) => p.group && x.group === p.group).map((x) => x.name);
 	return [
 		...list.filter((m) => !rivals.includes(m.name)),
-		newModifier(list, { name: p.name, dice: p.dice, damage: p.damage ?? null })
+		newModifier(list, {
+			...{ name: p.name, dice: p.dice, damage: p.damage ?? null },
+			...(p.raisesLimit ? { raisesLimit: p.raisesLimit } : {})
+		})
 	];
 }
 
@@ -235,7 +251,12 @@ const whole = (n: number | null) => Math.trunc(Number(n) || 0);
 
 export function modifierTotals(list: Modifier[], c: Conditions = CLEAR) {
 	const sum = (key: 'dice' | 'damage' | 'ap') => list.reduce((n, m) => n + whole(m[key]), 0);
-	return { dice: sum('dice') + conditionDice(c), damage: sum('damage'), ap: sum('ap') };
+	return {
+		dice: sum('dice') + conditionDice(c),
+		damage: sum('damage'),
+		ap: sum('ap'),
+		limit: list.reduce((n, m) => n + (m.raisesLimit ?? 0), 0)
+	};
 }
 
 /** Every line that adds up to the dice rolled. `dice` is the pool, which can be changed by hand. */

@@ -123,13 +123,19 @@ describe('bonuses and deductions', () => {
 	it('has one kind of called shot at a time, and the vitals add damage', () => {
 		const list = tap('Called shot', 'Running', 'Called shot, vitals');
 		expect(list.map((m) => m.name)).toEqual(['Running', 'Called shot, vitals']);
-		expect(modifierTotals(list)).toEqual({ dice: -6, damage: 2, ap: 0 });
+		expect(modifierTotals(list)).toEqual({ dice: -6, damage: 2, ap: 0, limit: 0 });
 		expect(new Set(list.map((m) => m.id)).size).toBe(2);
+	});
+
+	it('can raise the limit, once more for each tap', () => {
+		const aim = { name: 'Aim', dice: 0, adds: true, raisesLimit: 1 };
+		const list = tapPreset(tapPreset([], aim, [aim]), aim, [aim]);
+		expect(modifierTotals(list)).toEqual({ dice: 0, damage: 0, ap: 0, limit: 2 });
 	});
 
 	it('counts whole numbers, and an emptied field as nothing', () => {
 		const list = [newModifier([], { dice: 1.5, damage: null, ap: -2 })];
-		expect(modifierTotals(list)).toEqual({ dice: 1, damage: 0, ap: -2 });
+		expect(modifierTotals(list)).toEqual({ dice: 1, damage: 0, ap: -2, limit: 0 });
 	});
 
 	it.each([

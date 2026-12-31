@@ -390,7 +390,9 @@ export function playActions(input: PlayActionsInput): PlayAction[] {
 	for (const r of bookActions(input.rules)) {
 		if (r.category === 'Matrix' || childNode(r.node, 'hide')) continue;
 		const test = childNode(r.node, 'test');
-		const raw = textOf(test, 'dice') ?? '';
+		// The data leaves the dice of a plain Vehicle Test open (SR5 p. 199).
+		const raw =
+			r.name === 'Make Vehicle Test' ? '{REA} + {Vehicle: Skill}' : (textOf(test, 'dice') ?? '');
 		const [dice = '', versus = ''] = /^(None|Variable)$/.test(raw) ? [] : raw.split(' v. ');
 		const type = (textOf(r.node, 'type') ?? '').replace(/^No$/, '');
 		const edgeCost = Number(textOf(r.node, 'edgecost') ?? 0);

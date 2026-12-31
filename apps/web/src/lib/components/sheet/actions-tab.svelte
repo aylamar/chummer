@@ -148,7 +148,7 @@
 			{#each listed as a (a.id)}
 				{@const best = a.rolls[0]}
 				{@const kind = strengthOf(a)}
-				{@const roll = best && playRequest(a, best, undefined, strength(a))}
+				{@const roll = best && playRequest(a, best, undefined, strength(a), sheet.vehicles)}
 				<PoolRow
 					name={a.name}
 					pool={roll ? roll.dice : '–'}
@@ -172,13 +172,13 @@
 						{#if i}
 							<p class="mt-1 flex justify-between gap-2">
 								With {r.name}
-								<PoolValue roll={playRequest(a, r, undefined, strength(a))} />
+								<PoolValue roll={playRequest(a, r, undefined, strength(a), sheet.vehicles)} />
 							</p>
 						{/if}
 						{#each r.specializations as s (s.name)}
 							<p class="mt-1 flex justify-between gap-2">
 								With {s.name}
-								<PoolValue roll={playRequest(a, r, s, strength(a))} />
+								<PoolValue roll={playRequest(a, r, s, strength(a), sheet.vehicles)} />
 							</p>
 						{/each}
 					{/each}

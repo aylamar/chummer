@@ -33,7 +33,7 @@
 		type Modifier
 	} from '#lib/rules/attack.ts';
 	import { d6 } from '#lib/rules/d6.ts';
-	import { takenDamage } from '#lib/rules/play.ts';
+	import { lifted, takenDamage } from '#lib/rules/play.ts';
 	import type { NamedLimit, RollRequest } from './dice-context.ts';
 	import { usesOwnDice } from './own-dice.ts';
 	import FormulaLines from '../formula/formula-lines.svelte';
@@ -116,6 +116,9 @@
 	let push = $state(false);
 	const limitChoices = $derived([
 		...(typeof request.limit === 'object' ? [request.limit] : []),
+		...(request.limits ?? []).filter(
+			(l) => typeof request.limit !== 'object' || l.name !== request.limit.name
+		),
 		...(request.presets ?? []).flatMap((p, i, all) =>
 			p.limit &&
 			!limits.some((l) => l.name === p.limit!.name) &&
@@ -143,12 +146,12 @@
 	const limit = $derived(
 		limitName === 'other'
 			? otherLimit > 0
-				? { name: '', value: Number(otherLimit) }
+				? { name: '', value: Math.max(1, Number(otherLimit) + change.limit) }
 				: undefined
 			: withBonus(limitChoices.find((l) => l.name === limitName))
 	);
 	function withBonus(l?: { name: string; value: number }) {
-		return l && { ...l, value: Math.max(1, l.value + limitBonus) };
+		return l && { ...l, value: Math.max(1, l.value + limitBonus + change.limit) };
 	}
 	/** The limit the shown result was rolled under, and whether Edge ignored it. */
 	let rolledLimit = $state.raw<{ name: string; value: number; ignored: boolean } | null>(null);
@@ -401,7 +404,7 @@
 						<option value="">No limit</option>
 						{#each limitChoices as l (l.name)}
 							<option value={l.name}>
-								{l.name} ({l.value + (l.name === limitName ? limitBonus : 0)})
+								{l.name} ({l.name === limitName ? limit?.value : l.value})
 							</option>
 						{/each}
 						<option value="other">Other…</option>
@@ -513,6 +516,11 @@
 					<p class="mt-1 flex justify-between gap-2 border-t pt-1 font-semibold">
 						<span>Dice to roll</span><span class="tabular-nums">{Math.max(0, pool)}</span>
 					</p>
+					{#if change.limit && limit}
+						<p class="mt-1 flex justify-between gap-2">
+							<span>Limit</span><span class="tabular-nums">{limit.value}</span>
+						</p>
+					{/if}
 					{#if request.attack && (request.attack.damage || request.attack.ap || change.damage || change.ap)}
 						<p class="mt-1 flex justify-between gap-2" data-testid="attack-damage">
 							<span>Damage and AP</span>
@@ -704,6 +712,9 @@
 							? `${left(result)} ${request.resist.what} left to take.`
 							: `No ${request.resist.what} to take.`}
 					</p>
+				{/if}
+				{#if request.lift}
+					<p class="text-sm" data-testid="lifted">{lifted(request.lift, result.counted)}</p>
 				{/if}
 				{#if taken(result)}
 					{@const t = taken(result)!}
