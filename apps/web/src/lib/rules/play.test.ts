@@ -49,7 +49,8 @@ describe('defending', () => {
 		);
 		expect(names(ranged)).not.toContain('Parry');
 		expect(names(melee)).toEqual(expect.arrayContaining(['Parry', 'Your reach is longer']));
-		expect(names(melee)).not.toContain('Good cover');
+		expect(names(melee)).toContain('Good cover');
+		expect(names(melee)).not.toContain('Partial cover');
 		expect(melee.presets![0]).toMatchObject({
 			cost: '5 initiative',
 			group: 'one attack',
@@ -76,6 +77,7 @@ describe('defending', () => {
 				{ limitPhysical: 5 }
 			);
 		expect(test({ armor: 12 })).toMatchObject({ incoming: { armor: 12, knockdown: 5 } });
+		expect(test({ armor: 12, fall: { ap: -4 } }).incoming).toMatchObject({ fall: { ap: -4 } });
 		const parts = [
 			{ label: 'Counterspelling', value: 4 },
 			{ label: 'Shielding', value: 1 }

@@ -9,6 +9,8 @@
 	import { tick, untrack } from 'svelte';
 	import {
 		countDice,
+		pushedOptions,
+		pushRoll,
 		rerollMisses,
 		rollDice,
 		rollInitiative,
@@ -25,11 +27,14 @@
 		addDamage,
 		attackResult,
 		blastResult,
+		CHOKES,
 		CLEAR,
 		diceParts,
 		fireModes,
 		modifierTotals,
+		PRESETS,
 		recoilDice,
+		spreadText,
 		type Modifier
 	} from '#lib/rules/attack.ts';
 	import { d6 } from '#lib/rules/d6.ts';
@@ -68,7 +73,26 @@
 	let dice = $derived(request.dice);
 	let modifiers = $state<Modifier[]>([]);
 	let conditions = $state({ ...CLEAR });
-	const change = $derived(modifierTotals(modifiers, conditions));
+	/** How the shot of a shotgun spreads. '' is for slugs, which do not. */
+	let chokeName = $state('');
+	const choke = $derived(
+		request.attack?.shotgun ? CHOKES.find((c) => c.name === chokeName) : undefined
+	);
+	function setChoke(name: string) {
+		chokeName = name;
+		if (choke?.noCalledShot)
+			modifiers = modifiers.filter(
+				(m) => !PRESETS.some((p) => p.group === 'called' && p.name === m.name)
+			);
+	}
+	const change = $derived.by(() => {
+		const total = modifierTotals(modifiers, conditions);
+		return {
+			...total,
+			damage: total.damage + (choke?.damage[conditions.range] ?? 0),
+			limit: total.limit + (choke?.accuracy[conditions.range] ?? 0)
+		};
+	});
 	/** Keeps the bonuses and deductions for the rolls after this one. */
 	let keep = $state(false);
 
@@ -149,19 +173,21 @@
 			: withBonus(limitChoices.find((l) => l.name === limitName))
 	);
 	function withBonus(l?: { name: string; value: number }) {
-		return l && { ...l, value: Math.max(1, l.value + limitBonus) };
+		return l && { ...l, value: Math.max(1, l.value + limitBonus + change.limit) };
 	}
 	/** The limit the shown result was rolled under, and whether Edge ignored it. */
 	let rolledLimit = $state.raw<{ name: string; value: number; ignored: boolean } | null>(null);
 	/** What the shown attack does without net hits, and the target's hits once they are typed. */
 	let rolledAttack = $state.raw<{ damage: string; ap: string } | null>(null);
 	let defense = $state<number | null>(null);
-	/** The dice of the shown result. */
-	let rolledDice = $state(0);
+	/** What the shown result was rolled with. */
+	let rolledWith = $state.raw<DiceOptions>({ dice: 0 });
 	/** Edge for the most initiative dice there can be (SR5 p. 56). */
 	let blitz = $state(false);
 	/** One point of Edge can be spent on a test, before or after the roll. */
 	let edgeUsed = $state(false);
+	/** Whether it was spent on more dice after the roll. */
+	let pushedAfter = $state(false);
 	let busy = $state(false);
 	let result = $state.raw<DiceRoll | null>(null);
 	let initiative = $state.raw<{ total: number; dice: number[] } | null>(null);
@@ -184,7 +210,7 @@
 	const clear = () => {
 		result = initiative = rolledLimit = rolledAttack = defense = null;
 		ownHits = ownOnes = ownTotal = counted = null;
-		edgeUsed = miscounted = spent = false;
+		edgeUsed = pushedAfter = miscounted = spent = false;
 		error = '';
 	};
 	let shown = $state<HTMLElement>();
@@ -194,10 +220,11 @@
 			clear();
 			if (!keep) modifiers = [];
 			conditions = { ...CLEAR };
+			chokeName = '';
 			limitChosen = [];
 			blitz = false;
 			firstOfFight = false;
-			incoming = { damage: null, ap: null, physical: true };
+			incoming = { damage: null, ap: request.incoming?.fall?.ap ?? null, physical: true };
 			push = false;
 			threshold = request.threshold ?? 0;
 			otherLimit = 0;
@@ -262,7 +289,7 @@
 				result = countDice(real, ownHits ?? 0, ownOnes ?? 0);
 				counted = { options: real, glitched: false };
 			} else result = rollDice(o, d6);
-			rolledDice = o.dice;
+			rolledWith = counted?.options ?? o;
 			const { attack } = request;
 			rolledAttack = attack
 				? {
@@ -276,6 +303,7 @@
 			if (rolledMode && !rolledMode.steady) fired = (Number(fired) || 0) + rolledMode.rounds;
 			rolledLimit = limit ? { ...limit, ignored: pushed } : null;
 			edgeUsed = pushed;
+			pushedAfter = false;
 			push = false;
 		});
 	};
@@ -306,9 +334,18 @@
 				recount();
 				return;
 			}
-			result = rerollMisses(result!, { ...options(false), dice: rolledDice }, d6);
+			result = rerollMisses(result!, { ...options(false), dice: rolledWith.dice }, d6);
 			rolledLimit = limit ? { ...limit, ignored: false } : null;
 			edgeUsed = true;
+		});
+	/** Push the Limit after the roll: Edge dice are added, and only their sixes roll again. */
+	const pushAfter = () =>
+		attempt(true, () => {
+			if (own) counted = { options: pushedOptions(rolledWith, edge), glitched: false };
+			else result = pushRoll(result!, rolledWith, edge, d6);
+			if (rolledLimit) rolledLimit = { ...rolledLimit, ignored: true };
+			edgeUsed = pushedAfter = true;
+			if (own) recount();
 		});
 	/** Close Call: a critical glitch becomes a glitch, and a glitch goes away (SR5 p. 56). */
 	const closeCall = () =>
@@ -405,7 +442,7 @@
 						<option value="">No limit</option>
 						{#each limitChoices as l (l.name)}
 							<option value={l.name}>
-								{l.name} ({l.value + (l.name === limitName ? limitBonus : 0)})
+								{l.name} ({l.name === limitName && limit ? limit.value : l.value})
 							</option>
 						{/each}
 						<option value="other">Other…</option>
@@ -441,7 +478,9 @@
 			{#if request.incoming}
 				<div class="grid grid-cols-3 gap-3 text-sm" data-testid="incoming">
 					<label class="space-y-1">
-						<span class="block text-xs text-muted-foreground">Damage</span>
+						<span class="block text-xs text-muted-foreground">
+							{request.incoming.fall ? 'Metres fallen' : 'Damage'}
+						</span>
 						<Input type="number" min="0" bind:value={incoming.damage} />
 					</label>
 					<label class="space-y-1">
@@ -481,13 +520,30 @@
 					</label>
 					<p class="col-span-2 text-xs text-muted-foreground">
 						Recoil takes off a die for each round above the compensation of {request.attack?.rc ||
-							0}. Set the rounds before to 0 after an action without shooting.
+							0}. Set the rounds before to 0 after a Simple or Complex Action other than shooting.
 						{#if mode?.defense}The target's defense has {-mode.defense} dice less.{/if}
 					</p>
 				</div>
 			{/if}
+			{#if request.attack?.shotgun}
+				<div class="space-y-1 text-sm" data-testid="choke">
+					<label class="block space-y-1">
+						<span class="block text-xs text-muted-foreground">Shotgun ammunition</span>
+						<Select class="w-full" bind:value={() => choke?.name ?? '', setChoke}>
+							<option value="">Slugs, or shot without spread</option>
+							{#each CHOKES as c (c.name)}<option value={c.name}>
+									Shot, {c.name.toLowerCase()}
+								</option>{/each}
+						</Select>
+					</label>
+					{#if choke}
+						<p class="text-xs text-muted-foreground">{spreadText(choke, conditions.range)}</p>
+					{/if}
+				</div>
+			{/if}
 			<RollModifiers
 				attack={request.attack}
+				{choke}
 				presets={request.presets}
 				onlimit={(l?: NamedLimit) =>
 					(limitName = l
@@ -656,7 +712,12 @@
 			</label>
 		{:else}
 			<div class="space-y-3 rounded-md border p-3 text-sm" data-testid="own-dice">
-				{#if counted?.glitched || (counted && edgeUsed && !counted.options.ruleOf6)}
+				{#if counted && pushedAfter}
+					<p>
+						Roll <strong>{edge}</strong> more {edge === 1 ? 'die' : 'dice'}, and roll their sixes
+						again. Then add their hits and ones to those below.
+					</p>
+				{:else if counted?.glitched || (counted && edgeUsed && !counted.options.ruleOf6)}
 					<p>
 						Roll your misses again. Then type all your hits, old and new, and the ones you see now.
 					</p>
@@ -810,7 +871,21 @@
 							: 'Close call: no glitch (spends 1 Edge)'}
 					</Button>
 				{/if}
-				{#if edge > 0 && !edgeUsed && (own ? result.hits < rolledDice : result.dice.some((d) => !d.hit && !d.bubble))}
+				{#if edge > 0 && !edgeUsed && (rolledWith.method ?? 'Standard') === 'Standard' && rolledWith.dice + edge <= 200}
+					<Button
+						type="button"
+						variant="outline"
+						class="w-full"
+						blocked={edgeLeft < 1 && 'No Edge left to spend'}
+						disabled={busy}
+						onclick={() => void pushAfter()}
+					>
+						{edgeLeft < 1
+							? 'Push the limit: no Edge left'
+							: `Push the limit now: +${edge} dice (spends 1 Edge)`}
+					</Button>
+				{/if}
+				{#if edge > 0 && !edgeUsed && (own ? result.hits < rolledWith.dice : result.dice.some((d) => !d.hit && !d.bubble))}
 					<Button
 						type="button"
 						variant="outline"

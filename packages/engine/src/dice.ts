@@ -175,6 +175,33 @@ export function rerollMisses(prev: DiceRoll, o: DiceOptions, d6: D6): DiceRoll {
 }
 
 /**
+ * Push the Limit after the roll (SR5 p. 56): the Edge dice are added to those on the table, only their
+ * sixes are rolled again, and the limit no longer counts. Chummer's roller does not have this.
+ */
+export function pushRoll(prev: DiceRoll, o: DiceOptions, edge: number, d6: D6): DiceRoll {
+	const all = pushedOptions(o, edge);
+	const roll = check(all, d6);
+	const { target, glitchMin } = targets(o);
+	const dice = [
+		...prev.dice.filter((d) => !d.bubble).map((d) => die(d.result, target, glitchMin)),
+		...rollPool(edge, all, roll).map((r) => die(r, target, glitchMin))
+	];
+	const hits = hitsOf(dice, all);
+	// The dice belong to the same test, so a glitch is counted anew over all of them.
+	const threshold = glitchThreshold(all, hits, all.dice);
+	bubble(dice, all, all.dice, threshold, roll);
+	return finish(dice, all, hits, dice.filter((d) => d.glitch).length >= threshold);
+}
+
+/** What a roll was made with after `edge` dice are added to push the limit. */
+export const pushedOptions = (o: DiceOptions, edge: number): DiceOptions => ({
+	...o,
+	dice: o.dice + edge,
+	ruleOf6: true,
+	limit: undefined
+});
+
+/**
  * The result of real dice, from the hits and ones the player counted. `glitched` is a glitch from
  * before the misses were rolled again, which stands.
  */

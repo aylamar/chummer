@@ -67,6 +67,7 @@
 		wounds: sheet.derived.woundModifier,
 		sustaining: sheet.sustainingPenalty
 	});
+	const willpower = $derived(sheet.attributes.find((a) => a.abbrev === 'WIL')?.totalValue);
 	const detail = (a: PlayAction) =>
 		[
 			a.type,
@@ -79,7 +80,7 @@
 	const weaponsFor = (a: PlayAction) =>
 		a.weapon ? sheet.weapons.filter((w) => w.equipped && w.type === a.weapon!.type) : [];
 	const withWeapon = (a: PlayAction, w: Sheet['weapons'][number]): RollRequest => {
-		const roll = attackRequest(sheetAttack(w, penalties));
+		const roll = attackRequest(sheetAttack(w, penalties, willpower));
 		const more = a.weapon!.dice;
 		return {
 			...roll,

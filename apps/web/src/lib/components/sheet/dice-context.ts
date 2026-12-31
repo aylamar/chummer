@@ -3,7 +3,7 @@
 // decides whether to spend Edge.
 import type { DiceRoll, Formula, LimitName, PoolPart } from '@chummer/engine';
 import { getContext, setContext } from 'svelte';
-import type { AttackType, Preset } from '#lib/rules/attack.ts';
+import type { Aim, AttackType, Preset } from '#lib/rules/attack.ts';
 
 const KEY = Symbol('dice-roller');
 
@@ -48,6 +48,10 @@ export interface RollRequest {
 		rc?: string;
 		/** The firing modes of the weapon, where it has them. */
 		modes?: string[];
+		/** Can fire shot, which spreads. */
+		shotgun?: boolean;
+		/** What Take Aim can do for it. */
+		aim?: Aim;
 		/** Aimed at a spot, which takes 3 hits, instead of at someone. */
 		blast?: 'weapon' | 'spell';
 		/** Takes the rounds from the clip. Left out where the sheet can't be changed. */
@@ -59,7 +63,12 @@ export interface RollRequest {
 	 * Resists damage, which the player types in with its AP. The AP lowers the dice, but by no more
 	 * than `armor`; `knockdown` boxes at once knock the character down.
 	 */
-	incoming?: { armor: number; knockdown: number };
+	incoming?: {
+		armor: number;
+		knockdown: number;
+		/** The damage is that of a fall: a box for each metre, always with this AP. */
+		fall?: { ap: number };
+	};
 }
 
 export type OpenRoller = (request: RollRequest) => void;

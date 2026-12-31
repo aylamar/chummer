@@ -7,10 +7,13 @@
 	import XIcon from '@lucide/svelte/icons/x';
 	import { Button, Input, Select } from '#lib/components/ui/index.ts';
 	import {
+		BLIND_FIRE,
 		conditionsFor,
 		newModifier,
 		presetsFor,
 		tapPreset,
+		usedUp,
+		type Choke,
 		type Conditions,
 		type Modifier,
 		type Preset
@@ -21,6 +24,7 @@
 		attack,
 		presets = [],
 		onlimit = undefined,
+		choke = undefined,
 		modifiers = $bindable(),
 		conditions = $bindable()
 	}: {
@@ -29,12 +33,28 @@
 		presets?: Preset[];
 		/** Called with the limit that a tapped preset brings, or without one when it goes. */
 		onlimit?: (limit?: NamedLimit) => void;
+		/** How the shot of a shotgun spreads, if it does. */
+		choke?: Choke;
 		modifiers: Modifier[];
 		conditions: Conditions;
 	} = $props();
 
 	const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
-	const offered = $derived([...(attack ? presetsFor(attack.type, attack.modes) : []), ...presets]);
+	const offered = $derived([
+		...(attack ? presetsFor(attack.type, { modes: attack.modes, aim: attack.aim, choke }) : []),
+		...presets
+	]);
+	/** What a preset changes, such as "-4, +2 DV". */
+	const effect = (p: Preset) =>
+		[
+			p.dice || !(p.raisesLimit || p.limit) ? signed(p.dice) : '',
+			p.damage ? `${signed(p.damage)} DV` : '',
+			p.raisesLimit ? `limit ${signed(p.raisesLimit)}` : '',
+			p.cost ? `-${p.cost}` : ''
+		]
+			.filter(Boolean)
+			.join(', ');
+	const pressed = 'border-primary bg-primary/10 hover:bg-primary/20';
 	function tap(p: Preset) {
 		modifiers = tapPreset(modifiers, p, offered);
 		const names = offered.filter((x) => x.limit).map((x) => x.name);
@@ -65,20 +85,32 @@
 	{/if}
 	{#if offered.length}
 		<div class="flex flex-wrap gap-2">
+			{#if attack && attack.type !== 'Melee' && attack.type !== 'Spell'}
+				<Button
+					type="button"
+					size="sm"
+					variant="outline"
+					class={conditions.blind ? pressed : ''}
+					aria-pressed={conditions.blind}
+					onclick={() => (conditions.blind = !conditions.blind)}
+				>
+					{BLIND_FIRE.name}
+					{signed(BLIND_FIRE.dice)}
+				</Button>
+			{/if}
 			{#each offered as p (p.name)}
 				{@const on = modifiers.some((m) => m.name === p.name)}
 				<Button
 					type="button"
 					size="sm"
 					variant="outline"
-					class={on ? 'border-primary bg-primary/10 hover:bg-primary/20' : ''}
+					class={on ? pressed : ''}
 					aria-pressed={p.adds ? undefined : on}
+					blocked={usedUp(modifiers, p, offered) && `No more than ${p.max}, half your Willpower`}
 					onclick={() => tap(p)}
 				>
 					{p.name}
-					{p.dice || !p.limit ? signed(p.dice) : ''}{p.damage
-						? `, ${signed(p.damage)} DV`
-						: ''}{p.cost ? `, -${p.cost}` : ''}
+					{effect(p)}
 				</Button>
 			{/each}
 		</div>
@@ -124,6 +156,11 @@
 					>
 						<XIcon class="size-4" aria-hidden="true" />
 					</button>
+					{#if m.raisesLimit}
+						<p class="col-span-full text-xs text-muted-foreground">
+							Limit {signed(m.raisesLimit)}
+						</p>
+					{/if}
 				</div>
 			{/each}
 		</div>
