@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Healing by rest in a campaign, and how Insomnia gets in its way. Chummer has only the dice pools
-// (recovery on the sheet). The tests are from Natural Recovery (SR5 207-209), Insomnia from SR5 81-82
-// and the Edge a good night brings back from SR5 57. Nobody rolls here: a player or the GM says how
+// (recovery on the sheet). The tests are from Natural Recovery (SR5 206-207), Insomnia from SR5 81-82
+// and the Edge a good night brings back from SR5 56. Nobody rolls here: a player or the GM says how
 // it went, and the day a character will be well is an estimate from average rolls.
 import {
 	healingParts,

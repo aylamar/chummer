@@ -94,6 +94,22 @@ describe.skipIf(!existsSync(dataDir))('addictions with real data (needs pnpm fix
 		]);
 	});
 
+	it('knows the habits the book rates that are no drugs', () => {
+		const doc = runner([
+			['Addiction (Mild)', 'BTL (Tripchip)'],
+			['Addiction (Mild)', 'Hot-sim simsense'],
+			['Addiction (Mild)', 'BTL']
+		]);
+		expect(addictionsAhead(doc, rules, NO_ADDICTIONS, day)).toMatchObject([
+			{ threshold: 3, type: 'Psychological', quit: '2077-06-26' },
+			{ threshold: 1, quit: '2077-05-22' },
+			{ threshold: null, quit: null }
+		]);
+		// A fix counts toward the next Addiction Test: 11 - 8 weeks.
+		const s = answerCraving(doc, rules, NO_ADDICTIONS, 'q0', 'fix', day)!;
+		expect(s.drugs).toMatchObject([{ name: 'BTL (Tripchip)', rating: 8, threshold: 3 }]);
+	});
+
 	it('keeps a craving until it is answered', () => {
 		const doc = runner([['Addiction (Severe)', 'cram']]);
 		const one = (s: AddictionState, today: string) => addictionsAhead(doc, rules, s, today)[0];
