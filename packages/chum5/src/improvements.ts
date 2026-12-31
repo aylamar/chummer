@@ -186,7 +186,12 @@ export function mergeImprovements(
 	const custom = (i: Improvement) => i.custom || i.source === 'Custom';
 	return [
 		...saved.filter(
-			(i) => !custom(i) && (!GUID.test(i.sourceName) || ids.has(i.sourceName.toLowerCase()))
+			(i) =>
+				!custom(i) &&
+				// A metatype's bonus carries the id of its record, which no item has.
+				(i.source === 'Metatype' ||
+					!GUID.test(i.sourceName) ||
+					ids.has(i.sourceName.toLowerCase()))
 		),
 		// Burned Edge is the document's too. Characters imported before it was have the Edge burned until
 		// then among the saved ones, and only what was burned since in the document.

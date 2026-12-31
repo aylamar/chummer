@@ -127,6 +127,12 @@ export function skillOptions(
 	return out.sort((x, y) => x.localeCompare(y));
 }
 
+const skillGroups = (rules: RulesIndex) =>
+	(rules.bundle.files['skills.xml']?.skills ?? [])
+		.map((r) => childNode(r.node, 'skillgroup')?.t?.trim() ?? '')
+		.filter((n, i, all) => n && all.indexOf(n) === i)
+		.sort((a, b) => a.localeCompare(b));
+
 /** Spirits in traditions.xml and, for addspirit, critters of category Spirits. */
 function allSpirits(rules: RulesIndex, critters: boolean): string[] {
 	const names = new Set<string>();
@@ -221,6 +227,22 @@ export function itemPrompt(
 						.filter((n, i, all) => all.indexOf(n) === i);
 					return { kind: 'choice', label: 'Weapon', options };
 				}
+				case 'skillgroupdisablechoice': {
+					// Port of AddImprovementCollection.skillgroupdisablechoice.
+					const listed = childNodes(c, 'skillgroup').flatMap((g) => (g.t ? [g.t.trim()] : []));
+					const options = listed.length ? listed : skillGroups(rules);
+					return { kind: 'choice', label: 'Skill group', options };
+				}
+				case 'activesoft':
+					return { kind: 'choice', label: 'Skill', options: skillOptions(c, rules) };
+				case 'skillsoft':
+					return {
+						kind: 'text',
+						label: c.a?.skillcategory === 'Language' ? 'Language' : 'Knowledge skill',
+						suggestions: doc.knowledgeSkills
+							.filter((k) => (k.type === 'Language') === (c.a?.skillcategory === 'Language'))
+							.map((k) => k.name)
+					};
 				case 'selectskill': {
 					const knowledge = c.a?.knowledgeskills === 'True' || c.a?.knowledgeskill === 'True';
 					if (knowledge)

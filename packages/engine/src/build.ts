@@ -112,6 +112,10 @@ export interface BuildSettings {
 	moreLethalGameplay: boolean;
 	unarmedImprovementsApplyToWeapons: boolean;
 	restrictRecoil: boolean;
+	/** NoArmorEncumbrance: add-on armor never slows its wearer. */
+	noArmorEncumbrance: boolean;
+	/** UncappedArmorAccessoryBonuses: add-on armor counts beyond the wearer's Strength. */
+	uncappedArmorAccessoryBonuses: boolean;
 	/** AllowHigherStackedFoci: stacks may pass Force 6. */
 	allowHigherStackedFoci: boolean;
 	/** Dice lost for each spell the character sustains (DicePenaltySustaining). */
@@ -219,6 +223,8 @@ export function buildSettings(doc: Character, rules: RulesIndex): BuildSettings 
 			moreLethalGameplay: textOf(n, 'morelethalgameplay') === 'True',
 			unarmedImprovementsApplyToWeapons: textOf(n, 'unarmedimprovementsapplytoweapons') === 'True',
 			restrictRecoil: textOf(n, 'restrictrecoil') !== 'False',
+			noArmorEncumbrance: textOf(n, 'noarmorencumbrance') === 'True',
+			uncappedArmorAccessoryBonuses: textOf(n, 'uncappedarmoraccessorybonuses') === 'True',
 			allowHigherStackedFoci: textOf(n, 'allowhigherstackedfoci') === 'True',
 			dicePenaltySustaining: Number(textOf(n, 'dicepenaltysustaining') ?? 2) || 0,
 			enemyKarmaQualityLimit: textOf(n, 'enemykarmaqualitylimit') !== 'False',

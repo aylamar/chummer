@@ -345,6 +345,10 @@ registerHandler('selectquality', (_node, ctx) => ctx.add('SpecificQuality', ''))
 registerHandler('addgear', (_node, ctx) => ctx.add('Gear', ''));
 /** Port of AddImprovementCollection.addweapon. */
 registerHandler('addweapon', (_node, ctx) => ctx.add('Weapon', ''));
+/** Port of AddImprovementCollection.naturalweapon; naturalWeapons (metatype.ts) makes the weapon. */
+registerHandler('naturalweapon', (node, ctx) =>
+	ctx.add('Weapon', textIn(node, 'name') ?? ctx.input.friendlyName ?? '')
+);
 
 /** Port of AddImprovementCollection.addcontact. */
 registerHandler('addcontact', (node, ctx) => {
@@ -410,6 +414,45 @@ registerHandler('hardwires', (node, ctx) => {
 		value: ctx.dec(innerText(node))
 	});
 });
+
+/** Port of AddImprovementCollection.skillgroupdisablechoice (Incompetent). */
+registerHandler('skillgroupdisablechoice', (_node, ctx) => {
+	ctx.selectedValue = ctx.forcedValue;
+	if (ctx.forcedValue) ctx.add('SkillGroupDisable', ctx.forcedValue);
+});
+
+/** Port of AddImprovementCollection.skillwire and skillsoftaccess. */
+for (const [name, type] of [
+	['skillwire', 'Skillwire'],
+	['skillsoftaccess', 'SkillsoftAccess']
+] as const)
+	registerHandler(name, (node, ctx) => {
+		const precedence = node.a?.precedence;
+		ctx.add(type, '', {
+			uniqueName: precedence ? `precedence${precedence}` : ctx.unique,
+			value: ctx.dec(innerText(node))
+		});
+	});
+
+/**
+ * Port of AddImprovementCollection.activesoft and skillsoft. The item's extra is the skill.
+ * CHUMMER: a skillsoft's improvement names a new knowledge skill's id; here it names the skill,
+ * which the sheet adds while a skilljack runs it.
+ */
+for (const [name, type] of [
+	['activesoft', 'Activesoft'],
+	['skillsoft', 'Skillsoft']
+] as const)
+	registerHandler(name, (node, ctx) => {
+		const skill = ctx.forcedValue;
+		ctx.selectedValue = skill;
+		if (skill)
+			ctx.add(type, skill, {
+				value: ctx.dec(textIn(node, 'val')),
+				// What the skill is when the character does not know it already.
+				...(type === 'Skillsoft' && node.a?.skillcategory ? { target: node.a.skillcategory } : {})
+			});
+	});
 
 /** Port of AddImprovementCollection.weaponskillaccuracy. */
 registerHandler('weaponskillaccuracy', (node, ctx) => {

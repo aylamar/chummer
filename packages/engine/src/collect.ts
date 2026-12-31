@@ -17,6 +17,7 @@ import {
 import { createImprovements, type BonusInput } from './bonus.ts';
 import type { Character, Cyberware, Gear } from './character.ts';
 import { improvement, type Improvement } from './improvement.ts';
+import { metatypeNode, metatypeQualities } from './metatype.ts';
 import { lifeModuleNode } from './lifemodules.ts';
 import { redliner, type CountedLimb } from './redliner.ts';
 import { buildSettings, priorityRow } from './build.ts';
@@ -80,6 +81,28 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 			warnings.push(...r.warnings);
 		}
 	};
+
+	// Port of Character.cs: CreateAsync: the metavariant's bonus, or the metatype's, and the bonuses
+	// of the qualities it comes with.
+	run(
+		'metatype',
+		'Metatype',
+		{ id: 'metatype', name: doc.metatype.metavariant?.name ?? doc.metatype.name },
+		1,
+		false,
+		['bonus'],
+		metatypeNode(doc, rules)
+	);
+	for (const q of metatypeQualities(doc, rules))
+		run(
+			'quality',
+			'Quality',
+			{ id: 'metatype', name: q.name, extra: q.extra },
+			1,
+			false,
+			['firstlevelbonus', 'bonus'],
+			q.node
+		);
 
 	// Port of Quality.Create: the first instance of a quality also gets its <firstlevelbonus>.
 	const seen = new Set<string>();

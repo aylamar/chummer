@@ -94,8 +94,10 @@ export function improvementNamer(doc: Character): Namer {
 			names = new Map();
 			walk(doc, names);
 			if (doc.tradition) names.set('tradition', doc.tradition.name);
+			names.set('metatype', doc.metatype.metavariant?.name ?? doc.metatype.name);
 		}
 		if (i.sourceName.startsWith('SEEKER_')) return 'Redliner';
+		if (i.source === 'ArmorEncumbrance') return 'Armor too heavy for STR';
 		return (
 			names.get(i.sourceName) ??
 			SOURCES[i.source] ??

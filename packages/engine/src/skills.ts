@@ -23,6 +23,8 @@ export interface SkillInput {
 	nativeLanguage?: boolean;
 	/** Disabled skills (e.g. a disabled skill group) have a pool of 0. */
 	enabled?: boolean;
+	/** A knowledge skill's id: what a saved knowsoft's improvement names. */
+	id?: string;
 }
 
 export interface SkillSettings {
@@ -111,6 +113,7 @@ export function relevantImprovements(
 			case 'SkillLinkedAttribute':
 				if (i.improvedName === skill.attribute && !excluded(i, name)) out.push(i);
 				break;
+			case 'SkillGroupCategoryDisable':
 			case 'BlockSkillCategoryDefault':
 				if (i.improvedName === skill.category) out.push(i);
 				break;
@@ -201,7 +204,14 @@ export function computeSkill(
 	let cyberwareRating = 0;
 	const hardwires = valueOf(list, 'Hardwire', { ...o, improvedName: skill.name }).used;
 	if (hardwires.length) cyberwareRating = Math.max(...hardwires.map((i) => standardRound(i.value)));
-	else {
+	else if (skill.knowledge) {
+		// Port of KnowledgeSkill.cs: CyberwareRating: knowsofts and linguasofts, within the jack's.
+		const access = standardRound(valueOf(list, 'SkillsoftAccess', o).value);
+		if (access > 0)
+			for (const improvedName of [skill.name, skill.id])
+				for (const i of improvedName ? valueOf(list, 'Skillsoft', { ...o, improvedName }).used : [])
+					cyberwareRating = Math.max(cyberwareRating, Math.min(standardRound(i.value), access));
+	} else {
 		const limit = standardRound(
 			Math.min(valueOf(list, 'Skillwire', o).value, valueOf(list, 'SkillsoftAccess', o).value)
 		);
@@ -245,7 +255,15 @@ export function computeSkill(
 		penaltySum(penaltyParts(ctx.testPenalties, useAttribute, skill.category));
 	if (skill.nativeLanguage) pool = Infinity;
 	// Port of Skill.Enabled: a SkillDisable improvement (e.g. a tradition's) disables the skill.
-	else if (skill.enabled === false || relevant.some((i) => i.type === 'SkillDisable') || attr <= 0)
+	// CHUMMER: Chummer only stops the group from being raised (SkillGroup.IsDisabled). By the book the
+	// character is unaware of every skill in it (Incompetent, SR5 p. 81), so none can be used.
+	else if (
+		skill.enabled === false ||
+		attr <= 0 ||
+		relevant.some((i) =>
+			['SkillDisable', 'SkillGroupDisable', 'SkillGroupCategoryDisable'].includes(i.type)
+		)
+	)
 		pool = 0;
 	else if (rating > 0) pool = Math.max(0, rating + attr + poolModifiers + penalties);
 	else pool = canDefault ? Math.max(0, attr + poolModifiers + defaultModifier + penalties) : 0;

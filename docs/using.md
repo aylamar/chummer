@@ -117,6 +117,14 @@ wounds and sustained spells take off is already included.
 The app does not keep track of recoil between shots, roll for the target or mark the damage. If the
 target resists, roll that from its own sheet.
 
+Everyone has an **Unarmed Attack**, and claws, bites and the like that come with a metatype, quality or
+power are listed as weapons too. They can't be sold or changed, because they are not items.
+
+Open **Weapons, mods and autosofts** under a vehicle or drone to fire its weapons. Each is listed once
+for every way to fire it: **by hand** (Gunnery + Agility), **remotely** (Gunnery + Logic) and **by its
+Pilot** (Pilot + the targeting autosoft for that weapon, from the vehicle or from your active rigger
+command console).
+
 ### Act in the Matrix
 
 The **Matrix** tab is there for characters with a commlink, a cyberdeck or a living persona. It lists the

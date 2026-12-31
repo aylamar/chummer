@@ -57,21 +57,23 @@
 			title: 'Weapons',
 			addLabel: 'Add weapon',
 			child: { kind: 'accessory', label: 'Accessory' },
-			rows: sheet.weapons.map((w) => ({
-				id: w.id,
-				name: w.name,
-				detail: `Pool ${w.pool} · DV ${w.damage} · AP ${w.ap}`,
-				cost: price(w.id),
-				children: doc.weapons
-					.find((x) => x.id === w.id)
-					?.accessories.filter((a) => !a.includedInParent)
-					.map((a) => ({
-						id: a.id,
-						name: a.name,
-						detail: a.mount === 'None' ? undefined : a.mount,
-						cost: price(a.id)
-					}))
-			}))
+			rows: sheet.weapons
+				.filter((w) => !w.natural)
+				.map((w) => ({
+					id: w.id,
+					name: w.name,
+					detail: `Pool ${w.pool} · DV ${w.damage} · AP ${w.ap}`,
+					cost: price(w.id),
+					children: doc.weapons
+						.find((x) => x.id === w.id)
+						?.accessories.filter((a) => !a.includedInParent)
+						.map((a) => ({
+							id: a.id,
+							name: a.name,
+							detail: a.mount === 'None' ? undefined : a.mount,
+							cost: price(a.id)
+						}))
+				}))
 		},
 		{
 			kind: 'armor',
