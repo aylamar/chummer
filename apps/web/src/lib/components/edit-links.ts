@@ -4,6 +4,7 @@
 /** The editor tab for each sheet tab, as `?tab=` names it, and what the link is called. */
 const TARGETS: Record<string, { build: string; career: string; label: string }> = {
 	overview: { build: 'attributes', career: 'advance', label: 'Edit attributes' },
+	actions: { build: 'skills', career: 'advance#skills', label: 'Edit skills' },
 	skills: { build: 'skills', career: 'advance#skills', label: 'Edit skills' },
 	magic: { build: 'magic', career: 'magic', label: 'Edit magic' },
 	gear: { build: 'gear', career: 'gear', label: 'Edit gear' },

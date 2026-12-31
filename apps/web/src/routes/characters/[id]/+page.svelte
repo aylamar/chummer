@@ -180,6 +180,7 @@
 		bind:open={rolling}
 		{request}
 		limits={sheetLimits(s.derived, !!s.magic && s.magic.kind !== 'Technomancer')}
+		limitModifiers={s.limitModifiers}
 		gremlins={gremlinsRating(s)}
 		{edge}
 		{edgeLeft}

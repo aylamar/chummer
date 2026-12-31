@@ -265,7 +265,12 @@
 			pool={w.pool}
 			breakdown={w.breakdown}
 			detail={weaponDetail(w)}
-			roll={attackRequest(sheetAttack(w, penalties))}
+			roll={attackRequest(
+				sheetAttack(w, penalties),
+				actions && w.capacity > 0
+					? (rounds) => void actions.send({ type: 'fireWeapon', id: w.id, rounds })
+					: undefined
+			)}
 		>
 			{#if w.ranges}
 				<p class="mt-1 text-muted-foreground">

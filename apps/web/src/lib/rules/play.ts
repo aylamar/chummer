@@ -1,0 +1,263 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// What the dice roller offers for defending, resisting and the actions on the Actions tab. Chummer
+// has none of these rolls, so the numbers are from the core rulebook (SR5 p. 140, 168, 188 to 192,
+// 205 and 418).
+import type {
+	Defenses,
+	DerivedValues,
+	Interrupt,
+	PlayAction,
+	PlayRoll,
+	PoolPart,
+	ResistTest
+} from '@chummer/engine';
+import type { RollRequest } from '#lib/components/sheet/dice-context.ts';
+import type { Preset } from './attack.ts';
+
+/** What can take dice off anything the character does. */
+export const TROUBLE: Preset[] = [
+	{ name: 'Suppressed', dice: -1, adds: true },
+	{ name: 'Shocked', dice: -1 }
+];
+const MAGIC: Preset[] = [{ name: 'Background count', dice: -1, adds: true }];
+
+const interruptPreset = (i: Interrupt): Preset => ({
+	name: i.name,
+	dice: i.dice,
+	cost: `${i.cost} initiative`,
+	...(i.limit ? { limit: i.limit } : {}),
+	// Full Defense goes with a parry, block or dodge; two of a kind do not.
+	group: i.wholeTurn ? 'whole turn' : 'one attack'
+});
+
+const DEFENSE: (Preset & { against?: 'ranged' | 'melee' })[] = [
+	{ name: 'Partial cover', dice: 2, group: 'cover', against: 'ranged' },
+	{ name: 'Good cover', dice: 4, group: 'cover', against: 'ranged' },
+	{ name: 'Burst', dice: -2, group: 'burst', against: 'ranged' },
+	{ name: 'Long burst', dice: -5, group: 'burst', against: 'ranged' },
+	{ name: 'Full auto', dice: -9, group: 'burst', against: 'ranged' },
+	{ name: 'You are in melee', dice: -3, against: 'ranged' },
+	{ name: 'In a moving vehicle', dice: 3, against: 'ranged' },
+	{ name: 'Your reach is longer', dice: 1, adds: true, against: 'melee' },
+	{ name: 'Their reach is longer', dice: -1, adds: true, against: 'melee' },
+	{ name: 'They charge', dice: 1, against: 'melee' },
+	{ name: 'Running', dice: 2, group: 'pace' },
+	{ name: 'Sprinting', dice: 4, group: 'pace' },
+	{ name: 'Prone', dice: -2 },
+	{ name: 'Earlier attack', dice: -1, adds: true }
+];
+
+const NO_ROLL =
+	'Not possible while surprised, or against an attack you do not know of (SR5 p. 189 and 192).';
+
+/** What opens the dice roller to avoid an attack. */
+export function defenseRequest(d: Defenses, against: 'ranged' | 'melee'): RollRequest {
+	const melee = against === 'melee';
+	return {
+		dice: d.attack.total,
+		label: `Defense against a ${against} attack`,
+		parts: d.attack.parts,
+		note: `The attacker needs more hits than you. ${melee ? `Your reach is ${d.reach}. ` : 'Prone counts within 5 m. '}${NO_ROLL}`,
+		presets: [
+			...d.interrupts.filter((i) => melee || !i.meleeOnly).map(interruptPreset),
+			...DEFENSE.filter((p) => !p.against || p.against === against),
+			...TROUBLE
+		]
+	};
+}
+
+export const suppressiveRequest = (d: Defenses): RollRequest => ({
+	dice: d.suppressive.total,
+	label: 'Suppressive fire',
+	parts: d.suppressive.parts,
+	note: "The threshold is the shooter's hits. With fewer you take the weapon's damage, without net hits added. Nobody behind full cover or prone rolls. Your full Edge counts, even when some is spent (SR5 p. 179).",
+	presets: [
+		...d.interrupts.filter((i) => i.suppressive).map(interruptPreset),
+		{ name: 'Earlier test this phase', dice: -1, adds: true }
+	]
+});
+
+export const surpriseRequest = (d: Defenses): RollRequest => ({
+	dice: d.surprise.total,
+	label: 'Surprise',
+	parts: d.surprise.parts,
+	threshold: 3,
+	note: 'Without 3 hits you are surprised: 10 off your Initiative Score, and no defense tests until your next Action Phase (SR5 p. 192).',
+	presets: [{ name: 'On the alert', dice: 3 }]
+});
+
+/** What opens the dice roller to resist something. */
+export function resistRequest(
+	t: ResistTest,
+	d: Pick<Defenses, 'counterspelling'>,
+	derived: Pick<DerivedValues, 'limitPhysical'>
+): RollRequest {
+	return {
+		dice: t.pool ?? 0,
+		label: t.name,
+		parts: t.parts,
+		note: t.note,
+		...(t.limit ? { limit: t.limit } : {}),
+		...(t.armor === undefined
+			? {}
+			: { incoming: { armor: t.armor, knockdown: derived.limitPhysical } }),
+		...(t.spell && d.counterspelling
+			? { presets: [{ name: 'Counterspelling', dice: d.counterspelling }] }
+			: {})
+	};
+}
+
+const attitude = { group: 'attitude' };
+const result = { group: 'result' };
+const SOCIAL: Preset[] = [
+	{ name: 'Friendly', dice: 2, ...attitude },
+	{ name: 'Suspicious', dice: -1, ...attitude },
+	{ name: 'Prejudiced', dice: -2, ...attitude },
+	{ name: 'Hostile', dice: -3, ...attitude },
+	{ name: 'Enemy', dice: -4, ...attitude },
+	{ name: 'Good for them', dice: 1, ...result },
+	{ name: 'Annoying for them', dice: -1, ...result },
+	{ name: 'Harmful for them', dice: -3, ...result },
+	{ name: 'Disastrous for them', dice: -4, ...result },
+	{ name: 'They like you a lot', dice: 2 },
+	{ name: 'You are intoxicated', dice: -1 }
+];
+/** What only counts for one of the Social skills. */
+const BY_SKILL: Record<string, Preset[]> = {
+	Con: [
+		{ name: 'Plausible evidence', dice: 1, adds: true },
+		{ name: 'They are distracted', dice: 1 },
+		{ name: 'They have time to think', dice: -1 }
+	],
+	Etiquette: [
+		{ name: 'Wrong clothes or look', dice: -2 },
+		{ name: 'You are nervous', dice: -2 }
+	],
+	Intimidation: [
+		{ name: 'You are more imposing', dice: 1, adds: true },
+		{ name: 'They are more imposing', dice: -1, adds: true },
+		{ name: 'You outnumber them', dice: 2, group: 'number' },
+		{ name: 'They outnumber you', dice: -2, group: 'number' },
+		{ name: 'You show a weapon or magic', dice: 2 },
+		{ name: 'They have a weapon or magic', dice: -2 },
+		{ name: 'You cause pain', dice: 2 }
+	],
+	Leadership: [
+		{ name: 'You rank higher', dice: 1, adds: true },
+		{ name: 'They rank higher', dice: -1, adds: true },
+		{ name: 'Clear authority', dice: 1 },
+		{ name: 'Outside their circles', dice: -1, adds: true },
+		{ name: 'They are a fan', dice: 2 }
+	],
+	Negotiation: [
+		{ name: 'You lack background', dice: -2 },
+		{ name: 'Blackmail or a big chip', dice: 2 }
+	]
+};
+const HEALING: Preset[] = [
+	{ name: 'Indoors', dice: -1, group: 'place' },
+	{ name: 'On the street', dice: -2, group: 'place' },
+	{ name: 'In combat or bad weather', dice: -3, group: 'place' },
+	{ name: 'In a fire or storm', dice: -4, group: 'place' },
+	{ name: 'No supplies', dice: -3, group: 'supplies' },
+	{ name: 'Improvised supplies', dice: -1, group: 'supplies' },
+	{ name: 'Medkit rating', dice: 1, adds: true },
+	{ name: 'Through a medkit, remotely', dice: -2 },
+	{ name: 'Patient resists', dice: -2 },
+	{ name: 'Patient is Awakened or Emerged', dice: -2 },
+	{ name: "Each 2 points of the patient's lost Essence", dice: -1, adds: true }
+];
+
+const presetsOf = (a: PlayAction, skill: string): Preset[] => {
+	if (a.name.startsWith('Buy gear'))
+		return [{ name: '25% more paid', dice: 1, adds: true }, ...TROUBLE];
+	if (/^Fence|^Hide Gear/.test(a.name)) return TROUBLE;
+	if (a.name.startsWith('Stabilize'))
+		return [{ name: 'Earlier try', dice: -2, adds: true }, ...HEALING, ...TROUBLE];
+	if (a.group === 'Healing') return [...HEALING, ...TROUBLE];
+	if (a.limit?.name === 'Social') return [...(BY_SKILL[skill] ?? []), ...SOCIAL, ...TROUBLE];
+	return [...(a.group === 'Magic' ? MAGIC : []), ...TROUBLE];
+};
+
+/** Whether the Force or Level that the player picks is the limit of the action. */
+export const strengthOf = (a: PlayAction): 'Force' | 'Level' | undefined =>
+	!a.missing && (a.test.includes('[Force]') || /^(Alchemy|Ritual):/.test(a.name))
+		? 'Force'
+		: !a.missing && a.test.includes('[Level]')
+			? 'Level'
+			: undefined;
+
+/** What opens the dice roller for an action, with the `strength` chosen where it has one. */
+export function playRequest(
+	a: PlayAction,
+	roll: PlayRoll,
+	extra?: { name: string; dice: number },
+	strength?: number
+): RollRequest {
+	const parts: PoolPart[] = [
+		...roll.parts,
+		...(extra ? [{ label: extra.name, value: extra.dice }] : [])
+	];
+	const versus = /\] v\. (.*)$| v\. (.*)$/.exec(a.test);
+	const against = versus?.[1] ?? versus?.[2];
+	const kind = strengthOf(a);
+	return {
+		dice: Math.max(
+			0,
+			parts.reduce((n, p) => n + p.value, 0)
+		),
+		label: extra ? `${a.name} (${extra.name})` : a.name,
+		parts,
+		...(against ? { note: `Against ${against}.` } : {}),
+		...(kind && strength
+			? { limit: { name: kind, value: strength } }
+			: a.limit
+				? { limit: a.limit.name }
+				: {}),
+		...(a.threshold ? { threshold: a.threshold } : {}),
+		presets: presetsOf(a, roll.name)
+	};
+}
+
+/** The Drain or Fading of dealing with a spirit or sprite: twice its hits, and at least 2. */
+export const spiritDrain = (hits: number) => Math.max(2, hits * 2);
+
+// ---------------------------------------------------------------- damage
+
+/**
+ * What is left of an attack's damage. Physical damage below the armor, after its AP, is Stun, and a
+ * blow of more boxes than the Physical limit, or 10, knocks the character down (SR5 p. 169 and 194).
+ */
+export function takenDamage(
+	hit: { damage: number; ap: number; physical: boolean },
+	armor: number,
+	knockdown: number,
+	hits: number
+): { boxes: number; physical: boolean; down: boolean } {
+	const boxes = Math.max(0, hit.damage - hits);
+	const left = Math.max(0, armor + hit.ap);
+	return {
+		boxes,
+		physical: hit.physical && hit.damage >= left,
+		down: boxes > 0 && (boxes > knockdown || boxes >= 10)
+	};
+}
+
+/** How far from the target something that explodes can land: dice of metres (SR5 p. 182). */
+export const SCATTER = [
+	{ name: 'Standard grenade', dice: 1 },
+	{ name: 'Aerodynamic grenade', dice: 2 },
+	{ name: 'Grenade launcher', dice: 3 },
+	{ name: 'Rocket', dice: 4 },
+	{ name: 'Missile', dice: 5 }
+] as const;
+
+/** Where it lands: each hit of the attack brings it a metre closer. */
+export function scatter(
+	dice: number,
+	hits: number,
+	d6: () => number
+): { metres: number; clock: number } {
+	const rolled = Array.from({ length: dice }, d6).reduce((n, x) => n + x, 0);
+	return { metres: Math.max(0, rolled - hits), clock: (d6() - 1) * 2 + 1 + (d6() % 2) };
+}

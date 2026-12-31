@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Sheet } from '@chummer/engine';
+	import { defenseRequest, surpriseRequest } from '#lib/rules/play.ts';
 	import AttributeBlock from './attribute-block.svelte';
 	import ConditionSection from './condition-section.svelte';
 	import ExplainedValue from '../formula/explained-value.svelte';
@@ -69,7 +70,11 @@
 			</dd>
 			<dt class="text-muted-foreground">Dodge</dt>
 			<dd class="text-right tabular-nums">
-				<PoolValue roll={{ dice: d.dodge, label: 'Dodge' }} formulas={f.dodge} />
+				<PoolValue roll={{ ...defenseRequest(sheet.defenses, 'ranged'), label: 'Dodge' }} formulas={f.dodge} />
+			</dd>
+			<dt class="text-muted-foreground">Surprise</dt>
+			<dd class="text-right tabular-nums">
+				<PoolValue roll={surpriseRequest(sheet.defenses)} />
 			</dd>
 			<dt class="text-muted-foreground">Damage resistance</dt>
 			<dd class="text-right tabular-nums">
@@ -77,7 +82,8 @@
 					roll={{
 						dice: d.damageResistance,
 						label: 'Damage resistance',
-						note: "Body and armor. Take the attack's AP off the dice first."
+						note: 'Body and armor, against the damage with the net hits of the attack added.',
+						incoming: { armor: d.armor, knockdown: d.limitPhysical }
 					}}
 					formulas={f.damageResistance}
 				/>
