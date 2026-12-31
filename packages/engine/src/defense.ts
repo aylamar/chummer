@@ -32,8 +32,8 @@ export interface ResistTest {
 	note: string;
 	/** Damage: AP comes off the dice, but no more than the armor, and the hits come off the damage. */
 	armor?: number;
-	/** Whether a magician's Counterspelling dice can be added. */
-	spell?: boolean;
+	/** The dice for spell defense that a magician can add, from Counterspelling (SR5 p. 294). */
+	spellDefense?: Formula & { total: number };
 }
 
 /** An Interrupt action that adds dice to a defense test. */
@@ -62,8 +62,6 @@ export interface Defenses {
 	suppressive: Formula & { total: number };
 	interrupts: Interrupt[];
 	resist: ResistTest[];
-	/** The dice of Counterspelling that the character can share out against spells each turn. */
-	counterspelling: number;
 	/** The longest reach the character has ready, to compare with the attacker's. */
 	reach: number;
 }
@@ -78,6 +76,8 @@ export interface DefenseInput {
 	testPenalties: readonly TestPenalty[];
 	/** The rating of a skill, with the bonuses and the specialization that go with it. */
 	skill: (name: string, specialization?: string) => PoolPart[];
+	/** The dice against spells of a category that can be shared out each turn, if any. */
+	spellDefense: (category: string) => PoolPart[];
 	/** The melee weapons at hand. */
 	melee: { name: string; skill: string; accuracy: number; reach: number; bonus: PoolPart[] }[];
 }
@@ -169,21 +169,33 @@ export function defenses(input: DefenseInput): Defenses {
 		name: string,
 		note: string,
 		attributes: PoolPart[],
-		own: ImprovementType
-	) => add(id, name, note, [...attributes, ...bonus(SPELL, own)], { spell: true });
+		own: ImprovementType,
+		category: string
+	) => {
+		const dice = sum(input.spellDefense(category));
+		add(
+			id,
+			name,
+			note,
+			[...attributes, ...bonus(SPELL, own)],
+			dice.total ? { spellDefense: dice } : {}
+		);
+	};
 	spell(
 		'direct-physical',
 		'Direct combat spell, physical',
 		'Against the caster. Net hits of the caster are the damage, and there is no second roll to resist it (SR5 p. 283).',
 		[body],
-		'DirectPhysicalSpellResist'
+		'DirectPhysicalSpellResist',
+		'Combat'
 	);
 	spell(
 		'direct-mana',
 		'Direct combat spell, mana',
 		'Against the caster. Net hits of the caster are the damage, and there is no second roll to resist it (SR5 p. 283).',
 		[at('WIL')],
-		'DirectManaSpellResist'
+		'DirectManaSpellResist',
+		'Combat'
 	);
 	{
 		// Port of SpellDefenseIndirectSoak.
@@ -201,31 +213,42 @@ export function defenses(input: DefenseInput): Defenses {
 		'Active detection spell',
 		'A passive detection spell allows no roll (SR5 p. 285).',
 		[at('LOG'), at('WIL')],
-		'DetectionSpellResist'
+		'DetectionSpellResist',
+		'Detection'
 	);
 	resist[resist.length - 1]!.limit = 'Mental';
 	const tie = 'A tie resists the illusion (SR5 p. 290).';
-	spell('illusion-mana', 'Mana illusion', tie, [at('LOG'), at('WIL')], 'ManaIllusionResist');
+	spell(
+		'illusion-mana',
+		'Mana illusion',
+		tie,
+		[at('LOG'), at('WIL')],
+		'ManaIllusionResist',
+		'Illusion'
+	);
 	spell(
 		'illusion-physical',
 		'Physical illusion',
 		tie,
 		[at('LOG'), at('INT')],
-		'PhysicalIllusionResist'
+		'PhysicalIllusionResist',
+		'Illusion'
 	);
 	spell(
 		'manipulation-mental',
 		'Mental manipulation',
 		'Against the caster (SR5 p. 292).',
 		[at('LOG'), at('WIL')],
-		'MentalManipulationResist'
+		'MentalManipulationResist',
+		'Manipulation'
 	);
 	spell(
 		'manipulation-physical',
 		'Physical manipulation',
 		'Against the caster (SR5 p. 292).',
 		[body, doc.ai ? { label: 'STR', value: 0 } : at('STR')],
-		'PhysicalManipulationResist'
+		'PhysicalManipulationResist',
+		'Manipulation'
 	);
 	for (const a of ['BOD', 'AGI', 'REA', 'STR', 'CHA', 'INT', 'LOG', 'WIL'] as const)
 		spell(
@@ -233,7 +256,8 @@ export function defenses(input: DefenseInput): Defenses {
 			`Decrease Attribute (${a})`,
 			'Against the caster (SR5 p. 288).',
 			[a === 'BOD' ? body : at(a), at('WIL')],
-			`Decrease${a}Resist`
+			`Decrease${a}Resist`,
+			'Health'
 		);
 
 	// Port of Character.cs: ToxinContactResist to PathogenInjectionResist, FatigueResist,
@@ -328,7 +352,6 @@ export function defenses(input: DefenseInput): Defenses {
 		suppressive: sum([at('REA'), at('EDG'), ...hurt]),
 		interrupts: interrupts.sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name)),
 		resist,
-		counterspelling: attr('MAG') > 0 ? penaltySum(input.skill('Counterspelling')) : 0,
 		reach: Math.max(0, ...input.melee.map((w) => w.reach))
 	};
 }

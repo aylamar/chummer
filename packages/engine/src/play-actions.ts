@@ -6,6 +6,7 @@
 import { childNode, textOf, type RulesIndex } from '@chummer/data';
 import { ATTRIBUTE_TITLES } from './describe.ts';
 import type { DerivedValues } from './derived.ts';
+import { focusOptions, type ActiveFocus, type FocusOption } from './foci.ts';
 import { closeParts, improvementParts, type Namer, type PoolPart } from './formulas.ts';
 import { valueOf, type Improvement } from './improvement.ts';
 import type { ImprovementType } from './improvement-types.ts';
@@ -33,6 +34,8 @@ export interface PlayRoll {
 	pool: number;
 	parts: PoolPart[];
 	specializations: { name: string; dice: number }[];
+	/** Foci that count for some spells or spirits only. */
+	foci?: FocusOption[];
 }
 
 export interface PlayAction {
@@ -77,7 +80,20 @@ export interface PlayActionsInput {
 	techniques: ReadonlySet<string>;
 	/** The skills of the weapons at hand. */
 	weaponSkills: readonly string[];
+	/** The foci in use. */
+	foci: readonly ActiveFocus[];
+	/** The spirits that the tradition gives a spell category. */
+	spiritsOf: (category: string) => string[];
 }
+
+/** The skills whose foci are for one category of spell or type of spirit (SR5 p. 320). */
+const FOCUS_SKILLS = [
+	'Summoning',
+	'Binding',
+	'Banishing',
+	'Counterspelling',
+	'Ritual Spellcasting'
+];
 
 interface Test {
 	id: string;
@@ -373,7 +389,15 @@ export function playActions(input: PlayActionsInput): PlayAction[] {
 				.map((s) => {
 					const v = s.values;
 					const own = s.specializations.find((x) => x.name === t.spec);
-					return finish(
+					const foci = FOCUS_SKILLS.includes(s.name)
+						? focusOptions(
+								input.foci,
+								`${s.name} Focus`,
+								v.focusDice,
+								/^(Summon|Bind|Banish)ing$/.test(s.name) ? input.spiritsOf : undefined
+							)
+						: [];
+					const roll = finish(
 						s.name,
 						[
 							v.rating > 0
@@ -384,6 +408,7 @@ export function playActions(input: PlayActionsInput): PlayAction[] {
 						],
 						own ? [] : s.specializations
 					);
+					return foci.length ? { ...roll, foci } : roll;
 				})
 				.sort((a, b) => b.pool - a.pool)
 		};

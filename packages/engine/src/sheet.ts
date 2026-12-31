@@ -81,7 +81,15 @@ import {
 } from './essence.ts';
 import { improvement, ownerOf, valueOf, type Improvement } from './improvement.ts';
 import { defenses, type Defenses } from './defense.ts';
-import { activeFocusForce } from './foci.ts';
+import {
+	activeFoci,
+	activeFocusForce,
+	bestFocus,
+	focusOptions,
+	focusTest,
+	oneFocus,
+	type FocusOption
+} from './foci.ts';
 import { changesSheet } from './sustained-spells.ts';
 import { playActions, type PlayAction } from './play-actions.ts';
 import { metatypeQualities, naturalWeapons } from './metatype.ts';
@@ -178,6 +186,8 @@ export interface SheetSpell extends SheetItem {
 	descriptors: string;
 	pool: number;
 	breakdown: PoolPart[];
+	/** Foci that count for some spells of a ritual only. */
+	foci?: FocusOption[];
 }
 
 export interface SheetPower extends SheetItem {
@@ -1003,7 +1013,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		critter: doc.critter,
 		// Port of Skill.cs: PoolOtherAttribute: wounds and sustaining both cost dice.
 		woundModifier: derived.woundModifier + sustainPenalty,
-		testPenalties
+		testPenalties,
+		isFocus: focusTest(doc)
 	};
 	const toSheetSkill = (
 		id: string,
@@ -1040,7 +1051,9 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		breakdown.push(
 			...closeParts(
 				improvementParts(
-					relevantImprovements(extra.input, list).filter((i) => !i.addToRating),
+					relevantImprovements(extra.input, list, extra.input.attribute, skillCtx.isFocus).filter(
+						(i) => !i.addToRating
+					),
 					nameOf
 				),
 				v.poolModifiers
@@ -1300,6 +1313,20 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			}
 		);
 	};
+	const foci = activeFoci(doc);
+	/** The dice of the focus already in a skill's pool, such as a power focus. */
+	const focusIn = (skill: string) => {
+		skillNamed(skill);
+		const input = skillInputs.get(skill);
+		return input ? computeSkill(input, skillCtx).focusDice : 0;
+	};
+	/** The initiate grade of a character with this metamagic, and undefined without it. */
+	const gradeWith = (name: string) =>
+		doc.magEnabled &&
+		(doc.metamagics.some((m) => m.name === name) ||
+			list.some((i) => i.type === 'Metamagic' && i.enabled && i.improvedName === name))
+			? doc.initiationGrades.filter((g) => !g.technomancer).length
+			: undefined;
 	const matrix = matrixActions({
 		rules,
 		devices,
@@ -1801,9 +1828,20 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 				: (doc.tradition?.drain ?? textOf(tNode, 'drain'));
 		// Saved characters may write "WIL + CHA" where the data has "{WIL} + {CHA}".
 		const resistance = valueOf(list, doc.resEnabled ? 'FadingResistance' : 'DrainResistance', o);
+		// CHUMMER: Chummer leaves these out of the drain pool. Centering adds the initiate grade, which a
+		// centering focus raises by its Force (SR5 p. 319 and 325).
+		const grade = gradeWith('Centering');
+		const centering: PoolPart[] =
+			grade === undefined
+				? []
+				: [
+						...(grade ? [{ label: 'Centering', value: grade }] : []),
+						...oneFocus('Centering Focus', bestFocus(foci, 'Centering Focus'), 0)
+					];
 		const drainPool = drainAttributes
 			? numeric(drainAttributes.replace(DRAIN_ATTRIBUTE, (_, a: string) => String(attrTotal(a)))) +
-				resistance.value
+				resistance.value +
+				penaltySum(centering)
 			: undefined;
 		if (drainAttributes && drainPool !== undefined)
 			formulas.drain = [
@@ -1814,7 +1852,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 								label: a!,
 								value: attrTotal(a!)
 							})),
-							...improvementParts(resistance.used, nameOf)
+							...improvementParts(resistance.used, nameOf),
+							...centering
 						],
 						drainPool
 					),
@@ -1823,6 +1862,13 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			];
 		const spellSkill = (category: string, alchemical: boolean) =>
 			alchemical ? 'Alchemy' : category === 'Rituals' ? 'Ritual Spellcasting' : 'Spellcasting';
+		// Port of ImprovementManager.EvaluateImprovementCondition for the one condition that the data
+		// puts on spell categories: a spellcasting focus does not help a preparation.
+		const castable = list.map((i) =>
+			i.type === 'SpellCategory' && i.condition === 'not(/spell/alchemical)'
+				? { ...i, condition: '' }
+				: i
+		);
 		const spells: SheetSpell[] = doc.spells.map((s) => {
 			const node = record('spell', s);
 			const category = s.category ?? textOf(node, 'category') ?? '';
@@ -1831,15 +1877,51 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			const relevant = spellImprovements(list, s, category, descriptors);
 			const sum = (...types: string[]) =>
 				relevant.filter((i) => types.includes(i.type)).reduce((n, i) => n + i.value, 0);
-			const forCategory = valueOf(list, 'SpellCategory', { ...o, improvedName: category });
-			const pool = poolFor(skill, category) + forCategory.value + Math.round(sum('SpellDicePool'));
+			const forCategory = valueOf(s.alchemical ? list : castable, 'SpellCategory', {
+				...o,
+				improvedName: category
+			});
+			// Port of the focus check in Spell.cs: RelevantImprovements: a spellcasting focus adds only
+			// what it has over a power focus. CHUMMER: Chummer leaves ritual spellcasting foci
+			// out. A ritual that casts a spell needs a focus of the spell's category, which the player
+			// knows; any other ritual can use every one (SR5 p. 320).
+			const ofFocus = forCategory.used.filter(skillCtx.isFocus);
+			const counted = focusIn(skill);
+			const ritual = skill === 'Ritual Spellcasting';
+			const castsSpell = /(^|,)\s*Spell\s*(,|$)/.test(descriptors);
+			const best = ofFocus.reduce<Improvement | undefined>(
+				(a, b) => (a && a.value >= b.value ? a : b),
+				undefined
+			);
+			const focusParts =
+				ritual && !castsSpell
+					? oneFocus(
+							'Ritual Spellcasting Focus',
+							bestFocus(foci, 'Ritual Spellcasting Focus'),
+							counted
+						)
+					: best
+						? oneFocus(nameOf(best), best.value, counted)
+						: [];
+			const pool =
+				poolFor(skill, category) +
+				forCategory.value -
+				ofFocus.reduce((n, i) => n + i.value, 0) +
+				penaltySum(focusParts) +
+				Math.round(sum('SpellDicePool'));
+			const options =
+				ritual && castsSpell ? focusOptions(foci, 'Ritual Spellcasting Focus', counted) : [];
 			const breakdown = closeParts(
 				[
 					...partsFor(skill, category),
 					...improvementParts(
-						[...forCategory.used, ...relevant.filter((i) => i.type === 'SpellDicePool')],
+						[
+							...forCategory.used.filter((i) => !ofFocus.includes(i)),
+							...relevant.filter((i) => i.type === 'SpellDicePool')
+						],
 						nameOf
-					)
+					),
+					...focusParts
 				],
 				pool
 			);
@@ -1865,7 +1947,8 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 				),
 				descriptors,
 				pool,
-				breakdown
+				breakdown,
+				...(options.length ? { foci: options } : {})
 			};
 		});
 		const adept = adeptPowers(doc, list, rules, attrTotal('MAG'));
@@ -2058,6 +2141,21 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			sustainingPenalty: sustainPenalty,
 			testPenalties,
 			skill: skillDice,
+			spellDefense: (category) => {
+				const dice = attrTotal('MAG') > 0 ? skillDice('Counterspelling') : [];
+				if (!dice.length) return [];
+				const grade = gradeWith('Shielding');
+				return [
+					...dice,
+					// SR5 p. 326: Shielding adds the initiate grade to spell defense only.
+					...(grade ? [{ label: 'Shielding', value: grade }] : []),
+					...oneFocus(
+						`Counterspelling Focus (${category})`,
+						bestFocus(foci, 'Counterspelling Focus', category),
+						focusIn('Counterspelling')
+					)
+				];
+			},
 			melee: weapons
 				.filter((w) => w.type === 'Melee' && w.equipped)
 				.map((w) => ({
@@ -2080,7 +2178,12 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			testPenalties,
 			nameOf,
 			techniques: new Set(doc.martialArts.flatMap((m) => m.techniques.map((t) => t.name))),
-			weaponSkills: [...new Set(weapons.filter((w) => w.equipped).map((w) => w.skill))]
+			weaponSkills: [...new Set(weapons.filter((w) => w.equipped).map((w) => w.skill))],
+			foci,
+			spiritsOf: (category) =>
+				(magic?.callable ?? [])
+					.filter((s) => (s.categories as string[]).includes(category.toLowerCase()))
+					.map((s) => s.name)
 		}),
 		overclocker: list.some((i) => i.type === 'Overclocker' && i.enabled),
 		limitModifiers: [
