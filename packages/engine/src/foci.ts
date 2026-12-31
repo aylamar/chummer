@@ -92,6 +92,52 @@ export function spiritKarma(
 	return { spirits, sprites };
 }
 
+export interface FocusState {
+	/** Whether the focus gives its bonus: bonded and, with everything it sits in, equipped. */
+	active: boolean;
+	/** What its improvements may name as their source, as `<source>|<lower-cased id>`. */
+	keys: string[];
+}
+
+/**
+ * Every focus and stacked focus of the character. Port of Gear.cs: ChangeEquippedStatus, which
+ * turns a focus's improvements on and off with its gear, children included. CHUMMER: a stack's
+ * improvements name the stack, or the focus in it once they are re-applied (ReaddImprovements).
+ */
+export function focusStates(
+	doc: Partial<Pick<Character, 'gear' | 'armor' | 'cyberware' | 'stackedFoci'>>
+): FocusState[] {
+	const out: FocusState[] = [];
+	const key = (source: string, id: string) => `${source}|${id.toLowerCase()}`;
+	const walk = (list: readonly Gear[] = [], parentOn = true) => {
+		for (const g of list) {
+			const on = parentOn && g.equipped;
+			if (g.category?.endsWith('Foci'))
+				out.push({ active: on && g.bonded, keys: [key('Gear', g.id)] });
+			walk(g.children, on);
+		}
+	};
+	const ware = (list: Character['cyberware'] = []) => {
+		for (const w of list) {
+			walk(w.gear);
+			ware(w.children);
+		}
+	};
+	walk(doc.gear);
+	for (const a of doc.armor ?? []) walk(a.gear, a.equipped);
+	ware(doc.cyberware);
+	for (const s of doc.stackedFoci ?? []) {
+		const item = doc.gear?.find((g) => g.id === s.gearId);
+		out.push({
+			active: s.bonded && !!item?.equipped,
+			keys: [s.id, ...s.gear.map((g) => g.id)].map((id) => key('StackedFocus', id))
+		});
+		// What a focus gave on its own ends when it goes into a stack.
+		for (const g of s.gear) out.push({ active: false, keys: [key('Gear', g.id)] });
+	}
+	return out;
+}
+
 export class StackError extends Error {}
 
 /**
