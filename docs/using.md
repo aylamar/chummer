@@ -512,9 +512,17 @@ of the campaign does not show on the GM screen. A campaign can have 200 contacts
 out for a computer. On a phone the month is a list.
 
 - A campaign starts on May 1, 2077. Pick another **Start date** when you start it or in the settings.
-- **Next day**, **Next week** and **Next month** move the date on, and **Pick a date** sets it to any
-  day from the start date on. If that brings pay, lifestyle costs or the end of a training, you see it
-  first.
+- **Next day**, **Next week** and **Next month** move the date on. A week or a month asks you first. If
+  the time brings pay, lifestyle costs or the end of a training, you see that before anything changes.
+- **Back a day** takes the date back, as far as the start date. What has happened stays: days that were
+  trained, pay that waits, and what is already on the characters. That day does not count a second time
+  when you move on again.
+- **Pick a date** goes to any day from the start date on, in one of two ways:
+  - **Only set the date** changes the date without any time passing. A training that had 5 days left
+    still has 5 days left, and so do healing, cravings, Addiction tests, lifestyles and days without
+    training. Events stay on their dates. Day jobs still pay at the end of a calendar month.
+  - **Let the time pass** counts the days up to a later date, as the buttons do. For an earlier date it
+    is **Go back to that day**, which works like **Back a day**.
 - **Add event** puts an event on any day, past or future. On a computer, **+** in a day does the
   same for that day. A day can have several events. Give one a **Time**, or a **Last day** if it takes
   several days.
@@ -636,7 +644,8 @@ an earlier version show here with what they can [catch up](#catch-up) on.
   counted from the day you first move the date on. If that is wrong, use **Change the date**.
 - Players can pay ahead under **Lifestyles** in the career editor. Time uses that up first.
 - Hospital stays are charged by the day. Lifestyles that are owned cost nothing more.
-- Moving the date back takes nothing back, and no day counts twice when you move on again.
+- Moving the date back takes nothing back, and no day counts twice when you move on again. Setting the
+  date without time passing charges and pays nothing. See [the calendar](#the-calendar).
 - Characters still in creation are skipped.
 
 A day job pays at the end of each month: 1,000¥ for 10 hours a week, 2,500¥ for 20 and 5,000¥ for 40.

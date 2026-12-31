@@ -7,7 +7,6 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
 	import BanknoteIcon from '@lucide/svelte/icons/banknote';
 	import BedIcon from '@lucide/svelte/icons/bed';
@@ -32,20 +31,20 @@
 		monthName,
 		monthOf,
 		monthWeeks,
-		UNITS,
 		weekdays
 	} from '#lib/campaign-dates.ts';
 	import AddictionDetails from '#lib/components/campaigns/addiction-details.svelte';
 	import CampaignNav from '#lib/components/campaigns/campaign-nav.svelte';
 	import DeleteEntry from '#lib/components/campaigns/delete-entry.svelte';
 	import EntryForm from '#lib/components/campaigns/entry-form.svelte';
+	import MoveDate from '#lib/components/campaigns/move-date.svelte';
 	import RecoveryDetails from '#lib/components/campaigns/recovery-details.svelte';
 	import SessionForm from '#lib/components/campaigns/session-form.svelte';
 	import SessionWhen from '#lib/components/campaigns/session-when.svelte';
 	import { FormState } from '#lib/components/form-state.svelte.ts';
 	import { watchChanges } from '#lib/components/live.ts';
 	import Section from '#lib/components/sheet/section.svelte';
-	import { Alert, Button, Input, Sheet } from '#lib/components/ui/index.ts';
+	import { Alert, Button, Sheet } from '#lib/components/ui/index.ts';
 	import type {
 		CalendarAddiction,
 		CalendarDue,
@@ -434,42 +433,7 @@
 			<p class="text-lg font-semibold" data-testid="campaign-date">{longDate(c.today)}</p>
 		</div>
 		{#if c.manages}
-			<div class="flex flex-wrap items-end gap-2">
-				{#if picking}
-					<form
-						method="POST"
-						action="?/today"
-						class="flex flex-wrap items-end gap-2"
-						use:enhance={sending.submit}
-					>
-						<Input
-							type="date"
-							name="date"
-							aria-label="Today in the campaign"
-							class="h-9 w-44"
-							min={c.start}
-							max="8999-12-31"
-							value={c.today}
-							required
-						/>
-						<Button size="sm" type="submit">Set date</Button>
-						<Button size="sm" variant="ghost" type="button" onclick={() => (picking = false)}>
-							Cancel
-						</Button>
-					</form>
-				{:else}
-					<form method="POST" action="?/advance" class="flex gap-2" use:enhance={sending.submit}>
-						{#each UNITS as unit (unit)}
-							<Button size="sm" variant="outline" type="submit" name="unit" value={unit}>
-								Next {unit}
-							</Button>
-						{/each}
-					</form>
-					<Button size="sm" variant="ghost" type="button" onclick={() => (picking = true)}>
-						Pick a date
-					</Button>
-				{/if}
-			</div>
+			<MoveDate today={c.today} start={c.start} submit={sending.submit} bind:picking />
 		{/if}
 	</div>
 

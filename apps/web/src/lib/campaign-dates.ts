@@ -25,6 +25,12 @@ export const isMonth = (text: string) => isDate(`${text}-01`);
 export const addDays = (date: string, days: number) =>
 	iso(new Date(at(date).getTime() + days * DAY_MS));
 
+/** The first and last day there is. */
+export const FIRST = '1000-01-01';
+export const LAST = '8999-12-31';
+/** The day itself, or the nearest one inside the calendar. */
+export const inside = (day: string) => (isDate(day) ? day : /^[-0]/.test(day) ? FIRST : LAST);
+
 /** The same day some months later, or the last day of a shorter month. */
 export function addMonths(date: string, months: number): string {
 	const d = at(date);

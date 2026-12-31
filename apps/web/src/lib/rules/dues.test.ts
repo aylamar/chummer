@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { compileRuleset, RulesIndex } from '@chummer/data';
 import { parseCharacter } from '@chummer/engine';
 import { describe, expect, it } from 'vitest';
+import { daysBetween } from '#lib/campaign-dates.ts';
 import {
 	countTime,
 	DEFAULT_PAY,
@@ -12,6 +13,7 @@ import {
 	FAME,
 	JOBS,
 	monthlyPay,
+	shiftDues,
 	upcomingDues
 } from './dues.ts';
 
@@ -130,5 +132,40 @@ describe.skipIf(!existsSync(dataDir))('dues with real data (needs pnpm fixtures)
 				DEFAULT_PAY
 			)
 		).toEqual([]);
+	});
+
+	it('is as far off, and as much of it due, when the date is set without time passing', () => {
+		const names = ['Low', 'Hospitalized, Basic', 'Street'];
+		const doc = runner(
+			['Day Job (10 hrs)'],
+			names.map((name) => ({ name, months: 1 }))
+		);
+		const start = { settled: null, owedPay: [], lifestyles: {} };
+		for (const from of ['2077-01-31', '2077-05-10', '2077-05-31', '2077-08-30']) {
+			const state = countTime(doc, rules, start, '2077-01-31', from, DEFAULT_PAY);
+			for (const to of ['2077-01-29', '2077-02-28', '2077-03-01', '2080-02-29', '2070-12-31']) {
+				const moved = { ...state, ...shiftDues(doc, rules, state, from, to) };
+				const was = duesOf(doc, rules, state, from, DEFAULT_PAY);
+				const is = duesOf(doc, rules, moved, to, DEFAULT_PAY);
+				expect(is.lifestyles.map((l) => l.due)).toEqual(was.lifestyles.map((l) => l.due));
+				expect(is.pay).toEqual(was.pay);
+				was.lifestyles.forEach((l, i) => {
+					const off = daysBetween(to, is.lifestyles[i].next) - daysBetween(from, l.next);
+					// Months that wait have other lengths there.
+					expect(Math.abs(off)).toBeLessThanOrEqual(l.due ? 3 : 0);
+				});
+				expect(moved.settled).toBe(to);
+			}
+		}
+		// Of a character that cannot be read, only the days move.
+		const kept = {
+			...start,
+			settled: '2077-05-03',
+			lifestyles: { x: { until: '2077-05-09', months: 2 } }
+		};
+		expect(shiftDues(null, rules, kept, '2077-05-01', '2077-04-01')).toEqual({
+			settled: '2077-04-03',
+			lifestyles: { x: { until: '2077-04-09', months: 2 } }
+		});
 	});
 });

@@ -14,7 +14,9 @@ import {
 import {
 	addUnits,
 	daysBetween,
+	FIRST,
 	isDate,
+	LAST,
 	monthOf,
 	monthsEnded,
 	type Unit
@@ -97,13 +99,13 @@ export function monthlyPay(doc: Character, rates: PayRates): { amount: number; f
 	};
 }
 
-/** The first and last day there is. A lifestyle paid for longer is paid until the last one. */
-const FIRST = '1000-01-01';
-const LAST = '8999-12-31';
-/** More days than there are between the two. */
+/** More days than there are in the calendar. */
 const FAR = 3_000_000;
 
-/** addUnits, but never outside the calendar: a character can have any number of months on it. */
+/**
+ * addUnits, but never outside the calendar: a character can have any number of months on it. One
+ * paid for longer is paid until the last day there is.
+ */
 function move(date: string, unit: Unit, n: number): string {
 	const to = addUnits(date, unit, Math.max(-FAR, Math.min(FAR, Math.trunc(n) || 0)));
 	return isDate(to) ? to : n < 0 ? FIRST : LAST;
@@ -239,6 +241,41 @@ export function countTime(
 		owedPay: paid ? [...state.owedPay, ...months] : [],
 		lifestyles: Object.fromEntries(lifestyles)
 	};
+}
+
+/**
+ * The date was set from one day to another without time passing. Each lifestyle is paid for as many
+ * days more as before, and as much of it is due. Without the character, only the days move.
+ *
+ * Pay is not here: it comes when a month of the calendar ends, whichever day it was set to.
+ */
+export function shiftDues(
+	doc: Character | null,
+	rules: RulesIndex,
+	state: TimeState,
+	from: string,
+	to: string
+): Pick<TimeState, 'settled' | 'lifestyles'> {
+	const on = (day: string, days = daysBetween(from, to)) => move(day, 'day', days);
+	const settled = state.settled && on(state.settled);
+	if (!doc)
+		return {
+			settled,
+			lifestyles: Object.fromEntries(
+				Object.entries(state.lifestyles).map(([id, l]) => [id, { ...l, until: on(l.until) }])
+			)
+		};
+	const lifestyles = doc.lifestyles.map((l): [string, PaidUntil] => {
+		const unit = lifestyleIncrement(l, rules);
+		const paid = paidUntil(l, unit, state, from);
+		const due = unitsDue(paid, unit, from);
+		let until = move(on(move(paid, unit, due)), unit, -due);
+		// Months differ in length, and moving by days alone would make another one due, or one fewer.
+		while (unitsDue(until, unit, to) > due) until = on(until, 1);
+		while (unitsDue(until, unit, to) < due && until > FIRST) until = on(until, -1);
+		return [l.id, { until, months: l.months }];
+	});
+	return { settled, lifestyles: Object.fromEntries(lifestyles) };
 }
 
 /** A lifestyle's paid time corrected: `date` is the first day that is not paid. */

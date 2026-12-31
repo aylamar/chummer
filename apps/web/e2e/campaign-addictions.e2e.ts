@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { ADMIN, CHARACTERS_DIR, expectNoZoom, importFiles, login } from './helpers.ts';
+import { ADMIN, CHARACTERS_DIR, confirm, expectNoZoom, importFiles, login } from './helpers.ts';
 
 test.skip(!existsSync(CHARACTERS_DIR), 'Run pnpm fixtures to get the sample characters');
 
@@ -85,6 +85,7 @@ test('a player follows an addiction on the calendar', async ({ browser }, info) 
 	);
 
 	await page.getByRole('button', { name: 'Next week' }).click();
+	await confirm(page, 'Move on a week');
 	const craving = list.getByRole('button', { name: /Cram craving/ });
 	await expect(craving).toContainText('Due since May 8, 2077');
 	await craving.click();

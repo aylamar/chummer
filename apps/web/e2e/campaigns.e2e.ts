@@ -188,16 +188,22 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 			player.getByRole('button', { name: /^Next (day|week)|^Pick|^Add note/ })
 		).toHaveCount(0);
 		await gm.getByRole('button', { name: 'Next week' }).click();
+		await confirm(gm, 'Move on a week');
 		await expect(gm.getByTestId('campaign-date')).toHaveText('Saturday, May 8, 2077');
 		// Without a connection the page says that it was not saved.
 		await gm.route(/\?\/advance$/, (route) => route.abort());
 		await gm.getByRole('button', { name: 'Next week' }).click();
+		await confirm(gm, 'Move on a week');
 		await expect(gm.getByRole('alert')).toHaveText(/^Not saved\. Check your connection/);
 		await gm.unroute(/\?\/advance$/);
 		await expect(gm.getByTestId('campaign-date')).toHaveText('Saturday, May 8, 2077');
 		await gm.getByRole('button', { name: 'Pick a date' }).click();
-		await gm.getByLabel('Today in the campaign').fill('2077-05-09');
+		await gm.getByLabel('New date in the campaign').fill('2077-05-10');
+		await expect(gm.getByRole('radio', { name: /^Only set the date/ })).toBeChecked();
+		await accessible(gm);
 		await gm.getByRole('button', { name: 'Set date' }).click();
+		await expect(gm.getByTestId('campaign-date')).toHaveText('Monday, May 10, 2077');
+		await gm.getByRole('button', { name: 'Back a day' }).click();
 		await expect(gm.getByTestId('campaign-date')).toHaveText('Sunday, May 9, 2077');
 		await expect(gm.getByRole('alert')).toHaveCount(0);
 

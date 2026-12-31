@@ -5,7 +5,7 @@
 // (SR5 414-415). Nobody rolls here: a player or the GM says how it went.
 import type { RulesIndex } from '@chummer/data';
 import { drugStats, type Character, type TestPenalty } from '@chummer/engine';
-import { addDays, addUnits, daysBetween, isDate, type Unit } from '#lib/campaign-dates.ts';
+import { addDays, addUnits, daysBetween, inside, LAST, type Unit } from '#lib/campaign-dates.ts';
 
 interface LevelRules {
 	/** How often the craving comes. */
@@ -55,10 +55,6 @@ export interface AddictionState {
 }
 export const NO_ADDICTIONS: AddictionState = { cravings: {}, drugs: [] };
 
-const FIRST = '1000-01-01';
-const LAST = '8999-12-31';
-/** A day that stays inside the calendar. */
-const inside = (day: string) => (isDate(day) ? day : day.startsWith('0') ? FIRST : LAST);
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** The Addiction qualities. Those of a Dry Addict bring no cravings. */
@@ -192,6 +188,20 @@ export function moveCraving(
 	return { ...state, cravings: { ...state.cravings, [id]: { ...now, next } } };
 }
 
+/** Everything some days later, or earlier: as many days are left of it when the date moves too. */
+export function shiftAddictions({ cravings, drugs }: AddictionState, days: number): AddictionState {
+	const on = (day: string) => inside(addDays(day, days));
+	return {
+		cravings: Object.fromEntries(
+			Object.entries(cravings).map(([id, c]) => {
+				const withdrawal = c.withdrawal && on(c.withdrawal);
+				return [id, { next: on(c.next), clean: on(c.clean), withdrawal }];
+			})
+		),
+		drugs: drugs.map((d) => ({ ...d, since: on(d.since), last: on(d.last) }))
+	};
+}
+
 /**
  * Count the time between two days. For a character that is left out it stands still: everything moves
  * on by as many days, except those before `start`, which were counted already.
@@ -205,19 +215,11 @@ export function passAddictions(
 	leftOut = false
 ): AddictionState {
 	const days = leftOut ? Math.max(0, daysBetween(start, to)) : 0;
-	const on = (day: string) => inside(addDays(day, days));
-	return {
-		cravings: Object.fromEntries(
-			addictionsOf(doc).map((a) => {
-				const c = state.cravings[a.id] ?? fresh(a.level, from);
-				const withdrawal = c.withdrawal && on(c.withdrawal);
-				return [a.id, { next: on(c.next), clean: on(c.clean), withdrawal }];
-			})
-		),
-		drugs: state.drugs
-			.map((d) => ({ ...d, since: on(d.since), last: on(d.last) }))
-			.filter((d) => drugStatus(d, to))
-	};
+	const cravings = Object.fromEntries(
+		addictionsOf(doc).map((a) => [a.id, state.cravings[a.id] ?? fresh(a.level, from)])
+	);
+	const moved = shiftAddictions({ cravings, drugs: state.drugs }, days);
+	return { ...moved, drugs: moved.drugs.filter((d) => drugStatus(d, to)) };
 }
 
 /** A craving to come, or withdrawal. */
