@@ -1497,7 +1497,14 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 						? 'Magician'
 						: 'Aspected';
 		const tNode = doc.tradition ? record('tradition', doc.tradition) : undefined;
-		const drainAttributes = doc.tradition?.drain ?? textOf(tNode, 'drain');
+		// Port of Chummer/Backend/Uniques/Tradition.cs: DrainExpression. Adepts who are not also
+		// magicians resist with Body + Willpower, whatever their tradition says.
+		// CHUMMER: with no tradition at all Chummer shows 0. An adept's drain does not come from the
+		// tradition, and files with a blank one (which Chummer does total) import as having none.
+		const drainAttributes =
+			doc.adept && !doc.magician
+				? '{BOD} + {WIL}'
+				: (doc.tradition?.drain ?? textOf(tNode, 'drain'));
 		// Saved characters may write "WIL + CHA" where the data has "{WIL} + {CHA}".
 		const resistance = valueOf(list, doc.resEnabled ? 'FadingResistance' : 'DrainResistance', o);
 		const drainPool = drainAttributes
