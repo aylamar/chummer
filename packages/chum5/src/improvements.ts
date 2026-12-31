@@ -9,7 +9,7 @@ import {
 	type ImprovementType
 } from '@chummer/engine';
 import type { XmlNodeJson } from '@chummer/data';
-import { bool, child, num, text, type Node } from './xml.ts';
+import { bool, child, flag, num, text, type Node } from './xml.ts';
 
 /** The improvements Chummer saved. Port of Chummer/Backend/Improvements/Improvement.cs: Load. */
 export function savedImprovements(ch: Node): Improvement[] {
@@ -30,9 +30,9 @@ export function savedImprovements(ch: Node): Improvement[] {
 				condition: text(n, 'condition') ?? '',
 				target: text(n, 'target') ?? '',
 				exclude: text(n, 'exclude') ?? '',
-				addToRating: bool(n, 'addtorating'),
+				addToRating: flag(n, 'addtorating'),
 				custom: bool(n, 'custom'),
-				enabled: bool(n, 'enabled', true)
+				enabled: flag(n, 'enabled', true)
 			});
 			const unique = text(n, 'unique');
 			if (unique) i.uniqueName = unique;

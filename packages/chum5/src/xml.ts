@@ -30,6 +30,13 @@ export const bool = (n: Node | undefined, name: string, fallback = false): boole
 	return v === undefined || v === '' ? fallback : v.trim().toLowerCase() === 'true';
 };
 
+/**
+ * A flag saved as a count, on above 0. Port of Chummer/Backend/Improvements/Improvement.cs: Load
+ * and Save (<enabled>, <addtorating>): newer versions write 1 or 0, older ones True or False.
+ */
+export const flag = (n: Node | undefined, name: string, fallback = false): boolean =>
+	/^\s*[+-]?\d+\s*$/.test(text(n, name) ?? '') ? num(n, name) > 0 : bool(n, name, fallback);
+
 /** A number in invariant culture, as Chummer writes them. */
 export function num(n: Node | undefined, name: string, fallback = 0): number {
 	const v = text(n, name);

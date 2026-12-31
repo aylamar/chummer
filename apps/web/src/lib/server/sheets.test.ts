@@ -2,9 +2,10 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { strToU8, zipSync } from 'fflate';
+import { eq } from 'drizzle-orm';
+import { strFromU8, strToU8, zipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Sheet } from '@chummer/engine';
+import type { Improvement, Sheet } from '@chummer/engine';
 import { getCharacter, importCharacters } from './characters.ts';
 import * as schema from './db/schema.ts';
 import { createTestDb, type TestDb } from './db/test-db.ts';
@@ -52,6 +53,7 @@ let t: TestDb;
 let dir: string;
 let storage: PackStorage;
 let id: string;
+let rulesetId: string;
 const alice = { id: 'alice', role: 'user' };
 const bob = { id: 'bob', role: 'user' };
 
@@ -75,7 +77,7 @@ beforeAll(async () => {
 		fileName: 'data.zip',
 		uploadedBy: null
 	});
-	const rulesetId = (await createRuleset(t.db, { name: 'Core', basePackId: added[0].id })).id;
+	rulesetId = (await createRuleset(t.db, { name: 'Core', basePackId: added[0].id })).id;
 	const [out] = await importCharacters(t.db, storage, {
 		owner: alice,
 		rulesetId,
@@ -207,5 +209,50 @@ describe('share links', () => {
 			a: { ...item, texts: [] },
 			b: known
 		});
+	});
+});
+
+describe('imports whose saved improvements were all read as off', () => {
+	it('reads them from the file again, once', async () => {
+		const improvement = `<improvements><improvement>
+			<improvedname>Pistols</improvedname><sourcename>Metatype</sourcename><val>2</val><rating>1</rating>
+			<improvementttype>Skill</improvementttype><improvementsource>Metatype</improvementsource>
+			<custom>False</custom><addtorating>0</addtorating><enabled>1</enabled>
+		</improvement></improvements></character>`;
+		const [out] = await importCharacters(t.db, storage, {
+			owner: alice,
+			rulesetId,
+			files: [
+				{
+					name: 'new.chum5',
+					bytes: strToU8(strFromU8(file).replace('</character>', improvement))
+				}
+			]
+		});
+		if (!out?.ok) throw new Error('import failed');
+		const imports = schema.characterImports;
+		const mine = eq(imports.characterId, out.id);
+		const saved = async () =>
+			(await t.db.select().from(imports).where(mine))[0].savedImprovements as Improvement[];
+		const pool = async () => {
+			const row = (await getCharacter(t.db, alice, out.id))!;
+			return (await sheetFor(t.db, storage, row)).skills[0].pool;
+		};
+		const right = await pool();
+		const good = await saved();
+		expect(good.map((i) => i.enabled)).toEqual([true]);
+
+		const off = good.map((i) => ({ ...i, enabled: false }));
+		await t.db.update(imports).set({ savedImprovements: off }).where(mine);
+		expect(await pool()).toBe(right);
+		expect(await saved()).toEqual(good);
+
+		// A file that cannot be read leaves the improvements as they are.
+		await t.db
+			.update(imports)
+			.set({ savedImprovements: off, file: Buffer.from('no') })
+			.where(mine);
+		expect(await pool()).toBe(right - 2);
+		expect(await saved()).toEqual(off);
 	});
 });

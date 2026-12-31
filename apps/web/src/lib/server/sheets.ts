@@ -15,6 +15,7 @@ import {
 } from '@chummer/engine';
 import {
 	mergeImprovements,
+	savedImprovementsOf,
 	missingBooks,
 	unmatchedItems,
 	type UnmatchedItem
@@ -74,6 +75,7 @@ export async function improvementsReader(
 ): Promise<(doc: Character) => Improvement[]> {
 	const [row] = await db
 		.select({
+			id: schema.characterImports.id,
 			saved: schema.characterImports.savedImprovements,
 			report: schema.characterImports.report
 		})
@@ -84,7 +86,27 @@ export async function improvementsReader(
 	const collected = (doc: Character) => collectImprovements(doc, rules).improvements;
 	if (!row) return collected;
 	const imported = new Set((row.report as { itemIds?: string[] }).itemIds ?? []);
-	return (doc) => mergeImprovements(row.saved as Improvement[], collected(doc), doc, imported);
+	let saved = row.saved as Improvement[];
+	if (saved.length && !saved.some((i) => i.enabled)) saved = await rereadSaved(db, row.id, saved);
+	return (doc) => mergeImprovements(saved, collected(doc), doc, imported);
+}
+
+/**
+ * Read an import's saved improvements from its file again and store them. Imports made before the
+ * importer knew that newer Chummer versions save <enabled> as 1 have all of them turned off.
+ */
+async function rereadSaved(db: AppDb, importId: string, old: Improvement[]) {
+	const { characterImports: t } = schema;
+	const [row] = await db.select({ file: t.file }).from(t).where(eq(t.id, importId));
+	let saved: Improvement[];
+	try {
+		saved = savedImprovementsOf(new Uint8Array(row.file));
+	} catch {
+		return old;
+	}
+	if (saved.some((i) => i.enabled))
+		await db.update(t).set({ savedImprovements: saved }).where(eq(t.id, importId));
+	return saved;
 }
 
 /**

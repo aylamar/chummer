@@ -350,7 +350,15 @@ describe.skipIf(!haveCharacters)('buildSheet with the Chummer data', () => {
 				{ id: 'w2', sourceId: '', name: 'Katana' }
 			],
 			gear: [
-				{ id: 'g1', sourceId: '', name: 'Weapon Focus', rating: 3, extra: 'Katana', children: [] }
+				{
+					id: 'g1',
+					sourceId: '',
+					name: 'Weapon Focus',
+					rating: 3,
+					extra: 'Katana',
+					bonded: true,
+					children: []
+				}
 			]
 		} as Parameters<typeof newCharacter>[0]);
 		expect(itemPrompt(rules.find('gear', '', 'Weapon Focus')!.node, doc, rules)).toEqual({
@@ -363,6 +371,12 @@ describe.skipIf(!haveCharacters)('buildSheet with the Chummer data', () => {
 		const plain = buildSheet(doc, { rules, improvements: [] });
 		expect(s.weapons[1]!.pool).toBe(plain.weapons[1]!.pool + 3);
 		expect(s.weapons[0]!.pool).toBe(plain.weapons[0]!.pool);
+		expect(s.weapons[1]!.breakdown).toContainEqual({ label: 'Weapon Focus', value: 3 });
+		// It needs to be bonded and equipped.
+		for (const off of [{ bonded: false }, { equipped: false }]) {
+			const idle = { ...doc, gear: [{ ...doc.gear[0]!, ...off }] };
+			expect(collectImprovements(idle, rules).improvements).toEqual([]);
+		}
 		const imp = (type: ImprovementType, improvedName: string, value: number) =>
 			improvement({ type, improvedName, source: 'Quality', sourceName: 'q', value });
 		const list = [
