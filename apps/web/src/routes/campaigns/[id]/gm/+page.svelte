@@ -11,6 +11,7 @@
 	import NpcList from '#lib/components/campaigns/npc-list.svelte';
 	import TurnOrder from '#lib/components/campaigns/turn-order.svelte';
 	import type { RollRequest } from '#lib/components/sheet/dice-context.ts';
+	import { withQualities } from '#lib/rules/quality-penalties.ts';
 	import DiceRoller from '#lib/components/sheet/dice-roller.svelte';
 	import { spendEdge } from '#lib/components/sheet/spend-edge.ts';
 	import { attackRequest, type Attack } from '#lib/rules/attack.ts';
@@ -34,7 +35,7 @@
 	const attacker = $derived([...s.characters, ...s.npcs].find((c) => c.id === attackerId));
 	const attack = (c: GmCharacter, a: Attack) => {
 		attackerId = c.id;
-		request = { ...attackRequest(a), label: `${c.name}: ${a.name}` };
+		request = withQualities({ ...attackRequest(a), label: `${c.name}: ${a.name}` }, c.qualities);
 		rolling = true;
 	};
 	onMount(() =>

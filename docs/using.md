@@ -46,6 +46,10 @@ To go back to creation, restore a version from before the move: see
   limits and thresholds, and can spend Edge to push the limit, reroll misses, soften a glitch (**Close
   Call**) or roll five initiative dice (**Blitz**). **Add bonus or deduction** changes the dice and
   keeps a note of what for. Tick **Keep these for the next rolls** for one that stays, such as cover.
+- **Qualities that count at times:** with an **Allergy**, **Prejudiced**, **Simsense Vertigo** or
+  **Unsteady Hands**, the roller has a button with the dice it costs, on the tests it can matter for.
+  Tap it when it applies. With **Combat Paralysis**, tick **First roll of the fight** when you roll
+  initiative, and the score is halved.
 - **How a number is worked out:** point at a calculated number, such as Armor, a limit, a vehicle's
   Handling, the Essence of an implant or the cost of a lifestyle, to see what adds up to it. On a
   phone, tap a number with a dashed line under it. A tap on a dice pool opens the roller, which shows
@@ -526,6 +530,8 @@ reload and shows the same on every device.
   to anything else, type the score and choose **Set**.
 - **Surprised**, in the first turn, takes 10 off the score of someone who failed the surprise test. They
   can't defend in that Action Phase.
+- The first score of someone with **Combat Paralysis** is halved when the app rolls it. If the player
+  rolls instead, type the score already halved.
 - When wounds or anything else change the initiative on a sheet, the score changes with it. Whoever
   has a full condition monitor is marked as down and passed over.
 - The menu under someone's initiative switches between **Physical**, **Astral** and **Matrix** with AR,

@@ -479,7 +479,7 @@ export const campaignFighters = pgTable(
 		score: integer('score'),
 		/**
 		 * The initiative on the sheet that the score was made with. What it has changed by since, such
-		 * as from wounds, comes on top of the score.
+		 * as from wounds, comes on top of the score. 0 until the first roll of the fight.
 		 */
 		base: integer('base').notNull().default(0),
 		acted: boolean('acted').notNull().default(false),
