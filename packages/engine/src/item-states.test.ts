@@ -33,7 +33,7 @@ describe('itemStates', () => {
 		} as Parameters<typeof newCharacter>[0]);
 		expect(
 			itemStates(doc)
-				.filter((f) => f.focus)
+				.filter((f) => f.kind === 'focus')
 				.map((f) => [f.keys[0], f.active])
 		).toEqual([
 			['Gear|f1', true],
@@ -82,5 +82,36 @@ describe('itemStates', () => {
 		]);
 		expect(state(true, false, true, false)).toEqual(['Armor|coat', 'Gear|radio', ...gun]);
 		expect(state(false, true, false, true)).toEqual(['WeaponAccessory|scope']);
+	});
+
+	it('needs the wireless of what holds an item for its wireless bonus', () => {
+		const item = (id: string, wirelessOn: boolean) => ({ id, sourceId: '', name: id, wirelessOn });
+		const on = (parent: boolean, child: boolean) =>
+			itemStates(
+				newCharacter({
+					buildMethod: 'Priority',
+					metatype: { sourceId: '', name: 'Human' },
+					gear: [{ ...item('glasses', parent), children: [item('vision', child)] }],
+					cyberware: [
+						{
+							...item('eyes', parent),
+							children: [item('laser', child)],
+							gear: [item('chip', child)]
+						}
+					]
+				} as Parameters<typeof newCharacter>[0])
+			)
+				.filter((s) => s.kind === 'wireless' && s.active)
+				.map((s) => s.keys[0]);
+		const parents = ['Gear|glasseswireless', 'Cyberware|eyeswireless'];
+		expect(on(true, true)).toEqual([
+			parents[0],
+			'Gear|visionwireless',
+			parents[1],
+			'Gear|chipwireless',
+			'Cyberware|laserwireless'
+		]);
+		expect(on(true, false)).toEqual(parents);
+		expect(on(false, true)).toEqual([]);
 	});
 });
