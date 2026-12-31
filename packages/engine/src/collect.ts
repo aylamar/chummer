@@ -37,6 +37,7 @@ interface Item {
 	sourceId?: string;
 	name: string;
 	extra?: string;
+	weaponId?: string;
 	snapshot?: unknown;
 }
 
@@ -77,7 +78,7 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 				sourceName: b === 'wirelessbonus' ? `${it.id}Wireless` : it.id,
 				rating,
 				friendlyName: it.name,
-				forcedValue: it.extra ?? '',
+				forcedValue: it.weaponId ?? it.extra ?? '',
 				lookup,
 				flags
 			});

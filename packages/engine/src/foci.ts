@@ -290,3 +290,23 @@ export function stackedFocusBindingKarma(
 ): number {
 	return s.gear.reduce((n, g) => n + focusBindingKarma(g, multipliers, improvements), 0);
 }
+
+/**
+ * The improvements for one weapon, with the weapon's id in place of its name. A weapon focus is one
+ * weapon (SR5 p. 320), so a focus that only has a name counts for the first weapon of that name
+ * that no other focus is for.
+ */
+export function bindToWeapons(
+	improvements: readonly Improvement[],
+	weapons: readonly { id: string; name: string }[]
+): Improvement[] {
+	const list = improvements.filter((i) => i.type === 'WeaponSpecificDice');
+	const taken = new Set(list.map((i) => i.improvedName));
+	return list.map((i) => {
+		const named = weapons.filter((w) => w.name === i.improvedName);
+		const weapon = named.find((w) => !taken.has(w.id)) ?? named[0];
+		if (!weapon) return i;
+		taken.add(weapon.id);
+		return { ...i, improvedName: weapon.id };
+	});
+}

@@ -32,7 +32,7 @@ import {
 } from './spirits.ts';
 import { lifeModuleChoices, lifeModuleNode, lifeModulePrompts } from './lifemodules.ts';
 import { resolveMentorChoices } from './mentors.ts';
-import { answerPrompt, itemPrompt } from './prompts.ts';
+import { answerPrompt, itemPrompt, weaponLabels } from './prompts.ts';
 import { allowedSides, requirementParent, requirementView } from './requirement-view.ts';
 import { requirementsMet } from './requirements.ts';
 import { processFilterOperation } from './filter.ts';
@@ -1568,6 +1568,7 @@ function addItem(doc: Character, cmd: AddItem, ctx: CommandContext) {
 	// and so is the side of a limb.
 	let side: string | undefined;
 	let grantedChoice: string | undefined;
+	let weaponId: string | undefined;
 	const view = requirementView(doc, ctx.rules);
 	const parent = requirementParent(doc, ctx.rules, cmd.kind, cmd.parentId);
 	if (cmd.kind !== 'mentorSpirit') {
@@ -1585,6 +1586,11 @@ function addItem(doc: Character, cmd: AddItem, ctx: CommandContext) {
 		} else if (prompt?.label === 'Quality') {
 			grantedChoice = answer.extra;
 			base.extra = undefined;
+		} else if (prompt?.label === 'Weapon') {
+			// A weapon focus is one weapon, even when the character has two of a name.
+			const weapon = weaponLabels(doc.weapons).find((w) => w.label === answer.extra)?.weapon;
+			weaponId = weapon?.id;
+			base.extra = weapon?.name ?? answer.extra;
 		} else if (textOf(node, 'selectside') !== undefined) side = wareParent?.location;
 	}
 	const location = cmd.location ? String(cmd.location).slice(0, 100) : undefined;
@@ -1744,6 +1750,7 @@ function addItem(doc: Character, cmd: AddItem, ctx: CommandContext) {
 				location,
 				includedInParent: false,
 				bonded: false,
+				...(weaponId ? { weaponId } : {}),
 				children: []
 			};
 			if (cmd.parentId) {

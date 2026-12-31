@@ -205,9 +205,8 @@ for (const [name, type] of [
 
 /**
  * Port of AddImprovementCollection.weaponspecificdice (CreateWeaponSpecificImprovement): dice for
- * the weapon chosen when the item was added. CHUMMER: Chummer keys the improvement by the weapon's
- * id and keeps its name as the item's extra; the extra is all that is stored here, so the sheet
- * matches the weapon by id or by name.
+ * the weapon chosen when the item was added. Chummer keys the improvement by the weapon's id and
+ * keeps its name as the item's extra. Older items here have the name only: see bindToWeapons.
  */
 registerHandler('weaponspecificdice', (node, ctx) => {
 	const weapon = ctx.forcedValue;

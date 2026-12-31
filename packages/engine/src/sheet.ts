@@ -85,6 +85,7 @@ import {
 	activeFoci,
 	activeFocusForce,
 	bestFocus,
+	bindToWeapons,
 	focusOptions,
 	focusTest,
 	oneFocus,
@@ -1314,6 +1315,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		);
 	};
 	const foci = activeFoci(doc);
+	const weaponDice = bindToWeapons(list, doc.weapons);
 	/** The dice of the focus already in a skill's pool, such as a power focus. */
 	const focusIn = (skill: string) => {
 		skillNamed(skill);
@@ -1557,9 +1559,9 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		}
 		for (const { value, used } of [
 			valueOf(list, 'WeaponCategoryDice', { ...o, improvedName: category }),
-			valueOf(list, 'WeaponSpecificDice', { ...o, improvedName: w.id }),
+			valueOf(weaponDice, 'WeaponSpecificDice', { ...o, improvedName: w.id }),
 			...(w.name !== w.id
-				? [valueOf(list, 'WeaponSpecificDice', { ...o, improvedName: w.name })]
+				? [valueOf(weaponDice, 'WeaponSpecificDice', { ...o, improvedName: w.name })]
 				: [])
 		])
 			add(value, improvementParts(used, nameOf));
@@ -1684,7 +1686,10 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	/** The dice of a weapon focus, which also count when parrying. */
 	const focusDice = (id: string, name: string): PoolPart[] =>
 		[...new Set([id, name])].flatMap((improvedName) =>
-			improvementParts(valueOf(list, 'WeaponSpecificDice', { ...o, improvedName }).used, nameOf)
+			improvementParts(
+				valueOf(weaponDice, 'WeaponSpecificDice', { ...o, improvedName }).used,
+				nameOf
+			)
 		);
 
 	// Armor for the sheet.
