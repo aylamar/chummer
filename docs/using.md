@@ -689,6 +689,9 @@ What the browser keeps depends on which one it is:
 | Safari and Firefox, and every browser on iPhone   | A copy of each linked book, which takes up space. Choose the files again after changing them. |
 | Any browser, when the site's address is `http://` | A copy as well, unless the address is `localhost`.                                            |
 
+Use a normal window: a private or incognito one forgets your books when you close it, and some versions
+of Chrome crash there when they open one again.
+
 If **Choose a folder** does nothing on your phone, use **Choose files**. Chrome does not allow some
 folders, such as **Downloads** itself; pick a folder inside it, or the files. Safari can delete the
 copies when you have not opened the site for a week. Adding the site to the Home Screen avoids that.

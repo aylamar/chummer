@@ -57,9 +57,9 @@ function folderHandle(entries: Record<string, unknown>): object {
 }
 const asFolder = (h: object) => h as unknown as FileSystemDirectoryHandle;
 
-let rows: Map<string, { code: string }>;
+let stores: Record<string, Map<string, unknown>>;
 beforeEach(() => {
-	rows = new Map();
+	stores = { books: new Map(), sources: new Map() };
 	const request = (result?: unknown) => {
 		const req: Record<string, unknown> = { result };
 		queueMicrotask(() => {
@@ -73,10 +73,11 @@ beforeEach(() => {
 		close: () => {},
 		transaction: () => {
 			const tx: Record<string, unknown> = {
-				objectStore: () => ({
-					getAll: () => request([...rows.values()]),
-					put: (row: { code: string }) => request(void rows.set(row.code, row)),
-					delete: (code: string) => request(void rows.delete(code))
+				objectStore: (name: string) => ({
+					getAll: () => request([...stores[name].values()]),
+					get: (code: string) => request(stores[name].get(code)),
+					put: (row: { code: string }, key = row.code) => request(void stores[name].set(key, row)),
+					delete: (code: string) => request(void stores[name].delete(code))
 				})
 			};
 			setTimeout(() => (tx.oncomplete as () => void)());
@@ -123,10 +124,24 @@ it('links what it finds, keeps a corrected offset, and forgets a removed book', 
 	expect(library.books.SR5.offset).toBe(3);
 	await library.remove('SR5');
 	expect(library.books).toEqual({});
-	expect(rows.size).toBe(0);
+	expect([stores.books.size, stores.sources.size]).toEqual([0, 0]);
 	library.viewing = null;
 	library.open('SR5', 1);
 	expect(library.viewing).toBeNull();
+});
+
+it('reads where a PDF is only when it is opened, also after the page was loaded again', async () => {
+	const file = core();
+	stores.books.set('SR5', { code: 'SR5', name: 'Core', fileName: 'a.pdf', offset: 0 });
+	stores.books.set('RF', { code: 'RF', name: 'Run Faster', fileName: 'b.pdf', offset: 0 });
+	stores.sources.set('SR5', { copy: file });
+	const reading = vi.spyOn(stores.sources, 'get');
+	await library.load();
+	expect(reading).not.toHaveBeenCalled();
+	library.open('SR5', 1);
+	expect(await library.viewing!.file).toBe(file);
+	library.open('RF', 1);
+	await expect(library.viewing!.file).rejects.toThrow('no longer linked');
 });
 
 it('leaves references alone where the browser keeps nothing', async () => {

@@ -10,30 +10,37 @@ export interface LinkedBook {
 	offset: number;
 	/** Set when the reader corrected the offset, which then outlasts another scan. */
 	corrected?: boolean;
-	source: Source;
 }
 
-const STORE = 'books';
+/**
+ * Where the PDFs are is kept apart and only read to open one: in private windows, some versions of
+ * Chromium crash when they read a remembered file, which must not happen on every page.
+ */
+const BOOKS = 'books';
+const SOURCES = 'sources';
 
 function openDb(): Promise<IDBDatabase> {
 	return new Promise((resolve, reject) => {
 		const req = indexedDB.open('chummer-books', 1);
-		req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'code' });
+		req.onupgradeneeded = () => {
+			req.result.createObjectStore(BOOKS, { keyPath: 'code' });
+			req.result.createObjectStore(SOURCES);
+		};
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error ?? new Error('IndexedDB is not available'));
 	});
 }
 
-/** Run one request and wait until it is on disk: a full disk only shows when the change commits. */
+/** Run requests, the last of which has the result, and wait until it is on disk: a full disk only shows when the change commits. */
 async function run<T>(
 	mode: IDBTransactionMode,
-	make: (store: IDBObjectStore) => IDBRequest<T>
+	make: (books: IDBObjectStore, sources: IDBObjectStore) => IDBRequest<T>
 ): Promise<T> {
 	const db = await openDb();
 	try {
 		return await new Promise<T>((resolve, reject) => {
-			const tx = db.transaction(STORE, mode);
-			const req = make(tx.objectStore(STORE));
+			const tx = db.transaction([BOOKS, SOURCES], mode);
+			const req = make(tx.objectStore(BOOKS), tx.objectStore(SOURCES));
 			const fail = () => reject(tx.error ?? req.error ?? new Error('IndexedDB request failed'));
 			tx.oncomplete = () => resolve(req.result);
 			tx.onerror = fail;
@@ -44,6 +51,18 @@ async function run<T>(
 	}
 }
 
-export const allBooks = () => run('readonly', (s) => s.getAll() as IDBRequest<LinkedBook[]>);
-export const saveBook = (book: LinkedBook) => run('readwrite', (s) => s.put(book));
-export const removeBook = (code: string) => run('readwrite', (s) => s.delete(code));
+export const allBooks = () =>
+	run('readonly', (books) => books.getAll() as IDBRequest<LinkedBook[]>);
+export const sourceOf = (code: string) =>
+	run('readonly', (_, sources) => sources.get(code) as IDBRequest<Source | undefined>);
+/** Save a book, and where its PDF is if that is new. */
+export const saveBook = (book: LinkedBook, source?: Source) =>
+	run('readwrite', (books, sources) => {
+		if (source) sources.put(source, book.code);
+		return books.put(book);
+	});
+export const removeBook = (code: string) =>
+	run('readwrite', (books, sources) => {
+		sources.delete(code);
+		return books.delete(code);
+	});

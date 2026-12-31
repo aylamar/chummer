@@ -3,14 +3,28 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { chromium, expect, test as base, type Page } from '@playwright/test';
 import { ADMIN, CHARACTERS_DIR, DATA_DIR, importFiles, login } from './helpers.ts';
 import { makePdf } from './pdf.ts';
 
-// The whole browser: the small one Playwright runs otherwise (headless shell) crashes when it reads a
-// remembered file from IndexedDB. books-copied.e2e.ts needs the small one, as folders can't be uploaded
-// to the whole one from a test.
-test.use({ channel: 'chromium' });
+/**
+ * The whole browser with a normal profile, as players have it. Tests otherwise run in private windows,
+ * where Chromium can crash when it reads a remembered file.
+ */
+const test = base.extend({
+	context: async ({ contextOptions, baseURL, viewport, isMobile, hasTouch }, use, info) => {
+		const context = await chromium.launchPersistentContext(info.outputPath('profile'), {
+			...contextOptions,
+			channel: 'chromium',
+			baseURL,
+			viewport,
+			isMobile,
+			hasTouch
+		});
+		await use(context);
+		await context.close();
+	}
+});
 
 test.skip(!existsSync(CHARACTERS_DIR), 'Run pnpm fixtures to get the sample characters');
 

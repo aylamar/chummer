@@ -2,8 +2,8 @@
 // The rulebook PDFs linked in this browser, and the one that is open.
 import { assign, type Hit, type KnownBook } from './match.ts';
 import { scanPdf } from './pdf.ts';
-import { readSource, type FoundFile } from './sources.ts';
-import { allBooks, removeBook, saveBook, type LinkedBook } from './store.ts';
+import { BookError, readSource, type FoundFile, type Source } from './sources.ts';
+import { allBooks, removeBook, saveBook, sourceOf, type LinkedBook } from './store.ts';
 
 export interface Viewing {
 	book: LinkedBook;
@@ -16,6 +16,8 @@ class Library {
 	/** The linked books by code. Empty until load() is done. */
 	books = $state.raw<Record<string, LinkedBook>>({});
 	viewing = $state.raw<Viewing | null>(null);
+	/** Where the PDFs are that were linked or opened since the page loaded. */
+	private sources = new Map<string, Source>();
 
 	async load() {
 		try {
@@ -29,19 +31,28 @@ class Library {
 	open(code: string, page: number) {
 		const book = this.books[code];
 		if (!book) return;
-		const file = readSource(book.source);
+		const file = this.read(code);
 		file.catch(() => {}); // The viewer says what went wrong.
 		this.viewing = { book, page, file };
 	}
 
-	async save(book: LinkedBook) {
-		await saveBook(book);
+	private async read(code: string): Promise<Blob> {
+		const source = this.sources.get(code) ?? (await sourceOf(code));
+		if (!source) throw new BookError('This book is no longer linked. Choose its PDF again.');
+		this.sources.set(code, source);
+		return readSource(source);
+	}
+
+	async save(book: LinkedBook, source?: Source) {
+		await saveBook(book, source);
+		if (source) this.sources.set(book.code, source);
 		this.books = { ...this.books, [book.code]: book };
 		if (this.viewing?.book.code === book.code) this.viewing = { ...this.viewing, book };
 	}
 
 	async remove(code: string) {
 		await removeBook(code);
+		this.sources.delete(code);
 		this.books = Object.fromEntries(Object.entries(this.books).filter(([c]) => c !== code));
 	}
 
@@ -49,14 +60,16 @@ class Library {
 	link(book: KnownBook, found: FoundFile, offset = 0) {
 		const old = this.books[book.code];
 		const same = old?.corrected && old.fileName === found.name;
-		return this.save({
-			code: book.code,
-			name: book.name,
-			fileName: found.name,
-			offset: same ? old.offset : offset,
-			...(same ? { corrected: true } : {}),
-			source: found.source
-		});
+		return this.save(
+			{
+				code: book.code,
+				name: book.name,
+				fileName: found.name,
+				offset: same ? old.offset : offset,
+				...(same ? { corrected: true } : {})
+			},
+			found.source
+		);
 	}
 
 	/** Find out which books some files are and link them. Returns the files that are none. */
