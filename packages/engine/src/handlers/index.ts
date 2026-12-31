@@ -4,3 +4,4 @@ import './simple.ts';
 import './families.ts';
 import './core.ts';
 import './rare.ts';
+import './granted.ts';

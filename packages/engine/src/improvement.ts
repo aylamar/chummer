@@ -37,6 +37,10 @@ export interface Improvement {
 	notes?: string;
 }
 
+/** The id of the item an improvement's source name stands for. Port of the TrimEndOnce calls in Armor.cs. */
+export const ownerOf = (sourceName: string): string =>
+	sourceName.replace(/Pair$/, '').replace(/Wireless$/, '');
+
 /** An improvement with Chummer's defaults filled in (Improvement constructor: rating 1, enabled). */
 export function improvement(
 	fields: Pick<Improvement, 'type' | 'source' | 'sourceName'> & Partial<Improvement>

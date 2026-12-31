@@ -4,6 +4,7 @@
 // Attributes/Attribute.Core.cs, Skills/Skill.cs, Skills/KnowledgeSkill.cs and Skills/SkillGroup.cs,
 // Uniques/InitiationGrade.cs: KarmaCost, and the ExpenseLogEntry undo records.
 import { allGear, focusBindingKarma, stackedFocusBindingKarma } from './foci.ts';
+import { freeSpells, pickFreeSpells } from './free-spells.ts';
 import type { DataRecord, RulesIndex } from '@chummer/data';
 import { childNode, numberOf, textOf } from '@chummer/data';
 import {
@@ -64,8 +65,8 @@ export type CareerCommand =
 	| { type: 'improveSkillGroup'; name: string }
 	/** Add a specialization to an active skill (by name) or knowledge skill (by id). */
 	| { type: 'learnSpecialization'; skill: string; name: string }
-	| { type: 'learnSpell'; name: string; sourceId?: string }
-	| { type: 'learnComplexForm'; name: string; sourceId?: string }
+	| { type: 'learnSpell'; name: string; sourceId?: string; extra?: string }
+	| { type: 'learnComplexForm'; name: string; sourceId?: string; extra?: string }
 	/** Learn a martial art, or a technique of one (parentId), with karma. */
 	| {
 			type: 'learnMartialArt';
@@ -337,6 +338,13 @@ export function learningKarma(
 	let sheet: Sheet | undefined;
 	const o = { created: true };
 	const metagenicFree = valueOf(improvements, 'MetageneticLimit').value > 0;
+	/** Port of Character.cs: AllowFreeSpells: whether the character may still learn it for free. */
+	const isFreeSpell = (rec: DataRecord | undefined) => {
+		if (!rec || !improvements.some((i) => i.type.startsWith('FreeSpells'))) return false;
+		sheet ??= buildSheet(doc, { rules, improvements });
+		const spell = { id: 'new', sourceId: rec.id, name: rec.name };
+		return pickFreeSpells(doc, [spell], freeSpells(doc, improvements, sheet), rules).has('new');
+	};
 	return (kind, rec, parentId) => {
 		const node = rec?.node;
 		switch (kind) {
@@ -348,6 +356,7 @@ export function learningKarma(
 			// Port of CharacterCareer.cs: tsbAddSpell_Click (SpellKarmaCost of the spell's kind) and
 			// the complex form equivalent (ComplexFormKarmaCost).
 			case 'spell':
+				if (isFreeSpell(rec)) return 0;
 				return spellKarmaCost(
 					rec?.category === 'Rituals' ? 'Rituals' : 'Spells',
 					k,
@@ -724,15 +733,19 @@ export function applyCareerCommand(
 					type: 'addItem',
 					kind: spell ? 'spell' : 'complexForm',
 					name: career.name,
-					sourceId: career.sourceId
+					sourceId: career.sourceId,
+					extra: career.extra
 				},
 				{ ...ctx, newId: () => (ids[ids.length] = ctx.newId()) }
 			);
 			const kind = spell ? 'spell' : 'complexForm';
 			const rec = rules.find(kind, career.sourceId ?? '', career.name);
+			const cost = learningKarma(doc, rules)(kind, rec);
+			const learned = next.spells.find((s) => s.id === ids[0]);
+			if (learned && !cost) learned.freeBonus = true;
 			spend(next, ctx, {
 				type: 'Karma',
-				cost: learningKarma(doc, rules)(kind, rec),
+				cost,
 				reason: `Learn ${career.name}`,
 				undo: { kind: spell ? 'AddSpell' : 'AddComplexForm', objectId: ids[0]! }
 			});
@@ -1255,6 +1268,7 @@ export function startCareer(
 		refund: false,
 		undo: { kind: 'ManualAdd', objectId: '' }
 	});
+	for (const s of doc.spells) if (build.freeSpells.includes(s.id)) s.freeBonus = true;
 	doc.created = true;
 	return doc;
 }

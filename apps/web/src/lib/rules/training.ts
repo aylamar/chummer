@@ -27,8 +27,8 @@ const TRAINABLE = {
 	improveKnowledgeSkill: ['id'],
 	improveSkillGroup: ['name'],
 	learnSpecialization: ['skill', 'name'],
-	learnSpell: ['name', 'sourceId'],
-	learnComplexForm: ['name', 'sourceId'],
+	learnSpell: ['name', 'sourceId', 'extra'],
+	learnComplexForm: ['name', 'sourceId', 'extra'],
 	learnMartialArt: ['name', 'sourceId', 'parentId'],
 	learnMetamagic: ['name', 'sourceId', 'parentId', 'art', 'enhancement'],
 	initiate: ['group', 'ordeal', 'schooling']

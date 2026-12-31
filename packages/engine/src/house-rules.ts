@@ -46,6 +46,7 @@ export const HOUSE_RULES: readonly HouseRule[] = [
 	t('contactPointsExpression', 'Free contact points', 'Creation'),
 	t('knowledgePointsExpression', 'Free knowledge points', 'Creation'),
 	b('enforceCapacity', 'Enforce capacity', 'Creation'),
+	b('ignoreComplexFormLimit', 'Complex forms may pass Logic', 'Creation'),
 	n('qualityKarmaLimit', 'Quality karma limit', 'Qualities'),
 	b('exceedPositiveQualities', 'May exceed the positive limit', 'Qualities'),
 	b(

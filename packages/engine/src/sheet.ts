@@ -311,6 +311,8 @@ export interface Sheet {
 	streetCred: number;
 	notoriety: number;
 	publicAwareness: number;
+	/** 0 unless something changes it. */
+	astralReputation: number;
 	/** The parts each total is made of, for the career screen. */
 	reputation: {
 		manual: Record<'streetCred' | 'notoriety' | 'publicAwareness', number>;
@@ -1006,6 +1008,18 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	): SheetSkill => {
 		const attr = attrTotal(attribute);
 		const pool = Number.isFinite(v.pool) ? v.pool : 0;
+		// CHUMMER: Chummer only names a SwapSkillSpecAttribute improvement (Master Debater) in the pool's
+		// tooltip. Here the specialization's dice use its attribute when that is better.
+		const specPool = (spec: string) => {
+			const swap = list.find(
+				(i) =>
+					i.type === 'SwapSkillSpecAttribute' &&
+					i.enabled &&
+					i.target === v.name &&
+					i.exclude === spec
+			);
+			return swap && Math.max(pool, computeSkill(extra.input, skillCtx, swap.improvedName).pool);
+		};
 		const breakdown: PoolPart[] = [];
 		if (v.rating > 0) breakdown.push({ label: 'Rating', value: v.rating });
 		else if (v.canDefault) breakdown.push({ label: 'Defaulting', value: v.defaultModifier });
@@ -1037,12 +1051,15 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			totalBaseRating: v.totalBaseRating,
 			ratingMaximum: v.ratingMaximum,
 			pool,
-			specializations: specs.map((s) => ({
-				name: s.name,
-				expertise: s.expertise,
-				...(s.free ? { free: true } : {}),
-				pool: pool > 0 ? pool + (s.expertise ? specBonus + 1 : specBonus) : 0
-			})),
+			specializations: specs.map((s) => {
+				const own = specPool(s.name) ?? pool;
+				return {
+					name: s.name,
+					expertise: s.expertise,
+					...(s.free ? { free: true } : {}),
+					pool: own > 0 ? own + (s.expertise ? specBonus + 1 : specBonus) : 0
+				};
+			}),
 			...(extra.suggested?.length ? { suggestedSpecializations: extra.suggested } : {}),
 			breakdown: closeParts(
 				breakdown,
@@ -1078,7 +1095,13 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		s: Pick<Character['skills'][number], 'sourceId' | 'name' | 'base' | 'karma' | 'specializations'>
 	) => {
 		const node = record('skill', s);
-		const attribute = textOf(node, 'attribute') ?? 'AGI';
+		// Port of Skill.RecacheAttribute: a SwapSkillAttribute improvement (Empathic Listener) names the
+		// attribute the skill uses.
+		const attribute =
+			list.find((i) => i.type === 'SwapSkillAttribute' && i.enabled && i.target === s.name)
+				?.improvedName ??
+			textOf(node, 'attribute') ??
+			'AGI';
 		const category = textOf(node, 'category') ?? '';
 		const group = textOf(node, 'skillgroup') || undefined;
 		const g = group ? groupRating.get(group) : undefined;
@@ -1104,14 +1127,18 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 					i.improvedName === s.name &&
 					i.enabled !== false &&
 					(i.type === 'SkillSpecialization' ||
+						i.type === 'SkillExpertise' ||
 						(i.type === 'SkillSpecializationOption' &&
 							i.source === 'MartialArt' &&
 							settings.freeMartialArtSpecialization))
 			)
-			.map((i) => i.uniqueName ?? '')
-			.filter((n, idx, all) => n && all.indexOf(n) === idx)
-			.filter((n) => !s.specializations.some((x) => x.name === n))
-			.map((name) => ({ name, expertise: false, free: true }));
+			.map((i) => ({
+				name: i.uniqueName ?? '',
+				expertise: i.type === 'SkillExpertise',
+				free: true
+			}))
+			.filter((x, idx, all) => x.name && all.findIndex((y) => y.name === x.name) === idx)
+			.filter((x) => !s.specializations.some((y) => y.name === x.name));
 		// Port of Skill.cs: CGLSpecializations.
 		const suggested = [
 			...childNodes(childNode(node, 'specs'), 'spec').map((x) => x.t ?? ''),
@@ -2316,7 +2343,10 @@ export function reputation(
 	rules: RulesIndex,
 	list: readonly Improvement[],
 	nameOf: Namer = improvementNamer(doc)
-): Pick<Sheet, 'streetCred' | 'notoriety' | 'publicAwareness' | 'reputation' | 'formulas'> {
+): Pick<
+	Sheet,
+	'streetCred' | 'notoriety' | 'publicAwareness' | 'astralReputation' | 'reputation' | 'formulas'
+> {
 	const o = { created: doc.created };
 	const v = (type: ImprovementType) => standardRound(valueOf(list, type, o).value);
 	const careerKarma = earned(doc, 'Karma');
@@ -2346,6 +2376,8 @@ export function reputation(
 		streetCred,
 		notoriety,
 		publicAwareness,
+		// Port of Character.AstralReputation. CHUMMER: the document keeps no adjustment by hand.
+		astralReputation: v('AstralReputation'),
 		reputation: {
 			manual: {
 				streetCred: doc.streetCred,

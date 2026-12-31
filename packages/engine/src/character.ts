@@ -46,6 +46,8 @@ const itemFields = {
 	snapshot: xmlNode.optional(),
 	/** The price picked for an item whose record costs Variable(min-max), as Chummer saves it. */
 	cost: optStr,
+	/** Instance id of the item whose bonus brought this one along. */
+	addedBy: optStr,
 	/** Bought with a black market discount: 10% off (ICanBlackMarketDiscount.DiscountCost). */
 	discounted: z.boolean().optional(),
 	/** Paid from a stolen gear allowance (IHasStolenProperty.Stolen). */
@@ -155,6 +157,8 @@ export interface Cyberware {
 	includedInParent: boolean;
 	/** Essence discount from qualities or prototype transhuman, as a fraction 0..1. */
 	essenceDiscount: number;
+	/** The item whose bonus brought it along; it goes when that item does. */
+	addedBy?: string;
 	/** Bought with Prototype Transhuman essence. */
 	prototypeTranshuman: boolean;
 	/** Customised limb attributes (STR and AGI points bought for a cyberlimb). */

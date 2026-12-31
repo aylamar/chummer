@@ -117,6 +117,26 @@ export function activeEffect(rules: RulesIndex, c: Component): DrugEffect | unde
 const catalogNode = (rules: RulesIndex, d: Drug) =>
 	d.components.length ? undefined : rules.find('drug', d.sourceId, d.name)?.node;
 
+const drugCategory = (d: Drug, node: XmlNodeJson | undefined) =>
+	d.category ?? (d.components.length ? 'Custom Drugs' : (textOf(node, 'category') ?? 'Drugs'));
+
+/**
+ * What a drug adds to each attribute it raises. Port of Drugs.cs: GetPositiveAttributeModifierBonus
+ * and PositiveAttributeModifierAppliesToCategory.
+ */
+function positiveBonus(improvements: readonly Improvement[], category: string): number {
+	const plain = (s: string) => s.toLowerCase().replace(/^custom drug$/, 'custom drugs');
+	return improvements
+		.filter(
+			(i) =>
+				i.enabled &&
+				i.type === 'DrugPositiveAttributeModifier' &&
+				(['*', 'all'].includes(i.improvedName.toLowerCase()) ||
+					plain(i.improvedName) === plain(category))
+		)
+		.reduce((n, i) => n + (i.value || i.augmented) * i.rating, 0);
+}
+
 export interface DrugStats {
 	id: string;
 	name: string;
@@ -179,6 +199,7 @@ export function drugStats(
 	const attribute = opts.attribute ?? (() => 0);
 	const imps = (opts.improvements ?? []).filter((i) => i.enabled);
 	const node = catalogNode(rules, d);
+	const category = drugCategory(d, node);
 	const effects = d.components.map((c) => ({
 		c,
 		node: componentNode(rules, c),
@@ -264,6 +285,10 @@ export function drugStats(
 		duration *= 1 - m;
 	}
 
+	// Port of GetDisplayAttributeModifierAsync: what raises an attribute raises it more with Narco.
+	const more = positiveBonus(imps, category);
+	for (const [name, v] of Object.entries(attributes)) if (v > 0) attributes[name] = v + more;
+
 	const rating = custom
 		? active.reduce((n, x) => n + numberOf(x.node, 'rating'), 0)
 		: numberOf(node, 'rating');
@@ -273,7 +298,7 @@ export function drugStats(
 	return {
 		id: d.id,
 		name: d.name,
-		category: d.category ?? (custom ? 'Custom Drugs' : (textOf(node, 'category') ?? 'Drugs')),
+		category,
 		grade: d.grade,
 		qty: d.qty,
 		active: !!d.active,
@@ -389,7 +414,7 @@ export function drugBonus(
 export function drugImprovements(
 	doc: Character,
 	rules: RulesIndex,
-	ctx: Pick<BonusInput, 'lookup' | 'flags'>
+	ctx: Pick<BonusInput, 'lookup' | 'flags'> & { improvements?: readonly Improvement[] }
 ): { improvements: Improvement[]; warnings: string[] } {
 	const improvements: Improvement[] = [];
 	const warnings: string[] = [];
@@ -403,8 +428,13 @@ export function drugImprovements(
 				rating: 1,
 				friendlyName: d.name,
 				forcedValue: '',
-				...ctx
+				lookup: ctx.lookup,
+				flags: ctx.flags
 			});
+			// Port of ImprovementManager.ValueOf: DrugPositiveAttributeModifier improvements.
+			const more = positiveBonus(ctx.improvements ?? [], drugCategory(d, catalogNode(rules, d)));
+			for (const i of r.improvements)
+				if (more && i.type === 'Attribute' && i.augmented > 0) i.augmented += more;
 			improvements.push(...r.improvements);
 			warnings.push(...r.warnings);
 		}

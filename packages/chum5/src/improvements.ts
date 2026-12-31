@@ -5,6 +5,8 @@ import {
 	createImprovements,
 	itemStates,
 	improvement,
+	isSustained,
+	ownerOf,
 	type Improvement,
 	type ImprovementSource,
 	type ImprovementType
@@ -205,20 +207,22 @@ export function mergeImprovements(
 					!custom(i) &&
 					// A metatype's bonus carries the id of its record, which no item has.
 					(i.source === 'Metatype' ||
-						!GUID.test(i.sourceName) ||
-						ids.has(i.sourceName.toLowerCase()))
+						!GUID.test(ownerOf(i.sourceName)) ||
+						ids.has(ownerOf(i.sourceName).toLowerCase()))
 			)
 			.map((i) => {
 				const on = active.get(keyOf(i));
 				return on === undefined || on === i.enabled ? i : { ...i, enabled: on };
 			}),
 		// Burned Edge is the document's too. Characters imported before it was have the Edge burned until
-		// then among the saved ones, and only what was burned since in the document.
+		// then among the saved ones, and only what was burned since in the document. So is what a
+		// sustained spell does.
 		...collected.filter(
 			(i) =>
 				custom(i) ||
 				i.source === 'BurnedEdge' ||
-				added(i.sourceName.toLowerCase()) ||
+				isSustained(i) ||
+				added(ownerOf(i.sourceName).toLowerCase()) ||
 				bondedSince.has(keyOf(i))
 		)
 	];

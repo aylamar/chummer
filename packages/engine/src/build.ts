@@ -27,6 +27,7 @@ import {
 	spiritKarma,
 	stackedFocusBindingKarma
 } from './foci.ts';
+import { freeSpells as freeSpellsOf, pickFreeSpells } from './free-spells.ts';
 import type { Sheet } from './sheet.ts';
 import { roundAwayFromZero } from './essence.ts';
 import { lifestyleMonthlyCost } from './lifestyles.ts';
@@ -130,6 +131,8 @@ export interface BuildSettings {
 	bannedGrades: string[];
 	/** Check armor capacity and vehicle slots (EnforceCapacity). */
 	enforceCapacity: boolean;
+	/** Complex forms may pass Logic at creation (IgnoreComplexFormLimit). */
+	ignoreComplexFormLimit: boolean;
 	contactPointsExpression: string;
 	knowledgePointsExpression: string;
 	/** Most bound spirits and registered sprites. */
@@ -234,6 +237,7 @@ export function buildSettings(doc: Character, rules: RulesIndex): BuildSettings 
 			nuyenMaxKarma: numberOf(n, 'nuyenmaxbp', 10),
 			bannedGrades: childNodes(childNode(n, 'bannedwaregrades'), 'grade').map((g) => g.t ?? ''),
 			enforceCapacity: textOf(n, 'enforcecapacity') !== 'False',
+			ignoreComplexFormLimit: textOf(n, 'ignorecomplexformlimit') === 'True',
 			contactPointsExpression: textOf(n, 'contactpointsexpression') ?? '{CHAUnaug} * 3',
 			knowledgePointsExpression:
 				textOf(n, 'knowledgepointsexpression') ?? '({INTUnaug} + {LOGUnaug}) * 2',
@@ -436,6 +440,8 @@ export interface BuildCheck {
 	prices: Record<string, number>;
 	/** The karma each quality and martial art costs, or gives when negative, by id. */
 	karmaPrices: Record<string, number>;
+	/** The spells a quality gives for free, by id. */
+	freeSpells: string[];
 	/** Rules a finished build breaks. Empty means the build is legal. */
 	problems: string[];
 }
@@ -469,6 +475,9 @@ export interface BuildContext {
 }
 
 /** Check a build in creation mode. */
+/** SR5 p. 94: no device above this at creation. CHUMMER: Chummer only checks the availability. */
+const MAX_DEVICE_RATING = 6;
+
 export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	const { rules, sheet } = ctx;
 	const list = ctx.improvements;
@@ -826,9 +835,10 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 	// Free spells pay for spells first, then rituals, then preparations, each at its own
 	// SpellKarmaCost. Port of CharacterCreate.CalculateBP.
 	// Free spells that paid for Mastery qualities (above) are used up.
-	// CHUMMER: SpellLimit, FreeSpellsATT and FreeSpellsSkill improvements and touch-only spells
-	// are not applied yet.
-	const bought = doc.spells.filter((s) => !s.freeBonus && s.grade === 0);
+	// Those a quality gives for free come off first.
+	const counted = doc.spells.filter((s) => !s.freeBonus && s.grade === 0);
+	const qualityFree = pickFreeSpells(doc, counted, freeSpellsOf(doc, list, sheet), rules);
+	const bought = counted.filter((s) => !qualityFree.has(s.id));
 	const paidSpells = bought.length + spellsForQualities;
 	let freeLeft = freeSpells - spellsForQualities;
 	let spellKarma = 0;
@@ -944,6 +954,48 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 					: `${count} ${what}, more than the limit of ${limit}.`
 			);
 	}
+	// Port of SelectionShared.cs: GetSpellLimitAsync and IsSpellLimitReachedAsync: spells, rituals and
+	// preparations each up to twice Magic.
+	const attrTotal = (abbrev: string) => attr(abbrev)?.totalValue ?? 0;
+	if (doc.magEnabled) {
+		const limit = attrTotal('MAG') * 2 + Math.trunc(valueOf(ctx.improvements, 'SpellLimit').value);
+		const isRitual = (s: (typeof doc.spells)[number]) =>
+			(s.category ?? textOf(record('spell', s), 'category')) === 'Rituals';
+		for (const [what, count] of [
+			['spells', doc.spells.filter((s) => !s.alchemical && !isRitual(s)).length],
+			['rituals', doc.spells.filter((s) => !s.alchemical && isRitual(s)).length],
+			['alchemical preparations', doc.spells.filter((s) => s.alchemical).length]
+		] as const)
+			if (count > limit)
+				problems.push(`${count} ${what}, more than ${limit} at creation (Magic × 2).`);
+	}
+	// CHUMMER: the form that enforces this is not in the ported source. The limit is Logic (SR5 p. 98)
+	// with the ComplexFormLimit improvements, unless the setting turns it off.
+	if (doc.technomancer && !settings.ignoreComplexFormLimit) {
+		const limit =
+			attrTotal('LOG') + Math.trunc(valueOf(ctx.improvements, 'ComplexFormLimit').value);
+		if (doc.complexForms.length > limit)
+			problems.push(
+				`${doc.complexForms.length} complex forms, more than ${limit} at creation (Logic).`
+			);
+	}
+	// CHUMMER: Gear.RefreshSingleFocusRating allows five times Magic, the limit in play. At creation it
+	// is twice Magic (SR5 p. 98).
+	{
+		const force =
+			doc.foci.reduce((n, f) => n + (gearById.get(f.gearId)?.rating ?? 0), 0) +
+			doc.stackedFoci
+				.filter((s) => s.bonded)
+				.reduce((n, s) => n + s.gear.reduce((m, g) => m + g.rating, 0), 0);
+		const limit = attrTotal('MAG') * 2;
+		if (force > limit)
+			problems.push(`Bonded foci of Force ${force}, more than ${limit} at creation (Magic × 2).`);
+	}
+	const strong = sheet.matrixDevices.filter((d) => d.deviceRating > MAX_DEVICE_RATING);
+	if (strong.length)
+		problems.push(
+			`Device rating above ${MAX_DEVICE_RATING} at creation: ${strong.map((d) => d.name).join(', ')}.`
+		);
 	const mag = doc.magEnabled ? (attr('MAG')?.value ?? 0) : 0;
 	for (const s of doc.spirits)
 		if (s.kind === 'Spirit' && s.force > mag)
@@ -1142,7 +1194,15 @@ export function checkBuild(doc: Character, ctx: BuildContext): BuildCheck {
 		attributeTotal,
 		attributeMaximum
 	});
-	return { settings, pools, karmaSpent, prices, karmaPrices, problems };
+	return {
+		settings,
+		pools,
+		karmaSpent,
+		prices,
+		karmaPrices,
+		freeSpells: [...qualityFree],
+		problems
+	};
 }
 
 /**
