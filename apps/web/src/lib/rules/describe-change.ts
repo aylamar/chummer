@@ -228,6 +228,8 @@ function one(cmd: AnyCommand, before: Moment, after: Moment): string {
 			return `Unloaded ${name(cmd.id)}`;
 		case 'setActiveClip':
 			return `Switched the clip of ${name(cmd.id)}`;
+		case 'useGear':
+			return `Used ${(cmd.count ?? 1) > 1 ? `${cmd.count} × ` : ''}${name(cmd.id)}`;
 		case 'useDose':
 			return `Took a dose of ${name(cmd.id)}`;
 		case 'setDrugActive':

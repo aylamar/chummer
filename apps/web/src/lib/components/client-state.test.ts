@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What the pages keep in the browser: the editor's state, actions on the sheet and list grouping.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnyCommand, Sheet } from '@chummer/engine';
+import type { AnyCommand, Sheet, SheetVehicle } from '@chummer/engine';
 import { Editor, type EditorState } from './build/editor.svelte.ts';
 import { groupBy } from './group-by.svelte.ts';
 import { SheetActions } from './sheet/sheet-actions.svelte.ts';
@@ -167,6 +167,33 @@ describe('SheetActions', () => {
 		expect(await first).toBe(false);
 		expect(fetcher).toHaveBeenCalledOnce();
 		expect(actions).toMatchObject({ busy: false, notice: { text: unreachable, undo: false } });
+	});
+
+	const van = { id: 'v1', physicalCMFilled: 2, matrixCMFilled: 1 } as SheetVehicle;
+
+	it('shows quick taps on a vehicle at once, and saves the last one after what is under way', async () => {
+		answer([200, {}], [200, {}], [200, {}], [200, {}]);
+		const firing = actions.send(reload);
+		const taps = [3, 4, 5].map((n) => actions.setVehicleDamage('v1', 'physical', n));
+		void actions.setVehicleDamage('v1', 'matrix', 2);
+		expect(actions.vehicleDamage(van, 'physical')).toBe(5);
+		expect(actions.vehicleDamage(van, 'matrix')).toBe(2);
+		await firing;
+		void actions.setVehicleDamage('v1', 'physical', 6);
+		await Promise.all(taps);
+		const saved = fetcher.mock.calls.map((_, i) => (sent(i) as { commands: object[] }).commands[0]);
+		expect(saved[0]).toEqual(reload);
+		expect(saved).toContainEqual({ type: 'setVehicleDamage', id: 'v1', physical: 6 });
+		expect(saved.at(-1)).toEqual({ type: 'setVehicleDamage', id: 'v1', matrix: 2 });
+		// The sheet, loaded again, has the damage by now.
+		expect(actions.vehicleDamage(van, 'physical')).toBe(2);
+	});
+
+	it('goes back to the saved vehicle damage when a tap is not saved', async () => {
+		fetcher.mockRejectedValueOnce(new TypeError('offline'));
+		await actions.setVehicleDamage('v1', 'physical', 3);
+		expect(actions.vehicleDamage(van, 'physical')).toBe(2);
+		expect(actions.notice).toEqual({ text: unreachable, undo: false });
 	});
 });
 

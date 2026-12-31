@@ -153,6 +153,8 @@ describe('describeChange', () => {
 		[{ type: 'unloadWeapon', id: 'g1' }, 'Unloaded Medkit'],
 		[{ type: 'setActiveClip', id: 'g1' }, 'Switched the clip of Medkit'],
 		[{ type: 'useDose', id: 'g1' }, 'Took a dose of Medkit'],
+		[{ type: 'useGear', id: 'g1' }, 'Used Medkit'],
+		[{ type: 'useGear', id: 'g1', count: 3 }, 'Used 3 × Medkit'],
 		[{ type: 'setOverclocked', id: 'g1' }, 'Changed Medkit'],
 		[{ type: 'setVehicleDamage', id: 'g1' }, 'Changed the damage on Medkit'],
 		[{ type: 'addLocation', name: 'Van' }, 'Added the location Van'],

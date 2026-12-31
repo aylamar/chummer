@@ -262,6 +262,8 @@ export type Command =
 	/** Manual adjustments to street cred, notoriety and public awareness, and burnt street cred. */
 	/** Damage boxes on a vehicle's or drone's physical and matrix condition monitors. */
 	| { type: 'setVehicleDamage'; id: string; physical?: number; matrix?: number }
+	/** Use up some of a gear item, such as a stim patch: one unless `count` says more. */
+	| { type: 'useGear'; id: string; count?: number }
 	| {
 			type: 'setReputation';
 			streetCred?: number;
@@ -709,6 +711,28 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 			if (cmd.matrix !== undefined) v.matrixCMFilled = int(cmd.matrix, 'Matrix damage', 0, 99);
 			break;
 		}
+		case 'useGear': {
+			const g = findItem(doc, 'gear', cmd.id)?.item as Gear | undefined;
+			if (!g) throw new CommandError('Unknown item.');
+			const count = int(cmd.count ?? 1, 'Quantity', 1, 10_000);
+			// An imported quantity can be a fraction, whose last part is used up as one.
+			if (count > Math.max(1, Math.ceil(g.qty)))
+				throw new CommandError(`Only ${g.qty} of ${g.name} left.`);
+			if (g.qty > count) {
+				g.qty -= count;
+				break;
+			}
+			// CHUMMER: like the career screen's button that lowers the quantity, the last one goes.
+			const thrown = addedWeapons(g, rules);
+			const left = applyCommand(doc, { type: 'removeItem', kind: 'gear', id: g.id }, ctx);
+			// Port of Gear.cs: DeleteGear: the weapon it added, such as a grenade, goes with it. What
+			// added a weapon is not saved, so it stays while other gear adds the same one.
+			const kept = new Set(allGear(left).flatMap((x) => addedWeapons(x, rules)));
+			left.weapons = left.weapons.filter(
+				(w) => !(w.includedInParent && thrown.includes(w.name) && !kept.has(w.name))
+			);
+			return left;
+		}
 		case 'setReputation': {
 			if (cmd.streetCred !== undefined)
 				doc.streetCred = int(cmd.streetCred, 'Street cred', -100, 100);
@@ -1073,6 +1097,10 @@ export function findItem(
 	};
 	return search(doc[ITEM_LISTS[kind]] as { id: string }[]);
 }
+
+/** The names of the weapons a gear item adds, such as the grenade to throw. */
+const addedWeapons = (g: Gear, rules: RulesIndex): string[] =>
+	childNodes(rules.find('gear', g.sourceId, g.name)?.node, 'addweapon').map((n) => n.t ?? '');
 
 /** Karma-build magic qualities switch the matching flags. */
 function syncQualityFlags(doc: Character) {

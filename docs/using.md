@@ -48,6 +48,14 @@ To go back to creation, restore a version from before the move: see
   the same. For a weapon's damage, AP, accuracy and recoil compensation on a phone, tap the weapon
   first. A number of an item without a line under it is simply what the item's book lists.
 - **Attacks:** on the **Gear** tab, tap a weapon's dice pool. See [attack with a weapon](#attack-with-a-weapon).
+- **Weapons and armor:** on the **Gear** tab, choose **Equip** or **Unequip** beside a piece of armor. For
+  a weapon, tap it first. What is not equipped says so.
+- **Things that are used up**, such as slap patches, grenades, reagents and drugs, have a **Use** button
+  on the **Gear** tab once the character is in play. It asks first, and how many if you have several. With
+  the last one, the item leaves your gear. Drugs bought as doses have **Take a dose** instead, and
+  **Wore off** to end their effects. Loose rounds have no button, because weapons load and fire them.
+- **Vehicles and drones:** on the **Gear** tab, **−** and **+** change the damage and Matrix damage of
+  each one.
 - **Matrix:** the **Matrix** tab lists Matrix actions with their dice pools and counts the Overwatch
   Score. See [act in the Matrix](#act-in-the-matrix).
 - **Items:** tap an item's name to see what it does. **Group by** sorts long lists by type,

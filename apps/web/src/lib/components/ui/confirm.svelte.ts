@@ -12,9 +12,17 @@ export interface Question {
 	action: string;
 	/** Whether something is lost, which makes that button red. On unless turned off. */
 	destructive?: boolean;
+	/** Asks how many too, starting with one. */
+	count?: { label: string; max: number };
 }
 
-export const asked = $state<{ question?: Question; yes?: () => void }>({});
+export const asked = $state<{ question?: Question; yes?: (count: number) => void }>({});
+
+/** Ask, and go ahead on yes with how many was answered (1 when that is not asked). */
+export function ask(question: Question, yes: (count: number) => void) {
+	asked.question = question;
+	asked.yes = yes;
+}
 
 /**
  * For a submit button, `{...confirmFirst(question)}`: asks first, and sends the button's form on yes.
@@ -29,19 +37,18 @@ export function confirmFirst(question: Question | undefined) {
 			if (!question) return;
 			e.preventDefault();
 			const button = e.currentTarget as HTMLButtonElement;
-			asked.question = question;
-			asked.yes = () => button.form?.requestSubmit(button);
+			ask(question, () => button.form?.requestSubmit(button));
 		}
 	};
 }
 
 /** Close the dialog, and go ahead on yes. */
-export async function answer(yes: boolean) {
+export async function answer(yes: boolean, count = 1) {
 	const go = asked.yes;
 	asked.question = asked.yes = undefined;
 	if (!yes) return;
 	// Closing the dialog can go back in the history, which would cancel a form sent meanwhile.
 	await tick();
 	await panels.settled();
-	go?.();
+	go?.(count);
 }

@@ -3,6 +3,7 @@
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import type {
 		AnyCommand,
+		DrugStats,
 		Formula,
 		MatrixDevice,
 		Sheet,
@@ -12,7 +13,10 @@
 		SheetWare,
 		SheetWeapon
 	} from '@chummer/engine';
-	import { FilterBar } from '#lib/components/ui/index.ts';
+	import { Button, FilterBar } from '#lib/components/ui/index.ts';
+	import { ask } from '../ui/confirm.svelte.ts';
+	import Stepper from '../build/stepper.svelte';
+	import { isConsumable } from '#lib/consumables.ts';
 	import { attackRequest, sheetAttack } from '#lib/rules/attack.ts';
 	import { GROUP_OVER } from '../item-groups.ts';
 	import GroupByMenu from '../group-by-menu.svelte';
@@ -57,6 +61,7 @@
 			matches(query, v.name, ...v.mods, ...v.weapons.map((w) => w.name))
 		),
 		gear: filterTree(sheet.gear, query, gearText),
+		drugs: sheet.drugs.filter((d) => matches(query, d.name)),
 		lifestyles: sheet.lifestyles.filter((l) => matches(query, l.name, l.baseLifestyle))
 	});
 	// Worth a search box: more than fits on a screen or two.
@@ -64,6 +69,7 @@
 		sheet.weapons.length +
 			sheet.armor.length +
 			sheet.vehicles.length +
+			sheet.drugs.length +
 			countTree(sheet.cyberware) +
 			countTree(sheet.gear)
 	);
@@ -108,6 +114,32 @@
 		if (w.type === 'Ranged' && w.ammo) list.push({ label: 'Ammo', value: w.ammo });
 		return list;
 	};
+	const left = (n: number) => (n > 0 ? `You will have ${n} left.` : 'That is the last one.');
+	const use = (g: SheetGear) => {
+		const max = Math.max(1, Math.ceil(g.qty));
+		ask(
+			{
+				title: `Use ${g.name}?`,
+				text: max > 1 ? `You have ${g.qty}.` : left(0),
+				action: 'Use',
+				destructive: false,
+				count: { label: 'How many', max }
+			},
+			(count) => void actions?.send({ type: 'useGear', id: g.id, count })
+		);
+	};
+	const takeDose = (d: DrugStats) =>
+		ask(
+			{
+				title: `Take a dose of ${d.name}?`,
+				text: `${left(d.qty - 1)} Its effects count on the sheet until you choose Wore off.`,
+				action: 'Take a dose',
+				destructive: false
+			},
+			() => void actions?.send({ type: 'useDose', id: d.id })
+		);
+	const equip = (kind: 'weapon' | 'armor', it: { id: string; equipped: boolean }) =>
+		void actions?.send({ type: 'updateItem', kind, id: it.id, equipped: !it.equipped });
 	const essence = (w: SheetWare) => (w.formula ? [w.formula] : []);
 	const vehicleStats = (v: SheetVehicle): Stat[] => {
 		const f = v.formulas;
@@ -175,6 +207,34 @@
 	<li class="py-1"><ItemName {id}>What {name} does</ItemName></li>
 {/snippet}
 
+{#snippet equipButton(kind: 'weapon' | 'armor', it: SheetWeapon | SheetArmor)}
+	<Button
+		size="sm"
+		variant="outline"
+		aria-label="{it.equipped ? 'Unequip' : 'Equip'} {it.name}"
+		disabled={actions?.busy}
+		onclick={() => equip(kind, it)}
+	>
+		{it.equipped ? 'Unequip' : 'Equip'}
+	</Button>
+{/snippet}
+
+<!-- Things are used up in play. While the character is built, their number is what is bought. -->
+{#snippet useButton(g: SheetGear)}
+	{#if actions && sheet.created && g.qty > 0 && isConsumable(g)}
+		<Button
+			size="sm"
+			variant="outline"
+			aria-label="Use {g.name}"
+			aria-haspopup="dialog"
+			disabled={actions.busy}
+			onclick={() => use(g)}
+		>
+			Use
+		</Button>
+	{/if}
+{/snippet}
+
 {#snippet gearList(items: SheetGear[])}
 	{#each items as g (g.id)}
 		<li class="py-1">
@@ -194,11 +254,15 @@
 					</summary>
 					<ul class="ml-2 border-l pl-3 text-muted-foreground">
 						{@render about(g.id, g.name)}
+						{#if isConsumable(g)}<li class="py-1">{@render useButton(g)}</li>{/if}
 						{@render gearList(g.children)}
 					</ul>
 				</details>
 			{:else}
-				<ItemName id={g.id}>{gearName(g)}</ItemName>
+				<span class="flex items-center justify-between gap-2">
+					<span class="min-w-0"><ItemName id={g.id}>{gearName(g)}</ItemName></span>
+					{@render useButton(g)}
+				</span>
 			{/if}
 		</li>
 	{/each}
@@ -268,7 +332,9 @@
 			name={w.name}
 			pool={w.pool}
 			breakdown={w.breakdown}
-			detail={weaponDetail(w)}
+			detail={w.equipped
+				? weaponDetail(w)
+				: [{ label: 'Not equipped', value: '' }, ...weaponDetail(w)]}
 			roll={attackRequest(sheetAttack(w, penalties))}
 		>
 			{#if w.ranges}
@@ -289,15 +355,19 @@
 			{#if w.accessories.length}
 				<p class="mt-1 text-muted-foreground">{w.accessories.join(', ')}</p>
 			{/if}
-			<p class="mt-1"><ItemName id={w.id}>About {w.name}</ItemName></p>
+			<div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+				<ItemName id={w.id}>About {w.name}</ItemName>
+				<!-- Unarmed attacks come with the body: they cannot be put away. -->
+				{#if actions && w.category !== 'Unarmed'}{@render equipButton('weapon', w)}{/if}
+			</div>
 		</PoolRow>
 	{/each}
 {/snippet}
 
 {#snippet armorList(list: SheetArmor[])}
 	{#each list as a (a.id)}
-		<li class="flex justify-between gap-2 py-1">
-			<span class={a.equipped ? '' : 'text-muted-foreground'}>
+		<li class="flex items-center gap-2 py-1">
+			<span class="min-w-0 flex-1 {a.equipped ? '' : 'text-muted-foreground'}">
 				<ItemName id={a.id}>
 					{a.name}{a.mods.length ? ` (${a.mods.join(', ')})` : ''}
 				</ItemName>
@@ -309,8 +379,31 @@
 					formulas={a.formula.parts.length > 1 ? [a.formula] : []}
 				/>
 			</span>
+			{#if actions}{@render equipButton('armor', a)}{/if}
 		</li>
 	{/each}
+{/snippet}
+
+{#snippet vehicleMonitor(v: SheetVehicle, track: 'physical' | 'matrix')}
+	{@const label = track === 'physical' ? 'Damage' : 'Matrix damage'}
+	{@const boxes = track === 'physical' ? v.physicalCM : v.matrixCM}
+	<div class="flex items-center gap-2">
+		<Stepper
+			label="{label} on {v.name}"
+			value={actions?.vehicleDamage(v, track) ?? 0}
+			max={boxes}
+			onchange={(n: number) => void actions?.setVehicleDamage(v.id, track, n)}
+		/>
+		<span class="text-xs tabular-nums">
+			/
+			<ExplainedValue
+				title="{v.name}: {label}"
+				value={boxes}
+				formulas={track === 'physical' ? v.formulas.physicalCM : v.formulas.matrixCM}
+			/>
+			{label}
+		</span>
+	</div>
 {/snippet}
 
 {#snippet vehicleList(list: SheetVehicle[])}
@@ -321,13 +414,23 @@
 				<p class="text-xs text-muted-foreground tabular-nums">
 					{@render stats(v.name, vehicleStats(v))}
 				</p>
-				<p class="text-xs tabular-nums">
-					{@render stats(v.name, [
-						['Damage', `${v.physicalCMFilled}/${v.physicalCM}`, v.formulas.physicalCM],
-						['Matrix damage', `${v.matrixCMFilled}/${v.matrixCM}`, v.formulas.matrixCM],
-						['DR', v.deviceRating, v.formulas.deviceRating]
-					])}
-				</p>
+				{#if actions}
+					<p class="text-xs tabular-nums">
+						{@render stats(v.name, [['DR', v.deviceRating, v.formulas.deviceRating]])}
+					</p>
+					<div class="my-1 flex flex-wrap gap-x-6 gap-y-2">
+						{@render vehicleMonitor(v, 'physical')}
+						{@render vehicleMonitor(v, 'matrix')}
+					</div>
+				{:else}
+					<p class="text-xs tabular-nums">
+						{@render stats(v.name, [
+							['Damage', `${v.physicalCMFilled}/${v.physicalCM}`, v.formulas.physicalCM],
+							['Matrix damage', `${v.matrixCMFilled}/${v.matrixCM}`, v.formulas.matrixCM],
+							['DR', v.deviceRating, v.formulas.deviceRating]
+						])}
+					</p>
+				{/if}
 				{#if vehicleExtras(v).length}
 					<details class="mt-1" open={searching}>
 						<summary class="flex cursor-pointer list-none items-center gap-1 text-xs">
@@ -488,6 +591,49 @@
 					{/each}
 				</ul>
 			{/if}
+		</Section>
+	{/if}
+
+	{#if shown.drugs.length}
+		<Section class="mb-4 break-inside-avoid" title="Drugs" count={sheet.drugs.length}>
+			<ul class="text-sm" data-testid="sheet-drugs">
+				{#each shown.drugs as d (d.id)}
+					<li class="flex items-center gap-2 py-1">
+						<span class="min-w-0 flex-1">
+							<ItemName id={d.id}>{d.name}</ItemName>
+							<span class="block text-xs text-muted-foreground tabular-nums">
+								{d.qty}
+								{d.qty === 1 ? 'dose' : 'doses'} · {d.grade}{d.active ? ' · In effect' : ''}
+							</span>
+						</span>
+						{#if actions && sheet.created}
+							{#if d.active}
+								<Button
+									size="sm"
+									variant="ghost"
+									aria-label="{d.name} wore off"
+									disabled={actions.busy}
+									onclick={() =>
+										void actions.send({ type: 'setDrugActive', id: d.id, active: false })}
+								>
+									Wore off
+								</Button>
+							{/if}
+							<Button
+								size="sm"
+								variant="outline"
+								aria-label="Take a dose of {d.name}"
+								aria-haspopup="dialog"
+								blocked={d.qty < 1 && 'No doses left'}
+								disabled={actions.busy}
+								onclick={() => takeDose(d)}
+							>
+								Take a dose
+							</Button>
+						{/if}
+					</li>
+				{/each}
+			</ul>
 		</Section>
 	{/if}
 
