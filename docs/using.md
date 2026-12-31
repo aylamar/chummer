@@ -60,6 +60,8 @@ To go back to creation, restore a version from before the move: see
   Score. See [act in the Matrix](#act-in-the-matrix).
 - **Items:** tap an item's name to see what it does. **Group by** sorts long lists by type,
   legality, location or whether the item is equipped.
+- **Page references** open your own PDF of the book once you
+  [link your rulebooks](#open-your-rulebook-pdfs).
 - **Spirits and sprites:** the **Magic** or **Resonance** tab lists the ones you have bound or
   registered, and the ones you can call. See [spirits and sprites](#spirits-and-sprites).
 - **Notes** about the character are on the **Notes** tab. Tap one to read or change it without leaving
@@ -684,6 +686,36 @@ several at once. The **Downtime** page shows what each character trains.
 an item changes but has no rulebook text, so anyone with an account can write a description, here or
 from an item on a sheet. Everyone on the server sees it, and so does anyone with a share link to a
 character that has the item.
+
+## Open your rulebook PDFs
+
+If you own the rulebooks as PDFs, a page reference such as **SR5 168** can open the book at that page.
+Choose **Rulebook PDFs** on the **Rules** page or in your account settings, then **Choose a folder** or
+**Choose files**. References to the books it finds turn into links on sheets and in **Rules**.
+
+- **Your PDFs stay on your device.** They are never uploaded, and nobody else sees them. Set this up in
+  each browser you use. Anyone who uses the same browser can open them.
+- **Books are recognised** by a sentence on their first pages, as in Chummer, or else by the file name:
+  the book's code or name, such as `SR5.pdf` or `Run Faster.pdf`. Files it does not recognise are
+  listed, so you can pick the book yourself. A scan without text needs a good name or your pick.
+- **Wrong page?** in the open book fixes a PDF that counts its pages differently. Type the page number
+  printed on the page you see. It is needed once for each book.
+- **Page numbers** are those of the English books. Translations can be a few pages off.
+
+What the browser keeps depends on which one it is:
+
+| Browser                                           | What it keeps                                                                                 |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Chrome and Edge on a computer, Chrome on Android  | Where your files are. After a restart it may ask for access again.                            |
+| Safari and Firefox, and every browser on iPhone   | A copy of each linked book, which takes up space. Choose the files again after changing them. |
+| Any browser, when the site's address is `http://` | A copy as well, unless the address is `localhost`.                                            |
+
+Use a normal window: a private or incognito one forgets your books when you close it, and some versions
+of Chrome crash there when they open one again.
+
+If **Choose a folder** does nothing on your phone, use **Choose files**. Chrome does not allow some
+folders, such as **Downloads** itself; pick a folder inside it, or the files. Safari can delete the
+copies when you have not opened the site for a week. Adding the site to the Home Screen avoids that.
 
 ## Your account
 

@@ -5,9 +5,11 @@
 	import './layout.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import AppShell from '#lib/components/layout/app-shell.svelte';
+	import BookViewer from '#lib/components/books/book-viewer.svelte';
 	import BlockedHint from '#lib/components/ui/blocked-hint.svelte';
 	import FormulaHint from '#lib/components/formula/formula-hint.svelte';
 	import ConfirmDialog from '#lib/components/ui/confirm-dialog.svelte';
+	import { library } from '#lib/books/library.svelte.ts';
 	import { panels } from '#lib/components/ui/open-panels.ts';
 	import { applyAccountTheme } from '#lib/theme.ts';
 	import { remembersPages } from '#lib/settings.ts';
@@ -17,6 +19,9 @@
 
 	// Presses the button that was tapped before the app started (see app.html).
 	onMount(() => window.__appStarted?.());
+
+	// Page references open the PDFs linked in this browser.
+	onMount(() => void library.load());
 
 	// Logging in or out, or a change on another device, may bring another theme.
 	$effect(() => applyAccountTheme(data.user?.settings.theme ?? null));
@@ -47,6 +52,7 @@
 <AppShell user={data.user}>
 	{@render children()}
 </AppShell>
+<BookViewer />
 <ConfirmDialog />
 <BlockedHint />
 <FormulaHint />
