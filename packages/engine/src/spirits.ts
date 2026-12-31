@@ -165,7 +165,7 @@ export function spiritOptions(
 	};
 }
 
-const SPIRIT_ATTRIBUTES = ['BOD', 'AGI', 'REA', 'STR', 'WIL', 'LOG', 'INT', 'CHA'];
+const SPIRIT_ATTRIBUTES = ['BOD', 'AGI', 'REA', 'STR', 'CHA', 'INT', 'LOG', 'WIL'];
 /**
  * CHUMMER: streams.xml keeps a sprite's Matrix attributes under the names of a character's mental
  * attributes, and Chummer prints those names. The numbers match Attack, Sleaze, Data Processing and

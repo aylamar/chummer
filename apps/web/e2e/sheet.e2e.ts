@@ -11,7 +11,8 @@ import {
 	expectNoZoom,
 	importFiles,
 	login,
-	logout
+	logout,
+	ROLL
 } from './helpers.ts';
 
 test.skip(!existsSync(CHARACTERS_DIR), 'Run pnpm fixtures to get the sample characters');
@@ -134,7 +135,7 @@ test('plan and roll a Matrix action, and count the Overwatch Score', async ({ pa
 		roller.getByRole('combobox', { name: 'Limit' }).locator('option:checked')
 	).toHaveText(/^Sleaze \(\d+\)$/);
 	await expect(roller.getByLabel('Dice', { exact: true })).toHaveValue(String(pool + 1));
-	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	await roller.getByRole('button', { name: ROLL }).click();
 	await expect(roller.getByTestId('dice-result')).toBeVisible();
 	await page.keyboard.press('Escape');
 
@@ -145,7 +146,7 @@ test('plan and roll a Matrix action, and count the Overwatch Score', async ({ pa
 	await page.getByRole('searchbox', { name: 'Search actions' }).fill('data spike');
 	await expect(list.locator('details')).toHaveCount(1);
 
-	await page.getByText('Dice for when someone acts against you').click();
+	await page.getByText('When someone acts against you').click();
 	const defend = page.getByRole('button', { name: /^Roll Willpower \+ Firewall: / });
 	const defense = Number(await defend.innerText());
 	await page.getByRole('button', { name: /^Full Matrix Defense/ }).click();
@@ -191,7 +192,7 @@ test('roll a skill pool with the dice roller', async ({ page }) => {
 	).toHaveText(/^Mental limit \(\d+\)$/);
 	await expect(roller.getByLabel('Dice', { exact: true })).toHaveValue(String(pool));
 	await roller.getByLabel('Threshold').fill('1');
-	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	await roller.getByRole('button', { name: ROLL }).click();
 	await expect(roller.getByTestId('dice-result')).toHaveText(/^(Success|Failure): /);
 	expect(await roller.getByRole('list', { name: 'Dice' }).getByRole('listitem').count()).toBe(pool);
 
@@ -208,7 +209,7 @@ test('roll a skill pool with the dice roller', async ({ page }) => {
 	// Edge is decided on before the dice are seen: it adds dice and spends a point.
 	await roller.getByLabel(/Push the limit/).check();
 	await expect(roller.getByTestId('dice-result')).toHaveCount(0);
-	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	await roller.getByRole('button', { name: ROLL }).click();
 	await expect(roller.getByTestId('dice-result')).toHaveText(
 		/\d+ hits?, limit ignored|critical glitch/
 	);
@@ -232,11 +233,11 @@ test('roll a skill pool with the dice roller', async ({ page }) => {
 	await roller.getByLabel('Dice', { exact: true }).fill('60');
 	await roller.getByRole('combobox', { name: 'Limit' }).selectOption({ label: 'Other…' });
 	await roller.getByLabel('Limit value').fill('1');
-	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	await roller.getByRole('button', { name: ROLL }).click();
 	await expect(roller.getByTestId('dice-result')).toHaveText(/^\d+ hits, limited to 1/);
 	await page.keyboard.press('Escape');
 	await page.getByRole('button', { name: /^Roll Initiative:/ }).click();
-	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	await roller.getByRole('button', { name: ROLL }).click();
 	await expect(roller.getByTestId('dice-result')).toHaveText(/^Initiative \d+$/);
 });
 
@@ -253,6 +254,11 @@ test('attack with a weapon, with bonuses and deductions', async ({ page }) => {
 	await expect(
 		roller.getByRole('combobox', { name: 'Limit' }).locator('option:checked')
 	).toHaveText(/^Accuracy \(\d+\)$/);
+
+	// The button stays in view below the long list of choices, and says how many dice it rolls.
+	const go = roller.getByRole('button', { name: ROLL });
+	await expect(go).toBeInViewport({ ratio: 1 });
+	await expect(go).toHaveText(pool === 1 ? 'Roll 1 die' : `Roll ${pool} dice`);
 
 	// Aiming adds up, a called shot goes on and off, and anything else is typed.
 	const aim = roller.getByRole('button', { name: /^Take Aim \+1/ });
@@ -271,7 +277,7 @@ test('attack with a weapon, with bonuses and deductions', async ({ page }) => {
 	await expect(roller.getByTestId('dice-parts')).toContainText(/Tracer rounds\s*\+60/);
 	await expect(total).toContainText(String(pool + 62));
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	await roller.getByRole('button', { name: ROLL }).click();
 	const result = roller.getByTestId('attack-result');
 	await expect(result).toHaveText(/^Damage \d+P plus net hits, AP -\d+$/);
 	await roller.getByLabel("Target's hits").fill('0');
@@ -332,7 +338,7 @@ test('fire shot from a shotgun, aim for Accuracy and push the limit after the ro
 
 	// Edge after the roll adds dice to those rolled and lifts the limit.
 	await roller.getByLabel('Dice', { exact: true }).fill('60');
-	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	await roller.getByRole('button', { name: ROLL }).click();
 	await expect(roller.getByTestId('dice-result')).toContainText('limited to');
 	const dice = roller.getByRole('list', { name: 'Dice' }).getByRole('listitem');
 	const rolled = await dice.count();
@@ -362,7 +368,7 @@ test('qualities that count at times are offered in the dice roller', async ({ pa
 		.getByRole('button', { name: /^Roll Initiative: / })
 		.first()
 		.click();
-	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	await roller.getByRole('button', { name: ROLL }).click();
 	const result = roller.getByTestId('dice-result');
 	const score = async () => Number(/\d+/.exec(await result.innerText())![0]);
 	const full = await score();
@@ -479,7 +485,7 @@ test('fire, reload and sustain from the sheet, and take it back', async ({ page 
 	await page.keyboard.press('Escape');
 	await spell.getByRole('button', { name: 'Resist drain' }).click();
 	await expect(roller).toContainText('Each hit takes 1 off the drain of 2.');
-	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	await roller.getByRole('button', { name: ROLL }).click();
 	await expect(roller.getByTestId('resist-left')).toHaveText(/^(No|1|2) drain (left )?to take\.$/);
 	await page.keyboard.press('Escape');
 	await spell.getByRole('button', { name: 'Sustain Improved Invisibility' }).click();
@@ -585,12 +591,12 @@ test('see how a number is worked out', async ({ page, isMobile }) => {
 	const dodge = panel.getByRole('button', { name: /^Roll Dodge/ });
 	if (!isMobile) {
 		await dodge.hover();
-		await expect(hint).toContainText(/REA.*INT/);
+		await expect(hint).toContainText(/Reaction.*Intuition/);
 	}
 	await dodge.click();
 	await expect(hint).toHaveCount(0);
 	const roller = page.getByTestId('dice-roller');
-	await expect(roller.getByTestId('dice-parts')).toContainText(/REA.*INT/);
+	await expect(roller.getByTestId('dice-parts')).toContainText(/Reaction.*Intuition/);
 	await page.keyboard.press('Escape');
 	await expect(roller).toHaveCount(0);
 	await panel.getByRole('button', { name: /^Roll Initiative/ }).click();
@@ -666,7 +672,7 @@ test('misses can be rolled again for a point of Edge', async ({ page }) => {
 	const roller = page.getByTestId('dice-roller');
 	// With 60 dice there are always misses, and never as few as 1 hit.
 	await roller.getByLabel('Dice', { exact: true }).fill('60');
-	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	await roller.getByRole('button', { name: ROLL }).click();
 	const hits = roller.getByRole('listitem').and(page.getByTitle('Hit', { exact: true }));
 	const before = await hits.count();
 	const again = roller.getByRole('button', { name: /^Reroll misses/ });
@@ -685,7 +691,7 @@ test('real dice are rolled at the table and typed in', async ({ page }) => {
 	await page.getByRole('button', { name: /^Roll Composure:/ }).click();
 	const roller = page.getByTestId('dice-roller');
 	await roller.getByText('Real dice').click();
-	await expect(roller.getByRole('button', { name: 'Roll', exact: true })).toHaveCount(0);
+	await expect(roller.getByRole('button', { name: ROLL })).toHaveCount(0);
 	await roller.getByLabel('Dice', { exact: true }).fill('10');
 	await roller.getByRole('combobox', { name: 'Limit' }).selectOption({ label: 'Other…' });
 	await roller.getByLabel('Limit value').fill('3');
@@ -895,19 +901,25 @@ test('defend, resist and take actions with the dice of the book', async ({ page,
 	await roller.getByLabel('Damage', { exact: true }).fill('40');
 	await roller.getByLabel('AP', { exact: true }).fill('-2');
 	await expect(parts).toContainText(/AP\s*-2/);
-	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	await roller.getByRole('button', { name: ROLL }).click();
 	await expect(roller).toContainText(/knock/i);
 	await page.keyboard.press('Escape');
 
 	// A fall does a box for each metre, and its AP is known.
-	await page.getByText('Dice for what is done to you').click();
+	await page.getByText('Spells, toxins and special damage').click();
 	await page.getByRole('button', { name: /^Roll Falling damage/ }).click();
 	await expect(roller.getByLabel('AP', { exact: true })).toHaveValue('-4');
 	await roller.getByLabel('Metres fallen').fill('90');
 	await expect(parts).toContainText(/AP\s*-4/);
-	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	await roller.getByRole('button', { name: ROLL }).click();
 	await expect(roller.getByTestId('taken')).toContainText('Physical');
 	await page.keyboard.press('Escape');
+
+	// Where a grenade lands, with enough hits to put it there.
+	await page.getByText('Where a missed grenade or spell lands').click();
+	await page.getByLabel('Hits of the attack').fill('99');
+	await page.getByRole('button', { name: 'Roll scatter' }).click();
+	await expect(page.getByTestId('landed')).toHaveText('It lands on the spot.');
 
 	// The actions can be searched, and say why one is out of reach.
 	await page.getByLabel('Search actions').fill('first aid');

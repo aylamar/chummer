@@ -4,7 +4,15 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { ADMIN, CHARACTERS_DIR, confirm, expectNoZoom, importFiles, login } from './helpers.ts';
+import {
+	ADMIN,
+	CHARACTERS_DIR,
+	confirm,
+	expectNoZoom,
+	importFiles,
+	login,
+	ROLL
+} from './helpers.ts';
 
 test.skip(!existsSync(CHARACTERS_DIR), 'Run pnpm fixtures to get the sample characters');
 
@@ -112,7 +120,7 @@ test('a player follows healing and Insomnia on the calendar', async ({ browser }
 	await details.getByRole('button', { name: /^Roll \d+ dice/ }).click();
 	const sleep = page.getByTestId('dice-roller');
 	await sleep.getByLabel('Dice', { exact: true }).fill('90');
-	await sleep.getByRole('button', { name: 'Roll', exact: true }).click();
+	await sleep.getByRole('button', { name: ROLL }).click();
 	await sleep.getByRole('button', { name: 'Record: slept well' }).click();
 	await expect(sleep).toHaveCount(0);
 	await expect(details.getByTestId('nights').getByRole('listitem')).toHaveCount(2);
@@ -131,7 +139,7 @@ test('a player follows healing and Insomnia on the calendar', async ({ browser }
 	await roller.getByRole('button', { name: 'Add bonus or deduction' }).click();
 	await roller.getByLabel('Dice for the new one').fill('80');
 	await expect(roller.getByTestId('dice-parts')).toContainText(`Dice to roll${plain + 84}`);
-	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	await roller.getByRole('button', { name: ROLL }).click();
 	await accessible(page);
 	// With this many dice, two hits are as good as certain.
 	await roller.getByRole('button', { name: /^Record \d+ hits/ }).click();

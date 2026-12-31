@@ -312,6 +312,12 @@ describe('damage', () => {
 		expect(attackResult(a, 4, 3)).toBe('1 net hit: damage 9P, AP -1');
 		expect(attackResult(a, 4, 4)).toMatch(/^Tie/);
 		expect(attackResult(a, 4, 5)).toBe('Miss');
+		expect(attackResult({ damage: '0S', ap: '', direct: true }, 4, null)).toBe(
+			'Damage: net hits, Stun'
+		);
+		expect(attackResult({ damage: '0S', ap: '', direct: true }, 4, 1)).toBe(
+			'3 net hits: damage 3S'
+		);
 		expect(attackResult({ damage: '', ap: '' }, 2, null)).toBe('Damage plus net hits');
 		expect(attackResult({ damage: '', ap: '' }, 2, 0)).toBe('2 net hits');
 	});

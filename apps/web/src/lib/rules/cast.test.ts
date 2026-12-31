@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import type { SheetSpell } from '@chummer/engine';
-import { castRequest, healingNote, reachOf, resistedBy } from './cast.ts';
+import { castRequest, healingNote, reachOf, resistedBy, spellDamage } from './cast.ts';
 
 const spell = (more: Partial<SheetSpell>) =>
 	({
@@ -82,4 +82,14 @@ describe('casting', () => {
 		expect(healingNote({ ...heal, name: 'Increase [Attribute]' })).toContain('at least');
 		expect(healingNote(manabolt)).toBeUndefined();
 	});
+});
+
+it('says what damage a spell does at a Force', () => {
+	const combat = (descriptors: string, damage: string) =>
+		spell({ category: 'Combat', descriptors, damage });
+	expect(spellDamage(combat('Direct, Area', 'S'), 4)).toBe('net hits, Stun');
+	expect(spellDamage(combat('Direct', '2P'), 4)).toBe('net hits + 2, Physical');
+	expect(spellDamage(combat('Indirect', 'P'), 4)).toBe('4P, AP -4');
+	expect(spellDamage(spell({ category: 'Health', damage: '0' }), 4)).toBeUndefined();
+	expect(spellDamage(spell({ category: 'Manipulation', damage: 'P' }), 4)).toBe('P');
 });

@@ -72,13 +72,13 @@
 		{:else}
 			<a href="/characters" class="text-sm text-muted-foreground hover:underline">← Characters</a>
 		{/if}
-		<div class="mt-1 flex min-w-0 items-center gap-3">
+		<div class="mt-1 flex min-w-0 items-start gap-3">
 			{#if mainPortrait}
 				<Portrait
 					name={c.name}
 					src="/characters/{c.id}/portraits/{mainPortrait.id}"
 					alt="Portrait of {c.name}"
-					class="size-16 rounded-lg"
+					class="mt-1 size-16 rounded-lg"
 					data-testid="main-portrait"
 				/>
 			{/if}

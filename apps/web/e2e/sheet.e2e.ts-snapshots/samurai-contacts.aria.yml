@@ -1,4 +1,6 @@
 - tabpanel "Contacts":
   - heading "Contacts(1)" [level=3]
   - list:
-    - listitem: "Umlag Fixer · Seattle Standard power: Bolthole Connection 4 Loyalty 2"
+    - listitem:
+      - text: Umlag Fixer · Seattle Connection 4 Loyalty 2
+      - paragraph: "Standard power: Bolthole"

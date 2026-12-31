@@ -34,8 +34,8 @@
 			.filter((c) => c.count),
 		...[
 			{ id: 'matrix', label: 'Matrix devices', count: sheet.matrixDevices.length },
-			{ id: 'drugs', label: 'Drugs', count: sheet.drugs.length },
-			{ id: 'lifestyles', label: 'Lifestyles', count: sheet.lifestyles.length }
+			{ id: 'lifestyles', label: 'Lifestyles', count: sheet.lifestyles.length },
+			{ id: 'drugs', label: 'Drugs', count: sheet.drugs.length }
 		].filter((c) => c.count)
 	]);
 	// Selling the last item of a section takes its chip away: fall back to everything.
@@ -67,9 +67,9 @@
 	{#if show('matrix') || (searching && devices.length)}
 		<MatrixSection {editor} {devices} />
 	{/if}
-	{#if show('drugs')}<DrugsSection {editor} campaignId={time?.campaign.id} />{/if}
 	{#if show('lifestyles')}
 		<LifestylesSection {editor} {time} onbuy={() => onbuy('lifestyle')} />
 		<LifestylePoints {editor} />
 	{/if}
+	{#if show('drugs')}<DrugsSection {editor} campaignId={time?.campaign.id} />{/if}
 </div>

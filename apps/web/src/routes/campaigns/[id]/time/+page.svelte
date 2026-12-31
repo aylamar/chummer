@@ -123,13 +123,13 @@
 									{/if}
 								</td>
 							{/if}
-							<th scope="row" class="min-w-40 text-left font-normal">
+							<th scope="row" class="min-w-28 text-left font-normal sm:min-w-40">
 								<a class="font-semibold wrap-anywhere hover:underline" href="/characters/{x.id}">
 									{x.name}
 								</a>
 								{#if x.player}<p class="text-xs text-muted-foreground">{x.player}</p>{/if}
 							</th>
-							<td class="min-w-80">
+							<td class="min-w-56 sm:min-w-80">
 								{#if !x.waiting}
 									<p class="text-muted-foreground">
 										{why[x.skipped!]}, so time does nothing for this character.

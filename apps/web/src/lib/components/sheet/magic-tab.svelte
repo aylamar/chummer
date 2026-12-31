@@ -2,7 +2,7 @@
 	import type { Sheet } from '@chummer/engine';
 	import { Button } from '#lib/components/ui/index.ts';
 	import DisclosureRow from '#lib/components/ui/disclosure-row.svelte';
-	import { castRequest, reachOf } from '#lib/rules/cast.ts';
+	import { castRequest, reachOf, spellDamage } from '#lib/rules/cast.ts';
 	import { categoryNames } from '#lib/rules/spirits.ts';
 	import Stepper from '../build/stepper.svelte';
 	import ExplainedValue from '../formula/explained-value.svelte';
@@ -146,9 +146,10 @@
 						: ''}"
 					roll={castRequest(s, forceOf(s.id), drams[s.id])}
 				>
+					{@const damage = spellDamage(s, forceOf(s.id))}
 					{@const reach = reachOf(s, forceOf(s.id), Math.trunc(magic))}
 					{#if s.descriptors}<p class="text-muted-foreground">{s.descriptors}</p>{/if}
-					{#if s.damage && s.damage !== '0'}<p>Damage: {s.damage}</p>{/if}
+					{#if damage}<p>Damage: {damage}</p>{/if}
 					{#if reach}<p>{reach}.</p>{/if}
 					<CastControls
 						{actions}

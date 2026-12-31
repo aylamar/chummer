@@ -9,7 +9,7 @@ import {
 	type Sheet
 } from '@chummer/engine';
 
-export const NPC_ATTRIBUTES = ['BOD', 'AGI', 'REA', 'STR', 'WIL', 'LOG', 'INT', 'CHA'] as const;
+export const NPC_ATTRIBUTES = ['BOD', 'AGI', 'REA', 'STR', 'CHA', 'INT', 'LOG', 'WIL'] as const;
 export type NpcAttribute = (typeof NPC_ATTRIBUTES)[number];
 
 /** Every number, with the lowest and highest that can be typed. */

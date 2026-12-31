@@ -311,6 +311,7 @@
 					</Select>
 					<Button
 						size="sm"
+						variant="outline"
 						class="h-9"
 						type="submit"
 						blocked={newGroup ? short(costs.skillGroups[newGroup] ?? 0) : 'Choose a group first'}

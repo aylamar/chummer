@@ -166,9 +166,7 @@
 			<Section title="Matrix defense">
 				<!-- Closed at first, so that on a phone the actions are not far down. -->
 				<details>
-					<summary class="cursor-pointer py-1 text-sm">
-						Dice for when someone acts against you or damages you
-					</summary>
+					<summary class="cursor-pointer py-1 text-sm"> When someone acts against you </summary>
 					<div class="pt-2">
 						{#if matrix.fullDefense}
 							<Button
@@ -190,7 +188,7 @@
 								{@const roll = defenseRequest(d, situation, matrix.fullDefense)}
 								<PoolRow
 									name={d.name}
-									pool={d.pool === null ? '–' : roll.dice}
+									pool={d.pool === null ? undefined : roll.dice}
 									breakdown={d.pool === null ? [] : roll.parts}
 									detail={d.missing ?? d.against.join(', ')}
 									{roll}
@@ -243,7 +241,7 @@
 				{@const roll = actionRequest(a, situation, undefined, scrub?.value)}
 				<PoolRow
 					name={a.name}
-					pool={a.pool === null ? '–' : roll.dice}
+					pool={a.pool === null ? undefined : roll.dice}
 					breakdown={a.pool === null ? [] : roll.parts}
 					detail={detail(a)}
 					{roll}

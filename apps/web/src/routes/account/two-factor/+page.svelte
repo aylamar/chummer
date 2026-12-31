@@ -21,7 +21,7 @@
 
 <svelte:head><title>Two-factor login · Chummer Web</title></svelte:head>
 
-<div class="mx-auto max-w-sm space-y-4 pt-6">
+<div class="mx-auto max-w-sm space-y-4">
 	<div class="space-y-1">
 		<a class="text-sm text-muted-foreground hover:underline" href="/account">← Account</a>
 		<h1 class="text-2xl font-semibold">Two-factor login</h1>

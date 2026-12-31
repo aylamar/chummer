@@ -3,7 +3,7 @@
 // spellcasting rolls, so the numbers are from the core rulebook (SR5 p. 281 to 294 and 316).
 import type { SheetSpell } from '@chummer/engine';
 import type { RollRequest } from '#lib/components/sheet/dice-context.ts';
-import { addDamage, type Preset } from './attack.ts';
+import { addDamage, isDirect, netHitDamage, type Preset } from './attack.ts';
 import { focusPresets, MAGIC, TROUBLE } from './play.ts';
 
 type Spell = Pick<
@@ -56,6 +56,13 @@ export const healingNote = (s: Spell): string | undefined =>
 		: s.name === 'Increase [Attribute]'
 			? 'The Force must be at least the attribute as it is now, with its bonuses (SR5 p. 288).'
 			: undefined;
+
+/** The damage of a combat spell at a Force, such as "net hits, Stun" or "5P, AP -5". */
+export function spellDamage(s: Spell, force: number): string | undefined {
+	const { attack } = castRequest(s, force);
+	if (!attack) return s.damage && s.damage !== '0' ? s.damage : undefined;
+	return isDirect(attack) ? netHitDamage(attack.damage) : `${attack.damage}, AP ${attack.ap}`;
+}
 
 const PATIENT: Preset = { name: "A point of the patient's lost Essence", dice: -1, adds: true };
 
