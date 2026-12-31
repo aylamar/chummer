@@ -20,7 +20,7 @@ import type { WaitingAward } from '../../rules/awards.ts';
 import type { CombatUndo, Mode, Seen } from '../../rules/initiative.ts';
 import type { NpcStats } from '../../rules/npc-stats.ts';
 import type { RecoveryState } from '../../rules/recovery.ts';
-import type { TrainingItem } from '../../rules/training.ts';
+import type { Raise, TrainingItem } from '../../rules/training.ts';
 import { user } from './auth.schema';
 import type { Choices } from '../../settings.ts';
 import type { Theme } from '../../theme.ts';
@@ -313,6 +313,8 @@ export const campaignCharacters = pgTable(
 		training: jsonb('training').$type<TrainingItem[]>().notNull().default([]),
 		/** Days to come, as YYYY-MM-DD, on which the character does not train. */
 		busy: jsonb('busy').$type<string[]>().notNull().default([]),
+		/** What it began to raise in the current downtime, for the limits on that. */
+		raised: jsonb('raised').$type<Raise[]>().notNull().default([]),
 		/** Karma and nuyen from the GM that a restore took back, waiting to be confirmed again. */
 		awards: jsonb('awards').$type<WaitingAward[]>().notNull().default([]),
 		/** Its cravings and the drugs it takes, by in-game day (rules/addictions.ts). */

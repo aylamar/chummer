@@ -107,6 +107,9 @@
 	let pickTechnique = $state(false);
 	let pickQuality = $state(false);
 	const raiseText = (cost: number) => (cost < 0 ? 'Max' : `+1 for ${cost}`);
+	/** Edge takes no training (isTrainable), so it needs all its karma now. */
+	const edgeShort = (a: { abbrev: string; cost: number }) =>
+		a.abbrev === 'EDG' && a.cost > Math.max(karma, 0) ? needsKarma(a.cost, karma) : '';
 	const short = (cost: number) => (editor.canStart(cost) ? undefined : needsKarma(cost, karma));
 	type Learned = Pick<PickedRecord, 'id' | 'name'>;
 </script>
@@ -245,8 +248,12 @@
 							<span class="font-semibold tabular-nums">{a.value}</span>
 							<span class="text-xs text-muted-foreground tabular-nums">of {a.totalMaximum}</span>
 						</span>
-						{@render raise(a.abbrev, a.cost, () =>
-							editor.send([{ type: 'improveAttribute', abbrev: a.abbrev as never }])
+						{@render raise(
+							a.abbrev,
+							a.cost,
+							() => editor.send([{ type: 'improveAttribute', abbrev: a.abbrev as never }]),
+							undefined,
+							edgeShort(a)
 						)}
 					</li>
 				{/each}

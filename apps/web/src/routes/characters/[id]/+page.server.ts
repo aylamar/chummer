@@ -142,7 +142,8 @@ export const actions: Actions = {
 			await updateTraining(db, packStorage, me, params.id, {
 				id: text(form, 'trainingId'),
 				op: text(form, 'op'),
-				days: text(form, 'days')
+				days: text(form, 'days'),
+				result: text(form, 'result')
 			});
 		} catch (e) {
 			return refused(e);

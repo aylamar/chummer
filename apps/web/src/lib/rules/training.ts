@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Training in a campaign: advancement that takes in-game time. The character is not changed while it
 // trains. What it trains is a career command, applied and paid for once the time is up. Chummer has
-// no such thing; the times are this app's own, and the GM can change them for each training.
+// no such thing. The times and limits are from Character Advancement (SR5 103-107), learning complex
+// forms (SR5 252) and spells (SR5 299), and initiation (SR5 325). The GM can change the time of each.
 import type { RulesIndex } from '@chummer/data';
 import {
 	applyCareerCommand,
@@ -35,8 +36,9 @@ const TRAINABLE = {
 } as const satisfies Partial<Record<CareerCommand['type'], readonly string[]>>;
 export type TrainingCommand = Extract<CareerCommand, { type: keyof typeof TRAINABLE }>;
 
+/** Edge takes no time to raise (SR5 105). */
 export const isTrainable = (cmd: AnyCommand): cmd is TrainingCommand =>
-	Object.hasOwn(TRAINABLE, cmd.type);
+	Object.hasOwn(TRAINABLE, cmd.type) && !(cmd.type === 'improveAttribute' && cmd.abbrev === 'EDG');
 
 /** A command as it came over the network, with nothing in it that does not belong there. */
 export function trainingCommand(input: unknown): TrainingCommand {
@@ -56,8 +58,10 @@ export interface TrainingPlan {
 	/** What it leads to, such as "Agility 5". */
 	name: string;
 	karma: number;
-	/** Days it takes; null when the GM has to say. */
+	/** Days it takes; null until its test is made (testOf), or when the GM has to say. */
 	days: number | null;
+	/** Whether someone teaches it, which `days` counts already. */
+	instructor?: boolean;
 }
 
 export interface TrainingItem extends TrainingPlan {
@@ -79,6 +83,42 @@ export const karmaSetAside = (items: readonly TrainingItem[]) =>
 
 const WEEK = 7;
 const MONTH = 30;
+/** Days to learn a spell or complex form with one hit; more hits divide them. */
+const LEARNING_DAYS = 12;
+const INITIATION = 'Initiation grade';
+
+/**
+ * The test that decides how long something takes: the hits on a learning test, or the rolls of the
+ * extended test to initiate. The book gives no time for submersion, so the GM sets that.
+ */
+export type TrainingTest = 'learn' | 'initiate';
+export function testOf({
+	command: { type },
+	name
+}: Pick<TrainingItem, 'command' | 'name'>): TrainingTest | null {
+	if (type === 'learnSpell' || type === 'learnComplexForm') return 'learn';
+	return type === 'initiate' && name.startsWith(INITIATION) ? 'initiate' : null;
+}
+
+/** Instructors teach skills. For spells they add dice to the learning test instead (SR5 299). */
+export const isTeachable = ({ type }: TrainingCommand) =>
+	type === 'improveSkill' || type === 'improveKnowledgeSkill';
+
+/** Dependents add half to all training time (SR5 105-106), and an instructor takes a quarter off. */
+function daysFor(doc: Pick<Character, 'qualities'>, days: number, instructor = false): number {
+	const slow = doc.qualities.some((q) => /^Dependents? \(/.test(q.name));
+	const all = slow ? days * 1.5 : days;
+	return instructor ? Math.max(1, Math.floor(all * 0.75)) : Math.ceil(all);
+}
+
+/** Days that something takes once its test is made. `result` is what testOf() asks for. */
+export function testedDays(
+	doc: Pick<Character, 'qualities'>,
+	test: TrainingTest,
+	result: number
+): number {
+	return daysFor(doc, test === 'learn' ? LEARNING_DAYS / result : result * MONTH);
+}
 /** Days to raise a skill to a rating. */
 const skillDays = (rating: number) => rating * (rating <= 4 ? 1 : rating <= 8 ? WEEK : 2 * WEEK);
 
@@ -127,7 +167,7 @@ function planOf(
 		}
 		case 'initiate': {
 			const { grade, technomancer } = next.initiationGrades.at(-1)!;
-			return plan(`${technomancer ? 'Submersion' : 'Initiation'} grade ${grade}`);
+			return plan(`${technomancer ? 'Submersion grade' : INITIATION} ${grade}`);
 		}
 		default:
 			return plan(cmd.name);
@@ -142,7 +182,8 @@ export function planTraining(
 	doc: Character,
 	rules: RulesIndex,
 	items: readonly TrainingItem[],
-	cmd: TrainingCommand
+	cmd: TrainingCommand,
+	instructor = false
 ): TrainingPlan {
 	let from = doc;
 	for (const t of items)
@@ -155,12 +196,46 @@ export function planTraining(
 	const plan = planOf(from, advance(from, rules, cmd), rules, cmd);
 	if (items.some((t) => t.name === plan.name))
 		throw new CommandError(`${plan.name} is already in training.`);
-	return plan;
+	if (plan.days === null) return plan;
+	const taught = instructor && isTeachable(cmd);
+	return {
+		...plan,
+		days: daysFor(doc, plan.days, taught),
+		...(taught ? { instructor: true } : {})
+	};
 }
 
 /** Trainings of the same thing, which can only follow each other. */
 const subject = ({ type, ...rest }: TrainingCommand) =>
 	type.startsWith('improve') ? JSON.stringify([type, rest]) : type === 'initiate' ? type : null;
+
+/** A raise that was started in the current downtime. */
+export interface Raise {
+	/** The id of its training. */
+	id: string;
+	/** What it raises (subject). */
+	of: string;
+}
+/** How far one downtime can raise each (SR5 105-106). */
+const LIMITS: Partial<Record<TrainingCommand['type'], [most: number, what: string]>> = {
+	improveAttribute: [2, 'an attribute'],
+	improveSkill: [3, 'a skill'],
+	improveKnowledgeSkill: [3, 'a skill'],
+	improveSkillGroup: [1, 'a skill group']
+};
+
+/** What counts towards the limits when a training is started. */
+export const raiseOf = (id: string, cmd: TrainingCommand): Raise[] =>
+	LIMITS[cmd.type] ? [{ id, of: subject(cmd)! }] : [];
+
+/** Why this downtime cannot raise something any further, if so. */
+export function pastLimit(raised: readonly Raise[], cmd: TrainingCommand): string | null {
+	const limit = LIMITS[cmd.type];
+	if (!limit) return null;
+	const of = subject(cmd);
+	if (raised.filter((r) => r.of === of).length < limit[0]) return null;
+	return `One downtime can raise ${limit[1]} by ${limit[0]} at most. The GM starts the next downtime.`;
+}
 
 /** Trainings of one line follow each other; those of different lines go on at once. */
 const lineOf = (t: TrainingItem, mode: TrainingMode) =>

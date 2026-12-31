@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Training in a campaign: starting it, the time it takes, and what happens when it ends.
-import { eq } from 'drizzle-orm';
+import { readFileSync } from 'node:fs';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { balances, parseCharacter } from '@chummer/engine';
 import type { CampaignTime, CharacterTime } from '#lib/server/campaign-time.ts';
@@ -84,12 +85,16 @@ const time = async (who: Who = 'player') =>
 		}
 	).time;
 const list = async () => (await time()).training;
-const change = async (name: string, op: string, o: { days?: string; who?: Who } = {}) => {
+const change = async (
+	name: string,
+	op: string,
+	o: { days?: string; result?: string; who?: Who } = {}
+) => {
 	const id = (await list()).find((t) => t.name === name)?.id ?? 'gone';
 	return call(sheetPage.actions.training, {
 		...people[o.who ?? 'player'],
 		params: { id: grit },
-		form: { trainingId: id, op, days: o.days ?? '' }
+		form: { trainingId: id, op, days: o.days ?? '', result: o.result ?? '' }
 	});
 };
 const load = async (to = '') =>
@@ -122,7 +127,10 @@ it('takes its time, and is paid for and applied once confirmed', async () => {
 		karma: 10,
 		days: 14,
 		balance: 12,
-		setAside: 0
+		setAside: 0,
+		test: null,
+		teachable: false,
+		limit: null
 	});
 	expect(await list()).toEqual([]);
 	expect(await start('STR')).toEqual(ok);
@@ -263,6 +271,82 @@ it('waits for the GM to say how long other things take', async () => {
 	expect(await call(gmPage.load, { ...people.gm, params: { id: campaign } })).toMatchObject({
 		screen: { dues: 1 }
 	});
+});
+
+/** Put trainings on the character that it could not start. */
+const put = async (items: Record<string, unknown>[]) => {
+	const training = items.map((t, i) => ({
+		...{ id: `${i}`, karma: 5, days: null, done: 0, paused: false, delayed: false },
+		...t
+	})) as never;
+	await db.update(schema.campaignCharacters).set({ training });
+};
+
+it('takes the hits of a test for the time', async () => {
+	const forms = ['Cleaner', 'Editor'].map((name) => ({
+		command: { type: 'learnComplexForm', name },
+		name
+	}));
+	await put(forms);
+	for (const result of ['', '0', '1.5', '51'])
+		expect(await change('Cleaner', 'test', { result })).toMatchObject(says(/whole number/));
+	expect(await change('Cleaner', 'test', { result: '5' })).toEqual(ok);
+	expect((await list()).map((t) => t.days)).toEqual([3, null]);
+	expect(await change('Cleaner', 'test', { result: '6' })).toMatchObject(says(/Only the GM/));
+	expect(await change('Cleaner', 'test', { result: '6', who: 'gm' })).toEqual(ok);
+	expect((await list())[0].days).toBe(2);
+	await start('STR');
+	expect(await change('Strength 2', 'test', { result: '1' })).toMatchObject(says(/No test/));
+});
+
+it('limits what one downtime raises, except for the GM', async () => {
+	expect(await start('STR')).toEqual(ok);
+	expect(await start('STR')).toEqual(ok);
+	const full = { message: expect.stringMatching(/an attribute by 2 at most/) as string };
+	expect(await start('STR')).toEqual(full);
+	expect(await ask({ command: raise('STR') })).toMatchObject({ limit: full.message });
+	expect(await start('AGI')).toEqual(ok);
+	// A cancelled one no longer counts, and finished ones still do.
+	await change('Strength 3', 'cancel');
+	expect(await start('STR')).toEqual(ok);
+	await pass('2077-05-15');
+	expect(await confirm()).toEqual(ok);
+	expect((await list()).map((t) => t.name)).toEqual(['Agility 2', 'Strength 3']);
+	expect(await start('STR')).toEqual(full);
+	expect(await start('STR', 'gm')).toEqual(ok);
+	expect(await start('STR')).toEqual(full);
+
+	expect(await act('downtime', {})).toEqual({ done: 'A new downtime has begun.' });
+	expect(await start('AGI')).toEqual(ok);
+	expect(await start('AGI')).toEqual(ok);
+	expect(await start('AGI')).toEqual(full);
+	// Days without training begin the next one, once they have passed.
+	await act('busy', { characterId: grit, from: '2077-05-20', to: '', busy: 'yes' });
+	await pass('2077-05-19');
+	expect(await start('AGI')).toEqual(full);
+	await pass('2077-05-21');
+	expect(await start('AGI')).toEqual(ok);
+});
+
+it('can have an instructor for a skill', async () => {
+	const command = { type: 'improveSkill', name: 'Pistols' };
+	expect(await ask({ command })).toMatchObject({ teachable: true });
+	expect(await ask({ command, instructor: true, start: true })).toEqual(ok);
+	expect(await list()).toMatchObject([{ instructor: true, days: 1 }]);
+});
+
+it('takes no time for Edge, also when it was in training before that', async () => {
+	expect(await start('EDG')).toMatchObject({ message: 'That does not take training.' });
+	await earn(3);
+	const strength = { command: raise('STR'), name: 'Strength 2', karma: 10, days: 14 };
+	await put([strength, { command: raise('EDG'), name: 'Edge 3', karma: 10, days: 14, done: 3 }]);
+	const file = new URL('../../../drizzle/0028_training_limits.sql', import.meta.url);
+	await db.execute(sql.raw(readFileSync(file, 'utf8').split('--> statement-breakpoint')[1]));
+	expect(await list()).toMatchObject([strength, { name: 'Edge 3', days: 3, done: 3 }]);
+	expect((await time()).waiting).toMatchObject({ asks: true, finished: [{ name: 'Edge 3' }] });
+	expect(await confirm()).toEqual(ok);
+	expect((await rowOf()).doc.attributes.EDG).toMatchObject({ karma: 1 });
+	expect((await list()).map((t) => t.name)).toEqual(['Strength 2']);
 });
 
 it('stands still on days the GM marks, and for whom the GM leaves out', async () => {
