@@ -32,7 +32,7 @@ import {
 import { addictionDays, type Ahead } from '#lib/rules/addictions.ts';
 import { dueDays, type UpcomingDue } from '#lib/rules/dues.ts';
 import { recoveryDays, type RecoveryAhead } from '#lib/rules/recovery.ts';
-import { trainingEnds, type TrainingMode } from '#lib/rules/training.ts';
+import { testOf, trainingEnds, type TrainingMode, type TrainingTest } from '#lib/rules/training.ts';
 import { campaignFor } from './campaign-access.ts';
 import { plannedSessions, type CampaignSession } from './campaign-sessions.ts';
 import { aheadFor, type RollerNeeds } from './campaign-time.ts';
@@ -74,7 +74,9 @@ export interface CalendarTraining {
 	name: string;
 	character: string;
 	done: number;
-	/** Null until the GM says how long it takes. */
+	/** The test that decides how long it takes, if one does. */
+	test: TrainingTest | null;
+	/** Null until that test is made, or the GM says how long it takes. */
 	days: number | null;
 	paused: boolean;
 	/** The day it will be done if nothing changes; null when it is over or stands still. */
@@ -216,7 +218,8 @@ function trainingOf(c: Open): CalendarTraining[] {
 		// After the date was set back, the days that were counted before do not count again.
 		const from = m.settled && m.settled > c.today ? m.settled : c.today;
 		const ends = trainingEnds(m, from, c.training as TrainingMode);
-		return m.training.map(({ id, name, done, days, paused }) => ({
+		return m.training.map(({ id, name, done, days, paused, command }) => ({
+			test: testOf({ command, name }),
 			id,
 			name,
 			character: m.name,

@@ -8,7 +8,13 @@ import {
 	asksFor,
 	dayRanges,
 	finishTraining,
+	isTeachable,
+	isTrainable,
+	pastLimit,
 	planTraining,
+	raiseOf,
+	testedDays,
+	testOf,
 	train,
 	trainingEnds,
 	trainingCommand,
@@ -104,6 +110,42 @@ describe('time in training', () => {
 	});
 });
 
+it('raises Edge without training', () => {
+	expect(isTrainable({ type: 'improveAttribute', abbrev: 'EDG' })).toBe(false);
+	expect(isTrainable(body)).toBe(true);
+	expect(() => trainingCommand({ type: 'improveAttribute', abbrev: 'EDG' })).toThrow(
+		'does not take training'
+	);
+});
+
+it('takes the time of spells, complex forms and initiation from a test', () => {
+	const kind = (command: TrainingCommand, name = 'x') => testOf({ command, name });
+	expect(kind({ type: 'learnSpell', name: 'Fireball' })).toBe('learn');
+	expect(kind({ type: 'learnComplexForm', name: 'Cleaner' })).toBe('learn');
+	expect(kind({ type: 'initiate' }, 'Initiation grade 2')).toBe('initiate');
+	expect(kind({ type: 'initiate' }, 'Submersion grade 1')).toBeNull();
+	expect(kind(body)).toBeNull();
+	const free = { qualities: [] };
+	expect([1, 3, 5, 20].map((hits) => testedDays(free, 'learn', hits))).toEqual([12, 4, 3, 1]);
+	expect([1, 2].map((rolls) => testedDays(free, 'initiate', rolls))).toEqual([30, 60]);
+});
+
+it('limits how far one downtime raises each thing', () => {
+	const pistols: TrainingCommand = { type: 'improveSkill', name: 'Pistols' };
+	const group: TrainingCommand = { type: 'improveSkillGroup', name: 'Firearms' };
+	const times = (n: number, cmd: TrainingCommand) =>
+		Array.from({ length: n }, (_, i) => raiseOf(`${i}`, cmd)).flat();
+	expect(pastLimit(times(1, body), body)).toBeNull();
+	expect(pastLimit(times(2, body), body)).toMatch('raise an attribute by 2 at most');
+	expect(pastLimit(times(2, body), { ...body, abbrev: 'AGI' })).toBeNull();
+	expect(pastLimit(times(2, pistols), pistols)).toBeNull();
+	expect(pastLimit(times(3, pistols), pistols)).toMatch('raise a skill by 3 at most');
+	expect(pastLimit(times(1, group), group)).toMatch('raise a skill group by 1 at most');
+	const spell: TrainingCommand = { type: 'learnSpell', name: 'Fireball' };
+	expect(raiseOf('x', spell)).toEqual([]);
+	expect(pastLimit(times(5, body), spell)).toBeNull();
+});
+
 it('takes only the commands and fields that training knows', () => {
 	expect(
 		trainingCommand({ type: 'learnMetamagic', name: 'Centering', parentId: 'g', art: true, x: 1 })
@@ -162,7 +204,7 @@ describe.skipIf(!existsSync(dataDir))('training with real data (needs pnpm fixtu
 			name: expect.stringMatching(/^Seattle Gangs \d$/) as string,
 			days: expect.any(Number) as number
 		});
-		// The GM sets the rest.
+		// A test or the GM sets the rest.
 		expect(plan({ type: 'learnMartialArt', name: 'Aikido' })).toEqual({
 			name: 'Aikido',
 			karma: 7,
@@ -175,6 +217,28 @@ describe.skipIf(!existsSync(dataDir))('training with real data (needs pnpm fixtu
 			days: null
 		});
 		expect(() => plan({ type: 'learnSpell', name: 'Fireball' })).toThrow('Only magicians');
+	});
+
+	it('is slower with Dependents and faster with an instructor', () => {
+		const skilled = (rating: number, doc = start) =>
+			applyCareerCommands(doc, [grant(500), ...raise(rating - 1)], ctx);
+		const taught = (doc: typeof start, cmd = raise(1)[0] as TrainingCommand) =>
+			planTraining(doc, rules, [], cmd, true);
+		// Six weeks become four and a half, rounded down.
+		expect(taught(skilled(6))).toMatchObject({ days: 31, instructor: true });
+		expect(taught(start).days).toBe(1);
+		// An attribute cannot be taught.
+		expect(isTeachable(body)).toBe(false);
+		expect(taught(start, body)).toEqual({ name: 'Body 2', karma: 10, days: 14 });
+		const kinds = ['Nuisance', 'Inconvenience', 'Demanding'];
+		for (const name of kinds.map((k) => `Dependent (${k})`)) {
+			const doc = applyCareerCommands(start, [grant(500), { type: 'takeQuality', name }], ctx);
+			expect(plan(raise(1)[0], doc).days).toBe(2);
+			expect(plan(raise(1)[0], skilled(2, doc)).days).toBe(3);
+			expect(plan(body, doc).days).toBe(21);
+			expect(taught(skilled(6, doc)).days).toBe(47);
+			expect(testedDays(doc, 'learn', 3)).toBe(6);
+		}
 	});
 
 	const queue = (...commands: TrainingCommand[]) =>

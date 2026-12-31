@@ -197,6 +197,13 @@
       "when": 1798664508940,
       "tag": "0027_account_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798692111820,
+      "tag": "0028_training_limits",
+      "breakpoints": true
     }
   ]
 }

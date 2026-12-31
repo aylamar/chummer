@@ -388,7 +388,7 @@ While a character is in a campaign:
   sheet. If you do not answer, your GM can do it for you.
 - **Contacts** on the campaign's page lists the people the GM keeps for everyone. See
   [Contacts of the campaign](#contacts-of-the-campaign).
-- Raising attributes and skills takes training, unless the GM turned that off. See [Train](#train).
+- Raising attributes other than Edge, and skills, takes training, unless the GM turned that off. See [Train](#train).
 - The other players see its name, metatype and portrait, and nothing else. When they
   [share notes](#share-notes), they also see your username.
 - Only you and admins can delete, duplicate, export, tag or share it.
@@ -400,7 +400,7 @@ keeps the new one.
 
 ### Train
 
-While training takes time in the campaign, raising an attribute, skill or skill group, or learning a
+While training takes time in the campaign, raising an attribute other than Edge, a skill or a skill group, or learning a
 specialization, spell, complex form, martial art, metamagic or initiation grade in the career editor
 asks what to do:
 
@@ -418,13 +418,25 @@ asks what to do:
   short on karma, it says by how much. It waits until you have enough, unless you tick **Take it
   anyway**. Your karma then goes below zero, and you cannot spend any until you have earned it back.
 
-| Training for    | Time                                                                   |
-| --------------- | ---------------------------------------------------------------------- |
-| Attribute       | New rating × 1 week                                                    |
-| Skill           | New rating × 1 day up to 4, × 1 week from 5 to 8, and × 2 weeks from 9 |
-| Skill group     | New rating × 2 weeks                                                   |
-| Specialization  | 30 days                                                                |
-| Everything else | Set by the GM                                                          |
+| Training for           | Time                                                                   |
+| ---------------------- | ---------------------------------------------------------------------- |
+| Edge                   | None. It is raised at once                                             |
+| Other attribute        | New rating × 1 week                                                    |
+| Skill                  | New rating × 1 day up to 4, × 1 week from 5 to 8, and × 2 weeks from 9 |
+| Skill group            | New rating × 2 weeks                                                   |
+| Specialization         | 30 days                                                                |
+| Spell, complex form    | 12 days divided by the hits on the learning test, rounded up           |
+| Initiation             | 30 days for each roll of the extended test                             |
+| Submersion, all others | Set by the GM                                                          |
+
+- **Tests:** start the training, make the test, and enter the hits or the number of rolls in the
+  **Training** list. The days count from then on. After that only the GM can change the time.
+- **Instructor:** for a skill, tick **An instructor teaches it** before you start. It takes a quarter
+  off the time.
+- **Dependents** add half to all of these times.
+- **Limits:** one downtime can raise an attribute by 2, a skill by 3 and a skill group by 1. It
+  counts when you start the training, and canceling gives it back. The next downtime begins after
+  [days without training](#training), or when the GM says so.
 
 ### Catch up
 
@@ -740,9 +752,12 @@ of these under **Day job pay** on the same page.
 several at once. The **Downtime** page shows what each character trains.
 
 - **Training time** is how many days a training takes in all. Change it and choose **Save**. Spells,
-  martial arts, initiation and so on have no usual time, so they do not start until you set one.
+  complex forms and initiation wait for the result of their test, which you or the player can enter.
+  Martial arts, metamagics and submersion have no usual time, so they do not start until you set one.
 - **Days without training** stops everyone or one character on certain days, for example while they are
-  on a job.
+  on a job. A new downtime begins for them afterwards.
+- **New downtime** begins one for everyone, so that they can raise things further. The
+  [limits](#train) are for the players: you can start training for a character beyond them.
 - You can also pause, reorder and cancel training. To start one for a player, open the character's
   career editor.
 - When a character is short on karma at the end, you can take it anyway when you choose **Apply**. To

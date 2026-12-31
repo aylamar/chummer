@@ -50,14 +50,21 @@ import {
 	asksFor,
 	finishTraining,
 	isFinished,
+	isTeachable,
 	karmaSetAside,
+	pastLimit,
 	planTraining,
+	raiseOf,
+	testedDays,
+	testOf,
 	train,
 	trainingCommand,
 	type Finished,
+	type Raise,
 	type TrainingItem,
 	type TrainingMode,
-	type TrainingPlan
+	type TrainingPlan,
+	type TrainingTest
 } from '#lib/rules/training.ts';
 import {
 	passRecovery,
@@ -191,9 +198,10 @@ export async function aheadFor(
 }
 
 /** What the campaign keeps about a character: the money side, its training and its health. */
-type State = TimeState & Pick<Member, 'training' | 'busy' | 'awards' | 'addictions' | 'recovery'>;
+type State = TimeState &
+	Pick<Member, 'training' | 'busy' | 'raised' | 'awards' | 'addictions' | 'recovery'>;
 /** The part of it that waits to be confirmed. */
-type Booked = Omit<State, 'addictions' | 'recovery'>;
+type Booked = Omit<State, 'raised' | 'addictions' | 'recovery'>;
 
 interface Waiting {
 	/** Karma and nuyen from the GM that going back to an earlier version took away. */
@@ -244,7 +252,7 @@ export function gmTasks(
 	// Each says what it lacks by itself, so for all of them count the karma there is only once.
 	const there = last ? last.karma - last.short : 0;
 	return {
-		/** Something is to be confirmed, or the GM has to say how long a training takes. */
+		/** Something is to be confirmed, or a training waits to be told how long it takes. */
 		waits: waiting.asks || state.training.some((t) => t.days === null),
 		/** Nuyen missing for lifestyles, and karma for training that is done. */
 		shortNuyen: waiting.dues.short,
@@ -269,6 +277,8 @@ function pass(
 		awards,
 		...countTime(doc, rules, state, from, to, c.rates, leftOut),
 		...train(state, start, to, c.mode, leftOut),
+		// Days without training, such as a run, come between one downtime and the next.
+		raised: state.busy.some((d) => d > start && d <= to) ? [] : state.raised,
 		addictions: passAddictions(doc, state.addictions, from, start, to, leftOut),
 		recovery: passRecovery(doc, state.recovery, start, to, leftOut)
 	};
@@ -354,6 +364,7 @@ const saveState = (tx: AppDb, characterId: string, s: State) =>
 			lifestyles: s.lifestyles,
 			training: s.training,
 			busy: s.busy,
+			raised: s.raised,
 			awards: s.awards,
 			addictions: s.addictions,
 			recovery: s.recovery,
@@ -811,6 +822,8 @@ export async function setPay(
 const MAX_TRAINING = 30;
 const MAX_TRAINING_DAYS = 3650;
 const MAX_BUSY_DAYS = 366;
+/** Most hits or rolls of a test that decides how long training takes. */
+const MAX_RESULT = 50;
 
 /** Change one character's training. For whoever may edit the character: its player, the GM, admins. */
 async function changeTraining(
@@ -822,9 +835,10 @@ async function changeTraining(
 		doc: Character;
 		rules: RulesIndex;
 		training: TrainingItem[];
+		raised: Raise[];
 		mode: TrainingMode;
 		manages: boolean;
-	}) => TrainingItem[]
+	}) => { training: TrainingItem[]; raised?: Raise[] }
 ) {
 	const row = await getCharacter(db, viewer, characterId);
 	if (!row) throw new CampaignError('Character not found.', 404);
@@ -838,16 +852,17 @@ async function changeTraining(
 			.for('update', { of: members });
 		if (!found || outside(row))
 			throw new CampaignError('Only a finished character in a campaign can train.');
-		const training = next({
+		const { training, raised = found.member.raised } = next({
 			doc: parseCharacter(row.doc),
 			rules,
 			training: found.member.training,
+			raised: found.member.raised,
 			mode: found.campaign.training as TrainingMode,
 			manages: runs(viewer, found.campaign)
 		});
 		await tx
 			.update(members)
-			.set({ training, revision: sql`${members.revision} + 1` })
+			.set({ training, raised, revision: sql`${members.revision} + 1` })
 			.where(eq(members.characterId, characterId));
 	});
 }
@@ -866,6 +881,12 @@ export interface TrainingQuote extends TrainingPlan {
 	/** Karma the character has, and how much of it other training has already set aside. */
 	balance: number;
 	setAside: number;
+	/** The test that decides the time, when there is one. */
+	test: TrainingTest | null;
+	/** Whether an instructor would make it faster. */
+	teachable: boolean;
+	/** Why this downtime cannot raise it further. The GM may still. */
+	limit: string | null;
 }
 
 /** What training for an advancement would take, without starting it. */
@@ -874,15 +895,24 @@ export async function quoteTraining(
 	storage: PackStorage,
 	viewer: Viewer,
 	characterId: string,
-	command: unknown
+	command: unknown,
+	instructor = false
 ): Promise<TrainingQuote> {
 	const row = await getCharacter(db, viewer, characterId);
 	if (!row) throw new CampaignError('Character not found.', 404);
-	const training = (await memberOf(db, characterId))?.member.training ?? [];
+	const { training = [], raised = [] } = (await memberOf(db, characterId))?.member ?? {};
 	const rules = await rulesFor(db, storage, row);
 	const doc = parseCharacter(row.doc);
-	const plan = planned(() => planTraining(doc, rules, training, trainingCommand(command)));
-	return { ...plan, balance: balances(doc).karma, setAside: karmaSetAside(training) };
+	const cmd = planned(() => trainingCommand(command));
+	const plan = planned(() => planTraining(doc, rules, training, cmd, instructor));
+	return {
+		...plan,
+		balance: balances(doc).karma,
+		setAside: karmaSetAside(training),
+		test: testOf({ command: cmd, name: plan.name }),
+		teachable: isTeachable(cmd),
+		limit: pastLimit(raised, cmd)
+	};
 }
 
 /** Start training for an advancement. The karma need not be there yet. */
@@ -891,42 +921,64 @@ export const startTraining = (
 	storage: PackStorage,
 	viewer: Viewer,
 	characterId: string,
-	command: unknown
+	command: unknown,
+	instructor = false
 ) =>
-	changeTraining(db, storage, viewer, characterId, ({ doc, rules, training, mode }) => {
+	changeTraining(db, storage, viewer, characterId, (now) => {
+		const { doc, rules, training, raised, mode, manages } = now;
 		if (mode === 'off') throw new CampaignError('Training takes no time in this campaign.');
 		if (training.length >= MAX_TRAINING)
 			throw new CampaignError(`A character can have ${MAX_TRAINING} things in training.`);
 		const cmd = planned(() => trainingCommand(command));
-		const plan = planned(() => planTraining(doc, rules, training, cmd));
-		return [
-			...training,
-			{ id: randomUUID(), command: cmd, ...plan, done: 0, paused: false, delayed: false }
-		];
+		const plan = planned(() => planTraining(doc, rules, training, cmd, instructor));
+		const limit = pastLimit(raised, cmd);
+		if (limit && !manages) throw new CampaignError(limit);
+		const id = randomUUID();
+		return {
+			training: [
+				...training,
+				{ id, command: cmd, ...plan, done: 0, paused: false, delayed: false }
+			],
+			raised: [...raised, ...raiseOf(id, cmd)]
+		};
 	});
 
-/** Pause, resume, put first or cancel a training, or as the GM say how many days it takes. */
+/**
+ * Pause, resume, put first or cancel a training, enter the result of the test that decides its time,
+ * or as the GM say how many days it takes.
+ */
 export const updateTraining = (
 	db: AppDb,
 	storage: PackStorage,
 	viewer: Viewer,
 	characterId: string,
-	input: { id: string; op: string; days?: string }
+	input: { id: string; op: string; days?: string; result?: string }
 ) =>
-	changeTraining(db, storage, viewer, characterId, ({ training, manages }) => {
+	changeTraining(db, storage, viewer, characterId, ({ doc, training, raised, manages }) => {
 		const item = training.find((t) => t.id === input.id);
 		if (!item) throw new CampaignError('That is no longer in training.', 409);
 		const rest = training.filter((t) => t !== item);
-		const set = (change: Partial<TrainingItem>) =>
-			training.map((t) => (t === item ? { ...t, ...change } : t));
+		const set = (change: Partial<TrainingItem>) => ({
+			training: training.map((t) => (t === item ? { ...t, ...change } : t))
+		});
 		switch (input.op) {
 			case 'pause':
 			case 'resume':
 				return set({ paused: input.op === 'pause' });
 			case 'first':
-				return [item, ...rest];
+				return { training: [item, ...rest] };
 			case 'cancel':
-				return rest;
+				return { training: rest, raised: raised.filter((r) => r.id !== item.id) };
+			case 'test': {
+				const test = testOf(item);
+				if (!test) throw new CampaignError('No test decides how long that takes.');
+				if (item.days !== null && !manages)
+					throw new CampaignError('The time is set already. Only the GM can change it.');
+				const result = Number(input.result?.trim() || NaN);
+				if (!Number.isInteger(result) || result < 1 || result > MAX_RESULT)
+					throw new CampaignError(`Enter a whole number from 1 to ${MAX_RESULT}.`);
+				return set({ days: testedDays(doc, test, result) });
+			}
 			case 'days': {
 				if (!manages) throw new CampaignError('The GM says how long training takes.');
 				const days = Number(input.days?.trim() || NaN);
@@ -938,6 +990,15 @@ export const updateTraining = (
 				throw new CampaignError('Unknown change.');
 		}
 	});
+
+/** A new downtime begins for everyone: what they raised before no longer counts towards the limits. */
+export async function startDowntime(db: AppDb, viewer: Viewer, campaignId: string) {
+	await managed(db, viewer, campaignId);
+	await db
+		.update(members)
+		.set({ raised: [], revision: sql`${members.revision} + 1` })
+		.where(and(eq(members.campaignId, campaignId), eq(members.status, 'member')));
+}
 
 /** Set days without training for one character, or everyone; or take them back. */
 export async function setBusy(

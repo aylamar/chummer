@@ -9,6 +9,7 @@
 		dayRanges,
 		isFinished,
 		karmaSetAside,
+		testOf,
 		type Finished,
 		type TrainingItem,
 		type TrainingMode
@@ -41,11 +42,26 @@
 	);
 	const missing = $derived(karmaSetAside(training) - karma);
 	const sending = new FormState();
+	/** What to enter for the test that decides how long something takes. */
+	const TESTS = {
+		learn: {
+			ask: 'Make the learning test. It takes 12 days divided by your hits.',
+			label: 'Hits',
+			hint: 'Without a hit it fails and costs no karma: cancel it, or try again. Dependents add half to the time.'
+		},
+		initiate: {
+			ask: 'Make the extended test, Arcana + Intuition [Astral]. Each roll takes a month.',
+			label: 'Rolls it took',
+			hint: 'The threshold is the new grade. Dependents add half to the time.'
+		}
+	};
 	function status(t: TrainingItem): string {
 		const end = finished.find((f) => f.id === t.id);
 		if (end?.problem) return end.problem;
 		if (end?.short) return `Done, but ${end.short} karma short.`;
 		if (isFinished(t)) return 'Done. Waiting to be confirmed.';
+		const test = testOf(t);
+		if (t.days === null && test) return TESTS[test].ask;
 		if (t.days === null)
 			return manages ? 'Set how long it takes.' : 'The GM sets how long it takes.';
 		const days = `${t.done} of ${t.days} ${t.days === 1 ? 'day' : 'days'}`;
@@ -67,6 +83,7 @@
 	{#if training.length}
 		<ul class="divide-y" data-testid="training">
 			{#each training as t (t.id)}
+				{@const test = testOf(t)}
 				<li class="space-y-1 py-2">
 					<div class="flex justify-between gap-4">
 						<span class="font-medium wrap-anywhere">{t.name}</span>
@@ -80,6 +97,9 @@
 							aria-label="Training for {t.name}"
 						></progress>
 					{/if}
+					{#if t.instructor}
+						<p class="text-xs text-muted-foreground">With an instructor</p>
+					{/if}
 					<div class="flex flex-wrap items-center gap-x-1">
 						<span class="mr-auto text-xs text-muted-foreground">{status(t)}</span>
 						{#if !readonly}
@@ -92,6 +112,29 @@
 							{@render op(t, 'cancel', 'Cancel')}
 						{/if}
 					</div>
+					{#if test && t.days === null && !readonly}
+						<form
+							method="POST"
+							action="/characters/{characterId}?/training"
+							class="flex flex-wrap items-center gap-2"
+							use:enhance={sending.submit}
+						>
+							<input type="hidden" name="trainingId" value={t.id} />
+							<input type="hidden" name="op" value="test" />
+							<span aria-hidden="true">{TESTS[test].label}:</span>
+							<Input
+								type="number"
+								name="result"
+								min="1"
+								max="50"
+								required
+								class="h-8 w-20"
+								aria-label="{TESTS[test].label}: {t.name}"
+							/>
+							<Button size="sm" type="submit" aria-label="Save the test: {t.name}">Save</Button>
+							<span class="basis-full text-xs text-muted-foreground">{TESTS[test].hint}</span>
+						</form>
+					{/if}
 					{#if manages && !readonly}
 						<form
 							method="POST"

@@ -304,6 +304,17 @@
 					For example while they are on a job. Leave the last day empty for a single day.
 				</p>
 			</details>
+			<details class="rounded-xl border bg-card p-4">
+				<summary class="cursor-pointer font-semibold">New downtime</summary>
+				<p class="mt-4 text-sm text-muted-foreground">
+					Training in one downtime can raise an attribute by 2, a skill by 3 and a skill group by 1.
+					A new downtime lets everyone raise them further. It also begins by itself after days
+					without training.
+				</p>
+				<form method="POST" action="?/downtime" class="mt-3" use:enhance={sending.submit}>
+					<Button type="submit" variant="outline">Start a new downtime</Button>
+				</form>
+			</details>
 		{/if}
 		<details class="rounded-xl border bg-card p-4">
 			<summary class="cursor-pointer font-semibold">Day job pay</summary>
