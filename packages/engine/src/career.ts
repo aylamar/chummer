@@ -401,10 +401,10 @@ export function learningKarma(
 	};
 }
 
-/** The character's sheet, from scratch. */
 /** On the undo record of a raise that brought back a burned point of Edge. */
 const BURNED_EDGE = 'BurnedEdge';
 
+/** The character's sheet, from scratch. */
 function sheetOf(doc: Character, rules: RulesIndex): Sheet {
 	return buildSheet(doc, { rules, improvements: collectImprovements(doc, rules).improvements });
 }
