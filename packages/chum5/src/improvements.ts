@@ -3,7 +3,7 @@
 // keeps, for the import report.
 import {
 	createImprovements,
-	focusStates,
+	itemStates,
 	improvement,
 	type Improvement,
 	type ImprovementSource,
@@ -171,8 +171,9 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * `imported`) and of the custom improvements. Without the import's ids, no item's improvements are
  * added.
  *
- * Foci follow the document: one bonded since the import gets the engine's improvements, and one
- * that is unbonded or not equipped now has its saved ones off.
+ * Gear, armor, weapon accessories and foci follow the document: the saved improvements of one that
+ * is not equipped (or bonded) now are off, and on again once it is. A focus bonded since the import
+ * gets the engine's improvements.
  *
  * CHUMMER: Character.Load reads the saved improvements and never creates an item's improvements
  * again, so a file keeps what the Chummer that saved it created (SCSi, saved by 5.202, has no
@@ -181,7 +182,7 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function mergeImprovements(
 	saved: readonly Improvement[],
 	collected: readonly Improvement[],
-	doc: Parameters<typeof focusStates>[0],
+	doc: Parameters<typeof itemStates>[0],
 	imported: ReadonlySet<string>
 ): Improvement[] {
 	const ids = itemIds(doc);
@@ -192,9 +193,9 @@ export function mergeImprovements(
 	const savedKeys = new Set(saved.map(keyOf));
 	const active = new Map<string, boolean>();
 	const bondedSince = new Set<string>();
-	for (const f of focusStates(doc)) {
+	for (const f of itemStates(doc)) {
 		for (const k of f.keys) active.set(k, f.active);
-		if (imported.size && f.active && !f.keys.some((k) => savedKeys.has(k)))
+		if (f.focus && imported.size && f.active && !f.keys.some((k) => savedKeys.has(k)))
 			for (const k of f.keys) bondedSince.add(k);
 	}
 	return [

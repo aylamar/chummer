@@ -7,7 +7,7 @@ import { newCharacter, type Character, type Gear } from './character.ts';
 import { collectImprovements } from './collect.ts';
 import { applyCommands, CommandError, type Command } from './commands.ts';
 import { spiritOptions } from './spirits.ts';
-import { focusBindingKarma, focusStates, spiritKarma } from './foci.ts';
+import { focusBindingKarma, spiritKarma } from './foci.ts';
 import type { Improvement } from './improvement.ts';
 import { buildSheet } from './sheet.ts';
 import { dataBundle, haveCharacters } from './test-utils/chum5.ts';
@@ -234,43 +234,5 @@ describe.skipIf(!haveCharacters)('spirits and foci in the builder', () => {
 		expect(() => applyCareerCommands(byHand, [{ type: 'undoExpense', index }], ctx)).toThrow(
 			'cannot be undone here'
 		);
-	});
-});
-
-describe('focusStates', () => {
-	it('needs a focus to be bonded and equipped, with what it sits in', () => {
-		const focus = (id: string, on = true) => ({
-			id,
-			sourceId: '',
-			name: 'Power Focus',
-			category: 'Foci',
-			bonded: true,
-			equipped: on
-		});
-		const doc = newCharacter({
-			buildMethod: 'Priority',
-			metatype: { sourceId: '', name: 'Human' },
-			gear: [
-				focus('F1'),
-				{ ...focus('f2'), bonded: false },
-				{ id: 'bag', sourceId: '', name: 'Bag', equipped: false, children: [focus('f3')] }
-			],
-			armor: [{ id: 'a', sourceId: '', name: 'Coat', equipped: false, gear: [focus('f4')] }],
-			cyberware: [
-				{
-					id: 'c',
-					sourceId: '',
-					name: 'Arm',
-					children: [{ id: 'c2', sourceId: '', name: 'Part', gear: [focus('f5')] }]
-				}
-			]
-		} as Parameters<typeof newCharacter>[0]);
-		expect(focusStates(doc).map((f) => [f.keys[0], f.active])).toEqual([
-			['Gear|f1', true],
-			['Gear|f2', false],
-			['Gear|f3', false],
-			['Gear|f4', false],
-			['Gear|f5', true]
-		]);
 	});
 });

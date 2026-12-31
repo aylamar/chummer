@@ -113,6 +113,55 @@ describe('savedImprovements', () => {
 });
 
 describe('mergeImprovements', () => {
+	it('follows what is equipped now, for gear and armor from the file', () => {
+		const id = (n: number) => `aaaaaaaa-0000-4000-8000-00000000010${n}`;
+		const imp = (source: string, sourceName: string, enabled = true) =>
+			({ source, sourceName, enabled, type: 'Text' }) as unknown as Improvement;
+		const item = (n: number, equipped: boolean) => ({ id: id(n), equipped, wirelessOn: true });
+		const doc = (armor: boolean, mask: boolean) =>
+			({
+				armor: [{ ...item(1, armor), mods: [item(2, true)] }],
+				gear: [item(3, mask)]
+			}) as unknown as Character;
+		const saved = [
+			imp('Armor', id(1)),
+			imp('Armor', `${id(1)}Wireless`),
+			imp('ArmorMod', id(2)),
+			imp('Gear', id(3), false),
+			imp('Quality', id(4))
+		];
+		const all = { ...doc(true, true), qualities: [{ id: id(4) }] } as unknown as Character;
+		const on = (d: Character) =>
+			mergeImprovements(saved, [], { ...all, ...d }, itemIds(all)).map((i) => i.enabled);
+		expect(on(doc(true, false))).toEqual([true, true, true, false, true]);
+		expect(on(doc(false, true))).toEqual([false, false, false, true, true]);
+	});
+
+	it.skipIf(!have)('changes nothing on the sample characters as they were saved', () => {
+		const changed: string[] = [];
+		for (const file of readdirSync(CHARACTERS).filter((f) => f.endsWith('.chum5'))) {
+			const { character, savedImprovements } = importChum5(
+				new Uint8Array(readFileSync(join(CHARACTERS, file)))
+			);
+			const merged = mergeImprovements(savedImprovements, [], character, itemIds(character));
+			const on = (l: Improvement[]) => new Set(l.filter((i) => i.enabled).map(name));
+			const name = (i: Improvement) => `${i.source} ${i.sourceName} ${i.type}`;
+			const after = on(merged);
+			for (const i of savedImprovements)
+				if (
+					!i.custom &&
+					i.enabled &&
+					merged.some((m) => name(m) === name(i)) &&
+					!after.has(name(i))
+				)
+					changed.push(`${file}: ${i.type}`);
+			const before = on(savedImprovements);
+			for (const n of after) if (!before.has(n)) changed.push(`${file}: ${n}`);
+		}
+		// Chummer leaves an armor mod's bonus on when its armor is unequipped (see itemStates).
+		expect(changed).toEqual(['Mittens Chargen.chum5: FireArmor']);
+	});
+
 	it('merges saved improvements with those of items added after an import', () => {
 		const doc = {
 			gear: [{ id: 'aaaaaaaa-0000-4000-8000-000000000001' }, { id: 'new-item' }]
