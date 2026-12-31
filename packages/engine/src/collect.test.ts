@@ -121,4 +121,61 @@ describe.skipIf(!haveCharacters)('collectImprovements', () => {
 		expect(by('p2')).toEqual([]);
 		expect(improvements.every((i) => i.sourceName)).toBe(true);
 	});
+
+	it('gives a wireless bonus only with the wireless of the item and of what holds it on', () => {
+		const item = (id: string, name: string, wirelessOn: boolean, more: object = {}) => ({
+			id,
+			sourceId: '',
+			name,
+			wirelessOn,
+			...more
+		});
+		const online = (doc: object) =>
+			collectImprovements(
+				newCharacter({ buildMethod: 'Karma', metatype: { name: 'Human' }, ...doc } as never),
+				rules
+			)
+				.improvements.filter((i) => i.sourceName.endsWith('Wireless'))
+				.map((i) => [i.source, i.sourceName, i.value]);
+		const both = (build: (parent: boolean, child: boolean) => object) =>
+			[
+				[true, true],
+				[true, false],
+				[false, true]
+			].map(([p, c]) => online(build(p!, c!)));
+
+		const kit = (on: boolean) => item('m', 'Autopicker', on, { rating: 3 });
+		expect(both((p, c) => ({ gear: [item('g', 'Backpack', p, { children: [kit(c)] })] }))).toEqual([
+			[['Gear', 'mWireless', 3]],
+			[],
+			[]
+		]);
+		expect(both((p, c) => ({ armor: [item('a', 'Armor Jacket', p, { gear: [kit(c)] })] }))).toEqual(
+			[[['Gear', 'mWireless', 3]], [], []]
+		);
+		const damping = (on: boolean) => item('d', 'Thermal Damping', on, { rating: 4 });
+		expect(
+			both((p, c) => ({ armor: [item('a', 'Armor Jacket', p, { mods: [damping(c)] })] }))
+		).toEqual([[['ArmorMod', 'dWireless', 4]], [], []]);
+		expect(
+			both((p, c) => ({
+				cyberware: [
+					item('c', 'Cyberears Basic System', p, {
+						children: [item('o', 'Orientation System', c, { kind: 'Cyberware' })],
+						gear: [kit(c)]
+					})
+				]
+			}))
+		).toEqual([
+			[
+				['Cyberware', 'oWireless', 2],
+				['Gear', 'mWireless', 3]
+			],
+			[],
+			[]
+		]);
+		// An item without a rating counts as rating 1.
+		expect(online({ gear: [item('m', 'Autopicker', true)] })).toEqual([['Gear', 'mWireless', 1]]);
+		expect(online({ gear: [{ ...kit(true), equipped: false }] })).toEqual([]);
+	});
 });

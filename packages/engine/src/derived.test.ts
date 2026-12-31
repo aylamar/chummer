@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import {
+	armorEncumbrance,
 	attributeEssence,
 	computeArmor,
 	computeDerived,
@@ -411,5 +412,78 @@ describe.skipIf(!haveCharacters)('derived values for the sample characters', () 
 		}
 		expect(rows.length).toBeGreaterThan(20);
 		if (process.env.SHOW_DERIVED) console.log(rows.join('\n'));
+	});
+});
+
+describe('armorEncumbrance (SR5 p. 169)', () => {
+	const piece = (name: string, armor: string, more: Partial<ArmorInput> = {}): ArmorInput => ({
+		id: name,
+		name,
+		equipped: true,
+		armorValue: armor,
+		totalArmor: Number(armor),
+		...more
+	});
+	const jacket = piece('Armor Jacket', '12');
+	const shield = piece('Ballistic Shield', '+6');
+	const helmet = piece('Helmet', '+2');
+
+	it('takes 1 off for every 2 full points of add-on armor above Strength', () => {
+		const at = (strength: number) => armorEncumbrance([jacket, shield, helmet], strength);
+		expect([8, 7, 6, 5, 4, 3, 2].map(at)).toEqual([0, 0, -1, -1, -2, -2, -3]);
+	});
+
+	it('counts what is worn and what weighs on the wearer', () => {
+		expect(armorEncumbrance([], 1)).toBe(0);
+		expect(armorEncumbrance([jacket], 1)).toBe(0);
+		expect(armorEncumbrance([jacket, shield, { ...helmet, equipped: false }], 2)).toBe(-2);
+		expect(armorEncumbrance([jacket, shield, { ...helmet, encumbers: false }], 2)).toBe(-2);
+		expect(armorEncumbrance([jacket, { ...shield, encumbers: false }], 1)).toBe(0);
+		const light = { ...shield, encumbers: false };
+		expect(armorEncumbrance([{ ...jacket, encumbers: false }, light], 1)).toBe(0);
+		// A mod that does not encumber is armor all the same.
+		expect(armorEncumbrance([jacket, { ...shield, totalArmor: 9, encumberingArmor: 6 }], 2)).toBe(
+			-2
+		);
+	});
+
+	it('counts add-on armor worn without any other', () => {
+		expect(armorEncumbrance([shield], 2)).toBe(-2);
+		expect(armorEncumbrance([shield, helmet], 2)).toBe(-3);
+		expect(armorEncumbrance([shield, { ...helmet, encumbers: false }], 2)).toBe(-2);
+	});
+
+	it('counts a coat over the suit it is fitted to', () => {
+		const suit = (armor: string) => piece('Suit', armor);
+		const coat = (more: Partial<ArmorInput> = {}) =>
+			piece('Coat', '10', {
+				armorOverrideValue: '+4',
+				totalOverrideArmor: 4,
+				customFitName: 'Suit',
+				...more
+			});
+		expect(armorEncumbrance([suit('9'), coat()], 2)).toBe(-1);
+		expect(armorEncumbrance([suit('9'), coat({ encumberingOverrideArmor: 6 })], 2)).toBe(-2);
+		expect(armorEncumbrance([suit('9'), coat({ encumbers: false })], 2)).toBe(0);
+		// Not over another suit, nor without a fit.
+		expect(armorEncumbrance([suit('9'), coat({ customFitName: 'Vest' })], 2)).toBe(0);
+		expect(armorEncumbrance([suit('9'), coat({ customFitName: undefined })], 2)).toBe(0);
+	});
+
+	it('goes by the armor that protects best, and the lighter of two that protect the same', () => {
+		const suit = piece('Suit', '9');
+		const coat = (armor: string) =>
+			piece('Coat', armor, {
+				armorOverrideValue: '+4',
+				totalOverrideArmor: 4,
+				customFitName: 'Suit'
+			});
+		// The suit and up to STR 2 of the coat give 11.
+		expect(armorEncumbrance([suit, coat('10')], 2)).toBe(-1);
+		expect(armorEncumbrance([suit, coat('11')], 2)).toBe(0);
+		expect(armorEncumbrance([coat('11'), suit], 2)).toBe(0);
+		// 13 without the cap.
+		expect(armorEncumbrance([coat('11'), suit], 2, true)).toBe(-1);
+		expect(armorEncumbrance([coat('14'), suit], 2, true)).toBe(0);
 	});
 });

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import {
+	addDays,
 	addMonths,
 	addUnits,
 	clock,
@@ -18,7 +19,8 @@ import {
 	monthsEnded,
 	monthWeeks,
 	weekdays,
-	sheetWeek
+	sheetWeek,
+	inside
 } from './campaign-dates.ts';
 
 describe('campaign dates', () => {
@@ -128,4 +130,14 @@ it('says when an event is', () => {
 		false
 	]);
 	expect(eventDuring(days, '2077-05-11', '2077-05-31')).toBe(true);
+});
+
+it('keeps a day inside the calendar', () => {
+	expect(inside('2077-05-01')).toBe('2077-05-01');
+	expect([addDays('1000-01-01', -1), addDays('1000-01-01', -999_999)].map(inside)).toEqual([
+		...['1000-01-01', '1000-01-01']
+	]);
+	expect([addDays('8999-12-31', 1), addDays('8999-12-31', 999_999)].map(inside)).toEqual([
+		...['8999-12-31', '8999-12-31']
+	]);
 });

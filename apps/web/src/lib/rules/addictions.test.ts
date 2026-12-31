@@ -110,6 +110,30 @@ describe.skipIf(!existsSync(dataDir))('addictions with real data (needs pnpm fix
 		expect(s.drugs).toMatchObject([{ name: 'BTL (Tripchip)', rating: 8, threshold: 3 }]);
 	});
 
+	it.each([
+		// Addiction Rating and threshold (SR5 p. 414).
+		['Alcohol', 3, 2],
+		['Soykaf', 1, 2],
+		['BTL, Dreamchip', 6, 1],
+		['Moodchips', 6, 2],
+		['BTL (Personafix)', 7, 2],
+		['Tripchip', 8, 3],
+		['Hot sim', 3, 1],
+		['Legal-strength simsense', 2, 1],
+		['Skillwires', 5, 2]
+	])('rates %s %i, with threshold %i', (name, rating, threshold) => {
+		const { drugs } = takeDrug(runner([]), rules, NO_ADDICTIONS, name, day);
+		expect(drugs).toMatchObject([{ name, rating, threshold }]);
+	});
+
+	it('goes by the drug on the character before the one in the rules', () => {
+		const doc = runner([]);
+		const own = { ...{ id: 'd', sourceId: '', name: 'Tripchip', grade: 'Standard' }, qty: 1 };
+		doc.drugs = [{ ...own, active: false, components: [] }];
+		// Their own mix has no rating of its own, whatever the book says of its name.
+		expect(takeDrug(doc, rules, NO_ADDICTIONS, 'Tripchip', day).drugs).toEqual([]);
+	});
+
 	it('keeps a craving until it is answered', () => {
 		const doc = runner([['Addiction (Severe)', 'cram']]);
 		const one = (s: AddictionState, today: string) => addictionsAhead(doc, rules, s, today)[0];

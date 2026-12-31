@@ -296,7 +296,8 @@ export function lockedOf(
 	name: string,
 	known: { rules: RulesIndex; techniques: ReadonlySet<string> }
 ): string | undefined {
-	const own = name.replace(/ \([^)]*\)$/, '');
+	// "Throw Person (Simple)" and "Shadow Block v. Dodge" are ways to use one technique.
+	const own = name.replace(/ (?:\([^)]*\)|v\. .*)$/, '');
 	const names = (known.rules.bundle.files['martialarts.xml']?.techniques ?? []).map((t) => t.name);
 	const fits = names.filter((n) => n === own || n.startsWith(`${own} (`) || n.endsWith(`(${own})`));
 	if (!fits.length) return known.techniques.size ? undefined : 'Needs a martial art';

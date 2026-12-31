@@ -187,4 +187,49 @@ describe.skipIf(!haveCharacters)('drugs (Drugs.cs)', () => {
 		expect(sheet(doc).drugs[0]!.duration).toBe(5);
 		expect(imps(doc).some((i) => i.source === 'Drug' && i.type === 'SocialLimit')).toBe(true);
 	});
+
+	it('raises only what a drug raises with Narco, in the numbers shown and once taken', () => {
+		const taken = (name: string, narco: boolean) =>
+			start([
+				...(narco ? [{ type: 'addItem', kind: 'bioware', name: 'Narco' } as const] : []),
+				name === 'Custom'
+					? {
+							type: 'addItem',
+							kind: 'drug',
+							name,
+							components: [{ name: 'Tank' }, { name: 'Crush' }]
+						}
+					: { type: 'addItem', kind: 'drug', name },
+				...(['AGI', 'REA', 'STR', 'WIL', 'INT', 'CHA'] as const).map(
+					(abbrev) => ({ type: 'setAttribute', abbrev, base: 2 }) as const
+				)
+			]);
+		const shown = (name: string) =>
+			[false, true].map((narco) => sheet(taken(name, narco)).drugs[0]!.attributes);
+		const gained = (name: string) => {
+			const doc = taken(name, true);
+			const active = { ...doc, drugs: [{ ...doc.drugs[0]!, active: true }] };
+			const [before, after] = [doc, active].map((d) => sheet(d).attributes);
+			return Object.fromEntries(
+				after!.flatMap((a, i) => {
+					const change = a.totalValue - before![i]!.totalValue;
+					return change ? [[a.abbrev, change]] : [];
+				})
+			);
+		};
+		const kamikaze = { AGI: 1, BOD: 1, STR: 2, WIL: 1 };
+		const raised = { AGI: 2, BOD: 2, STR: 3, WIL: 2 };
+		expect(shown('Kamikaze')).toEqual([kamikaze, raised]);
+		expect(gained('Kamikaze')).toEqual(raised);
+		// What a drug lowers it lowers as before.
+		expect(shown('Bliss')).toEqual([{ REA: -1 }, { REA: -1 }]);
+		expect(gained('Bliss')).toEqual({ REA: -1 });
+		// A custom drug counts too.
+		const [plain, more] = shown('Custom');
+		expect(plain!.INT).toBeLessThan(0);
+		expect(more).toEqual(
+			Object.fromEntries(Object.entries(plain!).map(([k, v]) => [k, v > 0 ? v + 1 : v]))
+		);
+		expect(gained('Custom')).toEqual(more);
+	});
 });

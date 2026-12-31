@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import {
+	halved,
 	inOrder,
 	isMode,
 	nextStep,
@@ -40,6 +41,10 @@ describe('the order', () => {
 		).toEqual(['high', 'edgy', 'quick', 'intuitive', 'lucky', 'tossed', 'unrolled']);
 		expect(ids([fighter('b', 9), fighter('a', 9)])).toEqual(['a', 'b']);
 		expect(ids([fighter('a', 9), fighter('b', 9)])).toEqual(['a', 'b']);
+	});
+
+	it('halves a first score, rounded up (SR5 p. 80)', () => {
+		expect([0, 1, 10, 11].map(halved)).toEqual([0, 1, 5, 6]);
 	});
 
 	it('puts those who seized the initiative first, by score among themselves', () => {

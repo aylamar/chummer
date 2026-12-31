@@ -44,4 +44,10 @@ describe.skipIf(!existsSync(GEAR))('isConsumable (needs pnpm fixtures)', () => {
 		'Power Focus',
 		'Spare Clip'
 	])('%s is not', (name) => expect(used(name)).toBe(false));
+
+	it('counts words like Charge only among explosives', () => {
+		expect(isConsumable({ name: 'Shaped Charge', category: 'Explosives' })).toBe(true);
+		expect(isConsumable({ name: 'Shaped Charge', category: 'Tools' })).toBe(false);
+		expect(isConsumable({ name: 'Unlisted' })).toBe(false);
+	});
 });

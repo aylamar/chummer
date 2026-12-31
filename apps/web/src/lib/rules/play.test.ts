@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import type { Defenses, PlayAction, ResistTest } from '@chummer/engine';
+import type { Preset } from './attack.ts';
 import {
 	defenseRequest,
 	downState,
@@ -39,6 +40,12 @@ const defenses = {
 		}
 	]
 } as unknown as Defenses;
+/** Presets on one line each: "+" for those that add up, and the group in brackets. */
+const lines = (r: { presets?: Preset[] }) =>
+	(r.presets ?? []).map(
+		(p) => `${p.name} ${p.dice}${p.adds ? '+' : ''}${p.group ? ` [${p.group}]` : ''}`
+	);
+const TROUBLE = ['Suppressed -1+', 'Shocked -1'];
 const names = (r: { presets?: { name: string }[] }) => (r.presets ?? []).map((p) => p.name);
 
 describe('defending', () => {
@@ -60,7 +67,53 @@ describe('defending', () => {
 		});
 	});
 
+	it('has the modifiers of the book (SR5 p. 189)', () => {
+		const either = ['Running 2 [pace]', 'Sprinting 4 [pace]', 'Prone -2', 'Earlier attack -1+'];
+		const bare = { ...defenses, interrupts: [] };
+		expect(lines(defenseRequest(bare, 'ranged'))).toEqual([
+			'Partial cover 2 [cover]',
+			'Good cover 4 [cover]',
+			'Burst -2 [burst]',
+			'Long burst -5 [burst]',
+			'Full auto -9 [burst]',
+			'Shotgun, narrow spread -1 [spread]',
+			'Shotgun, medium spread -3 [spread]',
+			'Shotgun, wide spread -5 [spread]',
+			'Blast or area spell -2',
+			'You are in melee -3',
+			'In a moving vehicle 3',
+			...either,
+			...TROUBLE
+		]);
+		expect(lines(defenseRequest(bare, 'melee'))).toEqual([
+			'Good cover 4 [cover]',
+			'Your reach is longer 1+',
+			'Their reach is longer -1+',
+			'They charge 1',
+			...either,
+			...TROUBLE
+		]);
+	});
+
+	it('goes with Full Defense, but with one interrupt for the attack', () => {
+		const [parry, dodge, full] = defenseRequest(defenses, 'melee').presets!;
+		expect([parry, dodge, full].map((p) => p.group)).toEqual([
+			...['one attack', 'one attack', 'whole turn']
+		]);
+		expect(full).toMatchObject({ cost: '10 initiative', dice: 4 });
+		expect(full).not.toHaveProperty('limit');
+	});
+
+	it('says what counts at that distance', () => {
+		const note = (against: 'ranged' | 'melee') => defenseRequest(defenses, against).note;
+		expect(note('melee')).toContain('Your reach is 1.');
+		expect(note('melee')).not.toContain('within 5 m');
+		expect(note('ranged')).toContain('Prone counts within 5 m.');
+		expect(note('ranged')).not.toContain('reach');
+	});
+
 	it('has the tests against suppressive fire and surprise', () => {
+		expect(suppressiveRequest(defenses).presets![1]).toMatchObject({ dice: -1, adds: true });
 		expect(names(suppressiveRequest(defenses))).toEqual([
 			'Full Defense',
 			'Earlier test this phase'
@@ -80,6 +133,9 @@ describe('defending', () => {
 			);
 		expect(test({ armor: 12 })).toMatchObject({ incoming: { armor: 12, knockdown: 5 } });
 		expect(test({ armor: 12, fall: { ap: -4 } }).incoming).toMatchObject({ fall: { ap: -4 } });
+		expect(test({ armor: 12 }).incoming).toEqual({ armor: 12, knockdown: 5 });
+		// Nothing but the dice where the test has nothing else.
+		expect(test({})).toEqual({ dice: 8, label: 'Fire', parts: [], note: '' });
 		const parts = [
 			{ label: 'Counterspelling', value: 4 },
 			{ label: 'Shielding', value: 1 }
@@ -118,7 +174,77 @@ describe('actions', () => {
 		expect(names(playRequest(social, roll('Other')))).not.toContain('Plausible evidence');
 	});
 
+	it('have the social modifiers of the book (SR5 p. 140)', () => {
+		const social = action({ limit: { name: 'Social', value: 5 } as never });
+		const of = (skill: string) => lines(playRequest(social, roll(skill)));
+		const always = of('Other');
+		expect(always).toEqual([
+			'Friendly 2 [attitude]',
+			'Suspicious -1 [attitude]',
+			'Prejudiced -2 [attitude]',
+			'Hostile -3 [attitude]',
+			'Enemy -4 [attitude]',
+			'Good for them 1 [result]',
+			'Annoying for them -1 [result]',
+			'Harmful for them -3 [result]',
+			'Disastrous for them -4 [result]',
+			'They like you a lot 2',
+			'You are intoxicated -1',
+			...TROUBLE
+		]);
+		const own = (skill: string) => of(skill).slice(0, -always.length);
+		expect(own('Con')).toEqual([
+			...['Plausible evidence 1+', 'They are distracted 1', 'They have time to think -1']
+		]);
+		expect(own('Etiquette')).toEqual(['Wrong clothes or look -2', 'You are nervous -2']);
+		expect(own('Intimidation')).toEqual([
+			'You are more imposing 1+',
+			'They are more imposing -1+',
+			'You outnumber them 2 [number]',
+			'They outnumber you -2 [number]',
+			'You show a weapon or magic 2',
+			'They have a weapon or magic -2',
+			'You cause pain 2'
+		]);
+		expect(own('Leadership')).toEqual([
+			'You rank higher 1+',
+			'They rank higher -1+',
+			'Clear authority 1',
+			'Outside their circles -1+',
+			'They are a fan 2'
+		]);
+		expect(own('Negotiation')).toEqual(['You lack background -2', 'Blackmail or a big chip 2']);
+	});
+
+	it('have the healing modifiers of the book (SR5 p. 208)', () => {
+		const aid = action({ name: 'First Aid', group: 'Healing' });
+		const always = lines(playRequest(aid, roll('First Aid')));
+		expect(always).toEqual([
+			'Indoors -1 [place]',
+			'On the street -2 [place]',
+			'In combat or bad weather -3 [place]',
+			'In a fire or storm -4 [place]',
+			'No supplies -3 [supplies]',
+			'Improvised supplies -1 [supplies]',
+			'Medkit rating 1+',
+			'Through a medkit, remotely -2',
+			'Patient resists -2',
+			'Patient is Awakened or Emerged -2',
+			"Each 2 points of the patient's lost Essence -1+",
+			...TROUBLE
+		]);
+		const stabilize = action({ name: 'Stabilize a dying character', group: 'Healing' });
+		expect(lines(playRequest(stabilize, roll('Medicine')))).toEqual(['Earlier try -2+', ...always]);
+	});
+
 	it('for healing, buying and selling have theirs', () => {
+		const buy = action({ name: 'Buy gear: legal', limit: { name: 'Social', value: 5 } as never });
+		expect(lines(playRequest(buy, roll('Negotiation')))).toEqual(['25% more paid 1+', ...TROUBLE]);
+		const fence = { ...buy, name: 'Fence gear' };
+		expect(lines(playRequest(fence, roll('Negotiation')))).toEqual(TROUBLE);
+		const cast = action({ group: 'Magic' });
+		expect(lines(playRequest(cast, roll('x')))).toEqual(['Background count -1+', ...TROUBLE]);
+		expect(lines(playRequest(action({ group: 'Combat' }), roll('x')))).toEqual(TROUBLE);
 		const of = (more: Partial<PlayAction>) => names(playRequest(action(more), roll('x')));
 		expect(of({ name: 'Buy gear: legal' })).toContain('25% more paid');
 		expect(of({ name: 'Fence gear' })).toEqual(['Suppressed', 'Shocked']);
@@ -137,6 +263,16 @@ describe('actions', () => {
 		expect(strengthOf(action({ test: 'Compiling + Resonance [Level] v. Level' }))).toBe('Level');
 		expect(strengthOf(action({ name: 'Alchemy: Contact trigger' }))).toBe('Force');
 		expect(strengthOf(action({ ...summon, missing: 'No Magic' }))).toBeUndefined();
+		const compile = { test: 'Compiling + Resonance [Level] v. Level', missing: 'No Resonance' };
+		expect(strengthOf(action(compile))).toBeUndefined();
+		expect(strengthOf(action({ test: 'Agility + Gymnastics [Physical]' }))).toBeUndefined();
+		// Without a Force there is no limit yet, and a number means nothing to other actions.
+		expect(playRequest(summon, roll('Summoning'))).not.toHaveProperty('limit');
+		const jump = action({ test: 'Agility + Gymnastics [Physical]' });
+		const plain = playRequest(jump, roll('Gymnastics', 0), undefined, 4);
+		expect(plain.dice).toBe(0);
+		for (const key of ['limit', 'note', 'threshold', 'limits'])
+			expect(plain).not.toHaveProperty(key);
 		expect(playRequest(summon, roll('Summoning'), undefined, 4)).toMatchObject({
 			limit: { name: 'Force', value: 4 },
 			threshold: 2
@@ -173,6 +309,14 @@ describe('actions', () => {
 				{ name: 'Handling: Fly-Spy', value: 4 },
 				{ name: 'Speed: Fly-Spy', value: 3 }
 			]);
+			// The same on and off the road is one limit, and no Handling is none.
+			const even = { ...bike, handling: '4/4' };
+			expect(of(ram, even).limits).toEqual([{ name: 'Handling: Mirage', value: 4 }]);
+			expect(of(ram, { ...bike, handling: '0' }, { ...bike, handling: '1' }).limits).toEqual([
+				{ name: 'Handling: Mirage', value: 1 }
+			]);
+			const sneak = action({ name: 'Sneak', test: 'Agility + Sneaking [Physical]' });
+			expect(of(sneak, bike)).not.toHaveProperty('limits');
 			expect(of(ram)).not.toHaveProperty('limit');
 			expect(of(ram).note).toContain("vehicle's Handling");
 		});
@@ -228,6 +372,18 @@ describe('damage', () => {
 		expect(takenDamage(hit, 14, 7, 4)).toEqual({ boxes: 7, physical: false, down: false });
 		expect(takenDamage(hit, 14, 20, 0)).toMatchObject({ boxes: 11, down: true });
 		expect(takenDamage(hit, 14, 5, 12)).toEqual({ boxes: 0, physical: false, down: false });
+		// As much damage as armor stays Physical. Stun is never more than Stun.
+		expect(takenDamage(hit, 13, 5, 0).physical).toBe(true);
+		expect(takenDamage({ ...hit, physical: false }, 0, 5, 0).physical).toBe(false);
+		// As many boxes as the limit do not knock down, but 10 always do, and none never do.
+		const down = (boxes: number, knockdown: number) =>
+			takenDamage({ ...hit, damage: boxes }, 0, knockdown, 0).down;
+		expect([down(5, 5), down(6, 5), down(9, 12), down(10, 12)]).toEqual([
+			...[false, true, false, true]
+		]);
+		expect(down(0, -1)).toBe(false);
+		// AP beyond the armor does not make the damage any more Physical.
+		expect(takenDamage({ damage: 0, ap: -9, physical: true }, 4, 5, 0).physical).toBe(true);
 	});
 
 	it('that fills a monitor knocks out, kills slowly, or at once', () => {
@@ -243,6 +399,9 @@ describe('damage', () => {
 		expect(at(10, 0, 1)?.text).toContain('every minute');
 		expect(at(15)?.state).toBe('Dead');
 		expect(downState({ ...d, cmOverflow: 0 }, { physical: 10, stun: 0 }, [])).toBeUndefined();
+		expect(at(14)?.state).toBe('Dying');
+		// An A.I. has no Stun monitor to fill.
+		expect(downState({ ...d, stunCM: 0 }, { physical: 0, stun: 0 }, [])).toBeUndefined();
 	});
 
 	it('scatters, a metre less for each hit', () => {
@@ -252,9 +411,16 @@ describe('damage', () => {
 				rolls.shift()!;
 		expect(scatter(2, 3, d6(5, 4, 1, 2))).toEqual({ metres: 6, direction: 3 });
 		expect(scatter(1, 9, d6(5, 6, 1))).toEqual({ metres: 0, direction: 7 });
-		expect(SCATTER.find((s) => s.name === 'Rocket')?.dice).toBe(5);
-		expect(SCATTER.find((s) => s.name === 'Missile')?.dice).toBe(4);
-		expect(scatterWay(7)).toContain('straight on');
+		// SR5 p. 182, and p. 283 for the spell.
+		expect(SCATTER.map((s) => `${s.name} ${s.dice}`)).toEqual([
+			'Standard grenade 1',
+			'Aerodynamic grenade 2',
+			'Grenade launcher 3',
+			'Missile 4',
+			'Rocket 5',
+			'Area combat spell 2'
+		]);
+		expect(scatterWay(7)).toBe('straight on past the target');
 		expect([2, 12].map(scatterWay)).toEqual(Array(2).fill('back toward you'));
 		expect(scatterWay(9)).toContain('toward 9');
 	});
