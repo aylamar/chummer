@@ -52,3 +52,7 @@ export * from './item-costs.ts';
 export * from './describe.ts';
 export * from './item-info.ts';
 export * from './legality.ts';
+export * from './metatype.ts';
+export * from './defense.ts';
+export * from './sustained-spells.ts';
+export * from './play-actions.ts';

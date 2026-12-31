@@ -2,6 +2,7 @@
 	import type { Sheet } from '@chummer/engine';
 	import { Button } from '#lib/components/ui/index.ts';
 	import DisclosureRow from '#lib/components/ui/disclosure-row.svelte';
+	import { castRequest, reachOf } from '#lib/rules/cast.ts';
 	import { categoryNames } from '#lib/rules/spirits.ts';
 	import Stepper from '../build/stepper.svelte';
 	import ExplainedValue from '../formula/explained-value.svelte';
@@ -30,6 +31,8 @@
 		chosen[id] ??
 		sheet.sustained.find((s) => s.objectId === id)?.force ??
 		Math.max(1, Math.trunc(magic));
+	/** Drams of reagents to spend on a spell: they set its limit in place of the Force. */
+	let drams = $state<Record<string, number>>({});
 	const strength = $derived(isTechno ? 'Level' : 'Force');
 	const services = (n: number) => (isTechno ? 'task' : 'service') + (n === 1 ? '' : 's');
 	let pickedForce = $state<number>();
@@ -74,6 +77,12 @@
 				</dd>
 			{/if}
 		</dl>
+		{#if m.activeFoci > magic}
+			<p class="mt-2 text-sm text-destructive" data-testid="focus-addiction">
+				Your active foci have Force {m.activeFoci} together, more than your Magic of {magic}. You
+				risk focus addiction.
+			</p>
+		{/if}
 	</Section>
 
 	{#if sheet.sustained.length}
@@ -90,6 +99,20 @@
 								{x.kind === 'ComplexForm' ? 'Level' : 'Force'}
 								{x.force}
 							</span>
+							{#if x.changesSheet && actions}
+								<span class="mt-1 flex items-center gap-2">
+									<span aria-hidden="true">Net hits on you</span>
+									<Stepper
+										label="Net hits of {x.name} on you"
+										value={x.netHits}
+										max={30}
+										onchange={(netHits: number) =>
+											void actions.send({ type: 'updateSustained', id: x.id, netHits })}
+									/>
+								</span>
+							{:else if x.changesSheet && x.netHits}
+								<span class="text-muted-foreground">, {x.netHits} net hits on you</span>
+							{/if}
 						</span>
 						{#if actions}
 							<Button
@@ -121,10 +144,12 @@
 					)
 						? ' · Sustaining'
 						: ''}"
-					roll={{ limit: { name: 'Force', value: forceOf(s.id) } }}
+					roll={castRequest(s, forceOf(s.id), drams[s.id])}
 				>
+					{@const reach = reachOf(s, forceOf(s.id), Math.trunc(magic))}
 					{#if s.descriptors}<p class="text-muted-foreground">{s.descriptors}</p>{/if}
 					{#if s.damage && s.damage !== '0'}<p>Damage: {s.damage}</p>{/if}
+					{#if reach}<p>{reach}.</p>{/if}
 					<CastControls
 						{actions}
 						kind="Spell"
@@ -132,6 +157,7 @@
 						name={s.name}
 						dv={s.dv}
 						bind:force={() => forceOf(s.id), (v) => (chosen[s.id] = v)}
+						bind:drams={() => drams[s.id] ?? 0, (v) => (drams[s.id] = v)}
 						{magic}
 						drainPool={m.drainPool ?? 0}
 						sustainable={s.duration === 'S'}

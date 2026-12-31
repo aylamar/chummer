@@ -276,10 +276,12 @@
 	title={doc.magician ? 'Spell' : 'Complex form'}
 	kind={doc.magician ? 'spell' : 'complexForm'}
 	several
-	command={(r: Pick<PickedRecord, 'id' | 'name'>) => ({
+	asks
+	command={(r: Pick<PickedRecord, 'id' | 'name'>, extra?: string) => ({
 		type: doc.magician ? 'learnSpell' : 'learnComplexForm',
 		name: r.name,
-		sourceId: r.id
+		sourceId: r.id,
+		extra
 	})}
 />
 {#if buyKind}

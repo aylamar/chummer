@@ -165,11 +165,7 @@
 			['Programs', `${d.programs}/${d.programLimit}`, f.programLimit]
 		];
 	};
-	const weaponLine = (w: SheetWeapon) =>
-		weaponDetail(w)
-			.map((d) => `${d.label} ${d.value}`.trim())
-			.filter(Boolean)
-			.join(' · ');
+	const FIRED_BY = { Manual: 'by hand', Remote: 'remotely', Pilot: 'by its Pilot' } as const;
 	const short = { day: 'day', week: 'wk', month: 'mo' } as const;
 	// Range bands as Chummer shows them: each band starts one metre past the last.
 	const rangeText = (r: NonNullable<SheetWeapon['ranges']>) =>
@@ -335,7 +331,12 @@
 			detail={w.equipped
 				? weaponDetail(w)
 				: [{ label: 'Not equipped', value: '' }, ...weaponDetail(w)]}
-			roll={attackRequest(sheetAttack(w, penalties))}
+			roll={attackRequest(
+				sheetAttack(w, penalties),
+				actions && w.capacity > 0
+					? (rounds) => void actions.send({ type: 'fireWeapon', id: w.id, rounds })
+					: undefined
+			)}
 		>
 			{#if w.ranges}
 				<p class="mt-1 text-muted-foreground">
@@ -355,11 +356,13 @@
 			{#if w.accessories.length}
 				<p class="mt-1 text-muted-foreground">{w.accessories.join(', ')}</p>
 			{/if}
-			<div class="mt-2 flex flex-wrap items-center justify-between gap-2">
-				<ItemName id={w.id}>About {w.name}</ItemName>
-				<!-- Unarmed attacks come with the body: they cannot be put away. -->
-				{#if actions && w.category !== 'Unarmed'}{@render equipButton('weapon', w)}{/if}
-			</div>
+			{#if !w.natural}
+				<div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+					<ItemName id={w.id}>About {w.name}</ItemName>
+					<!-- Unarmed attacks come with the body: they cannot be put away. -->
+					{#if actions && w.category !== 'Unarmed'}{@render equipButton('weapon', w)}{/if}
+				</div>
+			{/if}
 		</PoolRow>
 	{/each}
 {/snippet}
@@ -449,7 +452,20 @@
 							{/if}
 							{#if v.mods.length}<p class="text-xs">Mods: {v.mods.join(', ')}</p>{/if}
 							{#each v.weapons as w (w.id)}
-								<p class="text-xs">{w.name}: {weaponLine(w)}</p>
+								{#each w.operations ?? [] as way (way.by)}
+									<PoolRow
+										name="{w.name}, {FIRED_BY[way.by]}"
+										pool={way.pool}
+										breakdown={way.breakdown}
+										detail={weaponDetail(w)}
+										roll={attackRequest(
+											sheetAttack(
+												{ ...w, ...way },
+												way.by === 'Pilot' ? { wounds: 0, sustaining: 0 } : penalties
+											)
+										)}
+									/>
+								{/each}
 							{/each}
 						</div>
 					</details>

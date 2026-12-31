@@ -9,6 +9,7 @@
 	import type { Description } from '#lib/rules/descriptions.ts';
 	import { editLink, tabFrom } from '../edit-links.ts';
 	import { inAddress, onTabChange } from '../tab-memory.ts';
+	import ActionsTab from './actions-tab.svelte';
 	import ContactsTab from './contacts-tab.svelte';
 	import ConditionSection from './condition-section.svelte';
 	import GearTab from './gear-tab.svelte';
@@ -66,6 +67,7 @@
 
 	const tabs = $derived([
 		{ id: 'overview', label: 'Overview' },
+		{ id: 'actions', label: 'Actions' },
 		{ id: 'skills', label: 'Skills' },
 		...(sheet.magic
 			? [{ id: 'magic', label: sheet.magic.kind === 'Technomancer' ? 'Resonance' : 'Magic' }]
@@ -136,6 +138,8 @@
 		>
 			{#if tab === 'overview'}
 				<OverviewTab {sheet} {editable} {campaignId} />
+			{:else if tab === 'actions'}
+				<ActionsTab {sheet} />
 			{:else if tab === 'skills'}
 				<SkillsTab {sheet} />
 			{:else if tab === 'magic' && sheet.magic}

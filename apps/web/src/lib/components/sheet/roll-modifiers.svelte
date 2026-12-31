@@ -12,21 +12,37 @@
 		presetsFor,
 		tapPreset,
 		type Conditions,
-		type Modifier
+		type Modifier,
+		type Preset
 	} from '#lib/rules/attack.ts';
-	import type { RollRequest } from './dice-context.ts';
+	import type { NamedLimit, RollRequest } from './dice-context.ts';
 
 	let {
 		attack,
+		presets = [],
+		onlimit = undefined,
 		modifiers = $bindable(),
 		conditions = $bindable()
 	}: {
 		attack?: RollRequest['attack'];
+		/** The common ones for the test, besides those of an attack. */
+		presets?: Preset[];
+		/** Called with the limit that a tapped preset brings, or without one when it goes. */
+		onlimit?: (limit?: NamedLimit) => void;
 		modifiers: Modifier[];
 		conditions: Conditions;
 	} = $props();
 
 	const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+	const offered = $derived([...(attack ? presetsFor(attack.type, attack.modes) : []), ...presets]);
+	function tap(p: Preset) {
+		modifiers = tapPreset(modifiers, p, offered);
+		const names = offered.filter((x) => x.limit).map((x) => x.name);
+		if (p.limit || (p.group && names.length))
+			onlimit?.(
+				offered.findLast((x) => x.limit && modifiers.some((m) => m.name === x.name))?.limit
+			);
+	}
 	const columns = $derived(
 		attack
 			? 'grid-cols-[minmax(0,1fr)_3.5rem_3.5rem_3.5rem_2.25rem]'
@@ -46,8 +62,10 @@
 				</label>
 			{/each}
 		</div>
+	{/if}
+	{#if offered.length}
 		<div class="flex flex-wrap gap-2">
-			{#each presetsFor(attack.type) as p (p.name)}
+			{#each offered as p (p.name)}
 				{@const on = modifiers.some((m) => m.name === p.name)}
 				<Button
 					type="button"
@@ -55,14 +73,16 @@
 					variant="outline"
 					class={on ? 'border-primary bg-primary/10 hover:bg-primary/20' : ''}
 					aria-pressed={p.adds ? undefined : on}
-					onclick={() => (modifiers = tapPreset(modifiers, p))}
+					onclick={() => tap(p)}
 				>
 					{p.name}
-					{signed(p.dice)}{p.damage ? `, ${signed(p.damage)} DV` : ''}
+					{signed(p.dice)}{p.damage ? `, ${signed(p.damage)} DV` : ''}{p.cost ? `, -${p.cost}` : ''}
 				</Button>
 			{/each}
 		</div>
-		{#if attack.rc}
+	{/if}
+	{#if attack}
+		{#if attack.rc && !attack.modes}
 			<p class="text-xs text-muted-foreground">
 				Recoil compensation {attack.rc}. Recoil takes off a die for each bullet above it.
 			</p>

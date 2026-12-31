@@ -173,7 +173,8 @@ describe.skipIf(!have)('exportChum5', () => {
 				want.essenceAtSpecialStart ??= got.essenceAtSpecialStart;
 				expect(got, `seed ${seed}`).toEqual(want);
 			}),
-			{ numRuns: Number(process.env.PROPERTY_RUNS ?? 20) }
+			// The first has a martial art from a quality, whose owner an export once lost.
+			{ numRuns: Number(process.env.PROPERTY_RUNS ?? 20), examples: [[588887895]] }
 		);
 	});
 

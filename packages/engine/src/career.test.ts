@@ -457,6 +457,12 @@ describe.skipIf(!haveCharacters)('career mode', () => {
 		);
 		const start = balances(doc).karma;
 		expect(upgradeCosts(doc, sheetOf(doc), rules).spell).toBe(4);
+		// A free spell for each rank of Spellcasting comes first.
+		const free = ['Stunbolt', 'Powerbolt', 'Fireball', 'Heal', 'Armor', 'Levitate'];
+		const ranks = sheetOf(doc).skills.find((s) => s.name === 'Spellcasting')?.totalBaseRating ?? 0;
+		for (const name of free.slice(0, ranks))
+			doc = applyCareerCommand(doc, { type: 'learnSpell', name }, ctx);
+		expect(balances(doc).karma).toBe(start);
 		doc = applyCareerCommand(doc, { type: 'learnSpell', name: 'Manabolt' }, ctx);
 		expect(balances(doc).karma).toBe(start - 4);
 		// Rituals are not "Spells", so the discount does not reach them.

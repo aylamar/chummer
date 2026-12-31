@@ -61,6 +61,11 @@ export interface ArmorInput {
 	customFitName?: string;
 	/** Ids of the armor's mods, whose improvements belong to this armor. */
 	modIds?: readonly string[];
+	/** <encumbrance>: whether an accessory's armor weighs on its wearer; it does unless told. */
+	encumbers?: boolean;
+	/** GetTotalArmor(true) and GetTotalOverrideArmor(true): without mods that do not encumber. */
+	encumberingArmor?: number;
+	encumberingOverrideArmor?: number;
 }
 
 /** An A.I.'s home node: a device or vehicle. */
@@ -323,6 +328,48 @@ export function computeArmor(
 			improvements: used.filter((i) => !owners.has(i))
 		}
 	);
+}
+
+/**
+ * What add-on armor beyond the character's Strength takes off AGI and REA, 0 or negative.
+ * Port of Chummer/Backend/Characters/Character.cs: ArmorEncumbrance.
+ */
+export function armorEncumbrance(
+	worn: readonly ArmorInput[],
+	strength: number,
+	uncapped = false
+): number {
+	const armors = worn.filter((a) => a.equipped);
+	const encumbers = (a: ArmorInput) => a.encumbers !== false;
+	if (!armors.some(encumbers)) return 0;
+	const signed = (v: string | undefined) => !!v && /^[+-]/.test(v);
+	const stacks = new Map(armors.map((a) => [a, { armor: 0, weight: 0 }]));
+	let naked = 0;
+	for (const a of armors) {
+		if (!signed(a.armorValue) && !signed(a.armorOverrideValue)) continue;
+		const weight = signed(a.armorValue) ? (a.encumberingArmor ?? a.totalArmor) : 0;
+		for (const [inner, stack] of stacks) {
+			if (inner === a || signed(inner.armorValue)) continue;
+			if (!a.customFitName || a.customFitName !== inner.name) {
+				if (signed(a.armorValue)) stack.armor += a.totalArmor;
+				if (encumbers(a)) stack.weight += weight;
+			} else if (signed(a.armorOverrideValue)) {
+				stack.armor += a.totalOverrideArmor ?? 0;
+				if (encumbers(a)) stack.weight += a.encumberingOverrideArmor ?? a.totalOverrideArmor ?? 0;
+			}
+		}
+		if (encumbers(a)) naked += weight;
+	}
+	let highest = 0;
+	let lowest = Infinity;
+	for (const [a, stack] of stacks) {
+		if (signed(a.armorValue)) continue;
+		const total = a.totalArmor + (uncapped ? stack.armor : Math.min(stack.armor, strength));
+		if (total > highest || (total === highest && stack.weight < lowest))
+			[highest, lowest] = [total, stack.weight];
+	}
+	if (lowest === Infinity) lowest = naked;
+	return lowest > strength + 1 ? Math.trunc((strength - lowest) / 2) : 0;
 }
 
 const MOVEMENT_INDEX = { Ground: 0, Swim: 1, Fly: 2 } as const;

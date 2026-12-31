@@ -29,6 +29,7 @@ import {
 import { computeAttribute, type AttributeValues } from './attributes.ts';
 import {
 	LIMITS,
+	weapon as weaponSchema,
 	type AttributeName,
 	type Character,
 	type Cyberware,
@@ -48,6 +49,7 @@ import {
 } from './spirits.ts';
 import { vehicleStats, type VehicleStats } from './vehicles.ts';
 import {
+	armorEncumbrance,
 	attributeEssence,
 	computeDerived,
 	type ArmorInput,
@@ -76,7 +78,12 @@ import {
 	type EssenceContext,
 	type EssenceSettings
 } from './essence.ts';
-import { ownerOf, valueOf, type Improvement } from './improvement.ts';
+import { improvement, ownerOf, valueOf, type Improvement } from './improvement.ts';
+import { defenses, type Defenses } from './defense.ts';
+import { activeFocusForce } from './foci.ts';
+import { changesSheet } from './sustained-spells.ts';
+import { playActions, type PlayAction } from './play-actions.ts';
+import { metatypeQualities, naturalWeapons } from './metatype.ts';
 import { attributeName } from './describe.ts';
 import type { ImprovementType } from './improvement-types.ts';
 import { cyberlimbTotals, limbAttributeTotal, type LimbContext, type LimbWare } from './limbs.ts';
@@ -157,6 +164,8 @@ export interface SheetQuality extends SheetItem {
 	rating: number;
 	/** Set when a DisableQuality improvement suppresses it: the name of what does. */
 	suppressedBy?: string;
+	/** Comes with the metatype, and is not one of the document's own. */
+	fromMetatype?: boolean;
 }
 
 export interface SheetSpell extends SheetItem {
@@ -179,6 +188,13 @@ export interface SheetComplexForm extends SheetItem {
 	target: string;
 	duration: string;
 	fv: string;
+	pool: number;
+	breakdown: PoolPart[];
+}
+
+/** Who aims a vehicle's weapon: a gunner aboard, a rigger from afar, or the vehicle's own Pilot. */
+export interface WeaponOperation {
+	by: 'Manual' | 'Remote' | 'Pilot';
 	pool: number;
 	breakdown: PoolPart[];
 }
@@ -207,6 +223,10 @@ export interface SheetWeapon extends SheetItem {
 	skill: string;
 	pool: number;
 	breakdown: PoolPart[];
+	/** Part of the body, such as fists or claws: not an item of the document. */
+	natural?: boolean;
+	/** The ways to fire a vehicle's weapon. The first is the one `pool` and `breakdown` show. */
+	operations?: WeaponOperation[];
 	/** How the damage, AP, accuracy and recoil compensation add up. */
 	formulas: WeaponStats['formulas'];
 	accessories: string[];
@@ -293,6 +313,8 @@ export interface Sheet {
 	streetCred: number;
 	notoriety: number;
 	publicAwareness: number;
+	/** 0 unless something changes it. */
+	astralReputation: number;
 	/** The parts each total is made of, for the career screen. */
 	reputation: {
 		manual: Record<'streetCred' | 'notoriety' | 'publicAwareness', number>;
@@ -324,6 +346,8 @@ export interface Sheet {
 		drainAttributes?: string;
 		drainPool?: number;
 		initiateGrade: number;
+		/** The Force of all bonded foci in use: above Magic they can be addictive. */
+		activeFoci: number;
 		mentor?: string;
 		spells: SheetSpell[];
 		powers: SheetPower[];
@@ -357,6 +381,10 @@ export interface Sheet {
 	matrixDevices: MatrixDevice[];
 	/** Matrix actions and defenses with their dice. */
 	matrix: MatrixPlay;
+	/** The dice against attacks, spells, toxins and the like. */
+	defenses: Defenses;
+	/** What the character can do in play besides the Matrix, with the dice for it. */
+	actions: PlayAction[];
 	/** The Overclocker quality: one device attribute can be raised by 1. */
 	overclocker: boolean;
 	/** Named limit modifiers: the user's own and those from items. They only show; Chummer adds
@@ -378,6 +406,8 @@ export interface Sheet {
 		force: number;
 		netHits: number;
 		self: boolean;
+		/** Its net hits change the sheet when it is on the character (see sustained-spells.ts). */
+		changesSheet: boolean;
 	}[];
 	/** Dice lost to sustaining (negative or 0). */
 	sustainingPenalty: number;
@@ -802,6 +832,64 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		}
 		essenceCtx.improvements = list;
 	}
+	// Armor.
+	const isFalse = (node: XmlNodeJson | undefined, key: string) => textOf(node, key) === 'False';
+	const armorInputs: ArmorInput[] = doc.armor.map((a) => {
+		const node = record('armor', a);
+		const armorValue = textOf(node, 'armor') ?? '0';
+		const mods = a.mods
+			.filter((m) => m.equipped)
+			.map((m) => {
+				const mod = record('armorMod', m);
+				return { armor: numeric(textOf(mod, 'armor'), m.rating), node: mod };
+			});
+		const modTotal = mods.reduce((n, m) => n + m.armor, 0);
+		const weighingMods = mods
+			.filter((m) => !isFalse(m.node, 'encumbrance'))
+			.reduce((n, m) => n + m.armor, 0);
+		return {
+			id: a.id,
+			name: a.name,
+			equipped: a.equipped,
+			armorValue,
+			armorOverrideValue: textOf(node, 'armoroverride'),
+			totalArmor: numeric(armorValue.replace(/^\+/, ''), a.rating) + modTotal,
+			totalOverrideArmor: numeric(textOf(node, 'armoroverride'), a.rating) + modTotal,
+			customFitName: a.mods.find((m) => m.equipped && m.name === 'Custom Fit (Stack)')?.extra,
+			modIds: a.mods.map((m) => m.id),
+			encumbers: !isFalse(node, 'encumbrance'),
+			encumberingArmor: numeric(armorValue.replace(/^\+/, ''), a.rating) + weighingMods,
+			encumberingOverrideArmor: numeric(textOf(node, 'armoroverride'), a.rating) + weighingMods
+		};
+	});
+
+	// Port of Character.cs: RefreshArmorEncumbrance: worked out again for the armor worn now, in place
+	// of any saved copy.
+	const armorRules = buildSettings(doc, rules);
+	list = list.filter((i) => i.source !== 'ArmorEncumbrance');
+	const encumbered = armorRules.noArmorEncumbrance
+		? 0
+		: armorEncumbrance(
+				armorInputs,
+				computeOne('STR').totalValue,
+				armorRules.uncappedArmorAccessoryBonuses
+			);
+	if (encumbered)
+		list = [
+			...list,
+			...['AGI', 'REA'].map((improvedName) =>
+				improvement({
+					type: 'Attribute',
+					source: 'ArmorEncumbrance',
+					sourceName: '',
+					improvedName,
+					uniqueName: 'precedence-1',
+					augmented: encumbered,
+					rating: 1
+				})
+			)
+		];
+	essenceCtx.improvements = list;
 	const attributes = CORE_ATTRIBUTES.map(computeOne);
 
 	// Port of Character.cs: PrototypeTranshuman (from ImprovementManager's PrototypeTranshuman case)
@@ -831,26 +919,6 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			...(formula ? { formula } : {}),
 			location: w.location,
 			children: w.children.map(sheetWare)
-		};
-	});
-
-	// Armor.
-	const armorInputs: ArmorInput[] = doc.armor.map((a) => {
-		const node = record('armor', a);
-		const armorValue = textOf(node, 'armor') ?? '0';
-		const modTotal = a.mods
-			.filter((m) => m.equipped)
-			.reduce((n, m) => n + numeric(textOf(record('armorMod', m), 'armor'), m.rating), 0);
-		return {
-			id: a.id,
-			name: a.name,
-			equipped: a.equipped,
-			armorValue,
-			armorOverrideValue: textOf(node, 'armoroverride'),
-			totalArmor: numeric(armorValue.replace(/^\+/, ''), a.rating) + modTotal,
-			totalOverrideArmor: numeric(textOf(node, 'armoroverride'), a.rating) + modTotal,
-			customFitName: a.mods.find((m) => m.equipped && m.name === 'Custom Fit (Stack)')?.extra,
-			modIds: a.mods.map((m) => m.id)
 		};
 	});
 
@@ -885,6 +953,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		physicalCMFilled: doc.condition.physical,
 		stunCMFilled: doc.condition.stun,
 		armor: armorInputs,
+		settings: { uncappedArmorAccessoryBonuses: armorRules.uncappedArmorAccessoryBonuses },
 		movement: {
 			walk: textOf(variantNode, 'walk') ?? textOf(metaNode, 'walk') ?? '2/1/0',
 			run: textOf(variantNode, 'run') ?? textOf(metaNode, 'run') ?? '4/0/0',
@@ -945,6 +1014,18 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	): SheetSkill => {
 		const attr = attrTotal(attribute);
 		const pool = Number.isFinite(v.pool) ? v.pool : 0;
+		// CHUMMER: Chummer only names a SwapSkillSpecAttribute improvement (Master Debater) in the pool's
+		// tooltip. Here the specialization's dice use its attribute when that is better.
+		const specPool = (spec: string) => {
+			const swap = list.find(
+				(i) =>
+					i.type === 'SwapSkillSpecAttribute' &&
+					i.enabled &&
+					i.target === v.name &&
+					i.exclude === spec
+			);
+			return swap && Math.max(pool, computeSkill(extra.input, skillCtx, swap.improvedName).pool);
+		};
 		const breakdown: PoolPart[] = [];
 		if (v.rating > 0) breakdown.push({ label: 'Rating', value: v.rating });
 		else if (v.canDefault) breakdown.push({ label: 'Defaulting', value: v.defaultModifier });
@@ -976,12 +1057,15 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			totalBaseRating: v.totalBaseRating,
 			ratingMaximum: v.ratingMaximum,
 			pool,
-			specializations: specs.map((s) => ({
-				name: s.name,
-				expertise: s.expertise,
-				...(s.free ? { free: true } : {}),
-				pool: pool > 0 ? pool + (s.expertise ? specBonus + 1 : specBonus) : 0
-			})),
+			specializations: specs.map((s) => {
+				const own = specPool(s.name) ?? pool;
+				return {
+					name: s.name,
+					expertise: s.expertise,
+					...(s.free ? { free: true } : {}),
+					pool: own > 0 ? own + (s.expertise ? specBonus + 1 : specBonus) : 0
+				};
+			}),
 			...(extra.suggested?.length ? { suggestedSpecializations: extra.suggested } : {}),
 			breakdown: closeParts(
 				breakdown,
@@ -1017,7 +1101,13 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		s: Pick<Character['skills'][number], 'sourceId' | 'name' | 'base' | 'karma' | 'specializations'>
 	) => {
 		const node = record('skill', s);
-		const attribute = textOf(node, 'attribute') ?? 'AGI';
+		// Port of Skill.RecacheAttribute: a SwapSkillAttribute improvement (Empathic Listener) names the
+		// attribute the skill uses.
+		const attribute =
+			list.find((i) => i.type === 'SwapSkillAttribute' && i.enabled && i.target === s.name)
+				?.improvedName ??
+			textOf(node, 'attribute') ??
+			'AGI';
 		const category = textOf(node, 'category') ?? '';
 		const group = textOf(node, 'skillgroup') || undefined;
 		const g = group ? groupRating.get(group) : undefined;
@@ -1043,14 +1133,18 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 					i.improvedName === s.name &&
 					i.enabled !== false &&
 					(i.type === 'SkillSpecialization' ||
+						i.type === 'SkillExpertise' ||
 						(i.type === 'SkillSpecializationOption' &&
 							i.source === 'MartialArt' &&
 							settings.freeMartialArtSpecialization))
 			)
-			.map((i) => i.uniqueName ?? '')
-			.filter((n, idx, all) => n && all.indexOf(n) === idx)
-			.filter((n) => !s.specializations.some((x) => x.name === n))
-			.map((name) => ({ name, expertise: false, free: true }));
+			.map((i) => ({
+				name: i.uniqueName ?? '',
+				expertise: i.type === 'SkillExpertise',
+				free: true
+			}))
+			.filter((x, idx, all) => x.name && all.findIndex((y) => y.name === x.name) === idx)
+			.filter((x) => !s.specializations.some((y) => y.name === x.name));
 		// Port of Skill.cs: CGLSpecializations.
 		const suggested = [
 			...childNodes(childNode(node, 'specs'), 'spec').map((x) => x.t ?? ''),
@@ -1087,7 +1181,34 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			if (s.rating > 0) skills.push(s);
 		}
 	}
-	const knowledgeSkills = doc.knowledgeSkills.map((k) => {
+	// Port of SkillsSection.KnowsoftSkills: the skills of knowsofts and linguasofts are there while
+	// something runs them (SkillsoftAccess).
+	const softs =
+		valueOf(list, 'SkillsoftAccess', o).value > 0
+			? list.filter(
+					(i) =>
+						i.type === 'Skillsoft' &&
+						i.enabled &&
+						!doc.knowledgeSkills.some((k) => k.id === i.improvedName || k.name === i.improvedName)
+				)
+			: [];
+	const softSkills = [...new Map(softs.map((i) => [i.improvedName, i])).values()]
+		// A saved improvement whose skill is gone names it by an id only.
+		.filter((i) => !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(i.improvedName))
+		.map((i): Character['knowledgeSkills'][number] => ({
+			id: `soft-${i.improvedName}`,
+			name: i.improvedName,
+			type:
+				i.target ||
+				textOf(rules.find('knowledgeSkill', '', i.improvedName)?.node, 'category') ||
+				'Professional',
+			base: 0,
+			karma: 0,
+			sourceId: '',
+			native: false,
+			specializations: []
+		}));
+	const knowledgeSkills = [...doc.knowledgeSkills, ...softSkills].map((k) => {
 		const attribute = KNOWLEDGE_ATTRIBUTE[k.type] ?? 'LOG';
 		const input: SkillInput = {
 			name: k.name,
@@ -1096,6 +1217,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			basePoints: k.base,
 			karmaPoints: k.karma,
 			knowledge: true,
+			id: k.id,
 			// Port of KnowledgeSkill.Type: "Language skills are defaultable by RAW, knowledge
 			// skills are not" (skills.xml agrees: only its languages have <default>True).
 			allowDefault: k.type === 'Language',
@@ -1159,21 +1281,23 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		return sp ? sp.pool : s.pool;
 	};
 
+	/** A skill with an attribute that need not be its own (Skill.PoolOtherAttribute). */
+	const skillWith = (name: string, attribute: string) => {
+		const s = skillNamed(name);
+		const input = skillInputs.get(name);
+		return (
+			s &&
+			input && {
+				values: computeSkill(input, skillCtx, attribute),
+				specializations: s.specializations
+			}
+		);
+	};
 	const matrix = matrixActions({
 		rules,
 		devices,
 		attr: attrTotal,
-		skill: (name, attribute) => {
-			const s = skillNamed(name);
-			const input = skillInputs.get(name);
-			return (
-				s &&
-				input && {
-					values: computeSkill(input, skillCtx, attribute),
-					specializations: s.specializations
-				}
-			);
-		},
+		skill: skillWith,
 		specializationBonus: specBonus,
 		improvements: list,
 		woundModifier: derived.woundModifier,
@@ -1201,6 +1325,21 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			...(by ? { suppressedBy: itemName(doc, by.sourceName) ?? by.source } : {})
 		};
 	});
+	for (const q of metatypeQualities(doc, rules))
+		qualities.push({
+			...base({
+				id: `metatype-${q.name}`,
+				name: q.name,
+				category: q.type,
+				source: textOf(q.node, 'source'),
+				page: textOf(q.node, 'page'),
+				extra: q.extra
+			}),
+			type: q.type,
+			karma: 0,
+			rating: 1,
+			fromMetatype: true
+		});
 
 	// Weapons.
 	const ruleSettings = buildSettings(doc, rules);
@@ -1213,12 +1352,109 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		name: r.name,
 		node: r.node
 	}));
-	const rangeType = (w: Weapon) =>
-		textOf(record('weapon', w), 'type') === 'Melee' ? 'Melee' : 'Ranged';
-	const toWeapon = (w: Weapon, parent?: Weapon): SheetWeapon => {
-		const node = withSaved(record('weapon', w), w.saved);
+	const rangeType = (w: Weapon) => typeOf(record('weapon', w));
+	const typeOf = (node: XmlNodeJson | undefined) =>
+		textOf(node, 'type') === 'Melee' ? 'Melee' : 'Ranged';
+	/** The vehicle a weapon is mounted on. */
+	interface Mount {
+		vehicle: Character['vehicles'][number];
+		stats: ReturnType<typeof vehicleStats>;
+	}
+	const equippedGear = (items: Gear[]): Gear[] =>
+		items.filter((g) => g.equipped).flatMap((g) => [g, ...equippedGear(g.children)]);
+	const bookOn = (code: string) =>
+		!rules.bundle.enabledBooks.length || rules.bundle.enabledBooks.includes(code);
+	/**
+	 * Port of Weapon.cs: GetDicePool for a vehicle's weapon: each way it can be fired (FiringMode).
+	 * CHUMMER: a weapon in a drone's arm uses the arm's AGI with its Pilot; here it uses the Pilot
+	 * itself, and the gunnery specialization counts in every mode that rolls the Gunnery skill.
+	 */
+	const mountedPools = (
+		w: Weapon,
+		type: SheetWeapon['type'],
+		category: string,
+		smartgun: boolean,
+		{ vehicle, stats }: Mount
+	): WeaponOperation[] => {
+		const carried = equippedGear(vehicle.gear);
+		const categoryDice = valueOf(list, 'WeaponCategoryDice', { ...o, improvedName: category });
+		const specName =
+			(rules.bundle.files['weapons.xml']?.categories ?? []).find((c) => c.name === category)?.node.a
+				?.gunneryspec ?? '';
+		const gunnery = (by: 'Manual' | 'Remote', attribute: string): WeaponOperation => {
+			const s = skillNamed('Gunnery');
+			const input = skillInputs.get('Gunnery');
+			if (!s || !input) return { by, pool: 0, breakdown: [] };
+			const v = computeSkill(input, skillCtx, attribute);
+			if (v.pool <= 0) return { by, pool: 0, breakdown: [{ label: 'Gunnery', value: 0 }] };
+			const spec = s.specializations.find((x) => x.name === specName);
+			const own = valueOf(list, 'Smartlink', o).value;
+			const aboard = by === 'Manual' ? [] : carried;
+			const smartlink = smartgun
+				? aboard.reduce(
+						(n, g) =>
+							Math.max(
+								n,
+								valueToDec(textOf(childNode(record('gear', g), 'bonus'), 'smartlink'), g.rating)
+							),
+						own
+					)
+				: 0;
+			const breakdown = [
+				{ label: `Gunnery + ${attribute}`, value: v.pool },
+				...(spec
+					? [{ label: `Specialization (${spec.name})`, value: specBonus + +spec.expertise }]
+					: []),
+				...(smartlink ? [{ label: 'Smartlink', value: smartlink }] : []),
+				...(categoryDice.value
+					? closeParts(improvementParts(categoryDice.used, nameOf), categoryDice.value)
+					: [])
+			];
+			return { by, pool: Math.max(0, penaltySum(breakdown)), breakdown };
+		};
+		const pilot = (): WeaponOperation => {
+			const name =
+				type === 'Melee' && bookOn('R5')
+					? '[Weapon] Melee Autosoft'
+					: '[Weapon] Targeting Autosoft';
+			const console = doc.gear.find(
+				(g) =>
+					g.activeCommlink &&
+					(g.category ?? textOf(record('gear', g), 'category')) === 'Rigger Command Consoles'
+			);
+			const fits = (g: Gear) => g.name === name && g.extra === w.name;
+			const soft =
+				(console && equippedGear(doc.gear).find(fits)) ?? equippedGear(vehicle.gear).find(fits);
+			const smart =
+				smartgun &&
+				(bookOn('R5')
+					? carried.some((g) => g.name === 'Smartsoft')
+					: carried.some(
+							(g) =>
+								g.name === 'Camera' && g.children.some((c) => c.name === 'Smartlink' && c.equipped)
+						));
+			const breakdown = [
+				{ label: 'Pilot', value: stats.pilot },
+				soft
+					? { label: 'Targeting autosoft', value: soft.rating }
+					: { label: 'No autosoft for this weapon', value: -1 },
+				...(smart ? [{ label: 'Smartsoft', value: 1 }] : [])
+			];
+			return { by: 'Pilot', pool: Math.max(0, penaltySum(breakdown)), breakdown };
+		};
+		const ways = [gunnery('Manual', 'AGI'), gunnery('Remote', 'LOG'), pilot()];
+		// A drone has no room for a gunner.
+		return stats.drone ? [ways[2]!, ways[1]!] : ways;
+	};
+	const toWeapon = (
+		w: Weapon,
+		parent?: Weapon,
+		mount?: Mount,
+		natural?: XmlNodeJson
+	): SheetWeapon => {
+		const node = natural ?? withSaved(record('weapon', w), w.saved);
 		const category = w.category ?? textOf(node, 'category') ?? '';
-		const type = rangeType(w);
+		const type = typeOf(node);
 		// Underbarrel weapons that come with their parent weapon (and are of the same type) inherit
 		// the parent weapon's built-in smartgun features.
 		const parentSmartguns =
@@ -1291,6 +1527,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 				: [])
 		])
 			add(value, improvementParts(used, nameOf));
+		const operations = mount && mountedPools(w, type, category, smartgun, mount);
 		const clip = w.clips[w.activeClip];
 		const stats = weaponStats({
 			name: w.name,
@@ -1316,7 +1553,9 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 					}
 				: undefined,
 			attr,
-			physicalLimit: derived.limitPhysical,
+			// Port of Weapon.cs: a vehicle's weapon hits with the vehicle's strength and handling.
+			physicalLimit: mount ? numeric(mount.stats.handling) : derived.limitPhysical,
+			...(mount ? { strength: mount.stats.body } : {}),
 			improvements: list,
 			created,
 			settings: weaponSettings,
@@ -1353,18 +1592,64 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 				numberOf(node, 'reach') +
 				w.accessories
 					.filter((a) => a.equipped)
-					.reduce((n, a) => n + numberOf(record('accessory', a), 'reach'), 0),
-			skill,
-			pool: Math.max(0, pool),
-			breakdown,
+					.reduce((n, a) => n + numberOf(record('accessory', a), 'reach'), 0) +
+				(type === 'Melee' && !mount ? reachBonus(w.name, category, skill) : 0),
+			skill: operations ? 'Gunnery' : skill,
+			pool: operations ? operations[0]!.pool : Math.max(0, pool),
+			breakdown: operations ? operations[0]!.breakdown : breakdown,
+			...(operations ? { operations } : {}),
+			...(natural ? { natural: true } : {}),
 			formulas: stats.formulas,
 			accessories: w.accessories.map((a) => a.name)
 		};
 	};
-	const weapons = doc.weapons.flatMap((w) => [
-		toWeapon(w),
-		...w.underbarrel.map((u) => toWeapon(u, w))
-	]);
+	/** Port of Weapon.cs: TotalReach: what the character adds to a melee weapon's reach. */
+	const reachBonus = (name: string, category: string, skill: string) =>
+		valueOf(list, 'Reach', { ...o, improvedName: name, includeNonImproved: true }).value +
+		valueOf(list, 'WeaponCategoryReach', {
+			...o,
+			improvedName: category === 'Unarmed' ? 'Unarmed Combat' : category
+		}).value +
+		(name === 'Unarmed Attack' ||
+		(skill === 'Unarmed Combat' && ruleSettings.unarmedImprovementsApplyToWeapons)
+			? valueOf(list, 'UnarmedReach', o).value
+			: 0);
+	const weapons = [
+		...doc.weapons.flatMap((w) => [toWeapon(w), ...w.underbarrel.map((u) => toWeapon(u, w))]),
+		...naturalWeapons(doc, rules).map((n) =>
+			toWeapon(
+				weaponSchema.parse({ id: n.id, name: n.name, equipped: true }),
+				undefined,
+				undefined,
+				n.node
+			)
+		)
+	];
+
+	/**
+	 * What a skill adds to a test that has its attribute already: its rating and bonuses, without
+	 * wounds, and the named specialization.
+	 */
+	const skillDice = (name: string, specialization?: string): PoolPart[] => {
+		const s = skillNamed(name);
+		const input = skillInputs.get(name);
+		if (!s || !input) return [];
+		const v = computeSkill(input, skillCtx);
+		if (v.rating <= 0) return [];
+		const spec = s.specializations.find((x) => x.name === specialization);
+		return [
+			{ label: name, value: v.rating },
+			...(v.poolModifiers ? [{ label: 'Modifiers', value: v.poolModifiers }] : []),
+			...(spec
+				? [{ label: `Specialization (${spec.name})`, value: specBonus + +spec.expertise }]
+				: [])
+		];
+	};
+	/** The dice of a weapon focus, which also count when parrying. */
+	const focusDice = (id: string, name: string): PoolPart[] =>
+		[...new Set([id, name])].flatMap((improvedName) =>
+			improvementParts(valueOf(list, 'WeaponSpecificDice', { ...o, improvedName }).used, nameOf)
+		);
 
 	// Armor for the sheet.
 	const armorModParts = (a: Character['armor'][number], total: number): PoolPart[] => {
@@ -1451,7 +1736,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 				...v.weapons,
 				...v.weaponMounts.flatMap((m) => m.weapons),
 				...v.mods.flatMap((m) => m.weapons)
-			].map((w) => toWeapon(w)),
+			].map((w) => toWeapon(w, undefined, { vehicle: v, stats: st })),
 			gear: v.gear.map(toGear)
 		};
 	});
@@ -1587,11 +1872,17 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		});
 		const complexForms: SheetComplexForm[] = doc.complexForms.map((c) => {
 			const node = record('complexForm', c);
+			// Port of ComplexForm.cs: CalculatedFv: FadingValue for every form or for this one.
+			const fading = valueOf(list, 'FadingValue', {
+				...o,
+				improvedName: c.name,
+				includeNonImproved: true
+			});
 			return {
 				...base(c),
 				target: textOf(node, 'target') ?? '',
 				duration: textOf(node, 'duration') ?? '',
-				fv: textOf(node, 'fv') ?? '',
+				fv: spellDv(textOf(node, 'fv') ?? '', fading.value, fading.used.length > 0, false, false),
 				pool: poolFor('Software'),
 				breakdown: partsFor('Software')
 			};
@@ -1627,6 +1918,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			drainAttributes,
 			drainPool,
 			initiateGrade: doc.initiationGrades.length,
+			activeFoci: activeFocusForce(doc),
 			mentor,
 			spells,
 			powers,
@@ -1743,6 +2035,39 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 		gear,
 		matrixDevices: devices,
 		matrix,
+		defenses: defenses({
+			doc,
+			rules,
+			derivedInput,
+			derived,
+			nameOf,
+			sustainingPenalty: sustainPenalty,
+			testPenalties,
+			skill: skillDice,
+			melee: weapons
+				.filter((w) => w.type === 'Melee' && w.equipped)
+				.map((w) => ({
+					name: w.name,
+					skill: w.skill,
+					accuracy: Number.parseInt(w.accuracy, 10) || 0,
+					reach: w.reach,
+					bonus: focusDice(w.id, w.name)
+				}))
+		}),
+		actions: playActions({
+			rules,
+			attr: attrTotal,
+			skill: skillWith,
+			specializationBonus: specBonus,
+			improvements: list,
+			created,
+			derived,
+			sustainingPenalty: sustainPenalty,
+			testPenalties,
+			nameOf,
+			techniques: new Set(doc.martialArts.flatMap((m) => m.techniques.map((t) => t.name))),
+			weaponSkills: [...new Set(weapons.filter((w) => w.equipped).map((w) => w.skill))]
+		}),
 		overclocker: list.some((i) => i.type === 'Overclocker' && i.enabled),
 		limitModifiers: [
 			...doc.limitModifiers.map((m) => ({
@@ -1774,7 +2099,11 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 						: doc.critterPowers;
 			const source = from.find((o) => o.id === x.objectId);
 			const name = source && x.kind === 'Spell' ? spellName(source) : source?.name;
-			return { ...x, name: name ?? '' };
+			return {
+				...x,
+				name: name ?? '',
+				changesSheet: x.kind === 'Spell' && !!source && changesSheet(source)
+			};
 		}),
 		sustainingPenalty: sustainPenalty,
 		testPenalties,
@@ -1893,7 +2222,7 @@ export function spellDv(
 ): string {
 	const plain = /^[+-]?\d+(\.\d+)?$/.test(dv.trim());
 	if (!limited && !extended && !hasBonus && plain) return dv;
-	const force = dv.startsWith('F');
+	const force = /^[FL]/.exec(dv)?.[0];
 	const rest = (force ? dv.slice(1) : dv).trim().replace(/^\+/, '') || '0';
 	if (!/^[+-]?\d+(\.\d+)?$/.test(rest)) {
 		// A formula such as "(F/2)-1"; append the change.
@@ -1905,7 +2234,7 @@ export function spellDv(
 	if (limited) n -= 2;
 	if (extended) n += 2;
 	n = standardRound(n);
-	if (force) return n > 0 ? `F+${n}` : n < 0 ? `F${n}` : 'F';
+	if (force) return n > 0 ? `${force}+${n}` : n < 0 ? `${force}${n}` : force;
 	return String(Math.max(n, 2));
 }
 
@@ -2025,7 +2354,10 @@ export function reputation(
 	rules: RulesIndex,
 	list: readonly Improvement[],
 	nameOf: Namer = improvementNamer(doc)
-): Pick<Sheet, 'streetCred' | 'notoriety' | 'publicAwareness' | 'reputation' | 'formulas'> {
+): Pick<
+	Sheet,
+	'streetCred' | 'notoriety' | 'publicAwareness' | 'astralReputation' | 'reputation' | 'formulas'
+> {
 	const o = { created: doc.created };
 	const v = (type: ImprovementType) => standardRound(valueOf(list, type, o).value);
 	const careerKarma = earned(doc, 'Karma');
@@ -2055,6 +2387,8 @@ export function reputation(
 		streetCred,
 		notoriety,
 		publicAwareness,
+		// Port of Character.AstralReputation. CHUMMER: the document keeps no adjustment by hand.
+		astralReputation: v('AstralReputation'),
 		reputation: {
 			manual: {
 				streetCred: doc.streetCred,

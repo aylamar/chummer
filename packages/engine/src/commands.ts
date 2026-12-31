@@ -37,6 +37,7 @@ import { requirementsMet } from './requirements.ts';
 import { processFilterOperation } from './filter.ts';
 import { innerText } from './bonus.ts';
 import { allGear, createStackedFocus, StackError } from './foci.ts';
+import { grantItems, removeGranted } from './grants.ts';
 import { buildSettings } from './build.ts';
 import { HouseRuleError, applyHouseRuleCommand, type HouseRuleCommand } from './house-rules.ts';
 import { CalendarError, applyCalendarCommand, type CalendarCommand } from './calendar.ts';
@@ -887,8 +888,7 @@ export function applyCommand(input: Character, cmd: Command, ctx: CommandContext
 				doc.foci = doc.foci.filter((f) => left.has(f.gearId));
 			}
 			// Qualities and gear an item or life module added go with it.
-			doc.qualities = doc.qualities.filter((q) => q.addedBy !== cmd.id);
-			doc.gear = doc.gear.filter((g) => g.addedBy !== cmd.id);
+			removeGranted(doc, cmd.id);
 			doc.sustained = doc.sustained.filter((x) => x.objectId !== cmd.id);
 			// Port of Gear.DeleteGear: removing a "Stacked Focus" item removes the stack.
 			doc.stackedFoci = doc.stackedFoci.filter((s) => s.gearId !== cmd.id);
@@ -1573,6 +1573,7 @@ function addItem(doc: Character, cmd: AddItem, ctx: CommandContext) {
 	if (cmd.kind !== 'mentorSpirit') {
 		grantQualities(doc, node, base.id, grantedChoice, ctx);
 		grantGear(doc, node, base.id, ctx);
+		grantItems(doc, node, base.id, base.extra, ctx);
 	}
 	switch (cmd.kind) {
 		case 'quality': {
@@ -1771,6 +1772,12 @@ function addItem(doc: Character, cmd: AddItem, ctx: CommandContext) {
 				)
 			)
 				throw new CommandError(`${grade} is not available to this character.`);
+			// Port of Character.cs: a DisableBioware improvement (Sensitive System) bars all bioware.
+			if (
+				cmd.kind === 'bioware' &&
+				improvements.some((i) => i.type === 'DisableBioware' && i.enabled)
+			)
+				throw new CommandError('This character cannot have bioware.');
 			const w: Cyberware = {
 				...base,
 				kind: cmd.kind === 'bioware' ? 'Bioware' : 'Cyberware',

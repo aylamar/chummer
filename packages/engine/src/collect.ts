@@ -17,7 +17,10 @@ import {
 import { createImprovements, type BonusInput } from './bonus.ts';
 import type { Character, Cyberware, Gear } from './character.ts';
 import { improvement, type Improvement } from './improvement.ts';
+import { metatypeNode, metatypeQualities } from './metatype.ts';
 import { lifeModuleNode } from './lifemodules.ts';
+import { pairBonuses } from './pairs.ts';
+import { sustainedImprovements } from './sustained-spells.ts';
 import { redliner, type CountedLimb } from './redliner.ts';
 import { buildSettings, priorityRow } from './build.ts';
 import type { ImprovementSource } from './improvement-types.ts';
@@ -82,6 +85,28 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 		}
 	};
 
+	// Port of Character.cs: CreateAsync: the metavariant's bonus, or the metatype's, and the bonuses
+	// of the qualities it comes with.
+	run(
+		'metatype',
+		'Metatype',
+		{ id: 'metatype', name: doc.metatype.metavariant?.name ?? doc.metatype.name },
+		1,
+		false,
+		['bonus'],
+		metatypeNode(doc, rules)
+	);
+	for (const q of metatypeQualities(doc, rules))
+		run(
+			'quality',
+			'Quality',
+			{ id: 'metatype', name: q.name, extra: q.extra },
+			1,
+			false,
+			['firstlevelbonus', 'bonus'],
+			q.node
+		);
+
 	// Port of Quality.Create: the first instance of a quality also gets its <firstlevelbonus>.
 	const seen = new Set<string>();
 	for (const q of doc.qualities) {
@@ -122,6 +147,7 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 		}
 	}
 	for (const s of doc.spells) run('spell', 'Spell', s);
+	improvements.push(...sustainedImprovements(doc));
 	for (const c of doc.complexForms) run('complexForm', 'ComplexForm', c);
 	for (const p of doc.aiPrograms) run('aiProgram', 'AIProgram', p);
 
@@ -141,6 +167,23 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 		for (const g of w.gear) gear(g, w.wirelessOn);
 	};
 	for (const w of doc.cyberware) ware(w);
+	const wareNode = (w: Cyberware) => recordOf(w.kind === 'Bioware' ? 'bioware' : 'cyberware', w);
+	for (const p of pairBonuses(doc.cyberware, wareNode)) {
+		const w = p.ware;
+		// Port of RefreshWirelessBonuses: mode="replace" turns the ware's own bonus off.
+		if (p.replaces)
+			for (const i of improvements)
+				if (i.source === w.kind && i.sourceName === w.id) i.enabled = false;
+		run(
+			w.kind === 'Bioware' ? 'bioware' : 'cyberware',
+			w.kind,
+			{ ...w, id: w.id + p.suffix },
+			w.rating || 1,
+			false,
+			[p.bonus.n],
+			wareNode(w)
+		);
+	}
 	for (const a of doc.armor) {
 		if (!a.equipped) continue;
 		run('armor', 'Armor', a, a.rating || 1, a.wirelessOn);
@@ -219,7 +262,7 @@ export function collectImprovements(doc: Character, rules: RulesIndex): CollectR
 		}).improvements
 	);
 	// Port of ImprovementManager: custom improvements the user added count like any other.
-	const drugs = drugImprovements(doc, rules, { lookup, flags });
+	const drugs = drugImprovements(doc, rules, { lookup, flags, improvements });
 	improvements.push(...drugs.improvements);
 	warnings.push(...drugs.warnings);
 	improvements.push(...customImprovements(doc));

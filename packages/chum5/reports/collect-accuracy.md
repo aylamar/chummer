@@ -5,7 +5,7 @@ its improvements collected from the document and the ruleset, then compared with
 improvements Chummer saved for the same items. Unlike the engine accuracy report, the bonuses
 come from the current data, so items whose data changed since the file was saved differ too.
 
-**915 of 1042 improvements match (87.8%).**
+**918 of 1050 improvements match (87.4%).**
 
 ## Apex Predator.chum5
 
@@ -33,11 +33,13 @@ come from the current data, so items whose data changed since the file was saved
 - extra: DisableQuality "4390735f-54fa-44a5-bce7-d23a67427f25" from Cyberware
 - extra: Skill "Perception" from Cyberware value=4
 - extra: Smartlink from Cyberware value=2
+- extra: Skill "Gymnastics" from Cyberware value=1
+- extra: Skill "Gymnastics" from Cyberware value=1
 - extra: LimitModifier "Physical" from ArmorMod value=-2
 
 ## Barrett.chum5
 
-39 of 47 matched.
+42 of 50 matched.
 
 - missing: RestrictedGear from Quality
 - missing: Text "Longarms" from Cyberware
@@ -59,8 +61,12 @@ come from the current data, so items whose data changed since the file was saved
 - extra: DisableQuality "Celerity" from Cyberware
 - extra: DisableQuality "Celerity" from Cyberware
 - extra: WeaponSkillAccuracy "Longarms" from Cyberware value=1
+- extra: DrugPositiveAttributeModifier "Custom Drugs" from Bioware value=1 aug=1
+- extra: DrugPositiveAttributeModifier "Drugs" from Bioware value=1 aug=1
 - extra: Smartlink from Cyberware value=2
 - extra: Skill "Perception" from Bioware value=3
+- extra: Skill "Longarms" from Cyberware value=1
+- extra: Skill "Longarms" from Cyberware value=1
 - extra: LimitModifier "Physical" from ArmorMod value=-2
 - extra: Text "Vashon Island: Sleeping Tiger" from ArmorMod
 - extra: Text "Armorer" from Gear
@@ -88,6 +94,8 @@ come from the current data, so items whose data changed since the file was saved
 - extra: WeaponSkillAccuracy "Longarms" from Cyberware value=1
 - extra: DisableQuality "Celerity" from Cyberware
 - extra: WeaponSkillAccuracy "longarms" from Cyberware value=1
+- extra: Skill "longarms" from Cyberware value=1
+- extra: Skill "Longarms" from Cyberware value=1
 
 ## Blindfire.chum5
 
@@ -108,6 +116,8 @@ come from the current data, so items whose data changed since the file was saved
 - extra: WeaponSkillAccuracy "Blades" from Cyberware value=1
 - extra: SkillGroup "Acting" from Bioware value=3
 - extra: SkillGroup "Influence" from Bioware value=3
+- extra: Skill "Blades" from Cyberware value=1
+- extra: Skill "Blades" from Cyberware value=1
 - extra: Text "Mortimer of London: Berwick Suit" from ArmorMod
 
 ## Davis Jones.chum5
@@ -167,6 +177,8 @@ come from the current data, so items whose data changed since the file was saved
 - extra: SkillAttribute "LOG" from Quality value=2
 - extra: SkillSpecializationOption "Gymnastics" from MartialArt
 - extra: DisableQuality "3564b678-7721-4a8d-ac79-1600cf92dc14" from Cyberware
+- extra: DrugPositiveAttributeModifier "Custom Drugs" from Bioware value=1 aug=1
+- extra: DrugPositiveAttributeModifier "Drugs" from Bioware value=1 aug=1
 - extra: Skill "Perception" from Bioware value=3
 - extra: DisableQuality "Celerity" from Bioware
 - extra: Attribute "AGI" from Bioware aug=2
@@ -202,8 +214,12 @@ come from the current data, so items whose data changed since the file was saved
 - missing: Attribute "AGI" from Bioware aug=2
 - missing: Attribute "STR" from Bioware aug=1
 - missing: SoftWeave from ArmorMod (item ran no bonus)
+- extra: Reach from Metatype value=1
+- extra: LifestyleCost from Metatype value=100
 - extra: SpellDicePool "Heal" from Quality value=2
 - extra: Smartlink from Cyberware value=2
+- extra: DrugPositiveAttributeModifier "Custom Drugs" from Bioware value=1 aug=1
+- extra: DrugPositiveAttributeModifier "Drugs" from Bioware value=1 aug=1
 - extra: DisableQuality "Celerity" from Bioware
 - extra: Attribute "AGI" from Bioware aug=2
 - extra: DisableQuality "Celerity" from Bioware
@@ -211,10 +227,13 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Ghile Mear.chum5
 
-33 of 37 matched.
+33 of 40 matched.
 
 - missing: AdeptPowerPoints from MentorSpirit value=1
 - missing: DrainValue from MentorSpirit value=-1
+- missing: LimitModifier "4bce9abc-bf7b-4381-96b9-17d14ad04052" from Cyberware value=-2 (item ran no bonus)
+- missing: WalkMultiplierPercent "Ground" from Cyberware value=100 (item ran no bonus)
+- missing: RunMultiplierPercent "Ground" from Cyberware value=100 (item ran no bonus)
 - missing: UnarmedReach from MartialArtTechnique value=1
 - missing: Dodge from Power value=1 (item ran no bonus)
 - extra: BlockSpellDescriptor "Spell" from Quality
@@ -222,10 +241,15 @@ come from the current data, so items whose data changed since the file was saved
 - extra: DisableQuality "3564b678-7721-4a8d-ac79-1600cf92dc14" from Power
 - extra: SkillSpecializationOption "Unarmed Combat" from MartialArt
 - extra: UnarmedReach from MartialArtTechnique value=1
+- extra: DrugPositiveAttributeModifier "Custom Drugs" from Bioware value=1 aug=1
+- extra: DrugPositiveAttributeModifier "Drugs" from Bioware value=1 aug=1
 - extra: DisableQuality "Celerity" from Cyberware
 - extra: DisableQuality "Celerity" from Cyberware
 - extra: DisableQuality "Celerity" from Cyberware
 - extra: DisableQuality "Celerity" from Cyberware
+- extra: LimitModifier "Physical" from Cyberware value=-2
+- extra: WalkMultiplierPercent "Ground" from Cyberware value=100
+- extra: RunMultiplierPercent "Ground" from Cyberware value=100
 - extra: LimitModifier "Physical" from ArmorMod value=-2
 
 ## Glessner.chum5
@@ -262,6 +286,9 @@ come from the current data, so items whose data changed since the file was saved
 - missing: LimitModifier "06a90bc9-85f4-480f-b13a-33f813358af6" from Armor value=-1 (item ran no bonus)
 - missing: LimitModifier "5f4ade05-4c3d-4a37-902d-93bb1c7ec14a" from Armor value=-1 (item ran no bonus)
 - missing: FireArmor from ArmorMod value=6 (item ran no bonus)
+- extra: Attribute "MAG" from Metatype
+- extra: SpecialTab "Critter" from Metatype
+- extra: Weapon "Bite (Vulpine Form)" from Metatype
 - extra: Skill "Perception" from Quality value=2
 - extra: BlockSkillCategoryDefault "Professional" from Quality
 - extra: BlockSkillCategoryDefault "Academic" from Quality
@@ -270,6 +297,8 @@ come from the current data, so items whose data changed since the file was saved
 - extra: SkillCategory "Vehicle Active" from Quality value=-2
 - extra: SkillCategory "Vehicle Active" from Cyberware value=1
 - extra: Skill "Perception" from Cyberware value=1
+- extra: DrugPositiveAttributeModifier "Custom Drugs" from Bioware value=1 aug=1
+- extra: DrugPositiveAttributeModifier "Drugs" from Bioware value=1 aug=1
 - extra: Smartlink from Cyberware value=2
 
 ## Monomax (approved) 3.chum5
@@ -277,8 +306,11 @@ come from the current data, so items whose data changed since the file was saved
 27 of 28 matched.
 
 - missing: Text "Puget Sound ORCA" from Quality (item ran no bonus)
+- extra: Reach from Metatype value=1
+- extra: LifestyleCost from Metatype value=100
 - extra: SkillCategory "Combat Active" from Quality value=-1
 - extra: Skill "Gunnery" from Quality value=-1
+- extra: Dodge from Quality value=-1
 - extra: Skill "Animal Handling" from Quality value=2
 - extra: SkillCategory "Social Active" from Quality value=-2
 - extra: SkillCategory "Social Active" from Quality value=-2
@@ -318,13 +350,17 @@ come from the current data, so items whose data changed since the file was saved
 
 ## Ocelot2.0.chum5
 
-22 of 25 matched.
+22 of 27 matched.
 
 - missing: AdeptPowerPoints from MentorSpirit value=1
 - missing: DrainValue from MentorSpirit value=-1
+- missing: UnarmedReach from Bioware value=1 (item ran no bonus)
+- missing: UnarmedReach from Bioware value=1 (item ran no bonus)
 - missing: NativeLanguageLimit from Power value=1 (item ran no bonus)
 - extra: BlockSpellDescriptor "Spell" from Quality
 - extra: LimitSpellCategory "Rituals" from Quality
+- extra: Reach "Retractable Claws (Bio-Weapon)" from Bioware value=1
+- extra: Reach "Retractable Claws (Bio-Weapon)" from Bioware value=1
 
 ## Pañcama.chum5
 
@@ -358,6 +394,7 @@ come from the current data, so items whose data changed since the file was saved
 18 of 19 matched.
 
 - missing: Text "Horizon Employees " from Quality
+- extra: LifestyleCost from Metatype value=20
 - extra: Skill "Computer" from Quality value=2
 - extra: SkillAttribute "LOG" from Quality value=2
 - extra: Text "Horizon Employees" from Quality
@@ -536,6 +573,10 @@ come from the current data, so items whose data changed since the file was saved
 - missing: Attribute "REA" from Quality
 - missing: Attribute "STR" from Quality
 - extra: Skill "Computer" from Quality value=2
+- extra: AttributeMaxClamp "AGI" from Quality
+- extra: AttributeMaxClamp "BOD" from Quality
+- extra: AttributeMaxClamp "REA" from Quality
+- extra: AttributeMaxClamp "STR" from Quality
 - extra: SkillCategory "Social Active" from Quality value=-2
 - extra: Text "Sleaze" from ComplexForm
 
@@ -573,5 +614,9 @@ come from the current data, so items whose data changed since the file was saved
 - missing: Attribute "STR" from Quality
 - missing: NativeLanguageLimit from Power value=1 (item ran no bonus)
 - missing: SoftWeave from ArmorMod (item ran no bonus)
+- extra: AttributeMaxClamp "AGI" from Quality
+- extra: AttributeMaxClamp "BOD" from Quality
+- extra: AttributeMaxClamp "REA" from Quality
+- extra: AttributeMaxClamp "STR" from Quality
 - extra: SkillCategory "Social Active" from Quality value=2
 - extra: SpecialSkills "Name" from Power

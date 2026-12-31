@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { compileRuleset } from '@chummer/data';
-import { collectImprovements, diffImprovements, type Improvement } from '@chummer/engine';
+import { collectImprovements, diffImprovements, ownerOf, type Improvement } from '@chummer/engine';
 import { describe, expect, it } from 'vitest';
 import { importChum5 } from './import.ts';
 import { RulesIndex } from './link.ts';
@@ -55,7 +55,7 @@ describe.skipIf(!have)('improvements collected from imported documents', () => {
 			walk(character);
 			const saved = savedImprovements.filter(
 				(i) =>
-					(ids.has(i.sourceName) && !['Metatype', 'Heritage'].includes(i.source)) ||
+					(ids.has(ownerOf(i.sourceName)) && !['Metatype', 'Heritage'].includes(i.source)) ||
 					['Initiation', 'Submersion'].includes(i.source) ||
 					// A priority talent's free skill levels (talentSkillImprovements).
 					(i.source === 'Heritage' && ['SkillBase', 'SkillGroupBase'].includes(i.type)) ||

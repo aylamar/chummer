@@ -5,6 +5,7 @@ import {
 	createImprovements,
 	itemStates,
 	improvement,
+	isSustained,
 	ownerOf,
 	type Improvement,
 	type ImprovementSource,
@@ -166,6 +167,22 @@ export function itemIds(doc: unknown): Set<string> {
 	return ids;
 }
 
+/**
+ * What an item's bonus can add, by the type of the improvement that names it by its id. Port of
+ * AddImprovementCollection.cs: AddQuality, addgear, addspell, selectspell, selectinherentaiprogram,
+ * addecho, martialart and addware.
+ */
+export const GRANTS = [
+	['SpecificQuality', 'qualities'],
+	['Gear', 'gear'],
+	['Spell', 'spells'],
+	['AIProgram', 'aiPrograms'],
+	['Echo', 'metamagics'],
+	['MartialArt', 'martialArts'],
+	['FreeWare', 'cyberware']
+] as const;
+export const isGrant = (type: string): boolean => GRANTS.some(([t]) => t === type);
+
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -204,15 +221,26 @@ export function mergeImprovements(
 	}
 	return [
 		...saved
-			.filter((i) => !custom(i) && (!GUID.test(owner(i)) || ids.has(owner(i))))
+			.filter(
+				(i) =>
+					!custom(i) &&
+					// A metatype's bonus carries the id of its record, which no item has.
+					(i.source === 'Metatype' || !GUID.test(owner(i)) || ids.has(owner(i)))
+			)
 			.map((i) => {
 				const on = active.get(keyOf(i));
 				return on === undefined || on === i.enabled ? i : { ...i, enabled: on };
 			}),
 		// Burned Edge is the document's too. Characters imported before it was have the Edge burned until
-		// then among the saved ones, and only what was burned since in the document.
+		// then among the saved ones, and only what was burned since in the document. So is what a
+		// sustained spell does.
 		...collected.filter(
-			(i) => custom(i) || i.source === 'BurnedEdge' || added(owner(i)) || turnedOn.has(keyOf(i))
+			(i) =>
+				custom(i) ||
+				i.source === 'BurnedEdge' ||
+				isSustained(i) ||
+				added(owner(i)) ||
+				turnedOn.has(keyOf(i))
 		)
 	];
 }

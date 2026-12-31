@@ -24,6 +24,7 @@ import {
 	type Improvement,
 	type Weapon
 } from '@chummer/engine';
+import { GRANTS, isGrant } from './improvements.ts';
 import { markdownToRtf } from './rich-text.ts';
 
 /**
@@ -629,21 +630,17 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 			el('order', 0),
 			el('notes', i.notes)
 		]);
-	// Port of AddImprovementCollection.AddQuality and addgear: a SpecificQuality or Gear
-	// improvement names the quality or gear an item added by its id, which is how Chummer (and the
-	// import) know whose it is.
+	// The improvement of an item that added another, such as a quality or a spell, names that by its
+	// id (see GRANTS), which is how Chummer (and the import) know whose it is.
 	const granted = new Map<string, string[]>();
-	for (const [type, list] of [
-		['SpecificQuality', doc.qualities],
-		['Gear', doc.gear]
-	] as const)
-		for (const x of list)
+	for (const [type, key] of GRANTS)
+		for (const x of doc[key])
 			if (x.addedBy) {
-				const key = `${type}|${x.addedBy}`;
-				granted.set(key, [...(granted.get(key) ?? []), x.id]);
+				const by = `${type}|${x.addedBy}`;
+				granted.set(by, [...(granted.get(by) ?? []), x.id]);
 			}
-	const qualityFor = (i: Improvement) =>
-		(i.type === 'SpecificQuality' || i.type === 'Gear') && !i.improvedName
+	const grantFor = (i: Improvement) =>
+		isGrant(i.type) && !i.improvedName
 			? (granted.get(`${i.type}|${i.sourceName}`)?.shift() ?? '')
 			: i.improvedName;
 	const improvementEls = [
@@ -652,7 +649,7 @@ export function exportChum5(doc: Character, opts: ExportOptions): string {
 			.map((i) =>
 				improvementEl({
 					...i,
-					improvedName: qualityFor(i),
+					improvedName: grantFor(i),
 					custom: false,
 					enabled: i.enabled !== false
 				})

@@ -3,7 +3,7 @@
 // taken off for the situation, and the damage. Chummer has no attack rolls, so the numbers are from
 // the core rulebook (SR5 p. 173 to 178, 187 and 195).
 import type { PoolPart, SheetWeapon } from '@chummer/engine';
-import type { RollRequest } from '#lib/components/sheet/dice-context.ts';
+import type { NamedLimit, RollRequest } from '#lib/components/sheet/dice-context.ts';
 import { weaponLine, type NpcWeapon } from './npc-stats.ts';
 
 export interface Attack {
@@ -19,9 +19,14 @@ export interface Attack {
 	type?: SheetWeapon['type'];
 	/** Recoil compensation, such as "5" or "5 (6)". */
 	rc?: string;
+	/** Firing modes, such as SA and BF. */
+	modes?: string[];
 	/** Everything about it on one line, without the name. */
 	line: string;
 }
+
+/** What the attack is made with. The range, wind and a weapon's tricks do not matter to a spell. */
+export type AttackType = SheetWeapon['type'] | 'Spell';
 
 /** The dice lost to wounds and to sustaining, both 0 or less. */
 export interface Penalties {
@@ -47,6 +52,7 @@ export function sheetAttack(w: SheetWeapon, p: Penalties): Attack {
 	return {
 		...{ name, dice, parts, accuracy, damage, ap, type },
 		...(type === 'Ranged' && w.rc ? { rc: w.rc } : {}),
+		...(type === 'Ranged' && fireModes(w.modes).length ? { modes: w.modes } : {}),
 		line: weaponLine({ name, dice, accuracy, damage, ap, notes }, 0)
 	};
 }
@@ -63,16 +69,25 @@ export function typedAttack(w: NpcWeapon, p: Penalties): Attack {
 }
 
 /** What opens the dice roller for an attack. Its limit is the Accuracy, where that is a number. */
-export function attackRequest(a: Attack): RollRequest {
+export function attackRequest(a: Attack, fire?: (rounds: number) => void): RollRequest {
 	const accuracy = Number.parseInt(a.accuracy, 10);
 	return {
 		dice: a.dice ?? 0,
 		label: a.name,
 		parts: a.parts,
-		attack: { damage: a.damage, ap: a.ap, type: a.type, rc: a.rc },
+		attack: {
+			...{ damage: a.damage, ap: a.ap, type: a.type, rc: a.rc },
+			...(a.modes ? { modes: a.modes } : {}),
+			...(a.modes && fire ? { fire } : {}),
+			...(explodes(a.damage) ? { blast: 'weapon' as const } : {})
+		},
 		...(accuracy > 0 ? { limit: { name: 'Accuracy', value: accuracy } } : {})
 	};
 }
+
+/** Damage that spreads, such as "16P (-2/m)", or that of the grenade or missile in a launcher. */
+const LOADED = /^(Grenade|Missile|Torpedo)$/;
+const explodes = (damage: string) => /\/m\)|Radius\)/.test(damage) || LOADED.test(damage.trim());
 
 // ---------------------------------------------------------------- bonuses and deductions
 
@@ -96,6 +111,49 @@ export interface Preset {
 	adds?: boolean;
 	/** Only one of a group counts. */
 	group?: string;
+	/** What else it takes, such as "5 initiative". */
+	cost?: string;
+	/** The limit the test has with it. */
+	limit?: NamedLimit;
+}
+
+/** What the target loses to a burst, and the rounds it takes (SR5 p. 178 to 180). */
+export interface FireMode {
+	name: string;
+	rounds: number;
+	/** Dice the target's defense loses. */
+	defense: number;
+	/** Shots that never add up recoil: single-shot weapons and suppressive fire. */
+	steady?: boolean;
+	suppressive?: boolean;
+}
+
+/** Port of the career screen's Fire button: what the weapon's modes allow. */
+export function fireModes(modes: readonly string[]): FireMode[] {
+	const has = (...any: string[]) => any.some((m) => modes.includes(m));
+	return [
+		...(has('SS', 'SA')
+			? [{ name: 'Single', rounds: 1, defense: 0, ...(has('SA') ? {} : { steady: true }) }]
+			: []),
+		...(has('SA', 'BF') ? [{ name: 'Burst', rounds: 3, defense: -2 }] : []),
+		...(has('BF', 'FA') ? [{ name: 'Long burst', rounds: 6, defense: -5 }] : []),
+		...(has('FA')
+			? [
+					{ name: 'Full auto', rounds: 10, defense: -9 },
+					{ name: 'Suppressive', rounds: 20, defense: 0, steady: true, suppressive: true }
+				]
+			: [])
+	];
+}
+
+/**
+ * The dice lost to recoil: a die for each round, these and those fired before without a break, above
+ * the compensation (SR5 p. 175). `rc` is such as "2 (4)", where the last number is all of it.
+ */
+export function recoilDice(rc: string | undefined, before: number, mode?: FireMode): number {
+	if (!mode || mode.steady) return 0;
+	const total = Number(/(\d+)\D*$/.exec(rc ?? '')?.[1] ?? 0);
+	return Math.min(0, total - before - mode.rounds) || 0;
 }
 
 export const PRESETS: Preset[] = [
@@ -111,12 +169,18 @@ export const PRESETS: Preset[] = [
 	{ name: 'Superior position', dice: 2, type: 'Melee' },
 	{ name: 'Target is prone', dice: 1, type: 'Melee' },
 	{ name: 'Attacker is prone', dice: -1, type: 'Melee' },
+	{ name: 'Touch only', dice: 2, type: 'Melee' },
+	{ name: 'Friends in the melee', dice: 1, type: 'Melee' },
+	{ name: 'From cover, by camera', dice: -3, type: 'Ranged' },
 	{ name: 'Off-hand weapon', dice: -2 }
 ];
 
 /** Those that fit the weapon, or all of them if its type is not known. */
-export const presetsFor = (type?: SheetWeapon['type']) =>
-	PRESETS.filter((p) => !p.type || !type || p.type === type);
+export const presetsFor = (type?: AttackType, modes?: readonly string[]) =>
+	(type === 'Spell' ? [] : PRESETS).filter(
+		// The firing mode works out the recoil by itself.
+		(p) => (!p.type || !type || p.type === type) && !(modes && p.name === 'Recoil')
+	);
 
 export const newModifier = (list: Modifier[], m: Partial<Modifier> = {}): Modifier => ({
 	...{ name: '', dice: null, damage: null, ap: null, ...m },
@@ -124,11 +188,15 @@ export const newModifier = (list: Modifier[], m: Partial<Modifier> = {}): Modifi
 });
 
 /** What a tap on a preset does to the list. */
-export function tapPreset(list: Modifier[], p: Preset): Modifier[] {
+export function tapPreset(
+	list: Modifier[],
+	p: Preset,
+	presets: readonly Preset[] = PRESETS
+): Modifier[] {
 	const on = list.find((m) => m.name === p.name);
 	if (on && !p.adds) return list.filter((m) => m !== on);
 	if (on) return list.map((m) => (m === on ? { ...m, dice: (m.dice ?? 0) + p.dice } : m));
-	const rivals = PRESETS.filter((x) => p.group && x.group === p.group).map((x) => x.name);
+	const rivals = presets.filter((x) => p.group && x.group === p.group).map((x) => x.name);
 	return [
 		...list.filter((m) => !rivals.includes(m.name)),
 		newModifier(list, { name: p.name, dice: p.dice, damage: p.damage ?? null })
@@ -149,7 +217,7 @@ export const CONDITIONS = [
 export type Conditions = Record<(typeof CONDITIONS)[number]['key'], number>;
 export const CLEAR: Conditions = { range: 0, light: 0, visibility: 0, wind: 0 };
 
-export const conditionsFor = (type?: SheetWeapon['type']) =>
+export const conditionsFor = (type?: AttackType) =>
 	CONDITIONS.filter((c) => !('type' in c) || !type || c.type === type);
 
 const LEVEL_DICE = [0, -1, -3, -6, -10];
@@ -175,7 +243,9 @@ export function diceParts(
 	request: Pick<RollRequest, 'dice' | 'parts'>,
 	dice: number,
 	list: Modifier[],
-	c: Conditions = CLEAR
+	c: Conditions = CLEAR,
+	/** What else counts, such as recoil. */
+	more: PoolPart[] = []
 ): PoolPart[] {
 	const own = request.parts?.length ? request.parts : [{ label: 'Pool', value: request.dice }];
 	const known = own.reduce((n, p) => n + p.value, 0);
@@ -183,6 +253,7 @@ export function diceParts(
 		...own,
 		{ label: 'Changed by hand', value: dice - known },
 		{ label: 'Range and conditions', value: conditionDice(c) },
+		...more,
 		...list.map((m) => ({ label: m.name.trim() || 'Other', value: whole(m.dice) }))
 	].filter((p, i) => i < own.length || p.value);
 }
@@ -215,9 +286,16 @@ export function addAp(ap: string, add: number): string {
 export function attackResult(
 	a: { damage: string; ap: string },
 	hits: number,
-	defense: number | null
+	defense: number | null,
+	mode?: Pick<FireMode, 'defense' | 'suppressive'>
 ): string {
 	const ap = a.ap && `, AP ${a.ap}`;
+	if (mode?.suppressive) {
+		const shot = `Everyone in the zone has ${hits} dice less, and needs ${hits} hits on Reaction + Edge`;
+		if (defense === null || defense >= hits)
+			return defense === null ? `${shot} or takes ${a.damage || 'the damage'}${ap}` : 'Avoided';
+		return `Hit: damage ${a.damage || 'of the weapon'}${ap}, without net hits`;
+	}
 	if (defense === null)
 		return a.damage ? `Damage ${a.damage} plus net hits${ap}` : `Damage plus net hits${ap}`;
 	const net = hits - defense;
@@ -225,4 +303,23 @@ export function attackResult(
 	if (net === 0) return 'Tie: a grazing hit, which does no damage';
 	const hit = net === 1 ? '1 net hit' : `${net} net hits`;
 	return a.damage ? `${hit}: damage ${addDamage(a.damage, net)}${ap}` : `${hit}${ap}`;
+}
+
+/**
+ * What something aimed at a spot does: 3 hits land it there. Only a spell adds the hits above that to
+ * its damage (SR5 p. 181 and 283).
+ */
+export function blastResult(
+	a: { damage: string; ap: string },
+	hits: number,
+	blast: 'weapon' | 'spell'
+): string {
+	const more = blast === 'spell' ? Math.max(0, hits - 3) : 0;
+	const does =
+		!a.damage || LOADED.test(a.damage.trim())
+			? 'the damage of what is loaded'
+			: `damage ${addDamage(a.damage, more)}${a.ap && `, AP ${a.ap}`}`;
+	return hits >= 3
+		? `On the spot: ${does}`
+		: `Off the spot: ${does}, where it lands. Roll Scatter on the Actions tab with ${hits} ${hits === 1 ? 'hit' : 'hits'}`;
 }

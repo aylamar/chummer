@@ -97,7 +97,8 @@ export const VALUE_HANDLERS: Record<string, ImprovementType> = {
 	metageniclimit: 'MetageneticLimit',
 	specialmodificationlimit: 'SpecialModificationLimit',
 	contactkarma: 'ContactKarmaDiscount',
-	contactkarmaminimum: 'ContactKarmaMinimum'
+	contactkarmaminimum: 'ContactKarmaMinimum',
+	astralreputation: 'AstralReputation'
 };
 
 /** Element name to improvement type, with no value (a switch). */
@@ -129,7 +130,8 @@ export const FLAG_HANDLERS: Record<string, ImprovementType> = {
 	burnoutsway: 'BurnoutsWay',
 	cyberadeptdaemon: 'CyberadeptDaemon',
 	allowspritefettering: 'AllowSpriteFettering',
-	enablecyberzombie: 'EnableCyberzombie'
+	enablecyberzombie: 'EnableCyberzombie',
+	disablebioware: 'DisableBioware'
 };
 
 for (const [name, type] of Object.entries(VALUE_HANDLERS))
@@ -150,7 +152,8 @@ export const NAME_HANDLERS: Record<string, ImprovementType> = {
 	allowskilldefaulting: 'AllowSkillDefault',
 	disablequality: 'DisableQuality',
 	freequality: 'FreeQuality',
-	allowspellrange: 'AllowSpellRange'
+	allowspellrange: 'AllowSpellRange',
+	attributemaxclamp: 'AttributeMaxClamp'
 };
 for (const [name, type] of Object.entries(NAME_HANDLERS))
 	registerHandler(name, (node, ctx) => ctx.add(type, innerText(node)));

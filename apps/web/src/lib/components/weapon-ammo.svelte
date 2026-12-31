@@ -2,6 +2,7 @@
 <!-- The rounds in a ranged weapon, with fire, reload and unload. -->
 <script lang="ts">
 	import type { AnyCommand, SheetWeapon } from '@chummer/engine';
+	import { fireModes } from '#lib/rules/attack.ts';
 	import { Button, Select, type FieldEvent } from '#lib/components/ui/index.ts';
 
 	let {
@@ -19,18 +20,7 @@
 	const clip = $derived(weapon.clips[weapon.activeClip]);
 	let choice = $state('');
 
-	// Port of the career screen's Fire button choices: single shot, bursts, full auto and
-	// suppressive fire, by the modes the weapon allows.
-	const shots = $derived.by(() => {
-		const has = (...modes: string[]) => modes.some((m) => weapon.modes.includes(m));
-		return [
-			{ n: 1, label: 'Single', ok: has('SS', 'SA') },
-			{ n: 3, label: 'Burst', ok: has('SA', 'BF') },
-			{ n: 6, label: 'Long burst', ok: has('BF', 'FA') },
-			{ n: 10, label: 'Full auto', ok: has('FA') },
-			{ n: 20, label: 'Suppressive', ok: has('FA') }
-		].filter((s) => s.ok);
-	});
+	const shots = $derived(fireModes(weapon.modes).map((m) => ({ n: m.rounds, label: m.name })));
 </script>
 
 <div class="space-y-2 text-sm" data-testid="ammo-{weapon.id}">

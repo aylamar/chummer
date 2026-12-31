@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Lets dice pools on the sheet open the page's dice roller. Opening never rolls: the player first
 // decides whether to spend Edge.
-import type { DiceRoll, Formula, LimitName, PoolPart, SheetWeapon } from '@chummer/engine';
+import type { DiceRoll, Formula, LimitName, PoolPart } from '@chummer/engine';
 import { getContext, setContext } from 'svelte';
+import type { AttackType, Preset } from '#lib/rules/attack.ts';
 
 const KEY = Symbol('dice-roller');
 
@@ -36,7 +37,25 @@ export interface RollRequest {
 	 */
 	record?: { label: (roll: DiceRoll) => string; run: (roll: DiceRoll, own: boolean) => void };
 	/** An attack with a weapon: what it does, and its type and recoil compensation where known. */
-	attack?: { damage: string; ap: string; type?: SheetWeapon['type']; rc?: string };
+	attack?: {
+		damage: string;
+		ap: string;
+		type?: AttackType;
+		rc?: string;
+		/** The firing modes of the weapon, where it has them. */
+		modes?: string[];
+		/** Aimed at a spot, which takes 3 hits, instead of at someone. */
+		blast?: 'weapon' | 'spell';
+		/** Takes the rounds from the clip. Left out where the sheet can't be changed. */
+		fire?: (rounds: number) => void;
+	};
+	/** Common bonuses and deductions to offer for the test. */
+	presets?: Preset[];
+	/**
+	 * Resists damage, which the player types in with its AP. The AP lowers the dice, but by no more
+	 * than `armor`; `knockdown` boxes at once knock the character down.
+	 */
+	incoming?: { armor: number; knockdown: number };
 }
 
 export type OpenRoller = (request: RollRequest) => void;

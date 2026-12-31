@@ -62,6 +62,10 @@ export function itemStates(doc: Partial<Equipment>): ItemState[] {
 		for (const w of list) {
 			// Ware is always in; only its wireless turns on and off.
 			wireless([w.kind], w, parentWireless);
+			out.push({
+				active: parentWireless && w.wirelessOn,
+				keys: [key(w.kind, `${w.id}WirelessPair`)]
+			});
 			walk(w.gear, true, w.wirelessOn);
 			ware(w.children, w.wirelessOn);
 		}

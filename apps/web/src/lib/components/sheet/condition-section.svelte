@@ -2,6 +2,7 @@
 <!-- Damage, the wound modifier and Edge: on the overview, and beside every tab on wide screens. -->
 <script lang="ts">
 	import type { Sheet } from '@chummer/engine';
+	import { downState } from '#lib/rules/play.ts';
 	import { isTyped } from '#lib/rules/npc-stats.ts';
 	import { cn } from '#lib/utils.ts';
 	import ExplainedValue from '../formula/explained-value.svelte';
@@ -24,6 +25,7 @@
 		class?: string;
 	} = $props();
 	const d = $derived(sheet.derived);
+	const down = $derived(downState(d, sheet.condition, sheet.attributes));
 	const edge = $derived(sheet.attributes.find((a) => a.abbrev === 'EDG'));
 </script>
 
@@ -71,6 +73,12 @@
 				No wound modifier
 			{/if}
 		</p>
+		{#if down}
+			<p class="rounded-md bg-destructive/10 px-3 py-2 text-sm" data-testid="down">
+				<b>{down.state}.</b>
+				{down.text}
+			</p>
+		{/if}
 		{#if campaignId && (sheet.condition.physical || sheet.condition.stun)}
 			<p class="text-xs text-muted-foreground">
 				Rest and healing tests are on the

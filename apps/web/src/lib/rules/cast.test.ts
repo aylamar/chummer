@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { describe, expect, it } from 'vitest';
+import type { SheetSpell } from '@chummer/engine';
+import { castRequest, healingNote, reachOf, resistedBy } from './cast.ts';
+
+const spell = (more: Partial<SheetSpell>) =>
+	({
+		name: 'Spell',
+		category: 'Combat',
+		descriptors: '',
+		damage: '0',
+		range: 'LOS',
+		type: 'P',
+		pool: 10,
+		breakdown: [],
+		...more
+	}) as SheetSpell;
+const fireball = spell({
+	name: 'Fireball',
+	descriptors: 'Indirect, Area, Elemental',
+	damage: 'P',
+	range: 'LOS(A)'
+});
+const manabolt = spell({ name: 'Manabolt', descriptors: 'Direct', damage: 'P', type: 'M' });
+
+describe('casting', () => {
+	it('an indirect spell attacks with its Force', () => {
+		expect(castRequest(fireball, 6)).toMatchObject({
+			dice: 10,
+			limit: { name: 'Force', value: 6 },
+			attack: { damage: '6P', ap: '-6', type: 'Spell' }
+		});
+		expect(castRequest({ ...fireball, damage: '2P' }, 6).attack!.damage).toBe('8P');
+		expect(resistedBy({ ...fireball, descriptors: 'Indirect' })).toContain('Reaction + Intuition');
+	});
+
+	it('an indirect area spell is aimed at a spot', () => {
+		expect(castRequest(fireball, 6).attack).toMatchObject({ blast: 'spell' });
+		expect(castRequest(manabolt, 6).attack).not.toHaveProperty('blast');
+		expect(resistedBy(fireball)).toContain('Three hits');
+	});
+
+	it('a direct spell does its net hits against one attribute', () => {
+		expect(castRequest(manabolt, 6).attack).toMatchObject({ damage: '0P', ap: '' });
+		expect(resistedBy(manabolt)).toContain('Willpower');
+		expect(resistedBy({ ...manabolt, type: 'P' })).toContain('Body');
+	});
+
+	it('uses reagents as the limit', () => {
+		expect(castRequest(manabolt, 2, 8).limit).toEqual({ name: 'Reagents', value: 8 });
+	});
+
+	it('names what resists illusions and mental manipulations', () => {
+		expect(resistedBy(spell({ category: 'Illusion', type: 'M' }))).toContain('Logic + Willpower');
+		expect(resistedBy(spell({ category: 'Illusion' }))).toContain('Intuition + Logic');
+		expect(resistedBy(spell({ category: 'Detection', descriptors: 'Active' }))).toContain('Logic');
+		expect(resistedBy(spell({ category: 'Detection', descriptors: 'Passive' }))).toBeUndefined();
+		expect(resistedBy(spell({ category: 'Health', name: 'Decrease [Attribute]' }))).toContain(
+			'Willpower'
+		);
+		expect(resistedBy(spell({ category: 'Manipulation', descriptors: 'Mental' }))).toContain(
+			'Logic'
+		);
+		expect(
+			resistedBy(spell({ category: 'Manipulation', descriptors: 'Physical' }))
+		).toBeUndefined();
+		expect(castRequest(spell({ category: 'Manipulation' }), 3)).not.toHaveProperty('note');
+	});
+
+	it('tells how far it reaches', () => {
+		expect(reachOf(fireball, 5, 6)).toContain('radius of 5 m');
+		expect(reachOf(manabolt, 5, 6)).toBeUndefined();
+		const detect = spell({ category: 'Detection', descriptors: 'Active, Area' });
+		expect(reachOf(detect, 5, 6)).toContain('30 m');
+		expect(reachOf({ ...detect, descriptors: 'Active, Extended Area' }, 5, 6)).toContain('300 m');
+	});
+
+	it('heals with the patient in mind', () => {
+		const heal = spell({ name: 'Heal', category: 'Health', descriptors: 'Essence' });
+		expect(healingNote(heal)).toContain('only once');
+		expect(castRequest(heal, 3).presets![0].name).toContain('lost Essence');
+		expect(healingNote({ ...heal, name: 'Increase [Attribute]' })).toContain('at least');
+		expect(healingNote(manabolt)).toBeUndefined();
+	});
+});

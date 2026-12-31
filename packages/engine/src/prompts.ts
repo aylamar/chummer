@@ -127,6 +127,25 @@ export function skillOptions(
 	return out.sort((x, y) => x.localeCompare(y));
 }
 
+/** The names in one list of a data file, those of the categories `test` lets through. */
+const names = (
+	rules: RulesIndex,
+	file: string,
+	list: string,
+	test: (category: string) => boolean = () => true
+) =>
+	(rules.bundle.files[file]?.[list] ?? [])
+		.filter((r) => !childNode(r.node, 'hide') && test(childNode(r.node, 'category')?.t ?? ''))
+		.map((r) => r.name)
+		.filter((n, i, all) => n && all.indexOf(n) === i)
+		.sort((a, b) => a.localeCompare(b));
+
+const skillGroups = (rules: RulesIndex) =>
+	(rules.bundle.files['skills.xml']?.skills ?? [])
+		.map((r) => childNode(r.node, 'skillgroup')?.t?.trim() ?? '')
+		.filter((n, i, all) => n && all.indexOf(n) === i)
+		.sort((a, b) => a.localeCompare(b));
+
 /** Spirits in traditions.xml and, for addspirit, critters of category Spirits. */
 function allSpirits(rules: RulesIndex, critters: boolean): string[] {
 	const names = new Set<string>();
@@ -221,6 +240,92 @@ export function itemPrompt(
 						.filter((n, i, all) => all.indexOf(n) === i);
 					return { kind: 'choice', label: 'Weapon', options };
 				}
+				case 'skillgroupdisablechoice': {
+					// Port of AddImprovementCollection.skillgroupdisablechoice.
+					const listed = childNodes(c, 'skillgroup').flatMap((g) => (g.t ? [g.t.trim()] : []));
+					const options = listed.length ? listed : skillGroups(rules);
+					return { kind: 'choice', label: 'Skill group', options };
+				}
+				case 'dealerconnection': {
+					// Port of AddImprovementCollection.dealerconnection: the kinds not picked before.
+					const taken = new Set(
+						doc.qualities.filter((q) => q.name === childNode(node, 'name')?.t).map((q) => q.extra)
+					);
+					const options = childNodes(c, 'category').flatMap((x) => (x.t ? [x.t.trim()] : []));
+					return {
+						kind: 'choice',
+						label: 'Kind of vehicle',
+						options: options.filter((x) => !taken.has(x))
+					};
+				}
+				case 'selectcontact':
+					// CHUMMER: Chummer lists the contacts, and Sensei then asks what is taught. An item keeps
+					// one text here, so both go in it.
+					return {
+						kind: 'text',
+						label: childNode(childNode(node, block), 'selecttext')
+							? 'Contact and what they teach'
+							: 'Contact',
+						suggestions: doc.contacts.map((x) => x.name).filter(Boolean)
+					};
+				case 'selectspell': {
+					// Port of AddImprovementCollection.selectspell with SelectSpell.cs, by category.
+					// CHUMMER: the spells the character could not learn are listed too, as for an Innate Spell.
+					const category = c.a?.category;
+					return {
+						kind: 'choice',
+						label: 'Spell',
+						options: names(rules, 'spells.xml', 'spells', (n) => !category || n === category)
+					};
+				}
+				case 'selectinherentaiprogram':
+					return {
+						kind: 'choice',
+						label: 'Program',
+						options: names(rules, 'programs.xml', 'programs')
+					};
+				case 'selectsprite':
+					return {
+						kind: 'choice',
+						label: 'Sprite',
+						options: names(rules, 'critters.xml', 'metatypes', (n) => n.includes('Sprites'))
+					};
+				case 'selectcyberware': {
+					const category = childNode(c, 'category')?.t?.trim();
+					return {
+						kind: 'choice',
+						label: 'Cyberware',
+						options: names(rules, 'cyberware.xml', 'cyberwares', (n) => !category || n === category)
+					};
+				}
+				case 'selectexpertise': {
+					// Port of AddImprovementCollection.selectexpertise: the specializations of the skill.
+					const skill = rules.find('skill', '', c.a?.limittoskill ?? '')?.node;
+					const options = childNodes(childNode(skill, 'specs'), 'spec').flatMap((x) =>
+						x.t ? [x.t.trim()] : []
+					);
+					return { kind: 'choice', label: 'Expertise', options };
+				}
+				case 'selectlimit': {
+					const listed = childNodes(c, 'limit').flatMap((x) => (x.t ? [x.t.trim()] : []));
+					return {
+						kind: 'choice',
+						label: 'Limit',
+						options: listed.length ? listed : ['Physical', 'Mental', 'Social']
+					};
+				}
+				case 'selectside':
+					return { kind: 'choice', label: 'Side of the body', options: ['Left', 'Right'] };
+				case 'activesoft':
+					return { kind: 'choice', label: 'Skill', options: skillOptions(c, rules) };
+				case 'skillsoft':
+					return {
+						kind: 'text',
+						label: c.a?.skillcategory === 'Language' ? 'Language' : 'Knowledge skill',
+						suggestions: doc.knowledgeSkills
+							.filter((k) => (k.type === 'Language') === (c.a?.skillcategory === 'Language'))
+							.map((k) => k.name)
+					};
 				case 'selectskill': {
 					const knowledge = c.a?.knowledgeskills === 'True' || c.a?.knowledgeskill === 'True';
 					if (knowledge)

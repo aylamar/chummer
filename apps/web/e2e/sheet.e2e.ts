@@ -684,8 +684,8 @@ test('the arrow keys move between tabs, and an item leads to what is fitted to i
 	const tab = (name: string) => page.getByRole('tab', { name, exact: true });
 	await tab('Overview').click();
 	await page.keyboard.press('ArrowRight');
-	await expect(tab('Skills')).toBeFocused();
-	await expect(tab('Skills')).toHaveAttribute('aria-selected', 'true');
+	await expect(tab('Actions')).toBeFocused();
+	await expect(tab('Actions')).toHaveAttribute('aria-selected', 'true');
 	await page.keyboard.press('Home');
 	await page.keyboard.press('ArrowLeft');
 	const last = page.getByRole('tab').last();
@@ -787,4 +787,50 @@ test('damage a vehicle, use things up and change armor on the sheet', async ({ p
 	await weapon.getByRole('button', { name: 'Equip Survival Knife' }).click();
 	await expect(weapon.locator('summary')).not.toContainText('Not equipped');
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('defend, resist and take actions with the dice of the book', async ({ page, isMobile }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	await importOne(page, 'Miko.chum5');
+	await page.getByRole('tab', { name: 'Actions' }).click();
+	const roller = page.getByTestId('dice-roller');
+	const parts = roller.getByTestId('dice-parts');
+
+	// A defense offers cover and the interrupt actions.
+	await page
+		.getByTestId('defenses')
+		.getByRole('button', { name: /^Roll Ranged attack/ })
+		.click();
+	await roller.getByRole('button', { name: /^Good cover \+4/ }).click();
+	await roller.getByRole('button', { name: /^Full Defense/ }).click();
+	await expect(parts).toContainText(/Good cover\s*\+4/);
+	if (isMobile) await expectNoZoom(page);
+	await page.keyboard.press('Escape');
+
+	// Damage is typed in, and what is left of it follows the hits.
+	await page
+		.getByTestId('defenses')
+		.getByRole('button', { name: /^Roll Damage/ })
+		.click();
+	await roller.getByLabel('Damage', { exact: true }).fill('40');
+	await roller.getByLabel('AP', { exact: true }).fill('-2');
+	await expect(parts).toContainText(/AP\s*-2/);
+	await roller.getByRole('button', { name: 'Roll', exact: true }).click();
+	await expect(roller).toContainText(/knock/i);
+	await page.keyboard.press('Escape');
+
+	// The actions can be searched, and say why one is out of reach.
+	await page.getByLabel('Search actions').fill('first aid');
+	await expect(page.getByTestId('play-actions')).toContainText('First Aid');
+});
+
+test('cast a spell with reagents and count its hits while it is sustained', async ({ page }) => {
+	await login(page, ADMIN.username, ADMIN.password);
+	await importOne(page, 'Miko.chum5');
+	await page.getByRole('tab', { name: 'Magic' }).click();
+	const panel = page.getByRole('tabpanel');
+	const row = panel.locator('details').filter({ hasText: 'Reagents' }).first();
+	await row.locator('summary').click();
+	await row.getByRole('button', { name: /^Raise .*[Dd]rams/ }).click();
+	await expect(row).toContainText('1 dram is the limit');
 });

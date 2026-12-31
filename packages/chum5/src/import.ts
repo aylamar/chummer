@@ -8,7 +8,13 @@ import {
 	type Improvement
 } from '@chummer/engine';
 import { parseXml, rootOf } from '@chummer/xml';
-import { engineImprovements, itemBonuses, savedImprovements } from './improvements.ts';
+import {
+	engineImprovements,
+	GRANTS,
+	isGrant,
+	itemBonuses,
+	savedImprovements
+} from './improvements.ts';
 import { RulesIndex, linkCharacter, missingBooks, type UnmatchedItem } from './link.ts';
 import { decodeLzma } from './lzma.ts';
 import { mapCharacter } from './map.ts';
@@ -255,11 +261,11 @@ export function importChum5(input: Uint8Array | string, opts: ImportOptions = {}
 		throw new ImportError('The character could not be read', { cause: e });
 	}
 
-	// Qualities and gear an item added: the item's SpecificQuality or Gear improvement names them
-	// by id (AddImprovementCollection.AddQuality and addgear), so they go with the item.
+	// What an item added, such as qualities and spells: the item's improvement names it by id, so it
+	// goes with the item.
 	const grantedBy = new Map(
 		saved
-			.filter((i) => (i.type === 'SpecificQuality' || i.type === 'Gear') && i.improvedName)
+			.filter((i) => isGrant(i.type) && i.improvedName)
 			.filter((i) => i.sourceName)
 			.map((i) => [`${i.type}|${i.improvedName.toLowerCase()}`, i.sourceName])
 	);
@@ -270,8 +276,9 @@ export function importChum5(input: Uint8Array | string, opts: ImportOptions = {}
 	if (grantedBy.size)
 		character = {
 			...character,
-			qualities: character.qualities.map((q) => owner('SpecificQuality', q)),
-			gear: character.gear.map((g) => owner('Gear', g))
+			...Object.fromEntries(
+				GRANTS.map(([type, key]) => [key, character[key].map((x) => owner(type, x))])
+			)
 		};
 
 	// Settings: Chummer swaps a setting it cannot find (such as the old "default.xml") for the

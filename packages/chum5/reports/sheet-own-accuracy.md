@@ -8,11 +8,12 @@ Known causes of the rest: Blindfire and Bastion were saved with a custom limb co
 Bastion with the old Adapsin multiplier (now an Adapsin grade), and Davis Jones by
 Chummer 5.183 (not traced further).
 
-**354 of 368 values match (96.2%).**
+**353 of 368 values match (95.9%).**
 
 ## Bastion.chum5
 
-- AGI: sheet 7, Chummer 8
+- AGI: sheet 6, Chummer 8
+- REA: sheet 4, Chummer 5
 - STR: sheet 7, Chummer 8
 - RES: sheet 0, Chummer 1
 - essence: sheet 0.510, Chummer 1

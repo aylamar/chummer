@@ -17,6 +17,7 @@
 		name,
 		dv,
 		force = $bindable(),
+		drams = $bindable(),
 		magic,
 		drainPool,
 		sustainable
@@ -29,6 +30,8 @@
 		/** The drain or fading formula, such as "F-3". */
 		dv: string;
 		force: number;
+		/** Reagents to spend, for a spell. */
+		drams?: number;
 		/** Magic or Resonance: casting above it makes the drain Physical. */
 		magic: number;
 		drainPool: number;
@@ -66,11 +69,28 @@
 				onchange={(v: number) => (force = v)}
 			/>
 		</div>
+		{#if drams !== undefined}
+			<div class="flex items-center gap-2">
+				<span aria-hidden="true">Reagents</span>
+				<Stepper
+					label="Drams of reagents for {name}"
+					value={drams}
+					max={99}
+					onchange={(v: number) => (drams = v)}
+				/>
+			</div>
+		{/if}
 		<span class="first-letter:uppercase" data-testid="drain-value">
 			{drain}
 			<b class="tabular-nums">{value ?? dv}</b>
 		</span>
 	</div>
+	{#if drams}
+		<p class="text-muted-foreground">
+			{drams}
+			{drams === 1 ? 'dram is' : 'drams are'} the limit in place of the Force.
+		</p>
+	{/if}
 	<div class="flex flex-wrap gap-2">
 		{#if open && drainPool > 0 && value !== 0}
 			<Button size="sm" variant="outline" type="button" onclick={resist}>

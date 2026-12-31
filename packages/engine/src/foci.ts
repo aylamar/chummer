@@ -39,6 +39,18 @@ export function allGear(doc: Character): Gear[] {
 	return out;
 }
 
+/** The Force of all foci in use: bonded and equipped, a stack counting every focus in it. */
+export function activeFocusForce(doc: Character): number {
+	const inUse = new Set(allGear(doc).flatMap((g) => (g.equipped ? [g.id] : [])));
+	const force = (list: readonly Gear[]) => list.reduce((n, g) => n + g.rating, 0);
+	return (
+		force(allGear(doc).filter((g) => g.category?.endsWith('Foci') && g.bonded && g.equipped)) +
+		doc.stackedFoci
+			.filter((s) => s.bonded && inUse.has(s.gearId))
+			.reduce((n, s) => n + force(s.gear), 0)
+	);
+}
+
 /**
  * Karma to bond a focus. Port of Chummer/Backend/Uniques/Focus.cs: BindingKarmaCost: the focus's
  * rating times its type's multiplier; individualized foci cost 1 or 2 less.

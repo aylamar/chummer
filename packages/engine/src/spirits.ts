@@ -123,6 +123,10 @@ export function traditionSpirits(
 		if (name) add(name.trim(), category);
 	}
 	for (const c of childNodes(listed, 'spirit')) if (c.t) add(c.t.trim());
+	// CHUMMER: like AddSpirit below, for the sprite picked with Sprite Affinity.
+	if (sprite)
+		for (const i of improvements)
+			if (i.type === 'AddSprite' && i.enabled !== false && i.improvedName) add(i.improvedName);
 	if (!sprite) {
 		// CHUMMER: Chummer's spirit list control is not in the ported source. Following the
 		// improvement names, AddSpirit adds a spirit type and LimitSpiritCategory keeps only the

@@ -182,6 +182,17 @@
 							}
 						)}
 					{/each}
+					{#if combat?.turn === 1}
+						{@render act(
+							'adjust',
+							'Surprised',
+							{ id: f.id, by: '-10' },
+							{
+								name: `Surprised: ${f.name}`,
+								title: 'Takes 10 off the score. No defense tests until their next Action Phase.'
+							}
+						)}
+					{/if}
 				{/if}
 			</div>
 		</td>
