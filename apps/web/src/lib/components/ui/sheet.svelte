@@ -17,7 +17,7 @@
 	}: {
 		open?: boolean;
 		title: string;
-		description?: string;
+		description?: string | Snippet;
 		onOpenChange?: (open: boolean) => void;
 		children?: Snippet;
 	} = $props();
@@ -45,7 +45,7 @@
 					<Dialog.Title class="text-lg font-semibold">{title}</Dialog.Title>
 					{#if description}
 						<Dialog.Description class="text-sm text-muted-foreground">
-							{description}
+							{#if typeof description === 'string'}{description}{:else}{@render description()}{/if}
 						</Dialog.Description>
 					{/if}
 				</div>

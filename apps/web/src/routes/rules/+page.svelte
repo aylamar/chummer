@@ -2,7 +2,14 @@
 	import { onMount } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import type { DataRecord, RulesBundle } from '@chummer/data';
-	import { Alert, Input, Sheet, Select, type FieldEvent } from '#lib/components/ui/index.ts';
+	import {
+		Alert,
+		Button,
+		Input,
+		Sheet,
+		Select,
+		type FieldEvent
+	} from '#lib/components/ui/index.ts';
 	import {
 		browsableFiles,
 		distinct,
@@ -11,6 +18,7 @@
 		recordFields
 	} from '#lib/rules/browse.ts';
 	import { kindOfSection, recordInfo } from '@chummer/engine/item-info';
+	import BookRef from '#lib/components/books/book-ref.svelte';
 	import RecordDescription from '#lib/components/sheet/record-description.svelte';
 	import RecordDetails from '#lib/components/sheet/record-details.svelte';
 	import type { Description } from '#lib/rules/descriptions.ts';
@@ -109,6 +117,12 @@
 	}
 </script>
 
+{#snippet place()}
+	{#if selected}
+		<BookRef source={selected.source} page={selected.page}>{where(selected)}</BookRef>
+	{/if}
+{/snippet}
+
 {#snippet details()}
 	{#if selected}
 		{#if maxR > 1}
@@ -161,6 +175,7 @@
 <section class="space-y-4">
 	<div class="flex flex-wrap items-center gap-3">
 		<h1 class="flex-1 text-2xl font-semibold">Rules</h1>
+		<Button variant="outline" href="/books">Rulebook PDFs</Button>
 		{#if data.rulesets.length > 1}
 			<Select aria-label="Ruleset" bind:value={rulesetId} onchange={() => load(rulesetId)}>
 				{#each data.rulesets as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
@@ -274,7 +289,7 @@
 				>
 					{#if selected}
 						<h2 class="text-lg font-semibold">{selected.name}</h2>
-						<p class="mb-3 text-sm text-muted-foreground">{where(selected)}</p>
+						<p class="mb-3 text-sm text-muted-foreground">{@render place()}</p>
 						{@render details()}
 					{:else}
 						<p class="text-sm text-muted-foreground">Pick a record to read it here.</p>
@@ -288,7 +303,7 @@
 <Sheet
 	open={selected !== null && !wide.current}
 	title={selected?.name ?? ''}
-	description={selected ? where(selected) : undefined}
+	description={selected ? place : undefined}
 	onOpenChange={(o: boolean) => {
 		if (!o) selected = null;
 	}}

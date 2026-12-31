@@ -67,6 +67,15 @@
 			/>
 		</Card>
 	{/if}
+	<Card class="flex items-center justify-between gap-3">
+		<div>
+			<h3 class="font-semibold">Rulebook PDFs</h3>
+			<p class="text-sm text-muted-foreground">
+				Open your own PDFs from page references. Set up on each device.
+			</p>
+		</div>
+		<Button variant="outline" href="/books">Choose PDFs</Button>
+	</Card>
 	{#if data.spoilers !== null}
 		<Card class="flex items-center justify-between gap-3">
 			<div>

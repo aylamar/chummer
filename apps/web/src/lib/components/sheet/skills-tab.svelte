@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BookRef from '#lib/components/books/book-ref.svelte';
 	import { skillLimit, type Sheet, type SheetSkill } from '@chummer/engine';
 	import { FilterBar, Select } from '#lib/components/ui/index.ts';
 	import { matches } from '../search.ts';
@@ -139,7 +140,9 @@
 												</span>
 											{/if}
 										</span>
-										<span class="text-muted-foreground">{q.source} {q.page}</span>
+										<span class="text-muted-foreground">
+											<BookRef source={q.source} page={q.page}>{q.source} {q.page}</BookRef>
+										</span>
 									</li>
 								{/each}
 							</ul>
@@ -159,7 +162,9 @@
 								</ItemName>
 								{#if c.free}<span class="text-muted-foreground"> (free)</span>{/if}
 							</span>
-							<span class="text-muted-foreground">{c.source} {c.page}</span>
+							<span class="text-muted-foreground">
+								<BookRef source={c.source} page={c.page}>{c.source} {c.page}</BookRef>
+							</span>
 						</li>
 					{/each}
 				</ul>
