@@ -43,7 +43,7 @@ To go back to creation, restore a version from before the move: see
   mode, **Burn a point** under the numbers lowers your Edge for good, after asking. **Undo** takes it
   back if that was a mistake. Raising Edge again costs karma.
 - **Dice:** tap a dice pool to roll it, or **Roll dice** (the dice at the top on a phone) for any number of dice. The roller handles
-  limits and thresholds, and can spend Edge to push the limit, reroll misses, soften a glitch (**Close
+  limits and thresholds, and can spend Edge to push the limit before or after the roll, reroll misses, soften a glitch (**Close
   Call**) or roll five initiative dice (**Blitz**). **Add bonus or deduction** changes the dice and
   keeps a note of what for. Tick **Keep these for the next rolls** for one that stays, such as cover.
 - **Qualities that count at times:** with an **Allergy**, **Prejudiced**, **Simsense Vertigo** or
@@ -138,7 +138,8 @@ and for surprise.
    yourself, or let the GM do it.
 3. Roll. If the attacker has more hits, tap **Damage** and type the damage with their net hits, the AP and
    the kind. The result says how many boxes are left, whether armor turns them into Stun, and whether they
-   knock you down. Fill in the boxes yourself.
+   knock you down. Fill in the boxes yourself. For a fall, open **Falling damage** under **Resist spells,
+   toxins and special damage** and type the metres.
 
 **Resist spells, toxins and special damage** has the dice against each kind of spell, toxins, fire, fear
 and the like, with what your gear and qualities add.
@@ -196,14 +197,20 @@ wounds and sustained spells take off is already included.
 
 1. For a gun, pick the **Firing mode**. The app takes off the dice for recoil and says what the mode takes
    off the target's defense. It counts the rounds you fired, with any weapon, in **Rounds fired before**. Set
-   that to 0 after an action without shooting.
+   that to 0 after a Simple or Complex Action other than shooting.
 2. Pick the range, light and weather. They do not add up: only the worst counts, or one step worse if
    two are equally bad.
-3. Tap what else applies, such as **Called shot** or **Running**. Tap it again to take it off.
-   **Take Aim** counts one die for each tap. **Add bonus or deduction** is for
-   everything else. Every number can be changed, and each one can also change the damage or AP.
-4. Check the list of what adds up to the dice, then choose **Roll**.
-5. Type the **Target's hits** to see whether it hits, and for how much damage.
+   **Blind fire** is for a target you can't see. It counts as total darkness, not on top of it.
+3. For a shotgun loaded with shot, pick the spread under **Shotgun ammunition**. It changes the damage and
+   the Accuracy with the range you picked. If a scope makes you pick a shorter range, put the difference in
+   damage under **Add bonus or deduction**.
+4. Tap what else applies, such as **Called shot** or **Running**. Tap it again to take it off.
+   Tap **Take Aim** once for each action you aimed: it adds a die, or a point of Accuracy with **Take Aim
+   for Accuracy**. With a smartgun it adds both. Half your Willpower, rounded up, is the most that counts.
+   **Add bonus or deduction** is for everything else. Every number can be changed, and each one can also
+   change the damage or AP.
+5. Check the list of what adds up to the dice, then choose **Roll**.
+6. Type the **Target's hits** to see whether it hits, and for how much damage.
 
 The app does not roll for the target or mark the damage. If the target resists, roll that from its own
 sheet, on its **Actions** tab.

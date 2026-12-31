@@ -42,6 +42,7 @@
 		wounds: sheet.derived.woundModifier,
 		sustaining: sheet.sustainingPenalty
 	});
+	const willpower = $derived(sheet.attributes.find((a) => a.abbrev === 'WIL')?.totalValue);
 	const flat = (list: SheetGear[]): SheetGear[] => list.flatMap((g) => [g, ...flat(g.children)]);
 	const ammoStock = $derived(
 		flat(sheet.gear).filter((g) => g.category === 'Ammunition' && g.qty > 0)
@@ -333,7 +334,7 @@
 				? weaponDetail(w)
 				: [{ label: 'Not equipped', value: '' }, ...weaponDetail(w)]}
 			roll={attackRequest(
-				sheetAttack(w, penalties),
+				sheetAttack(w, penalties, willpower),
 				actions && w.capacity > 0
 					? (rounds) => void actions.send({ type: 'fireWeapon', id: w.id, rounds })
 					: undefined
@@ -463,7 +464,8 @@
 											...attackRequest(
 												sheetAttack(
 													{ ...w, ...way },
-													way.by === 'Pilot' ? { wounds: 0, sustaining: 0 } : penalties
+													way.by === 'Pilot' ? { wounds: 0, sustaining: 0 } : penalties,
+													way.by === 'Pilot' ? undefined : willpower
 												)
 											),
 											...(way.by === 'Remote' ? { presets: [HOT_SIM] } : {})

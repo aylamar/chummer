@@ -49,7 +49,8 @@ const interruptPreset = (i: Interrupt): Preset => ({
 
 const DEFENSE: (Preset & { against?: 'ranged' | 'melee' })[] = [
 	{ name: 'Partial cover', dice: 2, group: 'cover', against: 'ranged' },
-	{ name: 'Good cover', dice: 4, group: 'cover', against: 'ranged' },
+	// Against any attack, unlike partial cover (SR5 p. 190).
+	{ name: 'Good cover', dice: 4, group: 'cover' },
 	{ name: 'Burst', dice: -2, group: 'burst', against: 'ranged' },
 	{ name: 'Long burst', dice: -5, group: 'burst', against: 'ranged' },
 	{ name: 'Full auto', dice: -9, group: 'burst', against: 'ranged' },
@@ -130,7 +131,12 @@ export function resistRequest(
 		...(t.limit ? { limit: t.limit } : {}),
 		...(t.armor === undefined
 			? {}
-			: { incoming: { armor: t.armor, knockdown: derived.limitPhysical } }),
+			: {
+					incoming: {
+						...{ armor: t.armor, knockdown: derived.limitPhysical },
+						...(t.fall ? { fall: t.fall } : {})
+					}
+				}),
 		...(t.spellDefense ? { presets: [{ name: 'Spell defense', dice: t.spellDefense.total }] } : {})
 	};
 }

@@ -32,6 +32,8 @@ export interface ResistTest {
 	note: string;
 	/** Damage: AP comes off the dice, but no more than the armor, and the hits come off the damage. */
 	armor?: number;
+	/** Damage of a fall: a box for each metre, always with this AP. */
+	fall?: { ap: number };
 	/** The dice for spell defense that a magician can add, from Counterspelling (SR5 p. 294). */
 	spellDefense?: Formula & { total: number };
 }
@@ -141,21 +143,26 @@ export function defenses(input: DefenseInput): Defenses {
 			'AcidArmor',
 			'It takes 1 off the rating of the armor it hits, and does the damage again each Combat Turn with 1 less, until it is washed off (SR5 p. 170).'
 		],
-		['falling', 'Falling damage', 'FallingArmor', '']
+		[
+			'falling',
+			'Falling damage',
+			'FallingArmor',
+			'A fall of more than 3 metres does 1 box of Physical damage for each metre, with an AP of -4. The GM can lower it for a soft landing (SR5 p. 172).'
+		]
 	] as const) {
 		const total = computeArmor(derivedInput, type).value;
 		const extra = total - derived.armor;
 		add(
 			id,
 			name,
-			`Body and armor. Take the attack's AP off the dice first. ${note}`.trim(),
+			`Body and armor. Take the ${id === 'falling' ? 'AP' : "attack's AP"} off the dice first. ${note}`,
 			[
 				{ label: 'Body', value: derived.damageResistance - derived.armor - resistance() },
 				{ label: 'Armor', value: derived.armor },
 				...(extra ? [{ label: `Armor against ${id}`, value: extra }] : []),
 				...bonus('DamageResistance')
 			],
-			{ armor: total }
+			{ armor: total, ...(id === 'falling' ? { fall: { ap: -4 } } : {}) }
 		);
 	}
 	function resistance() {

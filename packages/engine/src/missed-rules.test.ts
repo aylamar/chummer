@@ -280,6 +280,13 @@ describe.skipIf(!haveCharacters)('missed rules, with the Chummer data', () => {
 			]);
 		});
 
+		it('knows the AP of a fall', () => {
+			const s = fighter();
+			expect(resist(s, 'falling')).toMatchObject({ pool: 16, armor: 12, fall: { ap: -4 } });
+			expect(resist(s, 'falling').note).toContain('for each metre');
+			expect(resist(s, 'fire').fall).toBeUndefined();
+		});
+
 		it('applies wounds to defending but not to resisting', () => {
 			const hurt = fighter({ condition: { physical: 6, stun: 0 } } as object);
 			expect(hurt.derived.woundModifier).toBe(-2);

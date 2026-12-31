@@ -7,6 +7,7 @@ import {
 	attackRequest,
 	attackResult,
 	blastResult,
+	CHOKES,
 	CLEAR,
 	conditionDice,
 	conditionsFor,
@@ -18,8 +19,10 @@ import {
 	presetsFor,
 	recoilDice,
 	sheetAttack,
+	spreadText,
 	tapPreset,
 	typedAttack,
+	usedUp,
 	type Modifier
 } from './attack.ts';
 
@@ -98,7 +101,7 @@ describe('bonuses and deductions', () => {
 		expect(names('Ranged')).not.toContain('Charging');
 		expect(names('Melee')).not.toContain('Recoil');
 		expect(names()).toHaveLength(PRESETS.length);
-		expect(presetsFor('Ranged', ['SA']).map((p) => p.name)).not.toContain('Recoil');
+		expect(presetsFor('Ranged', { modes: ['SA'] }).map((p) => p.name)).not.toContain('Recoil');
 		expect(presetsFor('Spell')).toEqual([]);
 		expect(conditionsFor('Spell').map((c) => c.key)).toEqual(['light', 'visibility']);
 		expect(conditionsFor('Melee').map((c) => c.key)).toEqual(['light', 'visibility']);
@@ -118,6 +121,34 @@ describe('bonuses and deductions', () => {
 		]);
 		const emptied = tap('Recoil').map((m) => ({ ...m, dice: null }));
 		expect(tapPreset(emptied, preset('Recoil'))[0].dice).toBe(-1);
+	});
+
+	it('aims for a die or for Accuracy, up to half of Willpower rounded up', () => {
+		const { attack } = attackRequest(sheetAttack({ ...predator, breakdown: [] }, unhurt, 5));
+		expect(attack!.aim).toEqual({ max: 3 });
+		const presets = presetsFor('Ranged', { aim: attack!.aim });
+		const [die, accuracy] = ['Take Aim', 'Take Aim for Accuracy'].map((n) =>
+			presets.find((p) => p.name === n)!
+		);
+		const list = [die, accuracy, accuracy].reduce<Modifier[]>(
+			(l, p) => tapPreset(l, p, presets),
+			[]
+		);
+		expect(modifierTotals(list)).toMatchObject({ dice: 1, limit: 2 });
+		expect(usedUp(list, die, presets)).toBe(true);
+		expect(tapPreset(list, die, presets)).toBe(list);
+		expect(usedUp(tap('Take Aim', 'Take Aim', 'Take Aim'), preset('Take Aim'))).toBe(false);
+	});
+
+	it('aims for both with a smartgun', () => {
+		const { attack } = attackRequest(sheetAttack(predator, unhurt, 3));
+		expect(attack!.aim).toEqual({ max: 2, both: true });
+		const presets = presetsFor('Ranged', { aim: attack!.aim });
+		const aims = presets.filter((p) => p.action === 'aim');
+		expect(aims).toMatchObject([{ name: 'Take Aim', dice: 1, raisesLimit: 1, max: 2 }]);
+		const twice = tapPreset(tapPreset([], aims[0], presets), aims[0], presets);
+		expect(modifierTotals(twice)).toMatchObject({ dice: 2, limit: 2 });
+		expect(usedUp(twice, aims[0], presets)).toBe(true);
 	});
 
 	it('has one kind of called shot at a time, and the vitals add damage', () => {
@@ -145,7 +176,15 @@ describe('bonuses and deductions', () => {
 		[{ range: 1, light: 1 }, -3],
 		[{ range: 2, wind: 2, light: 1 }, -6],
 		[{ range: 3, visibility: 3 }, -10],
-		[{ range: 3, light: 3, visibility: 3, wind: 3 }, -10]
+		[{ range: 3, light: 3, visibility: 3, wind: 3 }, -10],
+		// Blind fire is total darkness, not more than it. Strong wind or extreme range add 4.
+		[{ blind: true }, -6],
+		[{ blind: true, light: 3 }, -6],
+		[{ blind: true, visibility: 3 }, -6],
+		[{ blind: true, range: 2, wind: 2 }, -6],
+		[{ blind: true, wind: 3 }, -10],
+		[{ blind: true, range: 3, light: 3 }, -10],
+		[{ blind: true, light: 3, visibility: 3 }, -10]
 	])('takes only the worst of range and conditions %j: %i', (some, dice) => {
 		expect(conditionDice({ ...CLEAR, ...some })).toBe(dice);
 	});
@@ -200,6 +239,38 @@ describe('firing modes', () => {
 			fire
 		});
 		expect(attackRequest(sheetAttack(rifle, unhurt)).attack).not.toHaveProperty('fire');
+	});
+});
+
+describe('a shotgun', () => {
+	it('is known by its category or name', () => {
+		const shotgun = (w: Partial<SheetWeapon>) =>
+			attackRequest(sheetAttack({ ...predator, ...w }, unhurt)).attack!.shotgun;
+		expect(shotgun({ category: 'Shotguns' })).toBe(true);
+		expect(shotgun({ name: 'Underbarrel Shotgun' })).toBe(true);
+		expect(shotgun({})).toBeUndefined();
+		expect(typedAttack({ ...typed, name: 'Sawed-off shotgun' }, unhurt, 4)).toMatchObject({
+			shotgun: true,
+			aim: { max: 2 }
+		});
+	});
+
+	it('loses damage and Accuracy with the range and the spread', () => {
+		const [narrow, medium, wide] = CHOKES;
+		expect([narrow, medium, wide].map((c) => c.damage)).toEqual([
+			[0, 0, 0, 0],
+			[-1, -3, -5, -7],
+			[-3, -5, -7, -9]
+		]);
+		expect(spreadText(narrow, 3)).toBe("The target's defense has 1 die less.");
+		expect(spreadText(medium, 0)).toBe(
+			"The target's defense has 3 dice less. Damage -1 at this range. One roll can hit up to 2 targets within 2 m. No called shots."
+		);
+		expect(spreadText(wide, 3)).toContain('Damage -9 and Accuracy -1 at this range');
+		expect(spreadText(wide, 3)).toContain('6 targets within 12 m');
+		const called = (choke: (typeof CHOKES)[number]) =>
+			presetsFor('Ranged', { choke }).some((p) => p.group === 'called');
+		expect([narrow, medium, wide].map(called)).toEqual([true, false, false]);
 	});
 });
 
