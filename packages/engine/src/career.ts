@@ -57,6 +57,8 @@ export type CareerCommand =
 	/** Change an entry's date and reason, and the amount of one added by hand. */
 	| { type: 'editExpense'; index: number; date?: string; reason?: string; amount?: number }
 	| { type: 'improveAttribute'; abbrev: AttributeName }
+	/** Lose a point of Edge for good. */
+	| { type: 'burnEdge' }
 	| { type: 'improveSkill'; name: string }
 	| { type: 'improveKnowledgeSkill'; id: string }
 	| { type: 'improveSkillGroup'; name: string }
@@ -400,6 +402,9 @@ export function learningKarma(
 }
 
 /** The character's sheet, from scratch. */
+/** On the undo record of a raise that brought back a burned point of Edge. */
+const BURNED_EDGE = 'BurnedEdge';
+
 function sheetOf(doc: Character, rules: RulesIndex): Sheet {
 	return buildSheet(doc, { rules, improvements: collectImprovements(doc, rules).improvements });
 }
@@ -585,17 +590,40 @@ export function applyCareerCommand(
 			if (cost === undefined) throw new CommandError('Unknown attribute.');
 			if (cost < 0) throw new CommandError(`${career.abbrev} is at its maximum.`);
 			const cur = doc.attributes[career.abbrev] ?? { base: 0, karma: 0 };
+			// Port of Attribute.Core.cs: Upgrade: raising Edge brings back burned points first.
+			const unburn = career.abbrev === 'EDG' && doc.burnedEdge > 0;
 			spend(doc, ctx, {
 				type: 'Karma',
 				cost,
 				reason: `Improve ${career.abbrev}`,
-				undo: { kind: 'ImproveAttribute', objectId: career.abbrev }
+				undo: {
+					kind: 'ImproveAttribute',
+					objectId: career.abbrev,
+					...(unburn ? { extra: BURNED_EDGE } : {})
+				}
 			});
+			if (unburn) {
+				doc.burnedEdge -= 1;
+				return doc;
+			}
 			return applyCommand(
 				doc,
 				{ type: 'setAttribute', abbrev: career.abbrev, karma: cur.karma + 1 },
 				ctx
 			);
+		}
+		case 'burnEdge': {
+			// Port of Attribute.Core.cs: Degrade: a point bought with karma goes first, then one from
+			// creation, then the metatype's own.
+			const edgeOf = (d: Character) => sheetOf(d, rules).attributes.find((a) => a.abbrev === 'EDG');
+			const own = doc.attributes.EDG;
+			if (own && own.karma > 0) own.karma -= 1;
+			else if (own && own.base > 0) own.base -= 1;
+			else if ((edgeOf(doc)?.totalMinimum ?? 0) > 0) doc.burnedEdge += 1;
+			else throw new CommandError('No Edge left to burn.');
+			// Port of Character.cs: RefreshEDGDependentProperties: no more Edge is spent than there is.
+			doc.condition.edge = Math.min(doc.condition.edge, edgeOf(doc)?.totalValue ?? 0);
+			return doc;
 		}
 		case 'improveSkill': {
 			const rec = rules.find('skill', '', career.name);
@@ -1029,6 +1057,10 @@ export function applyCareerCommand(
 				case 'ManualSubtract':
 					break;
 				case 'ImproveAttribute': {
+					if (entry.undo.extra === BURNED_EDGE) {
+						doc.burnedEdge += 1;
+						break;
+					}
 					const a = doc.attributes[objectId as AttributeName];
 					if (!a?.karma) throw cannot();
 					a.karma -= 1;

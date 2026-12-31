@@ -72,6 +72,7 @@ const SOURCES: Partial<Record<Improvement['source'], string>> = {
 	EssenceLoss: 'Essence loss',
 	EssenceLossChargen: 'Essence loss',
 	ArmorEncumbrance: 'Armor encumbrance',
+	BurnedEdge: 'Burned',
 	Heritage: 'Priority talent'
 };
 

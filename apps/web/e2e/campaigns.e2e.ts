@@ -133,9 +133,9 @@ test('a player joins a campaign and the GM edits the character', async ({ browse
 		await more.click();
 		await expect(count).toContainText('5 /');
 		await expect(onSheet).toHaveText(/^5 \//, { timeout: 15_000 });
-		await player.getByRole('button', { name: 'Edge point 1', exact: true }).click();
 		const edge = gm.getByTestId('edge-counter');
 		const total = Number((await edge.textContent())!.split('/')[1]?.match(/\d+/)?.[0]);
+		await player.getByRole('button', { name: `Edge point ${total}`, exact: true }).click();
 		await expect(edge).toContainText(`${total - 1} / ${total}`, { timeout: 15_000 });
 		// An open editor keeps up too, so the next purchase is not refused.
 		await player.goto(`${sheet}/build`);

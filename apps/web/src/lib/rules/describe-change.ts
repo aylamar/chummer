@@ -58,6 +58,8 @@ function one(cmd: AnyCommand, before: Moment, after: Moment): string {
 		// Karma and nuyen.
 		case 'improveAttribute':
 			return `Raised ${attribute(cmd.abbrev)}${spent}`;
+		case 'burnEdge':
+			return 'Burned a point of Edge';
 		case 'improveSkill':
 			return `Raised ${cmd.name}${spent}`;
 		case 'improveSkillGroup':

@@ -161,11 +161,17 @@ function moreWounds(sheet: Sheet, n: NpcStats['numbers']) {
 	);
 }
 
+const TYPED = 'Typed in';
+
 /** A typed number, and what wounds and sustaining take off it to come to `total`. */
-const typedFormula = (value: number, total = value, label = 'Typed in'): Formula => ({
+const typedFormula = (value: number, total = value, label = TYPED): Formula => ({
 	parts: closeParts([{ label, value }], total, 'Wounds and sustaining'),
 	total
 });
+
+/** Whether withNpcStats replaced an attribute, so that changing the character does not change it. */
+export const isTyped = (a: Sheet['attributes'][number]) =>
+	!!a.formula?.parts.some((p) => p.label === TYPED);
 
 /** How the numbers of withNpcStats add up. `more` is what other numbers of boxes do to wounds. */
 function npcFormulas(sheet: Sheet, d: Sheet['derived'], s: NpcStats, more: number): Formulas {
@@ -174,13 +180,7 @@ function npcFormulas(sheet: Sheet, d: Sheet['derived'], s: NpcStats, more: numbe
 	const typed = (key: keyof NpcStats['numbers'], total: number): Formula[] | undefined =>
 		n[key] === undefined
 			? undefined
-			: [
-					typedFormula(
-						n[key],
-						total,
-						s.numbers[key] === undefined ? 'From its attributes' : 'Typed in'
-					)
-				];
+			: [typedFormula(n[key], total, s.numbers[key] === undefined ? 'From its attributes' : TYPED)];
 	/** The sheet's own formula with a line changed, and the total it comes to now. */
 	const fitted = (f: Formula, label: string, by: number, total: number): Formula => ({
 		...f,

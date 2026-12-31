@@ -45,6 +45,9 @@ describe('mergeImprovements', () => {
 				new Set(['aaaaaaaa-0000-4000-8000-000000000001'])
 			)
 		).toEqual([custom('c-1')]);
+		// Edge burned before the import and since adds up.
+		const burned = { ...imp(''), source: 'BurnedEdge' } as Improvement;
+		expect(mergeImprovements([burned], [burned], doc, new Set())).toEqual([burned, burned]);
 	});
 
 	it.skipIf(!have)(
