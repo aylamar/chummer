@@ -189,6 +189,10 @@ function one(cmd: AnyCommand, before: Moment, after: Moment): string {
 			return `Changed the tradition to ${cmd.name}`;
 		case 'setTraditionSpirit':
 			return `Changed the tradition's ${cmd.category} spirit`;
+		case 'setMentorPower':
+			return cmd.value
+				? `Picked ${cmd.value} for the mentor spirit`
+				: "Took back the mentor's pick";
 		case 'setPowerPoints':
 			return by('power points', before.doc.magSplitAdept, after.doc.magSplitAdept);
 		case 'addLifeModule':

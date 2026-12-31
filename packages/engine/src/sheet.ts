@@ -2,6 +2,7 @@
 // The character sheet: every value the sheet shows, computed from the character's choices, the
 // rules records and the improvements. Ties together computeAttribute, computeSkill,
 // computeDerived and wareEssence the way Chummer's Character class does.
+import { adeptPowers, mentorQuestions, type PowerQuestion } from './adept-powers.ts';
 import { weaponClips } from './ammo.ts';
 import { legalityOf, type Legality } from './legality.ts';
 import { earned } from './expenses.ts';
@@ -180,8 +181,13 @@ export interface SheetSpell extends SheetItem {
 }
 
 export interface SheetPower extends SheetItem {
+	/** Its levels, bought and free. */
 	rating: number;
 	points: number;
+	/** How many of the levels a mentor spirit or a qi focus gives. */
+	free?: number;
+	/** Only there while something gives it: not one of the character's own. */
+	granted?: boolean;
 }
 
 export interface SheetComplexForm extends SheetItem {
@@ -351,6 +357,8 @@ export interface Sheet {
 		mentor?: string;
 		spells: SheetSpell[];
 		powers: SheetPower[];
+		/** What is still picked for the adept powers of the mentor spirit. */
+		mentorPowers?: PowerQuestion[];
 		powerPoints?: { used: number; available: number };
 		complexForms: SheetComplexForm[];
 		spirits: {
@@ -809,13 +817,12 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 	// the new rating (none at 0). Essence loss that takes MAG to 0 leaves Mystic Armor nothing.
 	if (doc.magEnabled) {
 		const mag = attrTotal('MAG');
-		for (const p of doc.powers) {
-			const node = record('power', p);
+		const allowed = adeptPowers(doc, list, rules, mag);
+		for (const [n, made] of adeptPowers(doc, list, rules).entries()) {
+			const { power: p, node, total } = allowed[n]!;
 			const bonus = childNode(node, 'bonus');
-			if (p.rating <= 0 || textOf(node, 'levels') !== 'True' || !bonus) continue;
-			const maxLevels = numeric(textOf(node, 'maxlevels') ?? '') || Infinity;
-			const total = Math.min(p.rating, maxLevels, mag);
-			if (total >= p.rating || !JSON.stringify(bonus).includes('Rating')) continue;
+			if (total >= made.total || textOf(node, 'levels') !== 'True' || !bonus) continue;
+			if (!JSON.stringify(bonus).includes('Rating')) continue;
 			list = list.filter((i) => !(i.source === 'Power' && i.sourceName === p.id));
 			if (total > 0)
 				list = [
@@ -1859,16 +1866,19 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 				breakdown
 			};
 		});
-		const powers: SheetPower[] = doc.powers.map((p) => {
-			const node = record('power', p);
-			const per = numeric(textOf(node, 'points'));
-			const levels = textOf(node, 'levels') === 'True';
-			const extra = numeric(textOf(node, 'extrapointcost'));
-			let points = levels ? per * p.rating + extra : per + extra;
+		const adept = adeptPowers(doc, list, rules, attrTotal('MAG'));
+		const powers: SheetPower[] = adept.map(({ power: p, node, free, total, granted, ...cost }) => {
+			let { points } = cost;
 			if (p.discountedAdeptWay)
 				points -= numeric(textOf(childNode(node, 'adeptwaydiscount'), 'adeptwayreduction')) || 0;
 			if (p.discountedGeas) points -= Math.min(0.25 * points, 2);
-			return { ...base(p), rating: p.rating, points: Math.max(0, points) };
+			return {
+				...base(p),
+				rating: total,
+				points: Math.max(0, points),
+				...(free > 0 ? { free } : {}),
+				...(granted ? { granted } : {})
+			};
 		});
 		const complexForms: SheetComplexForm[] = doc.complexForms.map((c) => {
 			const node = record('complexForm', c);
@@ -1901,6 +1911,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 				}
 			];
 		const mentor = doc.mentorSpirits[0]?.name;
+		const questions = mentorQuestions(doc, rules, skills);
 		const callable =
 			doc.magician || kind === 'Technomancer' ? traditionSpirits(doc, rules, list) : [];
 		const form = spiritForm(doc, rules);
@@ -1920,6 +1931,7 @@ export function buildSheet(doc: Character, ctx: SheetContext): Sheet {
 			initiateGrade: doc.initiationGrades.length,
 			activeFoci: activeFocusForce(doc),
 			mentor,
+			mentorPowers: questions.length ? questions : undefined,
 			spells,
 			powers,
 			powerPoints: doc.adept

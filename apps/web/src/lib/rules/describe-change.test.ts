@@ -138,6 +138,8 @@ describe('describeChange', () => {
 			{ type: 'setTraditionSpirit', category: 'health', name: 'Plant Spirit' },
 			"Changed the tradition's health spirit"
 		],
+		[{ type: 'setMentorPower', value: 'Swimming' }, 'Picked Swimming for the mentor spirit'],
+		[{ type: 'setMentorPower', value: '' }, "Took back the mentor's pick"],
 		[{ type: 'setPowerPoints' }, 'Raised power points'],
 		[{ type: 'addLifeModule' }, 'Added the life module'],
 		[{ type: 'clearHouseRules' }, 'Changed the house rules'],

@@ -10,8 +10,11 @@ export const isSustained = (i: Improvement): boolean => i.uniqueName === UNIQUE;
 
 type Effect = Pick<Improvement, 'type'> & Partial<Improvement>;
 
-/** What `hits` net hits on oneself give: Armor (SR5 p. 292), Combat Sense (p. 286) and Increase
- * [Attribute] (p. 288), which stops at the attribute's augmented maximum. */
+/**
+ * What `hits` net hits on oneself give: Armor (SR5 p. 292), Combat Sense (p. 286), Increase
+ * [Attribute] (p. 288), which stops at the attribute's augmented maximum, and Increase Reflexes
+ * (p. 288): 1 on the Initiative for each hit and a die for every two, up to 5 dice in all.
+ */
 function effects(spell: Character['spells'][number], hits: number): Effect[] {
 	switch (spell.name) {
 		case 'Armor':
@@ -23,6 +26,11 @@ function effects(spell: Character['spells'][number], hits: number): Effect[] {
 			];
 		case 'Increase [Attribute]':
 			return spell.extra ? [{ type: 'Attribute', improvedName: spell.extra, augmented: hits }] : [];
+		case 'Increase Reflexes':
+			return [
+				{ type: 'Initiative', value: hits },
+				{ type: 'InitiativeDice', value: Math.floor(hits / 2) }
+			];
 		default:
 			return [];
 	}
@@ -30,7 +38,7 @@ function effects(spell: Character['spells'][number], hits: number): Effect[] {
 
 /** Whether net hits on oneself change the sheet. */
 export const changesSheet = (spell: { name: string }): boolean =>
-	['Armor', 'Combat Sense', 'Increase [Attribute]'].includes(spell.name);
+	['Armor', 'Combat Sense', 'Increase [Attribute]', 'Increase Reflexes'].includes(spell.name);
 
 /** The improvements of the sustained spells that have net hits, which means they are on oneself. */
 export function sustainedImprovements(doc: Character): Improvement[] {

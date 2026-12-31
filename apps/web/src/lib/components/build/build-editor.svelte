@@ -305,10 +305,13 @@
 							title="Adept powers"
 							kind="power"
 							addLabel="Add power"
-							rows={doc.powers.map((p) => ({
+							rows={(sheet.magic?.powers ?? []).map((p) => ({
 								id: p.id,
-								name: p.name,
-								detail: `${sheet.magic?.powers.find((x) => x.id === p.id)?.points ?? 0} PP`
+								name: p.granted && p.extra ? `${p.name} (${p.extra})` : p.name,
+								detail: p.granted
+									? `Free${p.rating > 1 ? `, ${p.rating} levels` : ''}`
+									: `${p.points} PP${p.free ? `, ${p.free} free` : ''}`,
+								fixed: p.granted
 							}))}
 						/>
 					{/if}

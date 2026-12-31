@@ -350,6 +350,23 @@ test('a mentor spirit with a bonus choice', async ({ page }) => {
 	await settled(page);
 	await expect(page.getByTestId('mentor')).toContainText('Bear');
 	await expect(page.getByTestId('mentor')).toContainText('Rapid Healing');
+	// The free power is listed, and goes with the mentor.
+	const powers = page.getByTestId('items-power');
+	await expect(powers).toContainText('Rapid Healing');
+	await expect(powers).toContainText('Free');
+	await page.getByRole('button', { name: 'Choose mentor spirit' }).click();
+	await picker.getByRole('textbox').fill('Dog');
+	await picker.getByRole('button', { name: /^Dog/ }).first().click();
+	const dog = page.getByRole('dialog', { name: 'Choices for Dog' });
+	await dog.getByLabel('Choice 1').selectOption('Adept: 2 free Improved Sense powers');
+	await dog.getByRole('button', { name: 'Choose Dog' }).click();
+	await settled(page);
+	await expect(powers).not.toContainText('Rapid Healing');
+	const sense = page.getByTestId('mentor').getByLabel('Improved Sense').first();
+	await sense.fill('Smell');
+	await sense.press('Enter');
+	await settled(page);
+	await expect(powers).toContainText('Improved Sense (Smell)');
 });
 
 test('a quality that asks for a skill', async ({ page }) => {

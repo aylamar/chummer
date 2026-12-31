@@ -23,6 +23,7 @@
 	import { tabFrom } from '../edit-links.ts';
 	import CalendarSection from './calendar-section.svelte';
 	import InitiationSection from '../build/initiation-section.svelte';
+	import MentorPowers from '../build/mentor-powers.svelte';
 	import SpiritsSection from '../build/spirits-section.svelte';
 	import ContactsSection from '../build/contacts-section.svelte';
 	import IdentitySection from '../build/identity-section.svelte';
@@ -239,6 +240,7 @@
 							</Button>
 						</section>
 					{/if}
+					<MentorPowers {editor} />
 					{#if doc.magician || doc.technomancer}<SpiritsSection {editor} />{/if}
 					{#if doc.magEnabled}<FociSection {editor} />{/if}
 					<InitiationSection {editor} />

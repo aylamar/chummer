@@ -8,6 +8,7 @@
 // of the character document, added by edit commands, so the improvement's name is left empty.
 import type { XmlNodeJson } from '@chummer/data';
 import { processFixedValues as processFixedValuesText } from '@chummer/expr';
+import { fixedAttribute, grantedPowerSelect, splitPowerName } from '../adept-powers.ts';
 import {
 	childOf,
 	childrenOf,
@@ -596,30 +597,34 @@ function powerLevels(ctx: BonusContext, power: string, levels: number): number {
 /** Port of AddImprovementCollection.specificpower (adding the power itself is an edit). */
 registerHandler('specificpower', (node, ctx) => {
 	if (ctx.input.flags?.adept === false) return;
-	ctx.forcedValue = '';
 	const name = textIn(node, 'name');
 	if (!name) return;
+	// The unique name is the power's extra: the skill, attribute or text it asks for, if it does.
+	const select = grantedPowerSelect(ctx.input.lookup?.('powers.xml', name), node);
+	const extra = fixedAttribute(select) ?? (select ? ctx.nextForcedValue() : '');
+	if (select && !extra) ctx.warn(`${name} needs a choice`);
 	const levels = powerLevels(ctx, name, Number.parseInt(textIn(node, 'val') ?? '0', 10) || 0);
 	const type: ImprovementType = textIn(node, 'pointsperlevel')?.trim()
 		? 'AdeptPowerFreePoints'
 		: 'AdeptPowerFreeLevels';
-	// CHUMMER: the unique name is the power's extra (its chosen skill or attribute), usually empty.
-	ctx.add(type, name, { uniqueName: '', rating: levels });
+	ctx.add(type, name, { uniqueName: extra, rating: levels });
 });
 
 /** Port of AddImprovementCollection.selectpowers: one prompt per <selectpower>, answered in order. */
 registerHandler('selectpowers', (node, ctx) => {
 	if (ctx.input.flags?.adept === false) return;
 	for (const sp of childrenOf(node, 'selectpower')) {
-		const power = ctx.nextForcedValue();
-		if (!power) {
+		const shown = ctx.nextForcedValue();
+		if (!shown) {
 			ctx.warn('selectpowers needs a choice');
 			continue;
 		}
-		ctx.select(power);
+		ctx.select(shown);
+		const known = (n: string) => !!ctx.input.lookup?.('powers.xml', n);
+		const { name: power, extra } = splitPowerName(shown, known);
 		const ppl = textIn(sp, 'pointsperlevel');
 		ctx.add(ppl?.trim() ? 'AdeptPowerFreePoints' : 'AdeptPowerFreeLevels', power, {
-			uniqueName: '',
+			uniqueName: extra,
 			rating: powerLevels(ctx, power, ctx.int(textIn(sp, 'val')))
 		});
 	}

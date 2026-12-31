@@ -3,6 +3,7 @@
 <script lang="ts">
 	import { Button, Sheet, Select } from '#lib/components/ui/index.ts';
 	import type { Editor, PickedRecord } from './editor.svelte.ts';
+	import MentorPowers from './mentor-powers.svelte';
 	import RecordPicker from './record-picker.svelte';
 
 	let { editor, paragon = false }: { editor: Editor; paragon?: boolean } = $props();
@@ -50,6 +51,7 @@
 			Choose {label.toLowerCase()}
 		</Button>
 	</div>
+	<MentorPowers {editor} />
 	{#if !allowed}
 		<p class="text-xs text-muted-foreground">Needs the {quality} quality.</p>
 	{/if}
